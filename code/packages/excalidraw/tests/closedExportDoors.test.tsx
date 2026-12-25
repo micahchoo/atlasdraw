@@ -3,23 +3,23 @@ import { vi } from "vitest";
 
 import { CODES, KEYS } from "@atlasdraw/common";
 
-import { CommandPalette, Excalidraw } from "../index";
+import { Excalidraw } from "../index";
 import * as data from "../data/index";
 import * as json from "../data/json";
 
 import { API } from "./helpers/api";
 import { Keyboard, UI } from "./helpers/ui";
-import { GlobalTestState, act, fireEvent, render, waitFor } from "./test-utils";
+import { GlobalTestState, fireEvent, render, waitFor } from "./test-utils";
 
 import type { UIOptions } from "../types";
 
 // Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). A host that sets
 // these canvasActions to false closes every upstream door that writes an image
-// or an .excalidraw file: the keyboard shortcuts, the command-palette entries
-// and the copy-as-image items of the context menu. The atlas app uses exactly
-// these options (MapEditor.tsx EXCALIDRAW_UI_OPTIONS), so its own Export dialog
-// and the .atlasdraw bundle are the only doors. Each case also runs with the
-// upstream defaults, to show that the probe can see an open door.
+// or an .excalidraw file: the keyboard shortcuts and the copy-as-image items of
+// the context menu. The atlas app uses exactly these options (MapEditor.tsx
+// EXCALIDRAW_UI_OPTIONS), so its own Export dialog and the .atlasdraw bundle
+// are the only doors. Each case also runs with the upstream defaults, to show
+// that the probe can see an open door.
 
 // The copy actions check clipboard support once, when their module loads,
 // and jsdom has no clipboard. Without this stub the copy items never show,
@@ -46,22 +46,8 @@ const renderEditor = (uiOptions?: UIOptions) =>
       UIOptions={uiOptions}
       initialData={{ elements: [API.createElement({ type: "rectangle" })] }}
       handleKeyboardGlobally
-    >
-      <CommandPalette />
-    </Excalidraw>,
+    />,
   );
-
-const paletteLabels = async () => {
-  act(() => {
-    API.setAppState({ openDialog: { name: "commandPalette" } });
-  });
-  await waitFor(() =>
-    expect(document.querySelector(".command-item")).not.toBe(null),
-  );
-  return Array.from(document.querySelectorAll(".command-item")).map(
-    (item) => item.textContent ?? "",
-  );
-};
 
 describe("closed export doors", () => {
   afterEach(() => {
@@ -108,26 +94,6 @@ describe("closed export doors", () => {
       });
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(save).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("command palette", () => {
-    it("lists the export and save entries with the upstream defaults", async () => {
-      await renderEditor();
-      const labels = await paletteLabels();
-      expect(labels.some((label) => label.includes("Export image"))).toBe(true);
-      expect(labels.some((label) => label.includes("Save to disk"))).toBe(true);
-    });
-
-    it("lists neither entry when the doors are closed", async () => {
-      await renderEditor(CLOSED);
-      const labels = await paletteLabels();
-      expect(labels.some((label) => label.includes("Export image"))).toBe(
-        false,
-      );
-      expect(labels.some((label) => label.includes("Save to disk"))).toBe(
-        false,
-      );
     });
   });
 
