@@ -13,6 +13,7 @@ paths:
   - code/packages/data/src/shapefile.ts
   - code/packages/data/src/geotiff.ts
   - code/packages/excalidraw/fonts/**
+  - code/packages/excalidraw/data/encode.ts
 tags: [bundle, boot-size, maplibre, import]
 priority: high
 source: hand-written
@@ -21,7 +22,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Six things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Seven things hold the numbers down or the map
 up. Each fails silently.
 
 - **Never import a value from `lib/importPipeline.ts` outside the import
@@ -45,6 +46,12 @@ up. Each fails silently.
   in `updateScene`: the app opens every map through it, after the fork's own
   first font load. A failed download is final until a reload; a browser does
   not request a failed module again.
+- **pako loads with `import()` in the fork's `data/encode.ts`**, when an
+  image that holds a scene is read or written. A static import puts 14 KB
+  gzip back in both boots. A failed download travels as `CodeLoadError`: do
+  not turn it into an error about the file, or a drop puts the scene on the
+  map as a picture. A browser does not request a failed module again, so the
+  message asks for a reload.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to
