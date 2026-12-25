@@ -3,6 +3,7 @@ import {
   DEFAULT_CHART_COLOR_INDEX,
   getAllColorsSpecificShade,
 } from "@atlasdraw/common";
+import { setCustomTextMetricsProvider } from "@atlasdraw/element";
 
 import type {
   ExcalidrawLineElement,
@@ -566,6 +567,41 @@ describe("charts", () => {
         ),
       ).toBe(true);
     });
+
+    it.each([
+      ["bar", "ab..."],
+      ["line", "abc..."],
+    ] as const)(
+      "shortens a long %s chart label to %s without measuring every form at every width",
+      (chartType, shortened) => {
+        // 10px a character, as the test canvas measures
+        const getLineWidth = vi.fn((text: string) => text.length * 10);
+        setCustomTextMetricsProvider({ getLineWidth });
+        const label = "abcdefghij".repeat(6);
+
+        const elements = renderSpreadsheet(
+          chartType,
+          {
+            title: null,
+            labels: [label],
+            series: [{ title: null, values: [1] }],
+          },
+          0,
+          0,
+        );
+
+        const measured = getLineWidth.mock.calls
+          .map(([text]) => text)
+          .filter((text) => /^[a-j]{2,}\.\.\.$/.test(text));
+        // the chosen text is measured again: for its metrics, then its element
+        expect(measured.length).toBeLessThan(label.length * 2);
+        expect(
+          elements!.flatMap((element) =>
+            element.type === "text" && element.angle ? [element.text] : [],
+          ),
+        ).toEqual([shortened]);
+      },
+    );
 
     it("keeps single-series bar x-axis labels below axis and avoids neighbor overlap", () => {
       const spreadsheet: Spreadsheet = {
