@@ -185,7 +185,7 @@ export function toFile(
       file &&
       typeof file.dataURL === "string" &&
       typeof file.mimeType === "string"
-        ? dataUrlToBlob(file.dataURL, file.mimeType)
+        ? decodedFile(file, file.dataURL, file.mimeType)
         : null;
     if (blob) {
       files.set(id, blob);
@@ -543,6 +543,31 @@ export function documentFromExcalidrawScene(
     styleRef: {},
     files,
   };
+}
+
+const decodedFiles = new WeakMap<
+  object,
+  { dataURL: string; mimeType: string; blob: Blob | null }
+>();
+
+/**
+ * dataUrlToBlob for a file of the scene, decoded once: every autosave asks
+ * for every image, and decoding large photos blocks the editor. The strings
+ * are compared because Excalidraw rewrites an SVG's dataURL on the same
+ * object (App.tsx, addMissingFiles).
+ */
+function decodedFile(
+  file: object,
+  dataURL: string,
+  mimeType: string,
+): Blob | null {
+  const held = decodedFiles.get(file);
+  if (held && held.dataURL === dataURL && held.mimeType === mimeType) {
+    return held.blob;
+  }
+  const blob = dataUrlToBlob(dataURL, mimeType);
+  decodedFiles.set(file, { dataURL, mimeType, blob });
+  return blob;
 }
 
 /**

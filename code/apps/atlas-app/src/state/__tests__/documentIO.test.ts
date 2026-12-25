@@ -207,6 +207,25 @@ describe("toFile", () => {
     expect(toFile(doc).files.has("photo-1")).toBe(true);
   });
 
+  it("decodes an image once, and again only when its bytes change", () => {
+    const fx = makeFakeExcalidraw([
+      { ...geoRect("photo"), type: "image", fileId: "img" },
+    ]);
+    const image = { id: "img", mimeType: "image/png", dataURL: PNG };
+    fx.api.addFiles([image] as never);
+    const doc = createDocument({}, sceneOf(fx.api));
+
+    const first = toFile(doc).files.get("img");
+    expect(first).toBeInstanceOf(Blob);
+    expect(toFile(doc).files.get("img")).toBe(first);
+
+    // The editor rewrites an SVG's dataURL on the same object.
+    image.dataURL = "data:image/png;base64,AAEC";
+    const changed = toFile(doc).files.get("img");
+    expect(changed).not.toBe(first);
+    expect(changed?.size).toBe(3);
+  });
+
   it("keeps updatedAt when nothing changed, and moves it when something did", () => {
     const fx = makeFakeExcalidraw([geoRect("rect-1")]);
     const doc = createDocument(
