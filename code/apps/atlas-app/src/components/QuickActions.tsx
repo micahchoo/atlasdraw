@@ -77,6 +77,7 @@ export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
     setQuery,
     results,
     status: placeStatus,
+    errorMessage: placeError,
     flyTo,
   } = useGeocoderSearch(map);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -111,6 +112,7 @@ export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
         ? results.slice(0, PLACE_LIMIT).map((hit, i) => ({
             id: `place-${i}`,
             label: `Go to ${hit.label}`,
+            hint: hit.kind,
             category: "Places",
             onSelect: () => flyTo(hit),
           }))
@@ -217,7 +219,7 @@ export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
           <div className={styles.empty} role="presentation">
             {placeStatus === "loading"
               ? "Searching…"
-              : `No action or place matches “${query}”`}
+              : placeError ?? `No action or place matches “${query}”`}
           </div>
         ) : (
           CATEGORY_ORDER.filter((c) => grouped.has(c)).map((category) => (

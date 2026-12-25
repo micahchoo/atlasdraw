@@ -92,6 +92,36 @@ describe("annotationRows", () => {
     expect(rows.map((r) => r.color)).toEqual(["#ffc9c9", "#e03131", null]);
   });
 
+  it("gives a shape that draws no fill the colour of its line", () => {
+    // Every new element gets the current background, drawn or not.
+    const red = { strokeColor: "#1971c2", backgroundColor: "#ffc9c9" };
+    const open: [number, number][] = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ];
+    const rows = annotationRows(
+      [
+        { ...plain("arrow", "a0"), ...red, type: "arrow", points: open },
+        { ...plain("text", "a1"), ...red, type: "text" },
+        { ...plain("path", "a2"), ...red, type: "line", points: open },
+        {
+          ...plain("area", "a3"),
+          ...red,
+          type: "line",
+          points: [...open, [0, 0]],
+        },
+      ],
+      frame,
+    );
+    expect(rows.map((r) => r.color)).toEqual([
+      "#1971c2",
+      "#1971c2",
+      "#1971c2",
+      "#ffc9c9",
+    ]);
+  });
+
   it("leaves out text bound to a container: it belongs to its container's row", () => {
     const rows = annotationRows(
       [

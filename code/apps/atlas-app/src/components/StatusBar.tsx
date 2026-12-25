@@ -38,8 +38,11 @@ function fmtZoom(zoom: number): string {
   return zoom.toFixed(1);
 }
 
-/** The longest bar, in px, that the footer has room for. */
-const SCALE_BAR_MAX_PX = 150;
+/**
+ * The longest bar, in px, that the footer has room for. On a phone the map
+ * credit needs the rest: a longer bar pushes its last line off the screen.
+ */
+const scaleBarMaxPx = () => Math.min(150, window.innerWidth / 5);
 
 // ---------------------------------------------------------------------------
 // Props
@@ -110,7 +113,7 @@ export function StatusBar({
   }, []);
 
   const scale =
-    readout && scaleBar(readout.metersPerPixel, SCALE_BAR_MAX_PX, units);
+    readout && scaleBar(readout.metersPerPixel, scaleBarMaxPx(), units);
 
   return (
     <div className={styles.bar} data-testid="status-bar">

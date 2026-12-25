@@ -4,6 +4,9 @@
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own fixtures.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, it, expect, vi } from "vitest";
 
 import {
@@ -67,6 +70,26 @@ describe("searchPlaces — matching + ranking", () => {
       kind: "country",
       zoom: 4, // country frames the whole nation
     });
+  });
+});
+
+describe("the bundled index", () => {
+  const { places } = JSON.parse(
+    readFileSync(
+      join(__dirname, "../../public/data/places-index.json"),
+      "utf8",
+    ),
+  );
+
+  it("has a city once, though each zoom of the basemap puts it a little apart", () => {
+    const named = (name: string) =>
+      searchPlaces(places, name, 8)
+        .filter((h) => h.label === name)
+        .map((h) => h.kind);
+    expect(named("Mexico City")).toEqual(["city"]);
+    expect(named("São Paulo")).toEqual(["region", "city"]);
+    // Places that only share a name stay.
+    expect(named("London").length).toBeGreaterThan(1);
   });
 });
 

@@ -17,7 +17,7 @@ export interface PlaceHit {
   lat: number;
   /** Display text (place name). */
   label: string;
-  /** Coarse category for disambiguation + zoom ("country" | "region" | "locality" | …). */
+  /** Coarse category for disambiguation + zoom ("country" | "region" | "city" | …). */
   kind?: string;
   /** Ideal fly-to zoom for this result. */
   zoom: number;
@@ -106,7 +106,8 @@ export function searchPlaces(
     lng: p.x,
     lat: p.y,
     label: p.n,
-    kind: p.k,
+    // The basemap's word for a city or a town.
+    kind: p.k === "locality" ? "city" : p.k,
     zoom: zoomForKind(p.k),
   }));
 }

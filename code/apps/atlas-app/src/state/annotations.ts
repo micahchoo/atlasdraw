@@ -23,6 +23,8 @@ import { useMemo } from "react";
 import { isTransparent } from "@atlasdraw/common";
 import {
   CaptureUpdateAction,
+  hasBackground,
+  isPathALoop,
   newElementWith,
   syncMovedIndices,
 } from "@atlasdraw/element";
@@ -30,6 +32,8 @@ import { shapeCenter, toLngLat, type WorldFrame } from "@atlasdraw/geo";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
+import type { ElementOrToolType } from "@atlasdraw/excalidraw/types";
+import type { LocalPoint } from "@atlasdraw/math";
 
 import { useDocument } from "./document";
 import { useSceneStore } from "./scene";
@@ -170,12 +174,25 @@ export function generateLayerLabel(
 const isRow = (el: AnnotationSource): boolean =>
   !el.isDeleted && !el.containerId;
 
+/**
+ * True when the fork paints the element's background. Every new element has
+ * the current background colour, an arrow or a text too; a path is filled
+ * only when it closes (packages/element shape.ts).
+ */
+function drawsFill({ type, points }: AnnotationSource): boolean {
+  if (type === "line" || type === "freedraw") {
+    return isPathALoop((points ?? []) as readonly LocalPoint[]);
+  }
+  return hasBackground(type as ElementOrToolType);
+}
+
 /** A filled shape's background, else its line. An image has neither. */
 function colorOf(el: AnnotationSource): string | null {
   const opaque = (c?: string) => (c && !isTransparent(c) ? c : null);
   return el.type === "image"
     ? null
-    : opaque(el.backgroundColor) ?? opaque(el.strokeColor);
+    : (drawsFill(el) ? opaque(el.backgroundColor) : null) ??
+        opaque(el.strokeColor);
 }
 
 /**

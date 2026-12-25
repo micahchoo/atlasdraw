@@ -95,8 +95,9 @@
   white-space: nowrap;
 }
 
-/* A phone has room for the scale, the map credit and the saved state. The credit is a licence
- * term of every basemap, so it is never the part that is cut off. */
+/* A phone has room for the scale, the map credit and the saved state. The
+ * credit is a licence term of every basemap, so it is never the part that is
+ * cut off. */
 @media (max-width: 599px) {
   .bar {
     gap: var(--ad-space-2);
@@ -115,6 +116,7 @@
     flex: 1;
     white-space: normal;
     text-align: right;
-    line-height: 1.2;
+    /* Three lines fit the footer's 33px. */
+    line-height: 1.1;
   }
 }

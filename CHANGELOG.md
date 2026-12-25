@@ -38,6 +38,7 @@ Atlasdraw is now a static app. The link is the map
 - The scale bar, the measurements and the PDF use one choice of units.
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
+- A place search lists each city once, and says which result is the region.
 
 ## [1.0.0] — 2026-05-15
 

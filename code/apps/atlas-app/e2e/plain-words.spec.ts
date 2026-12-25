@@ -71,6 +71,46 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a narrow phone", () => {
+  test.use({
+    viewport: { width: 360, height: 640 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("the footer never cuts off the map credit", async ({ page }) => {
+    await openEditor(page);
+    // Offline is the fullest footer: scale, credit, "Offline" and "Saved".
+    await page.context().setOffline(true);
+    await expect(page.getByTestId("status-bar-offline")).toBeVisible();
+    const credit = page.getByText(/OpenStreetMap/);
+    // The bar's length runs through its whole range in one doubling.
+    for (const zoom of [3, 3.25, 3.5, 3.75, 4]) {
+      await page.evaluate(
+        (z) =>
+          (
+            window as unknown as {
+              __atlasdraw__: { map: { jumpTo: (o: object) => void } };
+            }
+          ).__atlasdraw__.map.jumpTo({ zoom: z }),
+        zoom,
+      );
+      await page.waitForTimeout(100);
+      const lines = await credit.evaluate((el) => {
+        const foot = document
+          .querySelector('[data-testid="status-bar"]')!
+          .getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        // A line box is taller than its letters: 2 px each side is no ink.
+        return text.top >= foot.top - 2 && text.bottom <= foot.bottom + 2;
+      });
+      expect(lines, `zoom ${zoom}`).toBe(true);
+    }
+  });
+});
+
 test.describe("on a tablet", () => {
   test.use({
     viewport: { width: 1024, height: 768 },

@@ -97,9 +97,32 @@ for (let z = header.minZoom; z <= header.maxZoom; z++) {
   }
 }
 
+// One city is on a slightly different point in each zoom's tile grid (up to
+// 0.05 degrees at zoom 0), so its copies can have different keys. Keep one,
+// at the point of the highest zoom: the loop above goes from low to high.
+const COPY_DEG = 0.1;
+const byName = new Map();
+const unique = [];
+for (const p of byKey.values()) {
+  const key = `${p.n.toLowerCase()}|${p.k}`;
+  const same = byName.get(key) ?? [];
+  byName.set(key, same);
+  const copy = same.find(
+    (q) => Math.abs(q.x - p.x) < COPY_DEG && Math.abs(q.y - p.y) < COPY_DEG,
+  );
+  if (copy) {
+    copy.x = p.x;
+    copy.y = p.y;
+    copy.r = Math.max(copy.r, p.r);
+  } else {
+    same.push(p);
+    unique.push(p);
+  }
+}
+
 // Pre-sort by rank desc so the runtime can emit results in importance order
 // simply by preserving array order.
-const places = [...byKey.values()].sort((a, b) => b.r - a.r);
+const places = unique.sort((a, b) => b.r - a.r);
 
 const out = {
   v: 1,
