@@ -7822,6 +7822,16 @@ class App extends React.Component<AppProps, AppState> {
             this.isASelectedElement(element),
           );
         if (
+          !hitElement &&
+          !pointerDownState.hit.hasHitCommonBoundingBoxOfSelectedElements &&
+          this.isEmptyCanvasPressForHost(event)
+        ) {
+          // The host pans. The selection stays until the pointer goes up:
+          // only a click clears it.
+          isPanning = true;
+          setCursor(this.interactiveCanvas, CURSOR_TYPE.GRABBING);
+          this.props.onEmptyCanvasPress?.(event.nativeEvent);
+        } else if (
           (hitElement === null || !someHitElementIsSelected) &&
           !event.shiftKey &&
           !pointerDownState.hit.hasHitCommonBoundingBoxOfSelectedElements &&
@@ -7829,15 +7839,7 @@ class App extends React.Component<AppProps, AppState> {
             (hitElement &&
               hitElement?.id !== this.state.selectedLinearElement?.elementId))
         ) {
-          if (!hitElement && this.isEmptyCanvasPressForHost(event)) {
-            // The host pans. The selection stays until the pointer goes up:
-            // only a click clears it.
-            isPanning = true;
-            setCursor(this.interactiveCanvas, CURSOR_TYPE.GRABBING);
-            this.props.onEmptyCanvasPress?.(event.nativeEvent);
-          } else {
-            this.clearSelection(hitElement);
-          }
+          this.clearSelection(hitElement);
         }
 
         if (this.state.selectedLinearElement?.isEditing) {
@@ -8707,6 +8709,9 @@ class App extends React.Component<AppProps, AppState> {
           // Not `drag.hasOccurred`: that one binds the selected arrows again
           // on pointer up, and a pan writes no element.
           pointerDownState.boxSelection.hasOccurred = true;
+          // Two quick drags from one place are not a double tap, which would
+          // open a text editor.
+          App.resetTapTwice();
         }
         return;
       }
@@ -9865,7 +9870,12 @@ class App extends React.Component<AppProps, AppState> {
       );
 
       if (wasEmptyCanvasPress) {
-        setCursor(this.interactiveCanvas, CURSOR_TYPE.GRAB);
+        if (this.state.activeTool.type === "selection") {
+          setCursor(this.interactiveCanvas, CURSOR_TYPE.GRAB);
+        } else {
+          // a key changed the tool during the drag
+          setCursorForShape(this.interactiveCanvas, this.state);
+        }
         return;
       }
 

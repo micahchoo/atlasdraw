@@ -13,14 +13,14 @@
  * MapLibre through the Excalidraw plate. The plate is `pointer-events: none`
  * only when `classifyTool` says the active tool is map-interactive, and
  * `classifyTool` is `toolType !== "hand"` — so under the default selection
- * tool the plate is opaque and **no pointer gesture on the canvas reaches
- * MapLibre**: not the twist, not a plain mouse drag. (A pinch reaches the
- * camera another way, through Excalidraw and the bridge:
- * `pinch-zoom-touch.spec.ts`.) The first test
+ * tool the plate is opaque and **no two-finger gesture on the canvas reaches
+ * MapLibre**. (A pinch reaches the camera another way, through Excalidraw and
+ * the bridge: `pinch-zoom-touch.spec.ts`. A one-finger or mouse drag on empty
+ * map is handed over: `drag-map.spec.ts`.) The first test
  * below pins that; the rest pick up the hand tool first, because that is the
  * state the gesture exists in.
  *
- * Scope that claim to *pointer gestures on the canvas*, because the map is not
+ * Scope that claim to *two-finger gestures*, because the map is not
  * otherwise unreachable. Two paths deliberately bypass the plate and still work
  * under the selection tool, both built for this exact gate and both
  * unit-tested — wheel zoom, via `useMapWheelRouter` (a capture-phase listener
@@ -28,9 +28,8 @@
  * camera bridge (`useCameraBridge`), which forwards Excalidraw's own scroll
  * pan onto the camera (`CameraBridge.test.ts`). Measured here under
  * the selection tool: wheel `z 4 -> 5.4` with the centre tracking the cursor,
- * space+drag moves the centre, left-drag and middle-drag do not. So the hand
- * tool is required for *drag*-panning and for the twist, not for map
- * interaction in general.
+ * space+drag moves the centre. So the hand tool is required for the twist, not
+ * for map interaction in general.
  *
  * Deliberately not asserted: the exact degrees. MapLibre's
  * `TwoFingersTouchRotateHandler` applies a threshold before it engages and does
