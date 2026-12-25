@@ -41,8 +41,9 @@ not write.
   URL of another host.
 - **A photo is shrunk when it is picked** (`lib/pinPhoto.ts`), and the map
   keeps only the small copy. Save waits for it: a save that does not wait
-  loses the photo with no error. The canvas drops a JPEG's EXIF and GPS;
-  the fork's `resizeImageFile` puts them back, so do not use it here. A PNG
+  loses the photo with no error. The canvas drops a JPEG's EXIF and GPS.
+  The fork's `resizeImageFile` is for images on the drawing: it keeps 1440 px
+  and loads its resizer on demand, which can fail offline. A PNG
   or WebP whose copy is not smaller, every GIF and every animated WebP stay
   as picked, metadata included. Never shrink a photo that is already in a map.
 - **An edit is one step of the drawing's history**: `setPinDetails` uses

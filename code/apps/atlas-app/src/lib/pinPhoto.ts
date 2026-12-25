@@ -5,9 +5,10 @@
 // share link, so the camera's megabytes only cost.
 //
 // The browser's own decoder and encoder do the work, not the fork's
-// resizeImageFile: that one copies the EXIF, with the place the photo was
-// taken, back into the small copy. A canvas writes pixels only, and the
-// decoder has turned them upright.
+// resizeImageFile: that one loads its resizer on demand, which can fail
+// offline or in a tab older than a deploy. A canvas writes pixels only, so the
+// EXIF, with the place the photo was taken, is gone, and the decoder has
+// turned them upright.
 
 /** The longest side of a stored photo: the popup on a phone at 3x, and room. */
 const LONGEST_SIDE_PX = 1024;
