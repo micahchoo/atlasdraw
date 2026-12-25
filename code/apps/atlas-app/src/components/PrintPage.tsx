@@ -35,7 +35,7 @@ export function PrintPage({
   layer,
 }: {
   map: maplibregl.Map | null;
-  api: ExcalidrawImperativeAPI | null;
+  api: Pick<ExcalidrawImperativeAPI, "getSceneElements" | "getAppState"> | null;
   /** The element that holds the drawing's canvases. */
   layer: HTMLElement | null;
 }) {

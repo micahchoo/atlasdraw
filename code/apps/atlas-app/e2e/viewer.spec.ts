@@ -76,7 +76,7 @@ test("a share link shows the map, the drawing and the map's title", async ({
   await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
     timeout: 15_000,
   });
-  // The camera bridge sets the viewport once Excalidraw has initialized.
+  // The camera bridge sets the viewport once the drawing has mounted.
   await viewer.waitForTimeout(1500);
   const box = await paintedBox(viewer);
   // The viewer opens at the saved camera, so the rectangle has the size it
@@ -86,6 +86,178 @@ test("a share link shows the map, the drawing and the map's title", async ({
   expect(box!.width).toBeLessThan(RECT.x1 - RECT.x0 + 8);
   expect(box!.height).toBeGreaterThan(RECT.y1 - RECT.y0 - 8);
   expect(box!.height).toBeLessThan(RECT.y1 - RECT.y0 + 8);
+});
+
+/** Put a frame with a name, an image in its corner, and Chinese text on the map. */
+async function drawFrameImageAndText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const api = (
+      window as unknown as {
+        __atlasdraw__: {
+          excalidrawAPI: {
+            getAppState: () => {
+              zoom: { value: number };
+              scrollX: number;
+              scrollY: number;
+            };
+            updateScene: (scene: { elements: unknown[] }) => void;
+            addFiles: (files: unknown[]) => void;
+          };
+        };
+      }
+    ).__atlasdraw__.excalidrawAPI;
+    const { zoom, scrollX, scrollY } = api.getAppState();
+    // Sizes and places in CSS pixels of the editor's canvas.
+    const px = (n: number) => n / zoom.value;
+    const element = (
+      type: string,
+      [x, y, width, height]: number[],
+      rest: object,
+    ) => ({
+      id: type,
+      type,
+      x: px(x) - scrollX,
+      y: px(y) - scrollY,
+      width: px(width),
+      height: px(height),
+      angle: 0,
+      strokeColor: "#1e1e1e",
+      backgroundColor: "transparent",
+      fillStyle: "solid",
+      strokeWidth: px(2),
+      strokeStyle: "solid",
+      roughness: 0,
+      opacity: 100,
+      groupIds: [],
+      frameId: null,
+      index: null,
+      roundness: null,
+      seed: 1,
+      version: 1,
+      versionNonce: 1,
+      isDeleted: false,
+      boundElements: null,
+      updated: 1,
+      link: null,
+      locked: false,
+      ...rest,
+    });
+    const paint = document.createElement("canvas");
+    paint.width = 80;
+    paint.height = 60;
+    const ink = paint.getContext("2d")!;
+    ink.fillStyle = "#ff0000";
+    ink.fillRect(0, 0, 80, 60);
+
+    api.updateScene({
+      elements: [
+        element("image", [400, 300, 80, 60], {
+          fileId: "red",
+          status: "saved",
+          scale: [1, 1],
+          crop: null,
+          frameId: "frame",
+        }),
+        element("text", [520, 320, 120, 50], {
+          strokeColor: "#0000ff",
+          text: "地图",
+          originalText: "地图",
+          fontSize: px(40),
+          fontFamily: 5,
+          textAlign: "left",
+          verticalAlign: "top",
+          containerId: null,
+          autoResize: true,
+          lineHeight: 1.25,
+          frameId: "frame",
+        }),
+        element("frame", [400, 300, 300, 200], { name: "Plan A" }),
+      ],
+    });
+    api.addFiles([
+      {
+        id: "red",
+        mimeType: "image/png",
+        dataURL: paint.toDataURL("image/png"),
+        created: 1,
+      },
+    ]);
+  });
+  await page.waitForTimeout(500);
+}
+
+/** The box, on the page, of the canvas ink of one pure color; null if none. */
+async function inkBox(page: Page, color: "red" | "blue") {
+  return page.evaluate((c) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      "canvas.excalidraw__canvas.static",
+    )!;
+    const { width, height, data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    const [high, low] = c === "red" ? [0, 2] : [2, 0];
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i < width * height; i++) {
+      const at = i * 4;
+      if (data[at + 3] > 200 && data[at + high] > 200 && data[at + low] < 60) {
+        xs.push(i % width);
+        ys.push(Math.floor(i / width));
+      }
+    }
+    if (xs.length === 0) {
+      return null;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    const least = (ns: number[]) => ns.reduce((a, b) => Math.min(a, b));
+    return {
+      pixels: xs.length,
+      left: rect.left + least(xs) / scale,
+      top: rect.top + least(ys) / scale,
+    };
+  }, color);
+}
+
+test("a share link shows a frame's name, an image and Chinese text", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawFrameImageAndText(page);
+  const url = await shareLink(page);
+  const viewer = await page.context().newPage();
+  await viewer.goto(url.slice(url.indexOf("/m#")));
+  await expect(viewer.locator("canvas.excalidraw__canvas.static")).toHaveCount(
+    1,
+    { timeout: 15_000 },
+  );
+
+  await expect
+    .poll(async () => (await inkBox(viewer, "red"))?.pixels ?? 0)
+    .toBeGreaterThan(1000);
+  await expect
+    .poll(async () => (await inkBox(viewer, "blue"))?.pixels ?? 0)
+    .toBeGreaterThan(100);
+  // The text has its own font, not one of the system's.
+  await expect
+    .poll(() =>
+      viewer.evaluate(() =>
+        [...document.fonts].some(
+          (f) => f.family.includes("Xiaolai") && f.status === "loaded",
+        ),
+      ),
+    )
+    .toBe(true);
+
+  // The name is over the frame's top left corner, where the image is.
+  const name = viewer.getByText("Plan A", { exact: true });
+  await expect(name).toBeVisible();
+  const nameBox = (await name.boundingBox())!;
+  const image = (await inkBox(viewer, "red"))!;
+  expect(Math.abs(nameBox.x - image.left)).toBeLessThan(4);
+  const gap = image.top - (nameBox.y + nameBox.height);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(12);
 });
 
 test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({

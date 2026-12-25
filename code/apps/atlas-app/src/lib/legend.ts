@@ -333,7 +333,10 @@ export type LegendMapSurface = Pick<
 export function exportLegendEntries(
   entries: readonly LegendSource[],
   map: LegendMapSurface,
-  excalidrawAPI: ExcalidrawImperativeAPI,
+  excalidrawAPI: Pick<
+    ExcalidrawImperativeAPI,
+    "getSceneElements" | "getAppState"
+  >,
 ): LayerLegendEntry[] {
   const canvas = map.getCanvas();
   const width = canvas.clientWidth;

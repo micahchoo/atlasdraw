@@ -390,7 +390,12 @@ async function blobToDataURL(blob: Blob): Promise<string> {
  */
 export async function loadDocument(
   admitted: Admitted,
-  api: ExcalidrawImperativeAPI,
+  api: Pick<
+    ExcalidrawImperativeAPI,
+    "addFiles" | "getFiles" | "getSceneElements" | "updateScene"
+  > &
+    // The viewer's drawing has no undo.
+    Partial<Pick<ExcalidrawImperativeAPI, "history">>,
   options: {
     signal?: AbortSignal;
     /** The map to move to the file's camera, when there is one. */

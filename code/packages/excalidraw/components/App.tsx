@@ -353,11 +353,10 @@ import {
   isSomeElementSelected,
 } from "../scene";
 import { getStateForZoom } from "../scene/zoom";
+import { addNewFiles } from "../data/addNewFiles";
 import {
-  dataURLToString,
   generateIdFromFile,
   getDataURL,
-  getDataURL_sync,
   ImageURLToFile,
   isImageFileHandle,
   isSupportedImageFile,
@@ -433,6 +432,7 @@ import { StaticCanvas, InteractiveCanvas } from "./canvases";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import { isPointHittingLink } from "./hyperlink/helpers";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
+import { frameNameStyle } from "./frameName";
 
 import { findShapeByKey } from "./shapes";
 
@@ -1445,7 +1445,7 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       }
 
-      const { x: x1, y: y1 } = sceneCoordsToViewportCoords(
+      const { x: x1 } = sceneCoordsToViewportCoords(
         { sceneX: f.x, sceneY: f.y },
         this.state,
       );
@@ -1516,33 +1516,13 @@ class App extends React.Component<AppProps, AppState> {
           className={CLASSES.FRAME_NAME}
           key={f.id}
           style={{
-            position: "absolute",
-            // Positioning from bottom so that we don't to either
-            // calculate text height or adjust using transform (which)
-            // messes up input position when editing the frame name.
-            // This makes the positioning deterministic and we can calculate
-            // the same position when rendering to canvas / svg.
-            bottom: `${
-              this.state.height +
-              FRAME_STYLE.nameOffsetY -
-              y1 +
-              this.state.offsetTop
-            }px`,
-            left: `${x1 - this.state.offsetLeft}px`,
-            zIndex: 2,
-            fontSize: FRAME_STYLE.nameFontSize,
-            color: isDarkTheme
-              ? FRAME_STYLE.nameColorDarkTheme
-              : FRAME_STYLE.nameColorLightTheme,
-            lineHeight: FRAME_STYLE.nameLineHeight,
-            width: "max-content",
-            maxWidth:
-              focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
-                ? "none"
-                : `${f.width * this.state.zoom.value}px`,
-            overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
-            whiteSpace: "nowrap",
-            textOverflow: "ellipsis",
+            ...frameNameStyle(f, this.state),
+            ...(focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
+              ? { maxWidth: "none" }
+              : null),
+            ...(f.id === this.state.editingFrame
+              ? { overflow: "visible" }
+              : null),
             cursor: CURSOR_TYPE.MOVE,
             pointerEvents: this.state.viewModeEnabled
               ? POINTER_EVENTS.disabled
@@ -3734,36 +3714,10 @@ class App extends React.Component<AppProps, AppState> {
     files: BinaryFiles | BinaryFileData[],
     replace = false,
   ) => {
-    const nextFiles = replace ? {} : { ...this.files };
-    const addedFiles: BinaryFiles = {};
-
-    const _files = Array.isArray(files) ? files : Object.values(files);
-
-    for (const fileData of _files) {
-      if (nextFiles[fileData.id]) {
-        continue;
-      }
-
-      addedFiles[fileData.id] = fileData;
-      nextFiles[fileData.id] = fileData;
-
-      if (fileData.mimeType === MIME_TYPES.svg) {
-        try {
-          const restoredDataURL = getDataURL_sync(
-            normalizeSVG(dataURLToString(fileData.dataURL)),
-            MIME_TYPES.svg,
-          );
-          if (fileData.dataURL !== restoredDataURL) {
-            // bump version so persistence layer can update the store
-            fileData.version = (fileData.version ?? 1) + 1;
-            fileData.dataURL = restoredDataURL;
-          }
-        } catch (error) {
-          console.error(error);
-        }
-      }
-    }
-
+    const { files: nextFiles, addedFiles } = addNewFiles(
+      replace ? {} : this.files,
+      files,
+    );
     this.files = nextFiles;
 
     return { addedFiles };
