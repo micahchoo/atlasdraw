@@ -69,7 +69,7 @@ export interface GeocoderConfig {
   limitPerQuery?: number;
 }
 
-/** Thrown when the underlying `fetch` rejects (offline, DNS, abort, etc). */
+/** Thrown when the underlying `fetch` rejects (offline, DNS, no answer in time, etc). */
 export class GeocoderNetworkError extends Error {
   readonly cause?: unknown;
   constructor(message: string, cause?: unknown) {
@@ -218,6 +218,9 @@ class LruCache<V> {
 
 const DEFAULT_CACHE_SIZE = 500;
 const DEFAULT_LIMIT = 1;
+// Without a limit, a service that accepts the request and stays silent never
+// ends the search or the CSV import.
+const ANSWER_LIMIT_MS = 10_000;
 
 /**
  * Stateful Photon geocoder. Construct once per session and reuse — the
@@ -255,7 +258,8 @@ export class PhotonGeocoder {
   /**
    * Geocode a free-text address. Returns `null` when the server returns
    * an empty feature collection. Throws `GeocoderNetworkError` on transport
-   * failure and `GeocoderResponseError` on non-2xx.
+   * failure, which includes no complete answer in 10 s, and
+   * `GeocoderResponseError` on non-2xx or a body that is not JSON.
    *
    * Cache key: `query.toLowerCase().trim()`. Null results ARE cached so a
    * known-bad address doesn't hammer the endpoint on every retry.
@@ -328,7 +332,9 @@ export class PhotonGeocoder {
 
     let res: Response;
     try {
-      res = await this.fetchImpl(url);
+      res = await this.fetchImpl(url, {
+        signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
+      });
     } catch (err) {
       throw new GeocoderNetworkError(
         `Geocoder fetch failed for ${JSON.stringify(query)}: ${
@@ -348,11 +354,18 @@ export class PhotonGeocoder {
     try {
       return await res.json();
     } catch (err) {
+      // The limit, or a lost connection, can also end the body halfway.
+      if (!(err instanceof SyntaxError)) {
+        throw new GeocoderNetworkError(
+          `Geocoder answer stopped for ${JSON.stringify(query)}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+          err,
+        );
+      }
       throw new GeocoderResponseError(
         res.status,
-        `Geocoder returned non-JSON body: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
+        `Geocoder returned non-JSON body: ${err.message}`,
       );
     }
   }
