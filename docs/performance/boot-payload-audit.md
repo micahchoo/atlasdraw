@@ -31,9 +31,9 @@ worker, each with every chunk it imports statically
   from 1,001 KB to 958 KB, the viewer from 934 KB to 891 KB.
 - Since 2026-12-25 Vite never inlines a `.woff2` file. Six font parts for rare
   characters left the script and load when a map uses them. The editor went
-  from 958 KB to 946 KB, the viewer from 891 KB to 879 KB.
+  from 944 KB to 932 KB, the viewer from 877 KB to 864 KB.
 - The `boot-size` CI job fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 968 KB, viewer 898 KB).
+  (`scripts/check-boot-size.ts`: editor 943 KB, viewer 876 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork (about 1 MB raw) and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a
