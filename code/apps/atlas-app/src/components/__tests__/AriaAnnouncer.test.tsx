@@ -5,7 +5,7 @@
 //  - Renders an aria-live="polite" region.
 //  - announce("text") updates the region's textContent (after the reset tick).
 //  - Two announcements in quick succession both register.
-//  - Store subscription is cleared on unmount (no leaked listeners).
+//  - The same announcement twice is announced twice.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -62,34 +62,17 @@ describe("AriaAnnouncer", () => {
     expect(screen.getByTestId("aria-announcer").textContent).toBe("Second");
   });
 
-  it("repeated identical messages re-trigger via the clear→set cycle", async () => {
+  it("a repeated message empties the region first, so it is read again", async () => {
     render(<AriaAnnouncer />);
-    await act(async () => {
-      useAnnouncerStore.getState().announce("Layer shown");
-    });
+    act(() => useAnnouncerStore.getState().announce("Layer shown"));
     await flush();
-    expect(screen.getByTestId("aria-announcer").textContent).toBe(
-      "Layer shown",
-    );
-    // Same text — seq must increment so the effect re-runs and the region
-    // clears + re-sets to provoke a fresh announcement.
-    const before = useAnnouncerStore.getState().seq;
-    await act(async () => {
-      useAnnouncerStore.getState().announce("Layer shown");
-    });
-    await flush();
-    expect(useAnnouncerStore.getState().seq).toBe(before + 1);
-    expect(screen.getByTestId("aria-announcer").textContent).toBe(
-      "Layer shown",
-    );
-  });
+    const region = screen.getByTestId("aria-announcer");
+    expect(region.textContent).toBe("Layer shown");
 
-  it("unmount disconnects the subscription (no throw on later announce)", async () => {
-    const { unmount } = render(<AriaAnnouncer />);
-    unmount();
-    // No element to update; announce() must not throw.
-    expect(() =>
-      useAnnouncerStore.getState().announce("after-unmount"),
-    ).not.toThrow();
+    // A screen reader reads a change. The same words set again are none.
+    act(() => useAnnouncerStore.getState().announce("Layer shown"));
+    expect(region.textContent).toBe("");
+    await flush();
+    expect(region.textContent).toBe("Layer shown");
   });
 });

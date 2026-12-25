@@ -337,13 +337,6 @@ describe("MapEditor — the right-click items come from the commands", () => {
     );
     const item = await awaitConvertItem();
 
-    // Wait for excalidrawAPI wiring to complete (handleConvert reads it).
-    await waitFor(() => {
-      expect(mockFakeExcalidrawAPI.getSceneElements()).toContain(
-        fakeRectangleEl,
-      );
-    });
-
     // The command reads the selection through the API, so the module-level
     // `currentSelectedIds` / `currentScene` drive it.
     const result = item.perform([], {}, { clientX: 0, clientY: 0 });

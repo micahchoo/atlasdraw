@@ -721,18 +721,18 @@ describe("LayerPanel — row selection", () => {
     });
   });
 
-  it("row controls do not change the selection", () => {
+  it("a row's controls do not select that row", () => {
     seedData("dl:sel-1", "parcels.geojson");
+    seedData("dl:sel-2", "roads.geojson");
     render(withSession(<LayerPanel />, session));
     fireEvent.click(screen.getByTestId("layer-row-header-dl:sel-1"));
 
-    fireEvent.click(screen.getByTestId("layer-visibility-dl:sel-1"));
-    fireEvent.click(screen.getByTestId("layer-menu-dl:sel-1"));
-    fireEvent.click(screen.getByTestId("layer-menu-dl:sel-1")); // close again
-
-    expect(session.view.getState().selection).toEqual({
-      "dl:sel-1": true,
-    });
+    for (const control of ["visibility", "disclosure", "menu"]) {
+      fireEvent.click(screen.getByTestId(`layer-${control}-dl:sel-2`));
+      expect(session.view.getState().selection, control).toEqual({
+        "dl:sel-1": true,
+      });
+    }
   });
 
   it("marks the selected row's header with the rowSelected class", () => {

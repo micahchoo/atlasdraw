@@ -31,12 +31,14 @@ describe("KeyboardShortcuts", () => {
   });
 
   it("says that a drag moves the map, and Shift+drag selects", () => {
-    const labels = EDITOR_KEYS.filter((s) => s.group === "Map").map(
-      (s) => `${s.keys.join("+")}: ${s.label}`,
-    );
-    expect(labels).toContain("Drag: Move the map");
-    expect(labels).toContain("Shift+Drag: Select shapes in a box");
-    expect(labels).toContain("Space+Drag: Move the map with any tool");
+    render(<KeyboardShortcuts rows={shortcutRows()} onClose={() => {}} />);
+    const keysFor = (label: string) =>
+      screen
+        .getByTestId(`shortcut-row-${label}`)
+        .textContent!.slice(label.length);
+    expect(keysFor("Move the map")).toBe("Drag");
+    expect(keysFor("Select shapes in a box")).toBe("Shift+Drag");
+    expect(keysFor("Move the map with any tool")).toBe("Space+Drag");
   });
 
   it("shows a row for every command key, with the command's label", () => {
