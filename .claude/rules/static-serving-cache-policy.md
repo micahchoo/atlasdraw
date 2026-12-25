@@ -53,5 +53,10 @@ for every `.js/.css/.html/.svg/.json` over 1 KB; `gzip_static on` serves them.
 - **Never add binary extensions to `PRECOMPRESS_EXTENSIONS`.** `.pmtiles` must
   stay uncompressed — MapLibre range-requests it, and `gzip_static` serving a
   whole-file `.gz` would break that.
+- **`/basemap/` glyphs (`.pbf`) are gzipped by nginx per request**, about 40%
+  smaller; siblings would add 9.6 MB to the image. `.pbf` and `.pmtiles` have
+  the same type (`application/octet-stream`), so `gzip on` stays inside that
+  location. In `/data/` it would remove range requests. CI's image job
+  checks both.
 - GitHub Pages ignores siblings and compresses on its own. The
   siblings exist for the nginx path only.
