@@ -5,7 +5,7 @@
  * Only the UI drives it. A production build has no development hook, and
  * the first test proves that. Every test also proves that the page broke
  * no content security policy rule, logged no error, and asked other hosts
- * only for what its own policy names (the basemap's label glyphs). Other
+ * only for what its own policy names (the basemap's tiles and icons). Other
  * hosts get an empty answer here, so the suite needs no network; a CDN
  * the policy does not name, such as a font fallback, fails it.
  */
@@ -31,7 +31,7 @@ interface Seen {
 /**
  * Watch one page: policy violations (read from the page at the end), console
  * errors and uncaught exceptions, and requests to any other origin, which
- * get an empty 200 (MapLibre reads an empty glyph file as no glyphs).
+ * get an empty 200.
  */
 async function watch(page: Page): Promise<Seen> {
   const seen: Seen = { errors: [], foreign: [] };

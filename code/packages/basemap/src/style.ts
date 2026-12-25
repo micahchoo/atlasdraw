@@ -36,8 +36,8 @@ export type StyleExpression =
 /**
  * Labels from one property of each feature. `size` is in pixels
  * (6..48); `halo` draws a white outline round the text so it reads over any
- * colour. Labels need the basemap's glyphs: the compiler draws none without
- * a font (see `compileLayers`). `only` labels the features that pass it; the
+ * colour. Labels need a font of the basemap: the compiler draws none without
+ * one (see `compileLayers`). `only` labels the features that pass it; the
  * others are drawn without a label.
  */
 export interface LabelStyle {

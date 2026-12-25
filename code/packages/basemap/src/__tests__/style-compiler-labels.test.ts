@@ -237,7 +237,7 @@ describe("compileLayers — labels and filter", () => {
     });
   });
 
-  it("draws no label without a font: the basemap has no glyphs", () => {
+  it("draws no label without a font: the basemap has no labels", () => {
     const style: LayerStyle = {
       label: { property: "name", size: 12, halo: true },
     };

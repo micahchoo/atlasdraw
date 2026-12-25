@@ -503,8 +503,8 @@ function compileLabelLayer(
 
 export interface CompileLayersOptions {
   /**
-   * A font the basemap's glyphs serve, for labels. Without one there are no
-   * glyphs to draw text with, and the label layer is left out.
+   * A font of the basemap's own labels. Without one the label layer is left
+   * out.
    */
   labelFont?: string[];
 }

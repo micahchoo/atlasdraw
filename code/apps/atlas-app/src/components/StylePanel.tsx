@@ -583,8 +583,8 @@ function PointsSection({ entry, features, columns, restyle }: SectionProps) {
 // ---- labels -----------------------------------------------------------------
 
 /**
- * Labels from one column. They need the basemap's glyphs: when the map
- * says the basemap has none, the section says so. The label is still saved,
+ * Labels from one column. They need a font of the basemap's labels: when the
+ * map says the basemap has none, the section says so. The label is still saved,
  * and shows when the user picks a basemap with labels.
  */
 function LabelSection({ entry, features, columns, restyle }: SectionProps) {
