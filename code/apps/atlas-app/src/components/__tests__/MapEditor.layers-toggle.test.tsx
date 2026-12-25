@@ -229,6 +229,12 @@ vi.mock("../../hooks/useMapRef", () => ({
 vi.mock("../../hooks/useCameraBridge", () => ({
   useCameraBridge: () => ({ bridge: null, onZoomAction: () => false }),
 }));
+// The browser store has its own tests. Here each test ends before the store
+// has loaded, and the load then warns while the test worker closes: Vitest
+// exits 1 although every test passed.
+vi.mock("../../hooks/usePersistenceWiring", () => ({
+  usePersistenceWiring: vi.fn(),
+}));
 vi.mock("../../hooks/useMapWheelRouter", () => ({
   useMapWheelRouter: vi.fn(),
 }));
