@@ -110,11 +110,6 @@ export function searchPlaces(
     } else if (name.includes(q)) {
       substr.push(p);
     }
-    // Cheap early-out: once we have plenty of exact+prefix hits, substring
-    // matches won't outrank them, so we can stop scanning.
-    if (exact.length + prefix.length >= limit && substr.length >= limit) {
-      break;
-    }
   }
 
   const found = [...exact, ...prefix, ...substr].slice(0, limit);
