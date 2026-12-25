@@ -9,7 +9,10 @@
  * .github/workflows/ci.yml checks it on the image.
  */
 
+import { readFile } from "node:fs/promises";
+
 import { test, expect, type Page } from "@playwright/test";
+import JSZip from "jszip";
 
 interface Violation {
   directive: string;
@@ -62,32 +65,102 @@ type Rgb = [number, number, number];
 const MAGENTA: Rgb = [255, 0, 255];
 const CYAN: Rgb = [0, 255, 255];
 
-/** Drop a one-colour JPEG, wider than the resize limit, on the drawing. */
-async function dropPhoto(page: Page, color: Rgb): Promise<void> {
-  await page.evaluate(async (rgb) => {
-    const c = document.createElement("canvas");
-    c.width = 3000;
-    c.height = 2000;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = `rgb(${rgb.join(",")})`;
-    ctx.fillRect(0, 0, c.width, c.height);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      c.toBlob(resolve, "image/jpeg"),
-    );
-    const dt = new DataTransfer();
-    dt.items.add(new File([blob!], "photo.jpg", { type: "image/jpeg" }));
-    document
-      .querySelector("canvas.excalidraw__canvas.interactive")!
-      .dispatchEvent(
-        new DragEvent("drop", {
-          bubbles: true,
-          cancelable: true,
-          clientX: 600,
-          clientY: 400,
-          dataTransfer: dt,
-        }),
+/**
+ * The EXIF segment of a camera held upright: the pixels are stored on their
+ * side (orientation 6), with a made-up GPS latitude of 12 deg 34 min N.
+ */
+function exifSegment(): number[] {
+  const u16 = (n: number) => [n >> 8, n & 255];
+  const u32 = (n: number) => [0, 0, ...u16(n)];
+  const tag = (id: number, type: number, count: number, value: number[]) => [
+    ...u16(id),
+    ...u16(type),
+    ...u32(count),
+    ...value,
+  ];
+  const tiff = [
+    ...[0x4d, 0x4d, 0, 42, ...u32(8)], // big-endian; the first list is at 8
+    ...u16(2),
+    ...tag(0x0112, 3, 1, [...u16(6), 0, 0]), // Orientation
+    ...tag(0x8825, 4, 1, u32(38)), // the GPS list is at 38
+    ...u32(0),
+    ...u16(2),
+    ...tag(1, 2, 2, [0x4e, 0, 0, 0]), // GPSLatitudeRef "N"
+    ...tag(2, 5, 3, u32(68)), // GPSLatitude is at 68
+    ...u32(0),
+    ...[12, 1, 34, 1, 0, 1].flatMap(u32),
+  ];
+  const body = [...Buffer.from("Exif\0\0", "latin1"), ...tiff];
+  return [0xff, 0xe1, ...u16(body.length + 2), ...body];
+}
+
+/**
+ * Drop a one-colour JPEG on the drawing: wider than the resize limit unless
+ * `size` says otherwise, with `segment` as its first metadata segment.
+ */
+async function dropPhoto(
+  page: Page,
+  color: Rgb,
+  { size = [3000, 2000], segment = [] as number[] } = {},
+): Promise<void> {
+  await page.evaluate(
+    async ({ rgb, size, segment }) => {
+      const c = document.createElement("canvas");
+      [c.width, c.height] = size;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = `rgb(${rgb.join(",")})`;
+      ctx.fillRect(0, 0, c.width, c.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        c.toBlob(resolve, "image/jpeg"),
       );
-  }, color);
+      // The segment goes after the two bytes that start every JPEG.
+      const parts = [
+        blob!.slice(0, 2),
+        new Uint8Array(segment),
+        blob!.slice(2),
+      ];
+      const dt = new DataTransfer();
+      dt.items.add(new File(parts, "photo.jpg", { type: "image/jpeg" }));
+      document
+        .querySelector("canvas.excalidraw__canvas.interactive")!
+        .dispatchEvent(
+          new DragEvent("drop", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 600,
+            clientY: 400,
+            dataTransfer: dt,
+          }),
+        );
+    },
+    { rgb: color, size, segment },
+  );
+}
+
+/** Save the map to a file and return the pictures in it. */
+async function savedPictures(page: Page): Promise<Buffer[]> {
+  // Without File System Access, Save is a download.
+  await page.evaluate(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.keyboard.press("ControlOrMeta+s"),
+  ]);
+  const zip = await JSZip.loadAsync(await readFile(await download.path()));
+  return Promise.all(
+    zip.file(/^files\/./).map((entry) => entry.async("nodebuffer")),
+  );
+}
+
+/** The size at which the browser shows a JPEG. */
+function shownSize(page: Page, jpeg: Buffer): Promise<string> {
+  return page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/jpeg;base64,${base64}`;
+    await image.decode();
+    return `${image.naturalWidth}x${image.naturalHeight}`;
+  }, jpeg.toString("base64"));
 }
 
 function isPainted(page: Page, color: Rgb): Promise<boolean> {
@@ -180,6 +253,29 @@ test.describe("content security policy", () => {
     // Two workers are pica's feature probes; any more do the resize.
     expect(started.length).toBeGreaterThan(2);
     expect(started.every((url) => url.startsWith("blob:"))).toBe(true);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a dropped photo keeps its rotation but not where it was taken", async ({
+    page,
+  }) => {
+    await watchViolations(page);
+    await answerOtherHosts(page);
+    await page.goto("./");
+    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+    await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
+
+    // The second photo is under the resize limit.
+    const segment = exifSegment();
+    await dropPhoto(page, MAGENTA, { segment });
+    await expect.poll(() => isPainted(page, MAGENTA)).toBe(true);
+    await dropPhoto(page, CYAN, { size: [600, 400], segment });
+    await expect.poll(() => isPainted(page, CYAN)).toBe(true);
+
+    const pictures = await savedPictures(page);
+    const sizes = await Promise.all(pictures.map((p) => shownSize(page, p)));
+    expect(sizes.sort()).toEqual(["400x600", "960x1440"]);
+    expect(pictures.map((p) => p.includes("Exif"))).toEqual([false, false]);
     expect(await violations(page)).toEqual([]);
   });
 

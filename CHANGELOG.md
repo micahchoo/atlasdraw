@@ -90,6 +90,10 @@ Atlasdraw is now a static app. The link is the map
 - A hachure, cross-hatch or zigzag fill on a zoomed-out map froze the page, for
   the author and for the person who opened the link. At some zooms the fill was
   also empty: an older map with such a shape shows its pattern now.
+- A JPEG photo put on the drawing kept the camera's metadata, also the place
+  where it was taken, in the file and in the link. It is removed now, and the
+  photo takes less room. A photo already in a map, and a pin's photo, do not
+  change.
 
 ## [1.0.0] — 2026-05-15
 
