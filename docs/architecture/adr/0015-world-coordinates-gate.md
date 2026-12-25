@@ -327,8 +327,8 @@ gesture zoom too (`App.tsx#pinchZoom`). Tests: `atlasWorldScale.test.tsx`;
 under selection and rectangle).
 
 **Ctrl+0.** Excalidraw's reset zoom is its 100%, map zoom 22. A map has no
-100%, so on the map it frames everything drawn, as zoom-to-fit does, and
-does nothing on an empty drawing (`useCameraBridge.ts#zoomActionOnMap`).
+100%, so on the map it frames everything the map holds, drawing and layers,
+and does nothing on an empty map (`useCameraBridge.ts#zoomActionOnMap`).
 The only zoom readout in the map views is the status bar's map zoom:
 Excalidraw's percentage control is not rendered in the collar shell and is
 hidden in the embed. Tests: `zoomActionOnMap.test.ts`, `e2e/zoom-reset.spec.ts`.

@@ -10,10 +10,11 @@
 //
 // `chrome` decides what goes around the map: "minimal" for an iframe embed,
 // "share" for a page of its own, with the map's title and a link that opens
-// a copy in the editor.
+// a copy in the editor. That page also has the tools a reader needs
+// (ViewerTools) and the key of the map (EmbedLegend).
 //
 // URL params (lib/embed.ts): lock=1 fixes the camera and turns off the
-// attribute popup; legend=1 shows a legend; view=fit|saved says where the
+// attribute popup; legend=1 always shows a legend; view=fit|saved says where the
 // camera opens. An /embed fits its content by default; /m opens at the saved
 // view if that shows all of it. Unlocked, an /embed uses cooperative gestures (useEmbedCamera), so it
 // never takes the page's scroll, and a click on a pin shows its details and
@@ -47,7 +48,7 @@ import {
 } from "../lib/embed";
 import { currentDocument } from "../state/document";
 import { fromFile, loadDocument } from "../state/documentIO";
-import { loadUnitSystem } from "../state/measure";
+import { loadUnitSystem, otherUnits, saveUnitSystem } from "../state/measure";
 import { PIN_FINGER_REACH_PX, pinAtPoint } from "../state/pinDetails";
 
 import { getAppConfig } from "../config/app-config";
@@ -61,7 +62,9 @@ import styles from "../styles/EmbedView.module.css";
 
 import { EmbedLegend } from "./EmbedLegend";
 import { FeaturePopup } from "./FeaturePopup";
+import { PrintPage } from "./PrintPage";
 import { ScaleBar } from "./ScaleBar";
+import { ViewerTools } from "./ViewerTools";
 
 import type { Admitted } from "../state/documentGate";
 
@@ -182,7 +185,12 @@ const EmbedCanvas: React.FC<{
     [admitted, basemapId],
   );
 
-  const [units] = useState(() => loadUnitSystem());
+  const [units, setUnits] = useState(() => loadUnitSystem());
+  const toggleUnits = () => {
+    const next = otherUnits(units);
+    setUnits(next);
+    saveUnitSystem(next);
+  };
 
   // Excalidraw's viewport follows the map camera.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
@@ -197,17 +205,18 @@ const EmbedCanvas: React.FC<{
   const featurePopup = useFeaturePopup(popupMap);
   const pinHit = useCallback(
     (_place: unknown, point: { x: number; y: number }): PinHit | null => {
-      const el =
-        api &&
-        map &&
-        pinAtPoint(
-          map,
-          api.getSceneElements(),
-          currentDocument().snapshot().world,
-          point,
-          PIN_FINGER_REACH_PX,
-        );
-      return el ? pinHitOf(api, el) : null;
+      if (!api || !map) {
+        return null;
+      }
+      const { world } = currentDocument().snapshot();
+      const el = pinAtPoint(
+        map,
+        api.getSceneElements(),
+        world,
+        point,
+        PIN_FINGER_REACH_PX,
+      );
+      return el ? pinHitOf(api, el, world) : null;
     },
     [api, map],
   );
@@ -239,7 +248,7 @@ const EmbedCanvas: React.FC<{
   }, [admitted, api]);
 
   // Which gestures move the map, and where the camera opens.
-  useEmbedCamera(map, options, content.box, content.pins);
+  const wayBack = useEmbedCamera(map, options, content.box, content.pins);
 
   const initialData = useMemo(
     () => ({ appState: { viewBackgroundColor: "transparent" } }),
@@ -276,11 +285,26 @@ const EmbedCanvas: React.FC<{
         />
       </div>
       <FeaturePopup popup={featurePopup.popup} onClose={featurePopup.close} />
-      {options.legend && <EmbedLegend map={map} api={api} />}
+      <PrintPage map={map} api={api} layer={layer} />
+      {(options.legend || !options.framed) && (
+        <EmbedLegend
+          map={map}
+          api={api}
+          ownPage={!options.framed}
+          always={options.legend}
+        />
+      )}
+      {map && !options.framed && !options.lock && (
+        <ViewerTools map={map} units={units} wayBack={wayBack} />
+      )}
       <div className={styles.foot}>
         {map && (
           <div className={styles.scale}>
-            <ScaleBar map={map} units={units} />
+            <ScaleBar
+              map={map}
+              units={units}
+              onToggleUnits={options.framed ? undefined : toggleUnits}
+            />
           </div>
         )}
         {credit && (

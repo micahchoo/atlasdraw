@@ -18,6 +18,8 @@ import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
+import { freshNames } from "../lib/freshNames";
+
 import {
   DEFAULT_CAMERA,
   DEFAULT_DOCUMENT_TITLE,
@@ -174,7 +176,7 @@ function blankFile(ctx: MapActionContext): AtlasdrawDocument {
 export function distinctTitles(
   maps: readonly { id: string; title: string }[],
 ): Map<string, string> {
-  const taken = new Set(maps.map((m) => m.title));
+  const fresh = freshNames(maps.map((m) => m.title));
   const byTitle = new Map<string, string[]>();
   for (const m of maps) {
     byTitle.set(m.title, [...(byTitle.get(m.title) ?? []), m.id]);
@@ -183,14 +185,8 @@ export function distinctTitles(
   for (const [title, ids] of byTitle) {
     const [first, ...rest] = [...ids].sort();
     out.set(first!, title);
-    let n = 2;
     for (const id of rest) {
-      while (taken.has(`${title} ${n}`)) {
-        n++;
-      }
-      const name = `${title} ${n}`;
-      taken.add(name);
-      out.set(id, name);
+      out.set(id, fresh(title));
     }
   }
   return out;
@@ -198,16 +194,25 @@ export function distinctTitles(
 
 /**
  * A shared map as a map of the user's own: a new id, so its saves never
- * reach the owner's copy, and new dates.
+ * reach the owner's copy, and new dates. `taken` holds the names of the maps
+ * already here: a second copy from one link is "Our day in Kyoto 2" in the
+ * head bar too, so the user knows which one holds their changes.
  */
 export function copyOfSharedMap(
   shared: AtlasdrawDocument,
   now: Date = new Date(),
+  taken: Iterable<string> = [],
 ): AtlasdrawDocument {
   const at = now.toISOString();
   return {
     ...shared,
-    manifest: { ...shared.manifest, id: ulid(), createdAt: at, updatedAt: at },
+    manifest: {
+      ...shared.manifest,
+      id: ulid(),
+      title: freshNames(taken)(shared.manifest.title),
+      createdAt: at,
+      updatedAt: at,
+    },
   };
 }
 

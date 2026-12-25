@@ -74,6 +74,7 @@ export const getDefaultAppState = (): Omit<
     isMidpointSnappingEnabled: true,
     // Atlasdraw: mirrors the `screenSizedStyles` prop.
     screenSizedStyles: false,
+    smallNotesOnMap: false,
     defaultSidebarDockedPreference: false,
     isLoading: false,
     isResizing: false,
@@ -88,7 +89,6 @@ export const getDefaultAppState = (): Omit<
     openDialog: null,
     previousSelectedElementIds: {},
     resizingElement: null,
-    scrolledOutside: false,
     scrollX: 0,
     scrollY: 0,
     selectedElementIds: {},
@@ -199,6 +199,7 @@ const APP_STATE_STORAGE_CONF = (<
   bindingPreference: { browser: true, export: false, server: false },
   isMidpointSnappingEnabled: { browser: true, export: false, server: false },
   screenSizedStyles: { browser: false, export: false, server: false },
+  smallNotesOnMap: { browser: false, export: false, server: false },
   defaultSidebarDockedPreference: {
     browser: true,
     export: false,
@@ -219,7 +220,6 @@ const APP_STATE_STORAGE_CONF = (<
   openDialog: { browser: false, export: false, server: false },
   previousSelectedElementIds: { browser: true, export: false, server: false },
   resizingElement: { browser: false, export: false, server: false },
-  scrolledOutside: { browser: true, export: false, server: false },
   scrollX: { browser: true, export: false, server: false },
   scrollY: { browser: true, export: false, server: false },
   selectedElementIds: { browser: true, export: false, server: false },

@@ -1,4 +1,8 @@
-import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR } from "@atlasdraw/common";
+import {
+  CANVAS_SEARCH_TAB,
+  DEFAULT_SIDEBAR,
+  hintForPointer,
+} from "@atlasdraw/common";
 
 import {
   isImageElement,
@@ -229,14 +233,16 @@ export const HintViewer = ({
     ? hints.map((hint) => hint.replace(/\. ?$/, "")).join(", ")
     : hints;
 
-  const hintJSX = hint.split(/(<kbd>[^<]+<\/kbd>)/g).map((part, index) => {
-    if (index % 2 === 1) {
-      const shortcutMatch =
-        part[0] === "<" && part.match(/^<kbd>([^<]+)<\/kbd>$/);
-      return <kbd key={index}>{shortcutMatch ? shortcutMatch[1] : part}</kbd>;
-    }
-    return part;
-  });
+  const hintJSX = hintForPointer(hint)
+    .split(/(<kbd>[^<]+<\/kbd>)/g)
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        const shortcutMatch =
+          part[0] === "<" && part.match(/^<kbd>([^<]+)<\/kbd>$/);
+        return <kbd key={index}>{shortcutMatch ? shortcutMatch[1] : part}</kbd>;
+      }
+      return part;
+    });
 
   return (
     <div className="HintViewer">

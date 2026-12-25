@@ -10,10 +10,10 @@ import { documentFrame } from "@atlasdraw/geo";
 import { groundResolution, type MapView } from "../mapView";
 import {
   PRINT_DPI,
+  defaultPageSize,
   exportPDF,
   northArrowGeometry,
   pageDimensions,
-  printPixelRatio,
   printViewOf,
   scaleRatioLabel,
   type LayerLegendEntry,
@@ -25,6 +25,8 @@ import {
 import { scaleBar } from "../scaleBar";
 
 import { jpegOfSize, readPdf, type ReadPdf } from "./fixtures/print";
+
+import type { PinNote } from "../pinNotes";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -39,24 +41,21 @@ const LAYERS: LayerLegendEntry[] = [
   { id: "dl:c", name: "Rivers", color: "#48f" },
 ];
 
-/** Options for a page, with the map image rendered at the ratio the layout asks for. */
+/** Options for a page, with a map that renders at the ratio it is asked for. */
 function printOptions(overrides: Partial<PrintOptions> = {}): PrintOptions {
-  const pageSize = overrides.pageSize ?? "letter";
-  const orientation = overrides.orientation ?? "landscape";
   const view = overrides.view ?? VIEW;
-  const layers = overrides.layers ?? LAYERS;
-  const ratio = printPixelRatio({ pageSize, orientation }, view, layers.length);
   return {
-    pageSize,
-    orientation,
+    pageSize: "letter",
+    orientation: "landscape",
     title: "Test map",
     view,
-    layers,
+    layers: LAYERS,
     attribution: "© Protomaps © OpenStreetMap",
-    mapImageDataUrl: jpegOfSize(
-      Math.floor(view.width * ratio),
-      Math.floor(view.height * ratio),
-    ),
+    renderMap: async (ratio) =>
+      jpegOfSize(
+        Math.floor(view.width * ratio),
+        Math.floor(view.height * ratio),
+      ),
     ...overrides,
   };
 }
@@ -113,7 +112,7 @@ describe("exportPDF — the map image", () => {
 
   it("refuses to write a page without the map", async () => {
     await expect(
-      exportPDF(printOptions({ mapImageDataUrl: "data:," })),
+      exportPDF(printOptions({ renderMap: async () => "data:," })),
     ).rejects.toThrow(/map image/i);
   });
 });
@@ -191,6 +190,99 @@ describe("exportPDF — legend", () => {
     expect(drawn).toBeDefined();
     expect(drawn!.endsWith("…")).toBe(true);
     expect(drawn!.length).toBeLessThan(long.length);
+  });
+});
+
+describe("exportPDF — long names in the legend", () => {
+  it("prints a pin's whole title when the page has room for it", async () => {
+    const name = "RESTAURANT Osteria degli Svitati, upstairs";
+    const pdf = await readPdf(
+      await exportPDF(
+        printOptions({ layers: [{ id: "x", name, color: "#000" }, ...LAYERS] }),
+      ),
+    );
+    expect(pdf.pages[0].texts).toContain(name);
+  });
+});
+
+describe("exportPDF — what the pins say", () => {
+  const pin = (n: number, note = ""): PinNote => ({
+    id: `p${n}`,
+    title: `Stop ${n}`,
+    note,
+    color: "#74c0fc",
+  });
+
+  it("prints each pin's title and note beside the map or under it", async () => {
+    const pdf = await readPdf(
+      await exportPDF(
+        printOptions({
+          notes: [
+            pin(1, "Check in from 15:00.\nAsk for Mrs Ito."),
+            { ...pin(2), link: "https://example.org/tea" },
+          ],
+        }),
+      ),
+    );
+    expect(pdf.pages).toHaveLength(1);
+    const { texts, images } = pdf.pages[0];
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Notes",
+        "Stop 1",
+        "Check in from 15:00.",
+        "Ask for Mrs Ito.",
+        "Stop 2",
+        "https://example.org/tea",
+      ]),
+    );
+    // The map keeps the larger part of the page.
+    expect(images[0].width).toBeGreaterThan(720 * 0.6);
+  });
+
+  it("has no list when the pins say nothing more", async () => {
+    const pdf = await readPdf(await exportPDF(printOptions({ notes: [] })));
+    expect(allTexts(pdf).join(" ")).not.toMatch(/Notes/);
+  });
+
+  for (const orientation of ["landscape", "portrait"] as const) {
+    it(`goes on to a second page when it does not fit (${orientation})`, async () => {
+      const long = Array.from({ length: 60 }, (_, i) => `word${i}`).join(" ");
+      const notes = Array.from({ length: 24 }, (_, i) =>
+        pin(i + 1, `${long} end${i + 1}`),
+      );
+      const pdf = await readPdf(
+        await exportPDF(printOptions({ notes, orientation })),
+      );
+      expect(pdf.pages.length).toBeGreaterThan(1);
+      const all = allTexts(pdf);
+      for (const [i, { title }] of notes.entries()) {
+        expect(all).toContain(title);
+        // The last word of each note: nothing is dropped on the way.
+        expect(all.join(" ")).toMatch(new RegExp(`\\bend${i + 1}\\b`));
+      }
+      expect(pdf.pages[0].texts.join(" ")).toMatch(/continue on page 2/);
+    });
+  }
+
+  it("breaks an address that is longer than a line, and loses no letter", async () => {
+    const link = `https://example.org/${"abc123".repeat(30)}`;
+    const pdf = await readPdf(
+      await exportPDF(printOptions({ notes: [{ ...pin(1), link }] })),
+    );
+    expect(pdf.pages[0].texts.join("")).toContain(link);
+  });
+});
+
+describe("defaultPageSize", () => {
+  it("is Letter in the regions that use it, and A4 elsewhere", () => {
+    expect(defaultPageSize("en-US")).toBe("letter");
+    expect(defaultPageSize("fr-CA")).toBe("letter");
+    expect(defaultPageSize("es-MX")).toBe("letter");
+    expect(defaultPageSize("it-IT")).toBe("a4");
+    expect(defaultPageSize("en-GB")).toBe("a4");
+    expect(defaultPageSize("en")).toBe("a4");
+    expect(defaultPageSize("not a locale")).toBe("a4");
   });
 });
 

@@ -97,6 +97,7 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
     selectedElementIds: appState.selectedElementIds,
     frameToHighlight: appState.frameToHighlight,
     screenSizedStyles: appState.screenSizedStyles, // Atlasdraw
+    smallNotesOnMap: appState.smallNotesOnMap, // Atlasdraw
     editingGroupId: appState.editingGroupId,
     currentHoveredFontFamily: appState.currentHoveredFontFamily,
     croppingElementId: appState.croppingElementId,

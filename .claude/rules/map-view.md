@@ -37,6 +37,12 @@ printed over Dhaka (361 px off at 90 degrees), and the viewer printed only
   its definition. `lib/__tests__/creditSurfaces.test.ts` lists the surfaces
   and fails when other code reads `.attribution` to print it. A new surface
   that shows the map is added to that list.
+- **The browser's Print is a surface too** (`components/PrintPage.tsx`, in
+  the viewer and the editor). The browser waits for nothing after
+  `beforeprint`, so it copies the two canvases on the screen in that event.
+  An async render there prints a blank map.
+- **No CSS filter on the map.** A sepia filter on `.mapLayer canvas` made the
+  screen differ from its own swatches and from every file.
 - **The legend tests the turned frame** (`visibleAnnotationIds(..., bearing)`).
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/lib`, then

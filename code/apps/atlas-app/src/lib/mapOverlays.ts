@@ -24,7 +24,7 @@
 //
 // Overlays draw beneath the basemap's first symbol layer, so place names stay
 // readable over a filled area. The one exception is a data layer's labels and
-// the titles of the drawing's pins (symbol layers): they go on top of everything, above the basemap's own
+// the words of the drawing's pins and notes (symbol layers): they go on top of everything, above the basemap's own
 // labels, because MapLibre gives the upper label the place when two collide,
 // and a label the user asked for must not lose to a street name. Tile layers
 // (XYZ map tiles) are the bottom
@@ -108,10 +108,10 @@ export interface OverlaySpecOptions {
    * basemap has no glyphs, and data layers draw without their labels.
    */
   labelFont?: string[] | null;
-  /** The drawing's pins (pinPlaces): a dot and a title each, on top. */
+  /** The words of the drawing's pins and small notes (pinPlaces), on top. */
   pins?: FeatureCollection;
-  /** The font of the pins' titles; labelFont when absent. */
-  pinFont?: string[] | null;
+  /** The font of those words (pinFontOf). */
+  pinFont?: string[];
 }
 
 const payloadVersions = new WeakMap<object, number>();
@@ -168,6 +168,15 @@ export function labelFontOf(
     }
   }
   return fonts.find((f) => face.test(f[0])) ?? fonts[0] ?? null;
+}
+
+/**
+ * The font of the user's own words: bold, to stand out from the basemap's.
+ * They must show on a basemap without glyphs too, and there MapLibre draws
+ * the letters itself, in a font of the reader's machine.
+ */
+export function pinFontOf(map: FontSource): string[] {
+  return labelFontOf(map, /bold|medium/i) ?? ["Noto Sans Bold"];
 }
 
 /** Add the visibility to a compiled layer, so it can be diffed like paint. */
@@ -298,7 +307,7 @@ export function overlaySpec(
     if (!fc) {
       rejected.push({
         overlayId: entry.id,
-        reason: "The GeoJSON is missing.",
+        reason: "Its data is missing.",
       });
       continue;
     }
@@ -336,7 +345,7 @@ export function overlaySpec(
     );
   }
 
-  if (options.pins?.features.length) {
+  if (options.pins?.features.length && options.pinFont) {
     add(
       PINS_ID,
       {
@@ -346,7 +355,7 @@ export function overlaySpec(
         options: {},
         version: versionOf(options.pins),
       },
-      pinLayers(options.pinFont ?? options.labelFont ?? null),
+      pinLayers(options.pinFont),
     );
   }
 

@@ -237,8 +237,8 @@ export function useDataFileImport(
         ? `, converted from ${outcome.reprojectedFrom} to longitude and latitude`
         : "";
       toast.success(
-        `${file.name}: ${features} feature${
-          features === 1 ? "" : "s"
+        `${file.name}: ${features} ${
+          features === 1 ? "place" : "places"
         } imported${asLayers}${converted}`,
       );
       onImported?.(box);

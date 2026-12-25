@@ -60,6 +60,13 @@ const SURFACES: Surface[] = [
     test: "components/__tests__/ExportDialog.test.tsx",
     checks: /prints the view's credits/,
   },
+  {
+    name: "the browser's own print (viewer and editor)",
+    file: "components/PrintPage.tsx",
+    reads: /creditText\(view\.credits\)/,
+    test: "../e2e/paper.spec.ts",
+    checks: /toContainText\("OpenStreetMap"\)/,
+  },
 ];
 
 function sourceFiles(dir: string): string[] {

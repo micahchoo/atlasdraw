@@ -28,6 +28,8 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 const LAYERS = 25;
 
 interface AtlasdrawWindow {
@@ -50,19 +52,6 @@ function geojson(i: number): string {
       },
     ],
   });
-}
-
-async function waitForApp(page: Page) {
-  await page.goto("/");
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(2000);
 }
 
 async function dropLayer(page: Page, name: string, body: string) {
@@ -130,7 +119,7 @@ test.describe("layer panel at 25 layers", () => {
   test("scrolls, and the last layer is reachable by wheel", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
 
     for (let i = 0; i < LAYERS; i += 1) {
       await dropLayer(
@@ -192,7 +181,7 @@ test.describe("layer panel at 25 layers", () => {
   test("the open card's color choice lands inside the panel", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     for (let i = 0; i < LAYERS; i += 1) {
       await dropLayer(
         page,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // ScaleBar — the segmented scale bar of a printed map, with its length. It
-// follows the live map. The editor's footer and the shared view show it.
+// follows the live map. The editor's footer and the shared view show it, as a
+// button that switches the units; in an embed it only shows the scale.
 
 import { useEffect, useReducer } from "react";
 
@@ -21,10 +22,17 @@ const maxPx = () => Math.min(150, window.innerWidth / 5);
 interface ScaleBarProps {
   map: Pick<maplibregl.Map, "getCenter" | "getZoom" | "on" | "off">;
   units: UnitSystem;
+  /** Switch metric and imperial. Absent: the bar is not a button. */
+  onToggleUnits?: () => void;
   testId?: string;
 }
 
-export function ScaleBar({ map, units, testId = "scale-bar" }: ScaleBarProps) {
+export function ScaleBar({
+  map,
+  units,
+  onToggleUnits,
+  testId = "scale-bar",
+}: ScaleBarProps) {
   // The map holds the camera: read it again when it moves.
   const [, moved] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -39,8 +47,8 @@ export function ScaleBar({ map, units, testId = "scale-bar" }: ScaleBarProps) {
     maxPx(),
     units,
   );
-  return (
-    <span className={styles.scalebar} data-testid={testId}>
+  const content = (
+    <>
       <span
         className={styles.bar}
         style={{ width: scale.length }}
@@ -52,6 +60,26 @@ export function ScaleBar({ map, units, testId = "scale-bar" }: ScaleBarProps) {
         <i />
       </span>
       {scale.label}
-    </span>
+    </>
+  );
+  if (!onToggleUnits) {
+    return (
+      <span className={styles.scalebar} data-testid={testId}>
+        {content}
+      </span>
+    );
+  }
+  const change = `Switch to ${units === "metric" ? "miles" : "kilometers"}`;
+  return (
+    <button
+      type="button"
+      className={[styles.scalebar, styles.button].join(" ")}
+      onClick={onToggleUnits}
+      aria-label={`Scale ${scale.label}. ${change}`}
+      title={change}
+      data-testid={testId}
+    >
+      {content}
+    </button>
   );
 }

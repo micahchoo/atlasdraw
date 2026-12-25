@@ -27,6 +27,7 @@ function renderExportDialog(onClose: () => void = () => {}) {
       captureView={() => null}
       renderImage={async () => ""}
       getLegendEntries={() => []}
+      getPinNotes={() => []}
       units="metric"
     />,
   );

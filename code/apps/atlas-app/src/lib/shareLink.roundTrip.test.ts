@@ -346,6 +346,63 @@ describe("a map through its link", () => {
     expect(after.manifest).toMatchObject(shown);
   });
 
+  it("keeps a hidden class, a filter and a limit on the labels", async () => {
+    const plain = mapOf([]);
+    const layer = {
+      kind: "data" as const,
+      id: "dl:places",
+      label: "Places",
+      visible: true,
+      featureCount: 1,
+      geometryKind: "circle" as const,
+      source: "data/layer-dl:places.geojson",
+      style: {
+        expression: {
+          kind: "categorical" as const,
+          property: "kind",
+          asText: true as const,
+          stops: [
+            { value: "park", color: "#1971c2", hidden: true },
+            { value: "school", color: "#e8590c" },
+          ],
+          fallback: "#868e96",
+        },
+        filter: {
+          property: "kind",
+          op: "!=" as const,
+          value: "Clinic",
+          anyCase: true as const,
+        },
+        label: {
+          property: "name",
+          size: 12,
+          halo: true,
+          only: { property: "size", op: ">" as const, value: "10" },
+        },
+      },
+    };
+    const after = await throughLink({
+      ...plain,
+      manifest: { ...plain.manifest, layers: [layer] },
+      layers: new Map([
+        [
+          layer.id,
+          {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                properties: { name: "A", kind: "school", size: 12 },
+                geometry: { type: "Point", coordinates: [36.8, -1.3] },
+              },
+            ],
+          },
+        ],
+      ]),
+    });
+    expect(after.manifest.layers[0]).toMatchObject({ style: layer.style });
+  });
+
   it("does not give an element a look it did not have", async () => {
     // A script or an old build may leave out a field; absent is not usual.
     const [box] = everyKind(1);

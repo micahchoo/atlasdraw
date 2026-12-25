@@ -27,7 +27,7 @@ import { usePersistenceWiring } from "./usePersistenceWiring";
 
 import type { Admitted } from "../state/documentGate";
 
-import type { PersistenceStore } from "../state/persistence";
+import type { DocumentSummary, PersistenceStore } from "../state/persistence";
 import type * as maplibregl from "maplibre-gl";
 
 const FAKE_DOC: AtlasdrawDocument = savedDocument();
@@ -220,7 +220,13 @@ describe("usePersistenceWiring", () => {
 
     it("opens a copy with its own id instead of the autosave, saves it, and clears the link", async () => {
       window.history.replaceState(null, "", "/#open:v2:AAAA");
-      const store = makeFakeStore({ load: vi.fn(async () => FAKE_DOC) });
+      const store = makeFakeStore({
+        load: vi.fn(async () => FAKE_DOC),
+        // The first copy from this link, with the user's own changes.
+        list: vi.fn(async () => [
+          { id: "copy-1", title: "Wells" } as DocumentSummary,
+        ]),
+      });
       vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
         store,
       );
@@ -255,7 +261,8 @@ describe("usePersistenceWiring", () => {
       expect(loadShared).toHaveBeenCalledWith("v2:AAAA");
       expect(store.load).not.toHaveBeenCalled();
       const opened = open.mock.calls[0][0].doc;
-      expect(opened.manifest.title).toBe("Wells");
+      // Its own name, so the head bar and My maps tell the two apart.
+      expect(opened.manifest.title).toBe("Wells 2");
       expect(opened.manifest.id).not.toBe("shared-1");
       // The copy is new to this browser: saved at once, though opening it
       // was no edit.

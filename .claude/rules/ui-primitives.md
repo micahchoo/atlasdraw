@@ -20,8 +20,8 @@ radius and font size.
 
 Some controls are not Buttons, on purpose: the atlas tool toggles in
 Excalidraw's tool strip (`PinToolButton`, `MeasureToolButton`) copy the
-fork's `ToolIcon` from its variables, `WhereIAmButton` is a round dial over
-the map like the compass, and tabs, menu items, listbox options, disclosure carets,
+fork's `ToolIcon` from its variables, `RoundMapButton` is a round dial over
+the map like the compass ("Show where I am", "Show the whole map"), and tabs, menu items, listbox options, disclosure carets,
 the layer row's reorder stepper, map markers and choice tiles are other
 widgets. Do not force those onto Button, and do not copy their CSS for a new
 button.

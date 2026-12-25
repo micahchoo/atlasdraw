@@ -13,6 +13,7 @@ import type {
 } from "@atlasdraw/excalidraw/types";
 import type { Bounds } from "@atlasdraw/common";
 
+import { isPin } from "./atlasPin";
 import { getElementAbsoluteCoords } from "./bounds";
 import {
   isElbowArrow,
@@ -282,7 +283,8 @@ export const getTransformHandles = (
   if (
     element.locked ||
     // Elbow arrows cannot be rotated
-    isElbowArrow(element)
+    isElbowArrow(element) ||
+    isPin(element) // Atlasdraw: a point has no size and no turn.
   ) {
     return {};
   }

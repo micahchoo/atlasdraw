@@ -45,10 +45,13 @@ import {
   columnsOf,
   isOther,
   pickEvenly,
+  valuesOf,
 } from "../lib/colorBy";
+import { EyeClosedIcon, EyeIcon } from "../lib/icons";
 
 import styles from "../styles/StylePanel.module.css";
 
+import { Button } from "./Button";
 import { ColorRampPicker } from "./ColorRampPicker";
 
 import type { Feature } from "geojson";
@@ -130,21 +133,21 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Choose a column, or `none` where the section can be off. */
-function ColumnField({
+/** Choose a column or a value from a list, or `none` where that is a choice. */
+function ChoiceField({
   label,
-  columns,
+  choices,
   value,
   none,
   testId,
   onChange,
 }: {
   label: string;
-  columns: readonly string[];
+  choices: readonly string[];
   value: string;
   none?: string;
   testId: string;
-  onChange: (column: string) => void;
+  onChange: (choice: string) => void;
 }) {
   return (
     <Field label={label}>
@@ -154,10 +157,10 @@ function ColumnField({
         onChange={(e) => onChange(e.target.value)}
       >
         {none && <option value="">{none}</option>}
-        {/* A saved style can name a column the data does not have. */}
-        {(value === "" || columns.includes(value)
-          ? columns
-          : [value, ...columns]
+        {/* A saved style can name a column or value the data does not have. */}
+        {(value === "" || choices.includes(value)
+          ? choices
+          : [value, ...choices]
         ).map((c) => (
           <option key={c} value={c}>
             {c}
@@ -307,11 +310,21 @@ function CategoryColors({
 }: SectionProps & {
   expression: Extract<StyleExpression, { kind: "categorical" }>;
 }) {
+  type Stop = (typeof expression.stops)[number];
+  const change = (at: number, patch: Partial<Stop>) =>
+    restyle({
+      expression: {
+        ...expression,
+        stops: expression.stops.map((s, i) =>
+          i === at ? { ...s, ...patch } : s,
+        ),
+      },
+    });
   return (
     <>
-      <ColumnField
+      <ChoiceField
         label="Column"
-        columns={columns.all}
+        choices={columns.all}
         value={expression.property}
         testId="cat-property"
         onChange={(column) =>
@@ -320,23 +333,25 @@ function CategoryColors({
       />
       <div className={styles.stopList} data-testid="cat-stop-list">
         {expression.stops.map((stop, i) => (
-          <Field key={i} label={String(stop.value)}>
-            <input
-              type="color"
-              value={stop.color}
-              data-testid={`cat-stop-color-${i}`}
-              onChange={(e) =>
-                restyle({
-                  expression: {
-                    ...expression,
-                    stops: expression.stops.map((s, at) =>
-                      at === i ? { ...s, color: e.target.value } : s,
-                    ),
-                  },
-                })
-              }
-            />
-          </Field>
+          <div key={i} className={styles.classRow}>
+            <Button
+              variant="ghost-icon"
+              aria-label={`${stop.hidden ? "Show" : "Hide"} ${stop.value}`}
+              pressed={!stop.hidden}
+              data-testid={`cat-stop-shown-${i}`}
+              onClick={() => change(i, { hidden: !stop.hidden })}
+            >
+              {stop.hidden ? <EyeClosedIcon /> : <EyeIcon />}
+            </Button>
+            <Field label={String(stop.value)}>
+              <input
+                type="color"
+                value={stop.color}
+                data-testid={`cat-stop-color-${i}`}
+                onChange={(e) => change(i, { color: e.target.value })}
+              />
+            </Field>
+          </div>
         ))}
       </div>
     </>
@@ -365,9 +380,9 @@ function NumberColors({
   const colors = stops.map((s) => s.color);
   return (
     <>
-      <ColumnField
+      <ChoiceField
         label="Column"
-        columns={columns.numeric}
+        choices={columns.numeric}
         value={property}
         testId="grad-property"
         onChange={(column) =>
@@ -533,9 +548,9 @@ function PointsSection({ entry, features, columns, restyle }: SectionProps) {
           ))}
         </select>
       </Field>
-      <ColumnField
+      <ChoiceField
         label="Size by"
-        columns={columns.numeric}
+        choices={columns.numeric}
         none="One size"
         value={size?.property ?? ""}
         testId="size-property"
@@ -572,7 +587,7 @@ function PointsSection({ entry, features, columns, restyle }: SectionProps) {
  * says the basemap has none, the section says so. The label is still saved,
  * and shows when the user picks a basemap with labels.
  */
-function LabelSection({ entry, columns, restyle }: SectionProps) {
+function LabelSection({ entry, features, columns, restyle }: SectionProps) {
   const { label } = entry.style;
   const labelFont = useOverlayReport((s) => s.labelFont);
   return (
@@ -588,9 +603,9 @@ function LabelSection({ entry, columns, restyle }: SectionProps) {
           has place names, for example Light or Dark.
         </p>
       )}
-      <ColumnField
+      <ChoiceField
         label="Column"
-        columns={columns.all}
+        choices={columns.all}
         none="No labels"
         value={label?.property ?? ""}
         testId="label-property"
@@ -604,6 +619,15 @@ function LabelSection({ entry, columns, restyle }: SectionProps) {
       />
       {label && (
         <>
+          <FilterFields
+            label="Only where"
+            none="Every place"
+            testId="label-only"
+            features={features}
+            columns={columns}
+            stored={label.only}
+            apply={(only) => restyle({ label: { ...label, only } })}
+          />
           <SliderField
             label="Text size"
             min={LABEL_SIZE_MIN}
@@ -641,13 +665,39 @@ const FILTER_OPS: ReadonlyArray<{ op: FilterOp; sign: string }> = [
 
 const NO_FILTER: FilterStyle = { property: "", op: "==", value: "" };
 
+/** More values than this are typed: a longer list is no help to choose from. */
+const VALUE_LIST_MAX = 200;
+
+/** The column's words to choose from, each once, however it is capitalized. */
+function wordsOf(features: readonly Feature[], property: string): string[] {
+  const seen = new Set<string>();
+  return valuesOf(features, property).filter((value) => {
+    const key = value.toLowerCase();
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
 /**
- * Draw only the features whose column passes one comparison. A filter with
- * no value is not on yet, and one the map cannot use is refused, so what the
- * user chose and typed is kept here until the document takes it.
+ * One comparison with a column. A comparison with no value is not on yet,
+ * and one the map cannot use is refused, so what the user chose and typed is
+ * kept here until the document takes it.
  */
-function FilterSection({ entry, columns, restyle }: SectionProps) {
-  const stored = entry.style.filter;
+function FilterFields({
+  label,
+  none,
+  testId,
+  features,
+  columns,
+  stored,
+  apply,
+}: Pick<SectionProps, "features" | "columns"> & {
+  label: string;
+  none: string;
+  testId: string;
+  stored: FilterStyle | undefined;
+  /** Give it to the document; false when that refused it. */
+  apply: (filter: FilterStyle | undefined) => boolean;
+}) {
   const [draft, setDraft] = useState<{
     filter: FilterStyle;
     /** The document's filter when this was typed. */
@@ -656,34 +706,40 @@ function FilterSection({ entry, columns, restyle }: SectionProps) {
   // An undo, or an opened map, changes the document's filter and wins.
   const filter =
     draft && draft.over === stored ? draft.filter : stored ?? NO_FILTER;
+  const { property, op, value } = filter;
   const change = (patch: Partial<FilterStyle>) => {
     const next = { ...filter, ...patch };
+    // Saved without it, the filter keeps to the capitals it was typed with.
+    next.anyCase = next.op === "==" || next.op === "!=" ? true : undefined;
     const ready = next.property !== "" && next.value.trim() !== "";
     const wanted = ready ? next : undefined;
-    const taken = restyle({ filter: wanted });
+    const taken = apply(wanted);
     setDraft({ filter: next, over: taken ? wanted : stored });
   };
+  const words = useMemo(
+    () =>
+      (op === "==" || op === "!=") && !columns.numeric.includes(property)
+        ? wordsOf(features, property)
+        : [],
+    [features, columns, property, op],
+  );
   return (
-    <section
-      className={styles.section}
-      aria-label="Filter"
-      data-testid="style-filter"
-    >
-      <h5 className={styles.sectionHeading}>Filter</h5>
-      <ColumnField
-        label="Column"
-        columns={columns.all}
-        none="Show all"
-        value={filter.property}
-        testId="filter-property"
-        onChange={(property) => change({ property })}
+    <>
+      <ChoiceField
+        label={label}
+        choices={columns.all}
+        none={none}
+        value={property}
+        testId={`${testId}-property`}
+        // Another column has other values, so the old one says nothing.
+        onChange={(column) => change({ ...NO_FILTER, property: column })}
       />
-      {filter.property && (
+      {property && (
         <>
           <Field label="Compare">
             <select
-              value={filter.op}
-              data-testid="filter-op"
+              value={op}
+              data-testid={`${testId}-op`}
               onChange={(e) => change({ op: e.target.value as FilterOp })}
             >
               {FILTER_OPS.map((o) => (
@@ -693,16 +749,52 @@ function FilterSection({ entry, columns, restyle }: SectionProps) {
               ))}
             </select>
           </Field>
-          <Field label="Value">
-            <input
-              type="text"
-              value={filter.value}
-              data-testid="filter-value"
-              onChange={(e) => change({ value: e.target.value })}
+          {words.length > 0 && words.length <= VALUE_LIST_MAX ? (
+            <ChoiceField
+              label="Value"
+              choices={words}
+              none="Choose…"
+              value={value}
+              testId={`${testId}-value`}
+              onChange={(word) => change({ value: word })}
             />
-          </Field>
+          ) : (
+            <Field label="Value">
+              <input
+                type="text"
+                value={value}
+                placeholder={
+                  columns.numeric.includes(property) ? "Type a number" : ""
+                }
+                data-testid={`${testId}-value`}
+                onChange={(e) => change({ value: e.target.value })}
+              />
+            </Field>
+          )}
         </>
       )}
+    </>
+  );
+}
+
+/** Draw only the places whose column passes one comparison. */
+function FilterSection({ entry, features, columns, restyle }: SectionProps) {
+  return (
+    <section
+      className={styles.section}
+      aria-label="Filter"
+      data-testid="style-filter"
+    >
+      <h5 className={styles.sectionHeading}>Filter</h5>
+      <FilterFields
+        label="Column"
+        none="Show all"
+        testId="filter"
+        features={features}
+        columns={columns}
+        stored={entry.style.filter}
+        apply={(filter) => restyle({ filter })}
+      />
     </section>
   );
 }

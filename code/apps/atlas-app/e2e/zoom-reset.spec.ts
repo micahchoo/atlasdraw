@@ -12,6 +12,8 @@ import { test, expect } from "@playwright/test";
 
 import type { Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -20,19 +22,6 @@ interface AtlasdrawWindow {
       getContainer: () => HTMLElement;
     };
   };
-}
-
-async function waitForApp(page: Page) {
-  await page.goto("/");
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(2000);
 }
 
 const mapZoom = (page: Page) =>
@@ -49,7 +38,7 @@ const resetZoom = async (page: Page) => {
 
 test.describe("reset zoom on a map", () => {
   test("Ctrl+0 frames the drawing, not zoom 22", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await page.locator('[title*="Rectangle" i]').first().click();
     await page.mouse.move(560, 300);
     await page.mouse.down();
@@ -84,7 +73,7 @@ test.describe("reset zoom on a map", () => {
   });
 
   test("Ctrl+0 on an empty drawing leaves the camera", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     const before = await mapZoom(page);
     await resetZoom(page);
     expect(await mapZoom(page)).toBeCloseTo(before, 6);
@@ -93,7 +82,7 @@ test.describe("reset zoom on a map", () => {
   test("the zoom readout is the map's zoom; no percentage is shown", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     const z = await mapZoom(page);
     await expect(page.getByTestId("status-bar-zoom")).toContainText(
       z.toFixed(1),

@@ -714,7 +714,6 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -729,6 +728,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -911,7 +911,6 @@ exports[`contextMenu element > selecting 'Bring to front' in context menu brings
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -923,6 +922,7 @@ exports[`contextMenu element > selecting 'Bring to front' in context menu brings
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1243,7 +1243,6 @@ exports[`contextMenu element > selecting 'Copy styles' in context menu copies st
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": true,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -1255,6 +1254,7 @@ exports[`contextMenu element > selecting 'Copy styles' in context menu copies st
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1458,7 +1458,6 @@ exports[`contextMenu element > selecting 'Delete' in context menu deletes elemen
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -1468,6 +1467,7 @@ exports[`contextMenu element > selecting 'Delete' in context menu deletes elemen
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1700,7 +1700,6 @@ exports[`contextMenu element > selecting 'Duplicate' in context menu duplicates 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -1712,6 +1711,7 @@ exports[`contextMenu element > selecting 'Duplicate' in context menu duplicates 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2001,7 +2001,6 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -2009,13 +2008,14 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id9": true,
+    "id8": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2044,7 +2044,7 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id9",
+    "id8",
   ],
   "height": 20,
   "id": "id0",
@@ -2078,7 +2078,7 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id9",
+    "id8",
   ],
   "height": 20,
   "id": "id3",
@@ -2221,28 +2221,8 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id9": true,
+            "id8": true,
           },
         },
         "inserted": {
@@ -2257,7 +2237,7 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
         "id0": {
           "deleted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
@@ -2269,7 +2249,7 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
         "id3": {
           "deleted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
@@ -2280,7 +2260,7 @@ exports[`contextMenu element > selecting 'Group selection' in context menu group
         },
       },
     },
-    "id": "id11",
+    "id": "id10",
   },
 ]
 `;
@@ -2372,7 +2352,6 @@ exports[`contextMenu element > selecting 'Paste styles' in context menu pastes s
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -2384,6 +2363,7 @@ exports[`contextMenu element > selecting 'Paste styles' in context menu pastes s
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2866,7 +2846,6 @@ exports[`contextMenu element > selecting 'Send to back' in context menu sends el
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -2878,6 +2857,7 @@ exports[`contextMenu element > selecting 'Send to back' in context menu sends el
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3192,7 +3172,6 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -3205,6 +3184,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3406,28 +3386,8 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id9": true,
+            "id8": true,
           },
         },
         "inserted": {
@@ -3442,7 +3402,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
         "id0": {
           "deleted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
@@ -3454,7 +3414,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
         "id3": {
           "deleted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
@@ -3465,7 +3425,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
         },
       },
     },
-    "id": "id11",
+    "id": "id10",
   },
   {
     "appState": AppStateDelta {
@@ -3475,7 +3435,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
         },
         "inserted": {
           "selectedGroupIds": {
-            "id9": true,
+            "id8": true,
           },
         },
       },
@@ -3491,7 +3451,7 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
           },
           "inserted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
@@ -3503,14 +3463,14 @@ exports[`contextMenu element > selecting 'Ungroup selection' in context menu ung
           },
           "inserted": {
             "groupIds": [
-              "id9",
+              "id8",
             ],
             "version": 4,
           },
         },
       },
     },
-    "id": "id13",
+    "id": "id12",
   },
 ]
 `;
@@ -4228,7 +4188,6 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -4241,6 +4200,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4437,48 +4397,6 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
       "updated": {},
     },
     "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
   },
 ]
 `;
@@ -5196,7 +5114,6 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -5204,13 +5121,14 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id12": true,
+    "id10": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5239,7 +5157,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id12",
+    "id10",
   ],
   "height": 10,
   "id": "id0",
@@ -5273,7 +5191,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id12",
+    "id10",
   ],
   "height": 10,
   "id": "id3",
@@ -5416,50 +5334,8 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -5474,7 +5350,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -5486,7 +5362,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -5497,7 +5373,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         },
       },
     },
-    "id": "id14",
+    "id": "id12",
   },
 ]
 `;
@@ -6155,7 +6031,6 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -6165,6 +6040,7 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -6903,7 +6779,6 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": true,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -6915,6 +6790,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7648,7 +7524,6 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id1": true,
@@ -7660,6 +7535,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,

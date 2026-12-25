@@ -91,7 +91,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -99,13 +98,14 @@ exports[`given element A and group of elements B and given both are selected whe
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id15": true,
+    "id13": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -297,50 +297,8 @@ exports[`given element A and group of elements B and given both are selected whe
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id14",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id15": true,
+            "id13": true,
           },
         },
         "inserted": {
@@ -355,7 +313,7 @@ exports[`given element A and group of elements B and given both are selected whe
         "id0": {
           "deleted": {
             "groupIds": [
-              "id15",
+              "id13",
             ],
             "index": "a2",
             "version": 5,
@@ -369,7 +327,7 @@ exports[`given element A and group of elements B and given both are selected whe
         "id6": {
           "deleted": {
             "groupIds": [
-              "id15",
+              "id13",
             ],
             "index": "a3",
             "version": 5,
@@ -382,47 +340,7 @@ exports[`given element A and group of elements B and given both are selected whe
         },
       },
     },
-    "id": "id17",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id20",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id23",
+    "id": "id15",
   },
 ]
 `;
@@ -518,7 +436,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -526,7 +443,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
     "id0": true,
-    "id12": false,
+    "id11": false,
     "id3": true,
     "id6": true,
   },
@@ -535,6 +452,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -726,28 +644,8 @@ exports[`given element A and group of elements B and given both are selected whe
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id11": true,
           },
         },
         "inserted": {
@@ -762,7 +660,7 @@ exports[`given element A and group of elements B and given both are selected whe
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "index": "a2",
             "version": 5,
@@ -776,7 +674,7 @@ exports[`given element A and group of elements B and given both are selected whe
         "id6": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "index": "a3",
             "version": 5,
@@ -789,57 +687,7 @@ exports[`given element A and group of elements B and given both are selected whe
         },
       },
     },
-    "id": "id14",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id17",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-          "selectedGroupIds": {
-            "id0": true,
-            "id12": false,
-            "id3": true,
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id6": true,
-          },
-          "selectedGroupIds": {
-            "id12": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id20",
+    "id": "id13",
   },
 ]
 `;
@@ -879,7 +727,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "cursorButton": "up",
   "defaultSidebarDockedPreference": false,
   "editingFrame": null,
-  "editingGroupId": "id28",
+  "editingGroupId": "id24",
   "editingTextElement": null,
   "elementsToHighlight": null,
   "errorMessage": null,
@@ -931,10 +779,9 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
-    "id19": true,
+    "id17": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {},
@@ -943,6 +790,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1080,50 +928,8 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -1138,7 +944,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -1150,7 +956,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -1161,13 +967,13 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         },
       },
     },
-    "id": "id14",
+    "id": "id12",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
@@ -1177,7 +983,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
             "id3": true,
           },
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
       },
@@ -1187,7 +993,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
       "removed": {},
       "updated": {},
     },
-    "id": "id17",
+    "id": "id15",
   },
   {
     "appState": AppStateDelta {
@@ -1195,11 +1001,11 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         "deleted": {
           "editingGroupId": null,
           "selectedElementIds": {
-            "id19": true,
+            "id17": true,
           },
         },
         "inserted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {
             "id0": true,
           },
@@ -1209,7 +1015,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
     "elements": {
       "added": {},
       "removed": {
-        "id19": {
+        "id17": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -1243,66 +1049,19 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
       },
       "updated": {},
     },
-    "id": "id21",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-          "selectedGroupIds": {
-            "id12": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id19": true,
-          },
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id24",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id19": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id27",
+    "id": "id19",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedGroupIds": {
-            "id28": true,
+            "id24": true,
           },
         },
         "inserted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
       },
@@ -1314,22 +1073,22 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
-              "id28",
+              "id10",
+              "id24",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
         },
-        "id19": {
+        "id17": {
           "deleted": {
             "groupIds": [
-              "id28",
+              "id24",
             ],
             "version": 4,
           },
@@ -1341,38 +1100,38 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
-              "id28",
+              "id10",
+              "id24",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
         },
       },
     },
-    "id": "id30",
+    "id": "id26",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
         "inserted": {
           "editingGroupId": null,
           "selectedElementIds": {
-            "id19": true,
+            "id17": true,
             "id3": true,
           },
           "selectedGroupIds": {
-            "id28": true,
+            "id24": true,
           },
         },
       },
@@ -1382,19 +1141,19 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
       "removed": {},
       "updated": {},
     },
-    "id": "id33",
+    "id": "id29",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id28",
+          "editingGroupId": "id24",
           "selectedElementIds": {
-            "id19": true,
+            "id17": true,
           },
         },
         "inserted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {
             "id0": true,
           },
@@ -1406,7 +1165,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
       "removed": {},
       "updated": {},
     },
-    "id": "id36",
+    "id": "id32",
   },
 ]
 `;
@@ -1498,7 +1257,6 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -1510,6 +1268,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1708,7 +1467,6 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -1716,13 +1474,14 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id15": true,
+    "id13": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1914,50 +1673,8 @@ exports[`regression tests > adjusts z order when grouping > [end of test] undo s
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id14",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id15": true,
+            "id13": true,
           },
         },
         "inserted": {
@@ -1972,7 +1689,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] undo s
         "id0": {
           "deleted": {
             "groupIds": [
-              "id15",
+              "id13",
             ],
             "index": "a2",
             "version": 5,
@@ -1986,7 +1703,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] undo s
         "id6": {
           "deleted": {
             "groupIds": [
-              "id15",
+              "id13",
             ],
             "index": "a3",
             "version": 5,
@@ -1999,7 +1716,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] undo s
         },
       },
     },
-    "id": "id17",
+    "id": "id15",
   },
 ]
 `;
@@ -2093,7 +1810,6 @@ exports[`regression tests > alt-drag duplicates an element > [end of test] appSt
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id4": true,
@@ -2105,6 +1821,7 @@ exports[`regression tests > alt-drag duplicates an element > [end of test] appSt
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2337,7 +2054,6 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -2349,6 +2065,7 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2520,7 +2237,6 @@ exports[`regression tests > can drag element that covers another element, while 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -2532,6 +2248,7 @@ exports[`regression tests > can drag element that covers another element, while 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2844,7 +2561,6 @@ exports[`regression tests > change the properties of a shape > [end of test] app
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -2856,6 +2572,7 @@ exports[`regression tests > change the properties of a shape > [end of test] app
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3102,7 +2819,6 @@ exports[`regression tests > click on an element and drag it > [dragged] appState
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -3114,6 +2830,7 @@ exports[`regression tests > click on an element and drag it > [dragged] appState
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3344,7 +3061,6 @@ exports[`regression tests > click on an element and drag it > [end of test] appS
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -3356,6 +3072,7 @@ exports[`regression tests > click on an element and drag it > [end of test] appS
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3581,7 +3298,6 @@ exports[`regression tests > click to select a shape > [end of test] appState 1`]
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -3593,6 +3309,7 @@ exports[`regression tests > click to select a shape > [end of test] appState 1`]
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3726,28 +3443,6 @@ exports[`regression tests > click to select a shape > [end of test] undo stack 1
     },
     "id": "id5",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
 ]
 `;
 
@@ -3840,7 +3535,6 @@ exports[`regression tests > click-drag to select a group > [end of test] appStat
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -3853,6 +3547,7 @@ exports[`regression tests > click-drag to select a group > [end of test] appStat
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4040,29 +3735,6 @@ exports[`regression tests > click-drag to select a group > [end of test] undo st
     },
     "id": "id8",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
 ]
 `;
 
@@ -4153,20 +3825,20 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id12": false,
+    "id10": false,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4304,50 +3976,8 @@ exports[`regression tests > deleting last but one element in editing group shoul
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -4362,7 +3992,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -4374,7 +4004,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -4385,13 +4015,13 @@ exports[`regression tests > deleting last but one element in editing group shoul
         },
       },
     },
-    "id": "id14",
+    "id": "id12",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
@@ -4401,7 +4031,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
             "id3": true,
           },
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
       },
@@ -4411,7 +4041,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
       "removed": {},
       "updated": {},
     },
-    "id": "id16",
+    "id": "id14",
   },
   {
     "appState": AppStateDelta {
@@ -4422,11 +4052,11 @@ exports[`regression tests > deleting last but one element in editing group shoul
             "id3": true,
           },
           "selectedGroupIds": {
-            "id12": false,
+            "id10": false,
           },
         },
         "inserted": {
-          "editingGroupId": "id12",
+          "editingGroupId": "id10",
           "selectedElementIds": {
             "id0": true,
           },
@@ -4450,55 +4080,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
       "removed": {},
       "updated": {},
     },
-    "id": "id18",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-          "selectedGroupIds": {
-            "id12": false,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id21",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-          "selectedGroupIds": {
-            "id12": false,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id24",
+    "id": "id16",
   },
 ]
 `;
@@ -4593,7 +4175,6 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -4608,7 +4189,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
     "frameId": null,
     "groupIds": [],
     "height": 0,
-    "id": "id9",
+    "id": "id8",
     "index": null,
     "isDeleted": false,
     "link": null,
@@ -4631,6 +4212,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4764,26 +4346,6 @@ exports[`regression tests > deselects group of selected elements on pointer down
     },
     "id": "id5",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
 ]
 `;
 
@@ -4877,7 +4439,6 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -4887,6 +4448,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5020,47 +4582,6 @@ exports[`regression tests > deselects group of selected elements on pointer up w
     },
     "id": "id5",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
 ]
 `;
 
@@ -5153,7 +4674,6 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -5191,6 +4711,7 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5362,7 +4883,6 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -5372,6 +4892,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5451,26 +4972,6 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
     },
     "id": "id2",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id5",
-  },
 ]
 `;
 
@@ -5509,7 +5010,7 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "cursorButton": "up",
   "defaultSidebarDockedPreference": false,
   "editingFrame": null,
-  "editingGroupId": "id11",
+  "editingGroupId": "id10",
   "editingTextElement": null,
   "elementsToHighlight": null,
   "errorMessage": null,
@@ -5561,7 +5062,6 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id6": true,
@@ -5573,6 +5073,7 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5764,29 +5265,8 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -5801,7 +5281,7 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
         "id0": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -5813,7 +5293,7 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
         "id3": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -5825,7 +5305,7 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
         "id6": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -5836,13 +5316,13 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
         },
       },
     },
-    "id": "id13",
+    "id": "id12",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
@@ -5853,7 +5333,7 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
             "id3": true,
           },
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
       },
@@ -5863,7 +5343,7 @@ exports[`regression tests > double click to edit a group > [end of test] undo st
       "removed": {},
       "updated": {},
     },
-    "id": "id15",
+    "id": "id14",
   },
 ]
 `;
@@ -5958,7 +5438,6 @@ exports[`regression tests > drags selected elements from point inside common bou
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -5971,6 +5450,7 @@ exports[`regression tests > drags selected elements from point inside common bou
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -6107,26 +5587,6 @@ exports[`regression tests > drags selected elements from point inside common bou
   {
     "appState": AppStateDelta {
       "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
         "deleted": {},
         "inserted": {},
       },
@@ -6161,7 +5621,7 @@ exports[`regression tests > drags selected elements from point inside common bou
         },
       },
     },
-    "id": "id11",
+    "id": "id10",
   },
 ]
 `;
@@ -6253,7 +5713,6 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -6263,6 +5722,7 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -6865,31 +6325,6 @@ exports[`regression tests > draw every type of shape > [end of test] undo stack 
   {
     "appState": AppStateDelta {
       "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-          "selectedLinearElement": null,
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id20": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id20",
-            "isEditing": false,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id26",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
         "deleted": {},
         "inserted": {},
       },
@@ -6897,7 +6332,7 @@ exports[`regression tests > draw every type of shape > [end of test] undo stack 
     "elements": {
       "added": {},
       "removed": {
-        "id27": {
+        "id26": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -6951,7 +6386,7 @@ exports[`regression tests > draw every type of shape > [end of test] undo stack 
       },
       "updated": {},
     },
-    "id": "id29",
+    "id": "id28",
   },
 ]
 `;
@@ -7046,7 +6481,6 @@ exports[`regression tests > given a group of selected elements with an element t
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -7058,6 +6492,7 @@ exports[`regression tests > given a group of selected elements with an element t
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7245,49 +6680,6 @@ exports[`regression tests > given a group of selected elements with an element t
     },
     "id": "id8",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id14",
-  },
 ]
 `;
 
@@ -7380,7 +6772,6 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -7393,6 +6784,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7526,48 +6918,6 @@ exports[`regression tests > given a selected element A and a not selected elemen
     },
     "id": "id5",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
 ]
 `;
 
@@ -7660,7 +7010,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id1": true,
@@ -7672,6 +7021,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7782,28 +7132,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
     },
     "id": "id4",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id7",
-  },
 ]
 `;
 
@@ -7896,7 +7224,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -7908,6 +7235,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8135,7 +7463,6 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] appStat
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -8147,6 +7474,7 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] appStat
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8316,7 +7644,6 @@ exports[`regression tests > key 3 selects diamond tool > [end of test] appState 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -8328,6 +7655,7 @@ exports[`regression tests > key 3 selects diamond tool > [end of test] appState 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8497,7 +7825,6 @@ exports[`regression tests > key 4 selects ellipse tool > [end of test] appState 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -8509,6 +7836,7 @@ exports[`regression tests > key 4 selects ellipse tool > [end of test] appState 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8678,7 +8006,6 @@ exports[`regression tests > key 5 selects arrow tool > [end of test] appState 1`
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -8720,6 +8047,7 @@ exports[`regression tests > key 5 selects arrow tool > [end of test] appState 1`
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -8912,7 +8240,6 @@ exports[`regression tests > key 6 selects line tool > [end of test] appState 1`]
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -8954,6 +8281,7 @@ exports[`regression tests > key 6 selects line tool > [end of test] appState 1`]
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -9144,7 +8472,6 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] appState
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -9154,6 +8481,7 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] appState
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -9337,7 +8665,6 @@ exports[`regression tests > key a selects arrow tool > [end of test] appState 1`
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -9379,6 +8706,7 @@ exports[`regression tests > key a selects arrow tool > [end of test] appState 1`
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -9571,7 +8899,6 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -9583,6 +8910,7 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -9752,7 +9080,6 @@ exports[`regression tests > key l selects line tool > [end of test] appState 1`]
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -9794,6 +9121,7 @@ exports[`regression tests > key l selects line tool > [end of test] appState 1`]
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -9984,7 +9312,6 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -9996,6 +9323,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10165,7 +9493,6 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -10175,6 +9502,7 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10358,7 +9686,6 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -10370,6 +9697,7 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10543,22 +9871,22 @@ exports[`regression tests > make a group and duplicate it > [end of test] appSta
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
-    "id16": true,
+    "id15": true,
+    "id17": true,
     "id18": true,
-    "id19": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id17": true,
+    "id16": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10750,29 +10078,8 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id11": true,
           },
         },
         "inserted": {
@@ -10787,7 +10094,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -10799,7 +10106,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -10811,7 +10118,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
         "id6": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -10822,19 +10129,19 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
         },
       },
     },
-    "id": "id14",
+    "id": "id13",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id16": true,
+            "id15": true,
+            "id17": true,
             "id18": true,
-            "id19": true,
           },
           "selectedGroupIds": {
-            "id17": true,
+            "id16": true,
           },
         },
         "inserted": {
@@ -10844,7 +10151,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "id6": true,
           },
           "selectedGroupIds": {
-            "id12": true,
+            "id11": true,
           },
         },
       },
@@ -10852,7 +10159,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
     "elements": {
       "added": {},
       "removed": {
-        "id16": {
+        "id15": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -10861,7 +10168,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "fillStyle": "solid",
             "frameId": null,
             "groupIds": [
-              "id17",
+              "id16",
             ],
             "height": 10,
             "index": "a3",
@@ -10885,7 +10192,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "version": 6,
           },
         },
-        "id18": {
+        "id17": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -10894,7 +10201,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "fillStyle": "solid",
             "frameId": null,
             "groupIds": [
-              "id17",
+              "id16",
             ],
             "height": 10,
             "index": "a4",
@@ -10918,7 +10225,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "version": 6,
           },
         },
-        "id19": {
+        "id18": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -10927,7 +10234,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
             "fillStyle": "solid",
             "frameId": null,
             "groupIds": [
-              "id17",
+              "id16",
             ],
             "height": 10,
             "index": "a5",
@@ -10979,7 +10286,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] undo s
         },
       },
     },
-    "id": "id21",
+    "id": "id20",
   },
 ]
 `;
@@ -11073,7 +10380,6 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -11085,6 +10391,7 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -11218,50 +10525,6 @@ exports[`regression tests > noop interaction after undo shouldn't create history
     },
     "id": "id8",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id14",
-  },
 ]
 `;
 
@@ -11352,7 +10615,6 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "screenSizedStyles": false,
   "scrollX": "-6.25000",
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -11362,6 +10624,7 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "shouldCacheIgnoreZoom": true,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -11478,7 +10741,6 @@ exports[`regression tests > shift click on selected element should deselect it o
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -11488,6 +10750,7 @@ exports[`regression tests > shift click on selected element should deselect it o
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -11566,26 +10829,6 @@ exports[`regression tests > shift click on selected element should deselect it o
       "updated": {},
     },
     "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {},
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id5",
   },
 ]
 `;
@@ -11680,7 +10923,6 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -11693,6 +10935,7 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -11829,48 +11072,6 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   {
     "appState": AppStateDelta {
       "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
         "deleted": {},
         "inserted": {},
       },
@@ -11905,7 +11106,7 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
         },
       },
     },
-    "id": "id14",
+    "id": "id12",
   },
 ]
 `;
@@ -12001,7 +11202,6 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -12015,6 +11215,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -12206,29 +11407,8 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id11": true,
           },
         },
         "inserted": {
@@ -12243,7 +11423,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -12255,7 +11435,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -12267,7 +11447,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
         "id6": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -12278,7 +11458,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
         },
       },
     },
-    "id": "id14",
+    "id": "id13",
   },
   {
     "appState": AppStateDelta {
@@ -12288,7 +11468,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
         },
         "inserted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id11": true,
           },
         },
       },
@@ -12304,7 +11484,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -12316,7 +11496,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
@@ -12328,14 +11508,14 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id11",
             ],
             "version": 4,
           },
         },
       },
     },
-    "id": "id17",
+    "id": "id16",
   },
 ]
 `;
@@ -12424,31 +11604,31 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   },
   "previousSelectedElementIds": {
     "id0": true,
-    "id15": true,
-    "id18": true,
+    "id13": true,
+    "id16": true,
     "id3": true,
   },
   "resizingElement": null,
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
-    "id15": true,
-    "id18": true,
+    "id13": true,
+    "id16": true,
     "id3": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id32": true,
+    "id27": true,
   },
   "selectedLinearElement": null,
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -12586,50 +11766,8 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -12644,7 +11782,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -12656,7 +11794,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
@@ -12667,14 +11805,14 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         },
       },
     },
-    "id": "id14",
+    "id": "id12",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id15": true,
+            "id13": true,
           },
           "selectedGroupIds": {},
         },
@@ -12684,7 +11822,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
             "id3": true,
           },
           "selectedGroupIds": {
-            "id12": true,
+            "id10": true,
           },
         },
       },
@@ -12692,7 +11830,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
     "elements": {
       "added": {},
       "removed": {
-        "id15": {
+        "id13": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -12726,19 +11864,19 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
       },
       "updated": {},
     },
-    "id": "id17",
+    "id": "id15",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id18": true,
+            "id16": true,
           },
         },
         "inserted": {
           "selectedElementIds": {
-            "id15": true,
+            "id13": true,
           },
         },
       },
@@ -12746,7 +11884,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
     "elements": {
       "added": {},
       "removed": {
-        "id18": {
+        "id16": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -12780,56 +11918,14 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
       },
       "updated": {},
     },
-    "id": "id20",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id15": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id18": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id23",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id18": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id26",
+    "id": "id18",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedGroupIds": {
-            "id27": true,
+            "id23": true,
           },
         },
         "inserted": {
@@ -12841,10 +11937,10 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
       "added": {},
       "removed": {},
       "updated": {
-        "id15": {
+        "id13": {
           "deleted": {
             "groupIds": [
-              "id27",
+              "id23",
             ],
             "version": 4,
           },
@@ -12853,10 +11949,10 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
             "version": 3,
           },
         },
-        "id18": {
+        "id16": {
           "deleted": {
             "groupIds": [
-              "id27",
+              "id23",
             ],
             "version": 4,
           },
@@ -12867,45 +11963,20 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         },
       },
     },
-    "id": "id29",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-          "selectedGroupIds": {
-            "id12": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id31",
+    "id": "id25",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedGroupIds": {
-            "id32": true,
-          },
-        },
-        "inserted": {
-          "selectedGroupIds": {
-            "id12": true,
             "id27": true,
+          },
+        },
+        "inserted": {
+          "selectedGroupIds": {
+            "id10": true,
+            "id23": true,
           },
         },
       },
@@ -12917,44 +11988,44 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         "id0": {
           "deleted": {
             "groupIds": [
-              "id12",
-              "id32",
+              "id10",
+              "id27",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
         },
-        "id15": {
+        "id13": {
           "deleted": {
             "groupIds": [
+              "id23",
               "id27",
-              "id32",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id27",
+              "id23",
             ],
             "version": 4,
           },
         },
-        "id18": {
+        "id16": {
           "deleted": {
             "groupIds": [
+              "id23",
               "id27",
-              "id32",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id27",
+              "id23",
             ],
             "version": 4,
           },
@@ -12962,21 +12033,21 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
         "id3": {
           "deleted": {
             "groupIds": [
-              "id12",
-              "id32",
+              "id10",
+              "id27",
             ],
             "version": 5,
           },
           "inserted": {
             "groupIds": [
-              "id12",
+              "id10",
             ],
             "version": 4,
           },
         },
       },
     },
-    "id": "id34",
+    "id": "id29",
   },
 ]
 `;
@@ -13071,7 +12142,6 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "screenSizedStyles": false,
   "scrollX": 60,
   "scrollY": 60,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -13081,6 +12151,7 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -13143,7 +12214,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "cursorButton": "up",
   "defaultSidebarDockedPreference": false,
   "editingFrame": null,
-  "editingGroupId": "id11",
+  "editingGroupId": "id10",
   "editingTextElement": null,
   "elementsToHighlight": null,
   "errorMessage": null,
@@ -13197,7 +12268,6 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -13209,6 +12279,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -13400,29 +12471,8 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
         "inserted": {
@@ -13437,7 +12487,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         "id0": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -13449,7 +12499,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         "id3": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -13461,7 +12511,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         "id6": {
           "deleted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "version": 4,
           },
@@ -13472,13 +12522,13 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         },
       },
     },
-    "id": "id13",
+    "id": "id12",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
@@ -13489,7 +12539,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
             "id3": true,
           },
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
       },
@@ -13499,34 +12549,14 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
       "removed": {},
       "updated": {},
     },
-    "id": "id15",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id18",
+    "id": "id14",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedGroupIds": {
-            "id19": true,
+            "id17": true,
           },
         },
         "inserted": {
@@ -13541,15 +12571,15 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         "id0": {
           "deleted": {
             "groupIds": [
-              "id19",
-              "id11",
+              "id17",
+              "id10",
             ],
             "index": "a2",
             "version": 6,
           },
           "inserted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "index": "a0",
             "version": 4,
@@ -13558,15 +12588,15 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         "id6": {
           "deleted": {
             "groupIds": [
-              "id19",
-              "id11",
+              "id17",
+              "id10",
             ],
             "index": "a3",
             "version": 6,
           },
           "inserted": {
             "groupIds": [
-              "id11",
+              "id10",
             ],
             "index": "a2",
             "version": 4,
@@ -13574,7 +12604,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
         },
       },
     },
-    "id": "id21",
+    "id": "id19",
   },
   {
     "appState": AppStateDelta {
@@ -13585,13 +12615,13 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
           "selectedGroupIds": {},
         },
         "inserted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {
             "id0": true,
             "id6": true,
           },
           "selectedGroupIds": {
-            "id19": true,
+            "id17": true,
           },
         },
       },
@@ -13601,42 +12631,16 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
       "removed": {},
       "updated": {},
     },
-    "id": "id24",
+    "id": "id22",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-            "id6": true,
-          },
-          "selectedGroupIds": {
-            "id11": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id27",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {
-            "id19": true,
+            "id17": true,
           },
         },
         "inserted": {
@@ -13645,7 +12649,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
             "id3": true,
           },
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
       },
@@ -13655,24 +12659,51 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
       "removed": {},
       "updated": {},
     },
-    "id": "id29",
+    "id": "id26",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": "id19",
+          "editingGroupId": "id17",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
         "inserted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {
             "id6": true,
           },
           "selectedGroupIds": {
-            "id19": true,
+            "id17": true,
           },
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {},
+      "updated": {},
+    },
+    "id": "id28",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "editingGroupId": null,
+          "selectedElementIds": {
+            "id3": true,
+            "id6": true,
+          },
+          "selectedGroupIds": {
+            "id10": true,
+          },
+        },
+        "inserted": {
+          "editingGroupId": "id17",
+          "selectedElementIds": {},
+          "selectedGroupIds": {},
         },
       },
     },
@@ -13687,34 +12718,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "editingGroupId": null,
-          "selectedElementIds": {
-            "id3": true,
-            "id6": true,
-          },
-          "selectedGroupIds": {
-            "id11": true,
-          },
-        },
-        "inserted": {
-          "editingGroupId": "id19",
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id34",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "editingGroupId": "id11",
+          "editingGroupId": "id10",
           "selectedElementIds": {},
           "selectedGroupIds": {},
         },
@@ -13725,7 +12729,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
             "id6": true,
           },
           "selectedGroupIds": {
-            "id11": true,
+            "id10": true,
           },
         },
       },
@@ -13735,7 +12739,7 @@ exports[`regression tests > supports nested groups > [end of test] undo stack 1`
       "removed": {},
       "updated": {},
     },
-    "id": "id36",
+    "id": "id33",
   },
 ]
 `;
@@ -13830,7 +12834,6 @@ exports[`regression tests > switches from group of selected elements to another 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -13847,7 +12850,7 @@ exports[`regression tests > switches from group of selected elements to another 
     "frameId": null,
     "groupIds": [],
     "height": 0,
-    "id": "id12",
+    "id": "id11",
     "index": null,
     "isDeleted": false,
     "link": null,
@@ -13870,6 +12873,7 @@ exports[`regression tests > switches from group of selected elements to another 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14057,26 +13061,6 @@ exports[`regression tests > switches from group of selected elements to another 
     },
     "id": "id8",
   },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
 ]
 `;
 
@@ -14169,7 +13153,6 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id0": true,
@@ -14209,6 +13192,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14432,7 +13416,6 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "screenSizedStyles": false,
   "scrollX": 20,
   "scrollY": "-18.53553",
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -14442,6 +13425,7 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "shouldCacheIgnoreZoom": true,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14556,7 +13540,6 @@ exports[`regression tests > undo/redo drawing an element > [end of test] appStat
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {
     "id3": true,
@@ -14568,6 +13551,7 @@ exports[`regression tests > undo/redo drawing an element > [end of test] appStat
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -14922,7 +13906,6 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -14932,6 +13915,7 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -15049,7 +14033,6 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
-  "scrolledOutside": false,
   "searchMatches": null,
   "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
@@ -15059,6 +14042,7 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,

@@ -10,9 +10,10 @@ import type { UnitSystem } from "@atlasdraw/tools";
 
 export const MEASURE_UNITS_KEY = "atlasdraw:measure:units";
 
-/** The stored choice, else the system of `locale`. */
+/** The stored choice, else the system of `locale` and `timeZone`. */
 export function loadUnitSystem(
   locale: string = typeof navigator === "undefined" ? "en" : navigator.language,
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): UnitSystem {
   try {
     const raw = localStorage.getItem(MEASURE_UNITS_KEY);
@@ -22,8 +23,11 @@ export function loadUnitSystem(
   } catch {
     // Storage unavailable: use the locale.
   }
-  return unitSystemForLocale(locale);
+  return unitSystemForLocale(locale, timeZone);
 }
+
+export const otherUnits = (units: UnitSystem): UnitSystem =>
+  units === "metric" ? "imperial" : "metric";
 
 export function saveUnitSystem(units: UnitSystem): void {
   try {

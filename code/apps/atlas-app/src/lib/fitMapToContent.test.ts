@@ -167,7 +167,7 @@ describe("fitMapToLayer", () => {
     expect(map.fitBounds).not.toHaveBeenCalled();
   });
 
-  it("frames the layer with the same padding/zoom as scroll-back-to-content", () => {
+  it("frames the layer with the same padding/zoom as every other fit", () => {
     const map = makeMap();
     expect(
       fitMapToLayer(
@@ -203,6 +203,19 @@ describe("fitMapToBox", () => {
     const [, opts] = (map.fitBounds as unknown as ReturnType<typeof vi.fn>).mock
       .calls[0];
     expect(opts.duration).toBe(0);
+  });
+
+  it("fills the width of a phone, and keeps its toolbar's room below", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const map = makeMap();
+    fitMapToBox(map, { west: 0, south: 0, east: 1, north: 1 });
+    vi.unstubAllGlobals();
+    const [, { padding }] = (
+      map.fitBounds as unknown as ReturnType<typeof vi.fn>
+    ).mock.calls[0];
+    expect(padding.left).toBeLessThanOrEqual(24);
+    expect(padding.right).toBeLessThanOrEqual(24);
+    expect(padding.bottom).toBe(64);
   });
 
   it("returns false without touching the camera when the map is not ready", () => {

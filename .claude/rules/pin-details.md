@@ -9,7 +9,12 @@ paths:
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/apps/atlas-app/src/hooks/useMapSelect.ts
   - code/apps/atlas-app/src/hooks/useAtlasdrawTool.ts
+  - code/apps/atlas-app/src/state/pinPoints.ts
+  - code/apps/atlas-app/src/lib/pinPlaces.ts
+  - code/apps/atlas-app/src/lib/mapOverlays.ts
+  - code/apps/atlas-app/src/hooks/useMapOverlays.ts
   - code/packages/element/src/atlasPin.ts
+  - code/packages/element/src/atlasNote.ts
 tags: [pins, security, files]
 priority: high
 source: hand-written
@@ -45,6 +50,18 @@ not write.
 - **A dropped pin is no history step until its dialog is answered.** It goes
   in with `EVENTUALLY`; Save calls `keepPin` (a step), Cancel `discardPin`.
   Placed with `IMMEDIATELY`, a cancelled pin came back with Redo.
+- **A pin is a point, and the drawing draws its dot.** The element is
+  `PIN_SIZE` (one scene unit) wide at every zoom; `drawPin` draws the dot,
+  `PIN_REACH_PX` from its middle to its edge. Every gesture asks `isPin` and
+  `pinReach(zoom)`, never the element's box. The map draws only the words,
+  and an unseen letter on each pin that keeps all words off the dot.
+- **The gate makes an old, wide pin a point** (`pinPoints.ts`) and moves the
+  straight arrows bound to it to its middle. Arrows end on the pin itself: a
+  gap is a distance on the map, and grows when the map comes nearer.
+- **A note under `SMALL_NOTE_PX` on the screen is a label of the map.** The
+  drawing leaves it out only while `appState.smallNotesOnMap` is true, and
+  `useMapOverlays` sets that once the map has the layers. An export copies
+  the flag with the app state, so both halves of the picture agree.
 - **Where a title is, only the map knows.** A click asks `pinAtPoint`, which
   asks the map for the title it drew.
 - **A dropped pin opens its details at once** (`useAtlasdrawTool.ts`). The
@@ -55,4 +72,6 @@ not write.
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/state
 apps/atlas-app/src/components`, then in `apps/atlas-app`:
-`E2E_PORT=5360 npx playwright test e2e/pin-details.spec.ts --project=chromium`.
+`E2E_PORT=5360 npx playwright test e2e/pin-details.spec.ts
+e2e/pins-and-notes.spec.ts --project=chromium`. The fork's gestures:
+`npx vitest run packages/excalidraw/tests/atlasMapMarks.test.tsx`.

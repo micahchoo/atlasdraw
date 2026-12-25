@@ -96,6 +96,7 @@ function renderDialog(overrides: Overrides = {}) {
     captureView: (): MapView | null => VIEW,
     renderImage: compositeAt,
     getLegendEntries: () => LAYERS,
+    getPinNotes: () => [],
     units: "metric" as const,
     ...overrides,
   };
@@ -213,6 +214,31 @@ describe("ExportDialog — PDF", () => {
     expect(pdf.pages[0].texts).toContain(
       "© Protomaps © OpenStreetMap · © Example Aerials",
     );
+  });
+
+  it("prints what the pins say, and does not name them twice", async () => {
+    const downloads = captureDownloads();
+    const props = renderDialog({
+      initialFormat: "pdf",
+      getLegendEntries: () => [
+        ...LAYERS,
+        { id: "p1", name: "2 Tea house", color: "#74c0fc" },
+      ],
+      getPinNotes: () => [
+        {
+          id: "p1",
+          title: "2 Tea house",
+          note: "Shoes off at the door",
+          color: "#74c0fc",
+        },
+      ],
+    });
+    fireEvent.click(screen.getByTestId("export-dialog-export"));
+    await waitFor(() => expect(props.onCloseRequest).toHaveBeenCalled());
+    const [page] = (await readPdf(downloads.blobs[0])).pages;
+    expect(page.texts).toContain("Shoes off at the door");
+    expect(page.texts.filter((t) => t === "2 Tea house")).toHaveLength(1);
+    expect(page.texts).toContain("Trails");
   });
 
   it("prints the scale in the editor's units, and only in those", async () => {

@@ -98,6 +98,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -733,6 +734,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -1295,6 +1297,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -1656,6 +1659,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2019,6 +2023,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -2282,6 +2287,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": {
     "angle": 0,
@@ -2771,6 +2777,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3075,6 +3082,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3395,6 +3403,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3690,6 +3699,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -3977,6 +3987,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4213,6 +4224,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4471,6 +4483,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4743,6 +4756,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -4973,6 +4987,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5203,6 +5218,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5451,6 +5467,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5708,6 +5725,7 @@ exports[`history > multiplayer undo/redo > conflicts in frames and their childre
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -5966,6 +5984,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -6296,6 +6315,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -6727,6 +6747,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7108,6 +7129,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7410,6 +7432,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -7704,6 +7727,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -7935,6 +7959,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8288,6 +8313,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8638,7 +8664,6 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "scrollY": 0,
   "searchMatches": null,
   "selectedElementIds": {
-    "id0": true,
     "id3": true,
   },
   "selectedElementsAreBeingDragged": false,
@@ -8647,6 +8672,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -8736,7 +8762,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "frameId": null,
   "groupIds": [],
   "height": 100,
-  "id": "id13",
+  "id": "id11",
   "index": "a2",
   "isDeleted": false,
   "link": null,
@@ -8758,7 +8784,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
 
 exports[`history > multiplayer undo/redo > should not let remote changes to interfere with in progress dragging > [end of test] number of elements 1`] = `3`;
 
-exports[`history > multiplayer undo/redo > should not let remote changes to interfere with in progress dragging > [end of test] number of renders 1`] = `25`;
+exports[`history > multiplayer undo/redo > should not let remote changes to interfere with in progress dragging > [end of test] number of renders 1`] = `21`;
 
 exports[`history > multiplayer undo/redo > should not let remote changes to interfere with in progress dragging > [end of test] redo stack 1`] = `[]`;
 
@@ -8814,7 +8840,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
       },
       "updated": {},
     },
-    "id": "id21",
+    "id": "id17",
   },
   {
     "appState": AppStateDelta {
@@ -8868,49 +8894,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
       },
       "updated": {},
     },
-    "id": "id22",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id23",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id24",
+    "id": "id18",
   },
   {
     "appState": AppStateDelta {
@@ -8949,7 +8933,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
         },
       },
     },
-    "id": "id25",
+    "id": "id19",
   },
 ]
 `;
@@ -9048,6 +9032,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -9330,6 +9315,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -9595,6 +9581,7 @@ exports[`history > multiplayer undo/redo > should not override remote changes on
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -9861,6 +9848,7 @@ exports[`history > multiplayer undo/redo > should not override remote changes on
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10095,6 +10083,7 @@ exports[`history > multiplayer undo/redo > should override remotely added groups
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10392,6 +10381,7 @@ exports[`history > multiplayer undo/redo > should override remotely added points
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -10709,6 +10699,7 @@ exports[`history > multiplayer undo/redo > should redistribute deltas when eleme
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -10949,6 +10940,7 @@ exports[`history > multiplayer undo/redo > should redraw arrows on undo > [end o
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -11874,6 +11866,7 @@ exports[`history > multiplayer undo/redo > should update history entries after r
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -12133,6 +12126,7 @@ exports[`history > singleplayer undo/redo > remounting undo/redo buttons should 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -12371,6 +12365,7 @@ exports[`history > singleplayer undo/redo > should clear the redo stack on eleme
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -12607,6 +12602,7 @@ exports[`history > singleplayer undo/redo > should create entry when selecting f
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -13424,6 +13420,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -13723,6 +13720,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14171,6 +14169,379 @@ exports[`history > singleplayer undo/redo > should create new history entry on s
 ]
 `;
 
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] appState 1`] = `
+{
+  "activeEmbeddable": null,
+  "activeLockedId": null,
+  "activeTool": {
+    "customType": null,
+    "fromSelection": false,
+    "lastActiveTool": null,
+    "locked": false,
+    "type": "freedraw",
+  },
+  "bindMode": "orbit",
+  "bindingPreference": "enabled",
+  "boxSelectionMode": "contain",
+  "collaborators": Map {},
+  "contextMenu": null,
+  "croppingElementId": null,
+  "currentHoveredFontFamily": null,
+  "currentItemArrowType": "round",
+  "currentItemBackgroundColor": "transparent",
+  "currentItemEndArrowhead": "arrow",
+  "currentItemFillStyle": "solid",
+  "currentItemFontFamily": 5,
+  "currentItemFontSize": 20,
+  "currentItemOpacity": 100,
+  "currentItemRoughness": 1,
+  "currentItemRoundness": "sharp",
+  "currentItemStartArrowhead": null,
+  "currentItemStrokeColor": "#e03131",
+  "currentItemStrokeStyle": "solid",
+  "currentItemStrokeWidth": 2,
+  "currentItemTextAlign": "left",
+  "cursorButton": "up",
+  "defaultSidebarDockedPreference": false,
+  "editingFrame": null,
+  "editingGroupId": null,
+  "editingTextElement": null,
+  "elementsToHighlight": null,
+  "errorMessage": null,
+  "exportBackground": true,
+  "exportEmbedScene": false,
+  "exportScale": 1,
+  "exportWithDarkMode": false,
+  "fileHandle": null,
+  "followedBy": Set {},
+  "frameRendering": {
+    "clip": true,
+    "enabled": true,
+    "name": true,
+    "outline": true,
+  },
+  "frameToHighlight": null,
+  "gridModeEnabled": false,
+  "gridSize": 20,
+  "gridStep": 5,
+  "height": 0,
+  "hoveredElementIds": {},
+  "isBindingEnabled": true,
+  "isCropping": false,
+  "isLoading": false,
+  "isMidpointSnappingEnabled": true,
+  "isResizing": false,
+  "isRotating": false,
+  "lastPointerDownWith": "mouse",
+  "lockedMultiSelections": {},
+  "multiElement": null,
+  "newElement": null,
+  "objectsSnapModeEnabled": false,
+  "offsetLeft": 0,
+  "offsetTop": 0,
+  "openDialog": null,
+  "openMenu": null,
+  "openPopup": null,
+  "openSidebar": null,
+  "originSnapOffset": null,
+  "penDetected": false,
+  "penMode": false,
+  "preferredSelectionTool": {
+    "initialized": true,
+    "type": "selection",
+  },
+  "previousSelectedElementIds": {},
+  "resizingElement": null,
+  "screenSizedStyles": false,
+  "scrollX": 0,
+  "scrollY": 0,
+  "searchMatches": null,
+  "selectedElementIds": {},
+  "selectedElementsAreBeingDragged": false,
+  "selectedGroupIds": {},
+  "selectionElement": null,
+  "shouldCacheIgnoreZoom": false,
+  "showHyperlinkPopup": false,
+  "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
+  "snapLines": [],
+  "stats": {
+    "open": false,
+    "panels": 3,
+  },
+  "suggestedBinding": null,
+  "theme": "light",
+  "toast": null,
+  "userToFollow": null,
+  "viewBackgroundColor": "#ffffff",
+  "viewModeEnabled": false,
+  "width": 0,
+  "zenModeEnabled": false,
+  "zoom": {
+    "value": 1,
+  },
+}
+`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] element 0 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id0",
+  "index": "a0",
+  "isDeleted": false,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 3,
+  "width": 10,
+  "x": -10,
+  "y": -10,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] element 1 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id4",
+  "index": "a1",
+  "isDeleted": true,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "points": [
+    [
+      0,
+      0,
+    ],
+    [
+      50,
+      10,
+    ],
+    [
+      50,
+      10,
+    ],
+  ],
+  "pressures": [
+    0,
+    0,
+    0,
+  ],
+  "roughness": 1,
+  "roundness": null,
+  "simulatePressure": false,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "freedraw",
+  "updated": 1,
+  "version": 5,
+  "width": 50,
+  "x": 40,
+  "y": -20,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] element 2 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id8",
+  "index": "a2",
+  "isDeleted": false,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "points": [
+    [
+      0,
+      0,
+    ],
+    [
+      50,
+      10,
+    ],
+    [
+      50,
+      10,
+    ],
+  ],
+  "pressures": [
+    0,
+    0,
+    0,
+  ],
+  "roughness": 1,
+  "roundness": null,
+  "simulatePressure": false,
+  "strokeColor": "#e03131",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "freedraw",
+  "updated": 1,
+  "version": 4,
+  "width": 50,
+  "x": 130,
+  "y": -30,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] number of elements 1`] = `3`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] number of renders 1`] = `12`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] redo stack 1`] = `[]`;
+
+exports[`history > singleplayer undo/redo > should create no entry when selecting freedraw > [end of test] undo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {},
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id0": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a0",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 3,
+            "width": 10,
+            "x": -10,
+            "y": -10,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 2,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id2",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {},
+        "inserted": {},
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id8": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a2",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "points": [
+              [
+                0,
+                0,
+              ],
+              [
+                50,
+                10,
+              ],
+              [
+                50,
+                10,
+              ],
+            ],
+            "pressures": [
+              0,
+              0,
+              0,
+            ],
+            "roughness": 1,
+            "roundness": null,
+            "simulatePressure": false,
+            "strokeColor": "#e03131",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "freedraw",
+            "version": 4,
+            "width": 50,
+            "x": 130,
+            "y": -30,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 3,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id10",
+  },
+]
+`;
+
 exports[`history > singleplayer undo/redo > should disable undo/redo buttons when stacks empty > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -14267,6 +14638,7 @@ exports[`history > singleplayer undo/redo > should disable undo/redo buttons whe
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14505,6 +14877,7 @@ exports[`history > singleplayer undo/redo > should end up with no history entry 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14743,6 +15116,7 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -14895,6 +15269,299 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
 
 exports[`history > singleplayer undo/redo > should iterate through the history when selection changes do not produce visible change > [end of test] undo stack 1`] = `[]`;
 
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] appState 1`] = `
+{
+  "activeEmbeddable": null,
+  "activeLockedId": null,
+  "activeTool": {
+    "customType": null,
+    "fromSelection": false,
+    "lastActiveTool": null,
+    "locked": false,
+    "type": "selection",
+  },
+  "bindMode": "orbit",
+  "bindingPreference": "enabled",
+  "boxSelectionMode": "contain",
+  "collaborators": Map {},
+  "contextMenu": null,
+  "croppingElementId": null,
+  "currentHoveredFontFamily": null,
+  "currentItemArrowType": "round",
+  "currentItemBackgroundColor": "transparent",
+  "currentItemEndArrowhead": "arrow",
+  "currentItemFillStyle": "solid",
+  "currentItemFontFamily": 5,
+  "currentItemFontSize": 20,
+  "currentItemOpacity": 100,
+  "currentItemRoughness": 1,
+  "currentItemRoundness": "sharp",
+  "currentItemStartArrowhead": null,
+  "currentItemStrokeColor": "#1e1e1e",
+  "currentItemStrokeStyle": "solid",
+  "currentItemStrokeWidth": 2,
+  "currentItemTextAlign": "left",
+  "cursorButton": "up",
+  "defaultSidebarDockedPreference": false,
+  "editingFrame": null,
+  "editingGroupId": null,
+  "editingTextElement": null,
+  "elementsToHighlight": null,
+  "errorMessage": null,
+  "exportBackground": true,
+  "exportEmbedScene": false,
+  "exportScale": 1,
+  "exportWithDarkMode": false,
+  "fileHandle": null,
+  "followedBy": Set {},
+  "frameRendering": {
+    "clip": true,
+    "enabled": true,
+    "name": true,
+    "outline": true,
+  },
+  "frameToHighlight": null,
+  "gridModeEnabled": false,
+  "gridSize": 20,
+  "gridStep": 5,
+  "height": 0,
+  "hoveredElementIds": {},
+  "isBindingEnabled": true,
+  "isCropping": false,
+  "isLoading": false,
+  "isMidpointSnappingEnabled": true,
+  "isResizing": false,
+  "isRotating": false,
+  "lastPointerDownWith": "mouse",
+  "lockedMultiSelections": {},
+  "multiElement": null,
+  "newElement": null,
+  "objectsSnapModeEnabled": false,
+  "offsetLeft": 0,
+  "offsetTop": 0,
+  "openDialog": null,
+  "openMenu": null,
+  "openPopup": null,
+  "openSidebar": null,
+  "originSnapOffset": null,
+  "penDetected": false,
+  "penMode": false,
+  "preferredSelectionTool": {
+    "initialized": true,
+    "type": "selection",
+  },
+  "previousSelectedElementIds": {},
+  "resizingElement": null,
+  "screenSizedStyles": false,
+  "scrollX": 0,
+  "scrollY": 0,
+  "searchMatches": null,
+  "selectedElementIds": {
+    "id3": true,
+  },
+  "selectedElementsAreBeingDragged": false,
+  "selectedGroupIds": {},
+  "selectionElement": null,
+  "shouldCacheIgnoreZoom": false,
+  "showHyperlinkPopup": false,
+  "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
+  "snapLines": [],
+  "stats": {
+    "open": false,
+    "panels": 3,
+  },
+  "suggestedBinding": null,
+  "theme": "light",
+  "toast": null,
+  "userToFollow": null,
+  "viewBackgroundColor": "#ffffff",
+  "viewModeEnabled": false,
+  "width": 0,
+  "zenModeEnabled": false,
+  "zoom": {
+    "value": 1,
+  },
+}
+`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] element 0 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id0",
+  "index": "a0",
+  "isDeleted": false,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 3,
+  "width": 10,
+  "x": 10,
+  "y": 0,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] element 1 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id3",
+  "index": "a1",
+  "isDeleted": false,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 5,
+  "width": 10,
+  "x": 20,
+  "y": 0,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] number of elements 1`] = `2`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] number of renders 1`] = `12`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] redo stack 1`] = `[]`;
+
+exports[`history > singleplayer undo/redo > should not clear the redo stack on a change of selection > [end of test] undo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {},
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id0": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a0",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 3,
+            "width": 10,
+            "x": 10,
+            "y": 0,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 2,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id2",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id3": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id3": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a1",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 5,
+            "width": 10,
+            "x": 20,
+            "y": 0,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 4,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id11",
+  },
+]
+`;
+
 exports[`history > singleplayer undo/redo > should not clear the redo stack on standalone appstate change > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -14991,6 +15658,7 @@ exports[`history > singleplayer undo/redo > should not clear the redo stack on s
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -15324,6 +15992,7 @@ exports[`history > singleplayer undo/redo > should not collapse when applying co
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -15497,6 +16166,7 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -15780,6 +16450,7 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -16044,6 +16715,7 @@ exports[`history > singleplayer undo/redo > should not modify anything on unrela
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -16190,15 +16862,14 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
   "scrollX": 0,
   "scrollY": 0,
   "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
+  "selectedElementIds": {},
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {},
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -16250,7 +16921,7 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
 
 exports[`history > singleplayer undo/redo > should not override appstate changes when redo stack is not cleared > [end of test] number of elements 1`] = `1`;
 
-exports[`history > singleplayer undo/redo > should not override appstate changes when redo stack is not cleared > [end of test] number of renders 1`] = `15`;
+exports[`history > singleplayer undo/redo > should not override appstate changes when redo stack is not cleared > [end of test] number of renders 1`] = `14`;
 
 exports[`history > singleplayer undo/redo > should not override appstate changes when redo stack is not cleared > [end of test] redo stack 1`] = `
 [
@@ -16277,7 +16948,7 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
         },
       },
     },
-    "id": "id14",
+    "id": "id13",
   },
   {
     "appState": AppStateDelta {
@@ -16302,27 +16973,7 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
         },
       },
     },
-    "id": "id15",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id16",
+    "id": "id14",
   },
 ]
 `;
@@ -16481,6 +17132,7 @@ exports[`history > singleplayer undo/redo > should support appstate name or view
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -16637,7 +17289,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "scrollY": 0,
   "searchMatches": null,
   "selectedElementIds": {
-    "id13": true,
+    "id11": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {},
@@ -16645,6 +17297,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -16675,7 +17328,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
       "type": "text",
     },
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -16749,7 +17402,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -16798,7 +17451,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "frameId": null,
   "groupIds": [],
   "height": 0,
-  "id": "id13",
+  "id": "id11",
   "index": "a3",
   "isDeleted": false,
   "link": null,
@@ -16851,10 +17504,10 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -16867,7 +17520,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "endBinding": {
               "elementId": "id2",
@@ -16915,7 +17568,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -16938,7 +17591,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -16951,7 +17604,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id18",
+    "id": "id16",
   },
 ]
 `;
@@ -17079,46 +17732,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id7",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedElementIds": {},
         },
         "inserted": {
@@ -17171,17 +17784,17 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id12",
+    "id": "id10",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -17196,7 +17809,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -17264,7 +17877,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -17279,7 +17892,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -17292,7 +17905,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id15",
+    "id": "id13",
   },
 ]
 `;
@@ -17387,7 +18000,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "scrollY": 0,
   "searchMatches": null,
   "selectedElementIds": {
-    "id13": true,
+    "id11": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {},
@@ -17395,6 +18008,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -17425,7 +18039,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
       "type": "text",
     },
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -17499,7 +18113,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -17548,7 +18162,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "frameId": null,
   "groupIds": [],
   "height": 0,
-  "id": "id13",
+  "id": "id11",
   "index": "a3",
   "isDeleted": false,
   "link": null,
@@ -17719,46 +18333,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id7",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedElementIds": {},
         },
         "inserted": {
@@ -17811,17 +18385,17 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id12",
+    "id": "id10",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -17836,7 +18410,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -17904,7 +18478,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -17927,7 +18501,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -17940,7 +18514,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id17",
+    "id": "id15",
   },
 ]
 `;
@@ -18035,7 +18609,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "scrollY": 0,
   "searchMatches": null,
   "selectedElementIds": {
-    "id13": true,
+    "id11": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {},
@@ -18043,6 +18617,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -18073,7 +18648,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
       "type": "text",
     },
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -18147,7 +18722,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -18196,7 +18771,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "frameId": null,
   "groupIds": [],
   "height": 0,
-  "id": "id13",
+  "id": "id11",
   "index": "a3",
   "isDeleted": false,
   "link": null,
@@ -18240,7 +18815,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
 
 exports[`history > singleplayer undo/redo > should support bidirectional bindings > should unbind everything from non deleted elements when iterating through the whole undo stack and vice versa rebind everything on redo > [end of test] number of elements 1`] = `4`;
 
-exports[`history > singleplayer undo/redo > should support bidirectional bindings > should unbind everything from non deleted elements when iterating through the whole undo stack and vice versa rebind everything on redo > [end of test] number of renders 1`] = `23`;
+exports[`history > singleplayer undo/redo > should support bidirectional bindings > should unbind everything from non deleted elements when iterating through the whole undo stack and vice versa rebind everything on redo > [end of test] number of renders 1`] = `19`;
 
 exports[`history > singleplayer undo/redo > should support bidirectional bindings > should unbind everything from non deleted elements when iterating through the whole undo stack and vice versa rebind everything on redo > [end of test] redo stack 1`] = `[]`;
 
@@ -18361,47 +18936,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
       },
       "updated": {},
     },
-    "id": "id21",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id22",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id23",
+    "id": "id17",
   },
   {
     "appState": AppStateDelta {
@@ -18459,17 +18994,17 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id24",
+    "id": "id18",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -18484,7 +19019,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -18552,7 +19087,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -18575,7 +19110,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -18588,7 +19123,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id25",
+    "id": "id19",
   },
 ]
 `;
@@ -18689,6 +19224,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -18715,7 +19251,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
     {
@@ -18793,7 +19329,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -18842,7 +19378,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "frameId": null,
   "groupIds": [],
   "height": 0,
-  "id": "id13",
+  "id": "id11",
   "index": "a3",
   "isDeleted": false,
   "link": null,
@@ -18928,7 +19464,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
       "updated": {
-        "id13": {
+        "id11": {
           "deleted": {
             "endBinding": {
               "elementId": "id2",
@@ -18971,7 +19507,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id21",
+    "id": "id18",
   },
 ]
 `;
@@ -19099,46 +19635,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id7",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedElementIds": {},
         },
         "inserted": {
@@ -19191,17 +19687,17 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id12",
+    "id": "id10",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -19216,7 +19712,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -19284,7 +19780,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -19299,7 +19795,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -19312,34 +19808,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id15",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": null,
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id13": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id13",
-            "isEditing": false,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id18",
+    "id": "id13",
   },
 ]
 `;
@@ -19443,6 +19912,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {
@@ -19469,7 +19939,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
     {
@@ -19547,7 +20017,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "backgroundColor": "transparent",
   "boundElements": [
     {
-      "id": "id13",
+      "id": "id11",
       "type": "arrow",
     },
   ],
@@ -19596,7 +20066,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "frameId": null,
   "groupIds": [],
   "height": 0,
-  "id": "id13",
+  "id": "id11",
   "index": "a3",
   "isDeleted": false,
   "link": null,
@@ -19693,7 +20163,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
       "updated": {
-        "id13": {
+        "id11": {
           "deleted": {
             "endBinding": {
               "elementId": "id2",
@@ -19721,7 +20191,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id24",
+    "id": "id20",
   },
 ]
 `;
@@ -19849,46 +20319,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id7",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id1": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
           "selectedElementIds": {},
         },
         "inserted": {
@@ -19941,17 +20371,17 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id12",
+    "id": "id10",
   },
   {
     "appState": AppStateDelta {
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id13": true,
+            "id11": true,
           },
           "selectedLinearElement": {
-            "elementId": "id13",
+            "elementId": "id11",
             "isEditing": false,
           },
         },
@@ -19966,7 +20396,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
     "elements": {
       "added": {},
       "removed": {
-        "id13": {
+        "id11": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -20034,7 +20464,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -20049,7 +20479,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
           "deleted": {
             "boundElements": [
               {
-                "id": "id13",
+                "id": "id11",
                 "type": "arrow",
               },
             ],
@@ -20062,54 +20492,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
         },
       },
     },
-    "id": "id15",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": null,
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id13": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id13",
-            "isEditing": false,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id18",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id2": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id21",
+    "id": "id13",
   },
 ]
 `;
@@ -20213,6 +20596,7 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -20518,48 +20902,6 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   {
     "appState": AppStateDelta {
       "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id15",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id18",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
         "deleted": {},
         "inserted": {},
       },
@@ -20590,7 +20932,7 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
         },
       },
     },
-    "id": "id22",
+    "id": "id20",
   },
 ]
 `;
@@ -20676,26 +21018,25 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
     "initialized": true,
     "type": "selection",
   },
-  "previousSelectedElementIds": {
-    "id1": true,
-  },
+  "previousSelectedElementIds": {},
   "resizingElement": null,
   "screenSizedStyles": false,
   "scrollX": 0,
   "scrollY": 0,
   "searchMatches": null,
   "selectedElementIds": {
-    "id24": true,
-    "id26": true,
+    "id18": true,
+    "id20": true,
   },
   "selectedElementsAreBeingDragged": false,
   "selectedGroupIds": {
-    "id25": true,
+    "id19": true,
   },
   "selectionElement": null,
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -20788,10 +21129,10 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id25",
+    "id19",
   ],
   "height": 100,
-  "id": "id24",
+  "id": "id18",
   "index": "a1G",
   "isDeleted": false,
   "link": null,
@@ -20820,10 +21161,10 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id25",
+    "id19",
   ],
   "height": 100,
-  "id": "id26",
+  "id": "id20",
   "index": "a1V",
   "isDeleted": false,
   "link": null,
@@ -20852,10 +21193,10 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id17",
+    "id11",
   ],
   "height": 100,
-  "id": "id16",
+  "id": "id10",
   "index": "a2",
   "isDeleted": true,
   "link": null,
@@ -20884,10 +21225,10 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "fillStyle": "solid",
   "frameId": null,
   "groupIds": [
-    "id17",
+    "id11",
   ],
   "height": 100,
-  "id": "id18",
+  "id": "id12",
   "index": "a3",
   "isDeleted": true,
   "link": null,
@@ -20909,7 +21250,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
 
 exports[`history > singleplayer undo/redo > should support duplication of groups, appstate group selection and editing group > [end of test] number of elements 1`] = `6`;
 
-exports[`history > singleplayer undo/redo > should support duplication of groups, appstate group selection and editing group > [end of test] number of renders 1`] = `18`;
+exports[`history > singleplayer undo/redo > should support duplication of groups, appstate group selection and editing group > [end of test] number of renders 1`] = `14`;
 
 exports[`history > singleplayer undo/redo > should support duplication of groups, appstate group selection and editing group > [end of test] redo stack 1`] = `[]`;
 
@@ -21012,11 +21353,11 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
       "delta": Delta {
         "deleted": {
           "selectedElementIds": {
-            "id24": true,
-            "id26": true,
+            "id18": true,
+            "id20": true,
           },
           "selectedGroupIds": {
-            "id25": true,
+            "id19": true,
           },
         },
         "inserted": {
@@ -21033,7 +21374,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
     "elements": {
       "added": {},
       "removed": {
-        "id24": {
+        "id18": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -21042,7 +21383,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
             "fillStyle": "solid",
             "frameId": null,
             "groupIds": [
-              "id25",
+              "id19",
             ],
             "height": 100,
             "index": "a1G",
@@ -21066,7 +21407,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
             "version": 3,
           },
         },
-        "id26": {
+        "id20": {
           "deleted": {
             "angle": 0,
             "backgroundColor": "transparent",
@@ -21075,7 +21416,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
             "fillStyle": "solid",
             "frameId": null,
             "groupIds": [
-              "id25",
+              "id19",
             ],
             "height": 100,
             "index": "a1V",
@@ -21102,7 +21443,426 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
       },
       "updated": {},
     },
-    "id": "id28",
+    "id": "id22",
+  },
+]
+`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] appState 1`] = `
+{
+  "activeEmbeddable": null,
+  "activeLockedId": null,
+  "activeTool": {
+    "customType": null,
+    "fromSelection": false,
+    "lastActiveTool": null,
+    "locked": false,
+    "type": "selection",
+  },
+  "bindMode": "orbit",
+  "bindingPreference": "enabled",
+  "boxSelectionMode": "contain",
+  "collaborators": Map {},
+  "contextMenu": null,
+  "croppingElementId": null,
+  "currentHoveredFontFamily": null,
+  "currentItemArrowType": "round",
+  "currentItemBackgroundColor": "transparent",
+  "currentItemEndArrowhead": "arrow",
+  "currentItemFillStyle": "solid",
+  "currentItemFontFamily": 5,
+  "currentItemFontSize": 20,
+  "currentItemOpacity": 100,
+  "currentItemRoughness": 1,
+  "currentItemRoundness": "sharp",
+  "currentItemStartArrowhead": null,
+  "currentItemStrokeColor": "#1e1e1e",
+  "currentItemStrokeStyle": "solid",
+  "currentItemStrokeWidth": 2,
+  "currentItemTextAlign": "left",
+  "cursorButton": "up",
+  "defaultSidebarDockedPreference": false,
+  "editingFrame": null,
+  "editingGroupId": null,
+  "editingTextElement": null,
+  "elementsToHighlight": null,
+  "errorMessage": null,
+  "exportBackground": true,
+  "exportEmbedScene": false,
+  "exportScale": 1,
+  "exportWithDarkMode": false,
+  "fileHandle": null,
+  "followedBy": Set {},
+  "frameRendering": {
+    "clip": true,
+    "enabled": true,
+    "name": true,
+    "outline": true,
+  },
+  "frameToHighlight": null,
+  "gridModeEnabled": false,
+  "gridSize": 20,
+  "gridStep": 5,
+  "height": 0,
+  "hoveredElementIds": {},
+  "isBindingEnabled": true,
+  "isCropping": false,
+  "isLoading": false,
+  "isMidpointSnappingEnabled": true,
+  "isResizing": false,
+  "isRotating": false,
+  "lastPointerDownWith": "mouse",
+  "lockedMultiSelections": {},
+  "multiElement": null,
+  "newElement": null,
+  "objectsSnapModeEnabled": false,
+  "offsetLeft": 0,
+  "offsetTop": 0,
+  "openDialog": null,
+  "openMenu": null,
+  "openPopup": null,
+  "openSidebar": null,
+  "originSnapOffset": null,
+  "penDetected": false,
+  "penMode": false,
+  "preferredSelectionTool": {
+    "initialized": true,
+    "type": "selection",
+  },
+  "previousSelectedElementIds": {
+    "id3": true,
+  },
+  "resizingElement": null,
+  "screenSizedStyles": false,
+  "scrollX": 0,
+  "scrollY": 0,
+  "searchMatches": null,
+  "selectedElementIds": {},
+  "selectedElementsAreBeingDragged": false,
+  "selectedGroupIds": {},
+  "selectionElement": null,
+  "shouldCacheIgnoreZoom": false,
+  "showHyperlinkPopup": false,
+  "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
+  "snapLines": [],
+  "stats": {
+    "open": false,
+    "panels": 3,
+  },
+  "suggestedBinding": null,
+  "theme": "light",
+  "toast": null,
+  "userToFollow": null,
+  "viewBackgroundColor": "#ffffff",
+  "viewModeEnabled": false,
+  "width": 0,
+  "zenModeEnabled": false,
+  "zoom": {
+    "value": 1,
+  },
+}
+`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] element 0 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id0",
+  "index": "a0",
+  "isDeleted": false,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 5,
+  "width": 10,
+  "x": 10,
+  "y": 0,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] element 1 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id3",
+  "index": "a1",
+  "isDeleted": true,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 8,
+  "width": 10,
+  "x": 20,
+  "y": 20,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] element 2 1`] = `
+{
+  "angle": 0,
+  "backgroundColor": "transparent",
+  "boundElements": null,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "frameId": null,
+  "groupIds": [],
+  "height": 10,
+  "id": "id6",
+  "index": "a2",
+  "isDeleted": true,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "type": "rectangle",
+  "updated": 1,
+  "version": 8,
+  "width": 10,
+  "x": 40,
+  "y": 40,
+}
+`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] number of elements 1`] = `3`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] number of renders 1`] = `25`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] redo stack 1`] = `[]`;
+
+exports[`history > singleplayer undo/redo > should support element creation and deletion > [end of test] undo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {},
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id0": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a0",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 5,
+            "width": 10,
+            "x": 10,
+            "y": 0,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 4,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id19",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id3": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id3": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a1",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 7,
+            "width": 10,
+            "x": 20,
+            "y": 20,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 6,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id20",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {
+            "id6": true,
+          },
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id3": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id6": {
+          "deleted": {
+            "angle": 0,
+            "backgroundColor": "transparent",
+            "boundElements": null,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "frameId": null,
+            "groupIds": [],
+            "height": 10,
+            "index": "a2",
+            "isDeleted": false,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "type": "rectangle",
+            "version": 7,
+            "width": 10,
+            "x": 40,
+            "y": 40,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 6,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id21",
+  },
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {},
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id3": true,
+            "id6": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {
+        "id3": {
+          "deleted": {
+            "isDeleted": true,
+            "version": 8,
+          },
+          "inserted": {
+            "isDeleted": false,
+            "version": 7,
+          },
+        },
+        "id6": {
+          "deleted": {
+            "isDeleted": true,
+            "version": 8,
+          },
+          "inserted": {
+            "isDeleted": false,
+            "version": 7,
+          },
+        },
+      },
+      "removed": {},
+      "updated": {},
+    },
+    "id": "id22",
   },
 ]
 `;
@@ -21203,6 +21963,7 @@ exports[`history > singleplayer undo/redo > should support element creation, del
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "stats": {
     "open": false,
@@ -21665,6 +22426,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
   "shouldCacheIgnoreZoom": false,
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
+  "smallNotesOnMap": false,
   "snapLines": [],
   "startBoundElement": null,
   "stats": {

@@ -33,6 +33,8 @@ import { measureTurn } from "./helpers/rotation";
 
 import type { Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -65,19 +67,6 @@ const SHAPES = [
   { tool: "Line", anchor: "polyline" },
   { tool: "Arrow", anchor: "polyline" },
 ] as const;
-
-async function waitForApp(page: Page) {
-  await page.goto("/");
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(2000);
-}
 
 /**
  * Collect the crash rather than assert on its absence indirectly.
@@ -141,7 +130,7 @@ test.describe("map rotation", () => {
       page,
     }) => {
       const crashed = watchForUpdateDepthCrash(page);
-      await waitForApp(page);
+      await openEditor(page);
       await draw(page, tool);
 
       expect(await liveElements(page)).toHaveLength(1);
@@ -164,7 +153,7 @@ test.describe("map rotation", () => {
   test("a turned map draws its annotations turned, and turned the right way", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await draw(page, "Rectangle");
 
     for (const turns of [0, 1, 2, 3]) {
@@ -195,7 +184,7 @@ test.describe("map rotation", () => {
   });
 
   test("the compass returns a turned map to north", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await draw(page, "Rectangle");
     const compass = page.getByTestId("map-compass");
 

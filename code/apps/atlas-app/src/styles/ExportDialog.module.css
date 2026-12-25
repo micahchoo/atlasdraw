@@ -153,3 +153,11 @@
   color: var(--ad-danger, #c92a2a);
   padding: var(--ad-space-1) 0;
 }
+
+/* A finger needs 40px. */
+@media (pointer: coarse) {
+  .settingControl,
+  .settingInput {
+    min-height: 40px;
+  }
+}

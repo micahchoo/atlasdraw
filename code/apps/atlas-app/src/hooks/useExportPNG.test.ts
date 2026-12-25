@@ -9,6 +9,8 @@ import { renderHook, cleanup } from "@testing-library/react";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
+import { currentDocument } from "../state/document";
+
 import { useExportPNG } from "./useExportPNG";
 
 import type * as maplibregl from "maplibre-gl";
@@ -70,6 +72,10 @@ describe("useExportPNG", () => {
   });
 
   it("exports, downloads via a synthetic anchor, and revokes the object URL", async () => {
+    currentDocument().dispatch({
+      type: "rename-document",
+      title: "Our day in Kyoto",
+    });
     const map = liveMap();
     const api = {} as ExcalidrawImperativeAPI;
     const clickSpy = vi.fn();
@@ -101,8 +107,8 @@ describe("useExportPNG", () => {
       }),
       { pixelRatio: 3, backgroundColor: "#123456" },
     );
-    // The file name says the size, so 1x and 3x files are told apart.
-    expect(anchor.download).toMatch(/^atlasdraw-\d+@3x\.png$/);
+    // The map's name finds the file; the size tells 1x and 3x apart.
+    expect(anchor.download).toBe("Our day in Kyoto@3x.png");
     expect(URL.createObjectURL).toHaveBeenCalledWith(FAKE_BLOB);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
     createElementSpy.mockRestore();

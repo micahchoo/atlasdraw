@@ -122,6 +122,20 @@ export const WhereIAmIcon = drawn(
   </>,
 );
 
+/** tabler-icons: arrows-maximize — all of a shared map. */
+export const WholeMapIcon = drawn(
+  <>
+    <path d="M16 4l4 0l0 4" />
+    <path d="M14 10l6 -6" />
+    <path d="M8 20l-4 0l0 -4" />
+    <path d="M4 20l6 -6" />
+    <path d="M16 20l4 0l0 -4" />
+    <path d="M14 14l6 6" />
+    <path d="M8 4l-4 0l0 4" />
+    <path d="M4 4l6 6" />
+  </>,
+);
+
 /** tabler-icons: filter — a layer shows only the rows its filter lets through. */
 export const FilterIcon = drawn(
   <path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345z" />,

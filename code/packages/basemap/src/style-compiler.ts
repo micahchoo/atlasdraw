@@ -36,6 +36,14 @@ export type LayerGeometryType = "fill" | "line" | "circle";
  */
 export type CompiledPaint = Record<string, PaintValue>;
 
+/** The value that a categorical expression compares with its stops. */
+function classValue(expr: StyleExpression): unknown[] {
+  const value = ["get", expr.property];
+  return expr.kind === "categorical" && expr.asText
+    ? ["to-string", value]
+    : value;
+}
+
 /**
  * Compile a `StyleExpression` into a MapLibre expression array.
  * Returns `fallback` (literal) when stops are empty — there's nothing to match
@@ -48,11 +56,7 @@ function compileExpression(expr: StyleExpression): PaintValue {
       return expr.fallback;
     }
     // ["match", ["get", property], v1, c1, v2, c2, ..., fallback]
-    const value = ["get", expr.property];
-    const out: unknown[] = [
-      "match",
-      expr.asText ? ["to-string", value] : value,
-    ];
+    const out: unknown[] = ["match", classValue(expr)];
     for (const stop of expr.stops) {
       out.push(stop.value, stop.color);
     }
@@ -269,11 +273,7 @@ export function compileSourceOptions(
   return {
     cluster: true,
     clusterRadius: CLUSTER_RADIUS,
-    ...(style.filter
-      ? {
-          filter: compileFilter(style.filter) as maplibregl.FilterSpecification,
-        }
-      : {}),
+    ...withFilter(compileShown(style)),
   };
 }
 
@@ -348,7 +348,7 @@ const NOT_A_NUMBER_HIGH = 1e308;
  * The MapLibre filter expression for a filter. = and ≠ compare as text, so a
  * number in the data matches the same digits typed in the panel. < and >
  * compare as numbers; a feature with no value, or a value that is not a
- * number, never matches. "contains" ignores case.
+ * number, never matches. "contains" ignores case, and = and ≠ do when asked.
  */
 export function compileFilter(filter: FilterStyle): unknown[] {
   const value = ["get", filter.property];
@@ -356,7 +356,9 @@ export function compileFilter(filter: FilterStyle): unknown[] {
   switch (filter.op) {
     case "==":
     case "!=":
-      return [filter.op, text, filter.value];
+      return filter.anyCase
+        ? [filter.op, ["downcase", text], filter.value.toLowerCase()]
+        : [filter.op, text, filter.value];
     case "<":
       return [
         "all",
@@ -372,6 +374,40 @@ export function compileFilter(filter: FilterStyle): unknown[] {
     case "contains":
       return ["in", filter.value.toLowerCase(), ["downcase", text]];
   }
+}
+
+/** Every filter that is there, as one; undefined when there is none. */
+function every(
+  ...filters: Array<unknown[] | undefined>
+): unknown[] | undefined {
+  const all = filters.filter((f) => f !== undefined);
+  return all.length > 1 ? ["all", ...all] : all[0];
+}
+
+function withFilter(filter: unknown[] | undefined): {
+  filter?: maplibregl.FilterSpecification;
+} {
+  return filter ? { filter: filter as maplibregl.FilterSpecification } : {};
+}
+
+/**
+ * What a layer shows: the features that pass its filter and are in no
+ * hidden class. Undefined is all of them.
+ */
+export function compileShown({
+  filter,
+  expression,
+}: LayerStyle): unknown[] | undefined {
+  const hidden =
+    expression?.kind === "categorical"
+      ? expression.stops.filter((s) => s.hidden).map((s) => s.value)
+      : [];
+  return every(
+    filter && compileFilter(filter),
+    hidden.length > 0
+      ? ["!", ["in", classValue(expression!), ["literal", hidden]]]
+      : undefined,
+  );
 }
 
 /** Why the map cannot apply this filter, or null. */
@@ -403,7 +439,7 @@ export function labelProblem(label: LabelStyle): string | null {
   ) {
     return `Use a label size from ${LABEL_SIZE_MIN} to ${LABEL_SIZE_MAX}.`;
   }
-  return null;
+  return label.only ? filterProblem(label.only) : null;
 }
 
 /** Label text: the panel's ink colour, with a white halo when asked. */
@@ -411,17 +447,39 @@ const LABEL_COLOR = "#212529";
 const LABEL_HALO_COLOR = "#ffffff";
 const LABEL_HALO_WIDTH = 1.5;
 
+/** Between a dot's edge and its label, in text sizes. */
+const LABEL_GAP = 0.4;
+
 function compileLabelLayer(
   id: string,
   label: LabelStyle,
   geometryType: LayerGeometryType,
   font: string[],
+  style: LayerStyle,
 ): maplibregl.LayerSpecification {
-  // A point's label sits under the point; a line's runs along the line; a
-  // polygon's is placed inside it by MapLibre.
+  // A point's label sits under the dot or, when another label is there,
+  // beside or over it: always clear of the dot, whose size can come from the
+  // data. A line's label runs along the line; a polygon's is placed inside
+  // it by MapLibre.
   const placement =
     geometryType === "circle"
-      ? { "text-anchor": "top", "text-offset": [0, 0.6] }
+      ? {
+          "text-variable-anchor": ["top", "left", "right", "bottom"],
+          "text-justify": "auto",
+          "text-radial-offset": [
+            "+",
+            LABEL_GAP,
+            [
+              "/",
+              [
+                "+",
+                style.size ? compileRadius(style.size) : POINT_RADIUS,
+                style.strokeWidth ?? 1,
+              ],
+              label.size,
+            ],
+          ],
+        }
       : geometryType === "line"
       ? { "symbol-placement": "line" }
       : {};
@@ -455,8 +513,8 @@ export interface CompileLayersOptions {
  * Every MapLibre layer that draws one data layer, bottom first. A polygon
  * layer is a fill and an outline (`outlineLayerId`); a line or point layer is
  * one layer. With `style.label` and a font, a symbol layer for the labels
- * (`labelLayerId`) is last. With `style.filter`, every layer carries the
- * filter. Each layer reads the source named `id`.
+ * (`labelLayerId`) is last. With `style.filter` or a hidden class, every
+ * layer carries the filter (`compileShown`). Each layer reads the source named `id`.
  *
  * A point layer with `points: "heatmap"` is one heatmap layer. With
  * `points: "clusters"`, the cluster circles (`clusterLayerId`) and counts
@@ -471,51 +529,52 @@ export function compileLayers(
 ): maplibregl.LayerSpecification[] {
   const display: PointDisplay =
     geometryType === "circle" ? style.points ?? "points" : "points";
-  const filter = style.filter ? compileFilter(style.filter) : undefined;
+  // In cluster mode the source holds the filter (compileSourceOptions), and
+  // each layer only picks clusters or single points.
+  const filter =
+    display === "clusters" ? (NOT_CLUSTER as unknown[]) : compileShown(style);
+  const filtered = (
+    layer: maplibregl.LayerSpecification,
+    only?: FilterStyle,
+  ): maplibregl.LayerSpecification =>
+    ({
+      ...layer,
+      ...withFilter(every(filter, only && compileFilter(only))),
+    } as maplibregl.LayerSpecification);
   if (display === "heatmap") {
-    const heatmap = compileHeatmapLayer(id, style);
-    return [
-      filter
-        ? ({ ...heatmap, filter } as maplibregl.LayerSpecification)
-        : heatmap,
-    ];
+    return [filtered(compileHeatmapLayer(id, style))];
   }
-  const layers: maplibregl.LayerSpecification[] = [
-    compileLayer(id, style, geometryType),
-  ];
+  const layers = [filtered(compileLayer(id, style, geometryType))];
   if (geometryType === "fill") {
-    layers.push({
-      id: outlineLayerId(id),
-      type: "line",
-      source: id,
-      paint: compileOutlinePaint(style) as Extract<
-        maplibregl.LayerSpecification,
-        { type: "line" }
-      >["paint"],
-    });
+    layers.push(
+      filtered({
+        id: outlineLayerId(id),
+        type: "line",
+        source: id,
+        paint: compileOutlinePaint(style) as Extract<
+          maplibregl.LayerSpecification,
+          { type: "line" }
+        >["paint"],
+      }),
+    );
   }
   if (style.label && options.labelFont) {
     layers.push(
-      compileLabelLayer(id, style.label, geometryType, options.labelFont),
+      filtered(
+        compileLabelLayer(
+          id,
+          style.label,
+          geometryType,
+          options.labelFont,
+          style,
+        ),
+        style.label.only,
+      ),
     );
   }
-  if (display === "clusters") {
-    // The source holds the filter (compileSourceOptions). Each layer only
-    // picks clusters or single points.
-    return [
-      ...compileClusterLayers(id, style, options.labelFont),
-      ...layers.map(
-        (layer) =>
-          ({ ...layer, filter: NOT_CLUSTER } as maplibregl.LayerSpecification),
-      ),
-    ];
-  }
-  if (!filter) {
-    return layers;
-  }
-  return layers.map(
-    (layer) => ({ ...layer, filter } as maplibregl.LayerSpecification),
-  );
+  return display === "clusters"
+    ? [...compileClusterLayers(id, style, options.labelFont), ...layers]
+    : layers;
 }
 
 /**

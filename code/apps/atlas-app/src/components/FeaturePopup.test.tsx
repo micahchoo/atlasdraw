@@ -12,7 +12,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDocument, openDocument } from "../state/document";
 import { FakeMapLibre } from "../lib/__tests__/fixtures/fakeMapLibre";
@@ -244,6 +244,7 @@ describe("a pin's details", () => {
       link: "https://example.org/well",
     },
     photoUrl: PHOTO,
+    place: { lng: 11.404102, lat: 47.269212 },
   };
   /** The pin is at (40, -30), over the well feature. */
   const at = (p: PinHit) => (ll: { lng: number; lat: number }) =>
@@ -303,6 +304,26 @@ describe("a pin's details", () => {
     map.clickAt(40, -30);
     expect(screen.getByText("Gate 3")).toBeTruthy();
     expect(screen.queryByText("This pin has no details.")).toBeNull();
+  });
+
+  it("copies the pin's position, not the place of the click", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const { map } = setup({}, true, at(pin));
+    map.clickAt(40, -30);
+    fireEvent.click(screen.getByRole("button", { name: "Copy position" }));
+    expect(writeText).toHaveBeenCalledWith("47.2692, 11.4041");
+    expect(await screen.findByText("Copied")).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the position when the browser does not let it copy", async () => {
+    vi.stubGlobal("navigator", {});
+    const { map } = setup({}, true, at(pin));
+    map.clickAt(40, -30);
+    fireEvent.click(screen.getByRole("button", { name: "Copy position" }));
+    expect(await screen.findByText("47.2692, 11.4041")).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it("offers no Edit where the map is only read", () => {

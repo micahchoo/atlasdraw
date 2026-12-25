@@ -21,6 +21,7 @@
 
 import {
   CaptureUpdateAction,
+  PIN_REACH_PX,
   isAtlasHidden,
   isPin,
   newElementWith,
@@ -54,11 +55,9 @@ export interface PinDetails {
 
 export { isPin };
 
-/** The radius of the dot the map draws for a pin, however small it is. */
-export const PIN_DOT_PX = 5;
 /** How far from a pin's dot or title a click still opens it, in px. */
-const PIN_REACH_PX = 6;
-/** The same for a finger: the dot is then a target 40 px wide. */
+const PIN_CLICK_REACH_PX = 6;
+/** The same for a finger: the dot is then a target 46 px wide. */
 export const PIN_FINGER_REACH_PX = 15;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -161,15 +160,15 @@ export function pinName(customData: unknown): string {
 
 /**
  * The pin at a place on the map, or null: the one whose edge is nearest, and
- * of two as near the topmost. A pin is a circle, never smaller than its dot,
- * and the reach past its edge is screen pixels at the map's zoom.
+ * of two as near the topmost. The reach past its dot is screen pixels at the
+ * map's zoom.
  */
 export function pinAt(
   elements: readonly ExcalidrawElement[],
   frame: WorldFrame,
   lngLat: { lng: number; lat: number },
   zoom: number,
-  reachPx = PIN_REACH_PX,
+  reachPx = PIN_CLICK_REACH_PX,
 ): ExcalidrawElement | null {
   const p = toScene(frame, lngLat.lng, lngLat.lat);
   const px = sceneUnitsPerPixel(frame, zoom);
@@ -179,10 +178,9 @@ export function pinAt(
     if (el.isDeleted || !isPin(el) || isAtlasHidden(el)) {
       continue;
     }
-    const r = Math.max(el.width / 2, el.height / 2, PIN_DOT_PX * px);
     const dx = p.x - (el.x + el.width / 2);
     const dy = p.y - (el.y + el.height / 2);
-    const past = Math.max(0, Math.hypot(dx, dy) - r);
+    const past = Math.max(0, Math.hypot(dx, dy) - PIN_REACH_PX * px);
     if (past <= best) {
       best = past;
       nearest = el;
@@ -202,39 +200,57 @@ export interface PinMap {
   ): Array<{ properties?: Record<string, unknown> | null }>;
 }
 
-/** The map layer of the pins' titles (lib/pinPlaces.ts). */
+/** The map layers of the pins' titles and of the notes (lib/pinPlaces.ts). */
 export const PIN_TITLES_ID = "atlasdraw:pins:title";
+export const PIN_NOTES_ID = "atlasdraw:pins:note";
+
+/**
+ * The element whose words the map drew at a point, in one of its two layers.
+ * Only the map knows where it put them.
+ */
+function wordsAt(
+  layer: string,
+  map: PinMap,
+  elements: readonly ExcalidrawElement[],
+  { x, y }: { x: number; y: number },
+  reachPx: number,
+): ExcalidrawElement | null {
+  if (!map.getLayer(layer)) {
+    return null;
+  }
+  const [words] = map.queryRenderedFeatures(
+    [
+      [x - reachPx, y - reachPx],
+      [x + reachPx, y + reachPx],
+    ],
+    { layers: [layer] },
+  );
+  const id = words?.properties?.id;
+  return elements.find((el) => el.id === id && !el.isDeleted) ?? null;
+}
+
+/** The small note whose label is at a point of the map. */
+export const noteAtPoint = (
+  map: PinMap,
+  elements: readonly ExcalidrawElement[],
+  point: { x: number; y: number },
+) => wordsAt(PIN_NOTES_ID, map, elements, point, 0);
 
 /**
  * The pin a click at a point of the map opens: the pin under it, else the
- * pin whose title is there. Only the map knows where it put a title.
+ * pin whose title is there.
  */
 export function pinAtPoint(
   map: PinMap,
   elements: readonly ExcalidrawElement[],
   frame: WorldFrame,
   { x, y }: { x: number; y: number },
-  reachPx = PIN_REACH_PX,
+  reachPx = PIN_CLICK_REACH_PX,
 ): ExcalidrawElement | null {
-  const pin = pinAt(
-    elements,
-    frame,
-    map.unproject([x, y]),
-    map.getZoom(),
-    reachPx,
+  return (
+    pinAt(elements, frame, map.unproject([x, y]), map.getZoom(), reachPx) ??
+    wordsAt(PIN_TITLES_ID, map, elements, { x, y }, reachPx)
   );
-  if (pin || !map.getLayer(PIN_TITLES_ID)) {
-    return pin;
-  }
-  const [title] = map.queryRenderedFeatures(
-    [
-      [x - reachPx, y - reachPx],
-      [x + reachPx, y + reachPx],
-    ],
-    { layers: [PIN_TITLES_ID] },
-  );
-  const id = title?.properties?.id;
-  return elements.find((el) => el.id === id && !el.isDeleted) ?? null;
 }
 
 /**

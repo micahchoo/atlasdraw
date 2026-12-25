@@ -187,6 +187,20 @@ describe("restoreElements", () => {
     });
   });
 
+  it("keeps an arrow as long as a country: a map export restores the scene", () => {
+    const [arrow] = restore.restoreElements(
+      [
+        API.createElement({
+          type: "arrow",
+          points: [pointFrom(0, 0), pointFrom(60_000_000, 40_000_000)],
+        }),
+      ],
+      null,
+    );
+    expect(arrow.isDeleted).toBe(false);
+    expect(arrow.width).toBe(60_000_000);
+  });
+
   it("should restore arrow element correctly", () => {
     const arrowElement = API.createElement({ type: "arrow", id: "id-arrow01" });
 

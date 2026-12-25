@@ -56,7 +56,22 @@ test("a phone shows all of a drawing that is wider than its screen", async ({
 }) => {
   const { view, phone } = await openOnPhone(page, 300, 1000);
   await expect.poll(async () => (await inkBox(view)).left).toBeGreaterThan(10);
-  expect((await inkBox(view)).right).toBeLessThan(380);
+  const shown = await inkBox(view);
+  expect(shown.right).toBeLessThan(380);
+  // It fills the width.
+  expect(shown.right - shown.left).toBeGreaterThan(330);
+
+  // The editor frames its copy by the same rule, on its narrower map.
+  await view.getByRole("link", { name: "Open in Atlasdraw" }).tap();
+  const plate = view.getByTestId("collar-plate");
+  await expect(plate).toBeVisible({ timeout: 60_000 });
+  await expect(async () => {
+    const { width } = (await plate.boundingBox())!;
+    const { left, right } = await inkBox(view);
+    expect(right - left).toBeGreaterThan(width - 60);
+    expect(right - left).toBeLessThan(width - 20);
+  }).toPass({ timeout: 60_000 });
+  await view.screenshot({ path: test.info().outputPath("editor.png") });
   await phone.close();
 });
 

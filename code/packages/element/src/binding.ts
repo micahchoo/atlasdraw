@@ -56,6 +56,7 @@ import {
 } from "./typeChecks";
 
 import { aabbForElement, elementCenterPoint } from "./bounds";
+import { isPin } from "./atlasPin";
 import { editorUnit, styleUnit } from "./atlasStyleUnit";
 import { updateElbowArrowPoints } from "./elbowArrow";
 import {
@@ -1400,6 +1401,12 @@ export const bindPointToSnapToElementOutline = (
     return point;
   }
 
+  // Atlasdraw: an arrow ends on the pin itself. A gap is a distance on the
+  // map, and looks wide when the map comes nearer.
+  if (isPin(bindableElement)) {
+    return elementCenterPoint(bindableElement, elementsMap);
+  }
+
   const edgePoint =
     isRectanguloidElement(bindableElement) && elbowed
       ? avoidRectangularCorner(
@@ -1791,7 +1798,7 @@ export const updateBoundPoint = (
 
   // 0. Short-circuit for inside binding as it doesn't require any
   // calculations and is not affected by other bindings
-  if (binding.mode === "inside") {
+  if (binding.mode === "inside" || isPin(bindableElement)) {
     return LinearElementEditor.createPointAt(
       arrow,
       elementsMap,
@@ -2431,7 +2438,10 @@ export const getGlobalFixedPointForBindableElement = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
 ): GlobalPoint => {
-  const [fixedX, fixedY] = normalizeFixedPoint(fixedPointRatio);
+  // Atlasdraw: a pin is a point, so there is one place on it.
+  const [fixedX, fixedY] = normalizeFixedPoint(
+    isPin(element) ? [0.5, 0.5] : fixedPointRatio,
+  );
 
   return pointRotateRads(
     pointFrom(

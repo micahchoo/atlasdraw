@@ -5,7 +5,7 @@
 // narrows the rows; a column header sorts them; a row's Zoom button hands
 // its feature to the caller, which frames the map on it.
 //
-// It lists what the map shows: a feature that the layer's filter hides is
+// It lists what the map shows: a feature that the layer's style hides is
 // not in it, and the count line says how many those are.
 //
 // Read-only: the table edits nothing. The model is lib/attributeTable.ts.
@@ -56,10 +56,10 @@ export function AttributeTable({
 }: AttributeTableProps) {
   const entry = useDocument((s) => s.overlays.find((e) => e.id === layerId));
   const fc = useDocument((s) => s.featureCollections[layerId]);
-  const filter = entry?.kind === "data" ? entry.style.filter : undefined;
+  const style = entry?.kind === "data" ? entry.style : undefined;
   const features = useMemo(
-    () => shownFeatures(fc?.features ?? [], filter),
-    [fc, filter],
+    () => shownFeatures(fc?.features ?? [], style ?? {}),
+    [fc, style],
   );
   const table = useMemo(() => buildTable({ features }), [features]);
   const [query, setQuery] = useState("");
@@ -75,11 +75,11 @@ export function AttributeTable({
   const summary =
     rows.length > TABLE_ROW_CAP
       ? `Showing ${count(TABLE_ROW_CAP)} of ${count(rows.length)} ${
-          rows.length === total ? "features" : "matches"
+          rows.length === total ? "rows" : "matches"
         }. Search to find the others.`
       : rows.length === total
-      ? `${count(total)} ${total === 1 ? "feature" : "features"}`
-      : `${count(rows.length)} of ${count(total)} features match`;
+      ? `${count(total)} ${total === 1 ? "row" : "rows"}`
+      : `${count(rows.length)} of ${count(total)} rows match`;
 
   return (
     <Modal
@@ -92,7 +92,7 @@ export function AttributeTable({
     >
       <div className={styles.header}>
         <h2 id="attribute-table-title" className={styles.title}>
-          {`Attributes: ${entry?.label ?? ""}`}
+          {`Table: ${entry?.label ?? ""}`}
         </h2>
         <Button size="sm" onClick={onClose} data-testid="attribute-table-close">
           Close
@@ -102,7 +102,7 @@ export function AttributeTable({
         <input
           className={styles.search}
           type="search"
-          aria-label="Search the features"
+          aria-label="Search the rows"
           placeholder="Search"
           autoFocus
           value={query}
@@ -114,9 +114,7 @@ export function AttributeTable({
           role="status"
           data-testid="attribute-table-count"
         >
-          {hidden > 0
-            ? `${summary}. The filter hides ${count(hidden)}.`
-            : summary}
+          {hidden > 0 ? `${summary}. ${count(hidden)} hidden.` : summary}
         </span>
       </div>
       <div className={styles.scroll}>
@@ -164,7 +162,7 @@ export function AttributeTable({
                   <Button
                     size="sm"
                     aria-label={`Zoom to ${
-                      row.cells[0] || `feature ${row.feature + 1}`
+                      row.cells[0] || `row ${row.feature + 1}`
                     }`}
                     onClick={() => onZoom(features[row.feature])}
                     data-testid={`attribute-table-zoom-${row.feature}`}

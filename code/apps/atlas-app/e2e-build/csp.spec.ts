@@ -102,7 +102,7 @@ test.describe("content security policy", () => {
       );
     }, GEOJSON);
     await expect(page.getByTestId("toast-success")).toContainText(
-      "1 feature imported",
+      "1 place imported",
     );
 
     await page.waitForTimeout(500);

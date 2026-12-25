@@ -604,7 +604,7 @@ describe("useDataFileImport — KML, KMZ and GPX", () => {
     expect(registerDataLayer).toHaveBeenCalledTimes(2);
     expect(onImported).toHaveBeenCalledTimes(1);
     const toast = await findByTestId("toast-success");
-    expect(toast.textContent).toMatch(/3 features imported as 2 layers/);
+    expect(toast.textContent).toMatch(/3 places imported as 2 layers/);
   });
 
   it("records the dropped count once, on the first layer, so the total stays true", async () => {

@@ -7,11 +7,18 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
-import { currentDocument } from "../state/document";
+import {
+  createDocument,
+  currentDocument,
+  openDocument,
+} from "../state/document";
 
 import { EmbedLegend, type LegendMap } from "./EmbedLegend";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  openDocument(createDocument());
+});
 
 /** A map that paints the data layers in `painted`, and fires `idle` on demand. */
 function fakeMap(painted: Set<string>) {
@@ -28,6 +35,18 @@ function fakeMap(painted: Set<string>) {
   };
   return map;
 }
+
+/** A pin or a shape at a place in the view. */
+const element = (id: string, type: string, customData: object) => ({
+  id,
+  type,
+  x: 10,
+  y: 10,
+  width: 50,
+  height: 50,
+  strokeColor: "#e03131",
+  customData,
+});
 
 const api = {
   getSceneElements: () => [],
@@ -70,16 +89,8 @@ describe("EmbedLegend", () => {
   });
 
   it("lists a drawn shape, and not a text note: the map shows its words", () => {
-    const shape = (id: string, type: string) => ({
-      id,
-      type,
-      x: 10,
-      y: 10,
-      width: 50,
-      height: 50,
-      strokeColor: "#e03131",
-      customData: { atlas: { label: `My ${type}` } },
-    });
+    const shape = (id: string, type: string) =>
+      element(id, type, { atlas: { label: `My ${type}` } });
     render(
       <EmbedLegend
         map={fakeMap(new Set()) as unknown as LegendMap}
@@ -93,5 +104,86 @@ describe("EmbedLegend", () => {
     );
     expect(screen.getByText("My arrow")).toBeTruthy();
     expect(screen.queryByText("My text")).toBeNull();
+  });
+
+  it("lists only what the map does not name: no generated name, no pin", () => {
+    addLayer("dl:wells", "Wells", "#1971c2");
+    render(
+      <EmbedLegend
+        map={fakeMap(new Set(["dl:wells"])) as unknown as LegendMap}
+        api={
+          {
+            ...api,
+            getSceneElements: () => [
+              element("a", "arrow", {}),
+              element("p", "ellipse", { tool: "pin", pin: { title: "Hotel" } }),
+            ],
+          } as unknown as ExcalidrawImperativeAPI
+        }
+      />,
+    );
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      ["Wells"],
+    );
+  });
+});
+
+describe("the key of a shared map's own page", () => {
+  const SIZE = {
+    property: "visitors",
+    min: 12,
+    max: 1900,
+    minRadius: 4,
+    maxRadius: 20,
+  };
+  const key = (painted: string[], always = false) =>
+    render(
+      <EmbedLegend
+        map={fakeMap(new Set(painted)) as unknown as LegendMap}
+        api={api}
+        ownPage
+        always={always}
+      />,
+    );
+  const layer = (id: string, style: object) =>
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id,
+      fc: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: { visitors: 12 },
+            geometry: { type: "Point", coordinates: [36, -1] },
+          },
+        ],
+      },
+      label: "Places",
+      style,
+    });
+
+  it("is not there when no color or size has a meaning", () => {
+    layer("dl:one", { fillColor: "#1971c2" });
+    key(["dl:one"]);
+    expect(screen.queryByTestId("embed-legend")).toBeNull();
+    cleanup();
+    key(["dl:one"], true);
+    expect(screen.getByTestId("embed-legend").textContent).toContain("Key");
+  });
+
+  it("says what the size of a dot means", () => {
+    layer("dl:sized", { fillColor: "#1971c2", size: SIZE });
+    key(["dl:sized"]);
+    const size = screen.getByTestId("legend-size");
+    expect(size.textContent).toContain("visitors");
+    expect(size.textContent).toContain("12");
+    expect(size.textContent).toContain("1,900");
+  });
+
+  it("does not explain a size the map does not draw", () => {
+    layer("dl:heat", { size: SIZE, points: "clusters" });
+    key(["dl:heat"], true);
+    expect(screen.queryByTestId("legend-size")).toBeNull();
   });
 });

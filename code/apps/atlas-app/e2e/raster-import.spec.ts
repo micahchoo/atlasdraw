@@ -17,6 +17,8 @@
 import { test, expect } from "@playwright/test";
 import { writeArrayBuffer } from "geotiff";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -46,19 +48,6 @@ function makeGeoTiff(
   } as never);
   // Plain array so it survives Playwright's structured-clone into the page.
   return Array.from(new Uint8Array(buf));
-}
-
-async function waitForApp(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(2000);
 }
 
 /**
@@ -104,7 +93,7 @@ test.describe("GeoTIFF import", () => {
   test("a dropped GeoTIFF lands on the map and in the panel", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await dropFile(page, "survey-sheet.tif", makeGeoTiff());
 
     // The panel row. Its testid carries the layer id, so matching `rl:`
@@ -129,7 +118,7 @@ test.describe("GeoTIFF import", () => {
   });
 
   test("the image sits below the vector layers", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await dropFile(page, "sheet.tif", makeGeoTiff());
     await expect(page.locator('[data-testid^="layer-name-rl:"]')).toHaveCount(
       1,
@@ -189,7 +178,7 @@ test.describe("GeoTIFF import", () => {
   test("a UTM file is refused by name, not placed in the wrong ocean", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await dropFile(
       page,
       "utm-survey.tif",

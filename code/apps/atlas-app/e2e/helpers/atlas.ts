@@ -10,6 +10,7 @@ export interface AtlasdrawHook {
     isStyleLoaded: () => boolean;
     getZoom: () => number;
     getCenter: () => { lng: number; lat: number };
+    jumpTo: (camera: { center: [number, number]; zoom: number }) => unknown;
     panBy: (offset: [number, number], opts?: { duration?: number }) => unknown;
     project: (lngLat: [number, number]) => { x: number; y: number };
   };
@@ -54,7 +55,11 @@ export interface Camera {
   lat: number;
 }
 
-/** Boot the editor at `/`; wait for map + Excalidraw. */
+/**
+ * Boot the editor at `/`; wait for map + Excalidraw. The first look is the
+ * whole world, where a rectangle of 100 pixels is a continent. So a test
+ * starts over India at zoom 4; a saved map keeps its own camera.
+ */
 export async function openEditor(page: Page): Promise<void> {
   await page.goto("/");
   await page.waitForFunction(
@@ -67,6 +72,13 @@ export async function openEditor(page: Page): Promise<void> {
     undefined,
     { timeout: 30_000 },
   );
+  await page.evaluate(() => {
+    const { map } = (window as unknown as { __atlasdraw__: AtlasdrawHook })
+      .__atlasdraw__;
+    if (map.getZoom() < 2) {
+      map.jumpTo({ center: [78.5, 22], zoom: 4 });
+    }
+  });
   // First render frame after style-load.
   await page.waitForTimeout(250);
 }

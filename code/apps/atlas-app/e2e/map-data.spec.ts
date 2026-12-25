@@ -140,7 +140,7 @@ test.describe("map data", () => {
 
     await page.getByTestId("filter-property").selectOption("kind");
     await page.getByTestId("filter-op").selectOption("==");
-    await page.getByTestId("filter-value").fill("school");
+    await page.getByTestId("filter-value").selectOption("school");
     await expect.poll(rendered).toBe(2);
 
     await page.getByTestId("label-property").selectOption("name");

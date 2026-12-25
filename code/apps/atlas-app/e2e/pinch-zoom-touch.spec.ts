@@ -16,6 +16,8 @@ import { test, expect } from "@playwright/test";
 
 import type { Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: { getZoom: () => number };
@@ -33,19 +35,6 @@ test.describe("touch pinch under a drawing tool", () => {
     ({ browserName }) => browserName !== "chromium",
     "multi-touch needs CDP Input.dispatchTouchEvent",
   );
-
-  async function waitForApp(page: Page) {
-    await page.goto("/");
-    await page.waitForSelector(".maplibregl-canvas-container", {
-      state: "attached",
-      timeout: 30_000,
-    });
-    await page.waitForFunction(
-      () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-      { timeout: 30_000 },
-    );
-    await page.waitForTimeout(2000);
-  }
 
   const mapZoom = (page: Page) =>
     page.evaluate(() =>
@@ -116,7 +105,7 @@ test.describe("touch pinch under a drawing tool", () => {
     test(`under the ${tool} tool, fingers twice as far apart zoom the map in one level`, async ({
       page,
     }) => {
-      await waitForApp(page);
+      await openEditor(page);
       await useTool(page, tool);
       const before = await mapZoom(page);
       const elements = await liveElements(page);
@@ -138,7 +127,7 @@ test.describe("touch pinch under a drawing tool", () => {
   }
 
   test("pinching in zooms the map out", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await useTool(page, "selection");
     const before = await mapZoom(page);
     await pinch(page, 240, 120);

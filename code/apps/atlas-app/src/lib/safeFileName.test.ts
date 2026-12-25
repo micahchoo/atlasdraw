@@ -12,6 +12,11 @@ describe("safeFileName", () => {
     expect(safeFileName("Bidar ward-3 survey")).toBe("Bidar ward-3 survey");
   });
 
+  it("keeps the letters of every script", () => {
+    expect(safeFileName("Kyōto 京都 été")).toBe("Kyōto 京都 été");
+    expect(safeFileName("दिल्ली")).toBe("दिल्ली");
+  });
+
   it("replaces path separators so a title can't escape the download dir", () => {
     expect(safeFileName("maps/2026/final")).toBe("maps_2026_final");
     expect(safeFileName("..\\..\\etc")).toBe("etc");

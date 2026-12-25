@@ -3,6 +3,7 @@
 
 export { MapCanvas } from "./MapCanvas";
 export type { MapCanvasProps, MapCanvasInitialView } from "./MapCanvas";
+export { worldLimit } from "./worldLimit";
 
 // Rotation gestures are off unless a view ships a way back to north.
 export {
@@ -29,6 +30,7 @@ export {
   outlineLayerId,
   defaultLayerStyle,
   compileFilter,
+  compileShown,
   filterProblem,
   labelLayerId,
   labelProblem,

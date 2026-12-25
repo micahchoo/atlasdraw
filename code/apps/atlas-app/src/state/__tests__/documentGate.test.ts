@@ -327,6 +327,71 @@ describe("admit: what is dropped and counted", () => {
     expect(droppedMessage(result)).toMatch(/2 images/);
   });
 
+  it("opens an old pin, drawn as a wide circle, as a point, and brings its arrow to it", async () => {
+    const circle = (id: string, x: number) =>
+      element(id, {
+        type: "ellipse",
+        x,
+        y: 1000,
+        width: 512,
+        height: 512,
+        customData: { tool: "pin" },
+      });
+    const line = (extra: Record<string, unknown>) => ({
+      type: "arrow",
+      points: [
+        [0, 0],
+        [500, 100],
+        [900, 0],
+      ],
+      ...extra,
+    });
+    const bound = (elementId: string) => ({
+      elementId,
+      fixedPoint: [0.1, 0.9],
+      mode: "orbit",
+    });
+    const scene = [
+      circle("p", 1000),
+      circle("q", 3000),
+      element("both", {
+        ...line({ startBinding: bound("p"), endBinding: bound("q") }),
+        x: 1700,
+        y: 1256,
+      }),
+      element("free", {
+        ...line({ startBinding: null, endBinding: null }),
+        x: 5,
+        y: 6,
+      }),
+    ];
+    const opened = (await admit(
+      await bytesOf(document({ scene: scene as never })),
+      "file",
+    )) as Admitted;
+    const byId = new Map(opened.doc.scene.map((el) => [el.id, el]));
+    const middle = (id: string) => {
+      const el = byId.get(id) as unknown as Record<string, number>;
+      expect(el.width).toBeLessThan(2);
+      return [el.x + el.width / 2, el.y + el.height / 2];
+    };
+    expect(middle("p")).toEqual([1256, 1256]);
+    expect(middle("q")).toEqual([3256, 1256]);
+    const { x, y, points, width } = byId.get("both") as unknown as {
+      x: number;
+      y: number;
+      width: number;
+      points: [number, number][];
+    };
+    expect(points.map(([dx, dy]) => [x + dx, y + dy])).toEqual([
+      [1256, 1256],
+      [2200, 1356],
+      [3256, 1256],
+    ]);
+    expect(width).toBe(2000);
+    expect(byId.get("free")).toMatchObject(scene[3]);
+  });
+
   it("keeps the file of a pin's photo, as it keeps an image's", async () => {
     const files = new Map<string, Blob>([
       ["photo", new Blob([PNG_BYTES])],

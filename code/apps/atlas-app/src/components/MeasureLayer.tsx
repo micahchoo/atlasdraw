@@ -10,7 +10,7 @@
 //     when the map pans, zooms or turns. "Keep as line" makes it a drawn line.
 //   * the selection readout. With one element selected and no tool on, the
 //     tool-options bar shows its length, or its area and perimeter, and an
-//     ellipse's radius or semi-axes.
+//     ellipse's radius, or its width and height.
 //
 // Both measure through the document's world frame (`measureShape`,
 // `scenePathLength`), so a kept line reads the same as the path it came from.
@@ -29,6 +29,7 @@ import {
   useState,
 } from "react";
 
+import { hintForPointer } from "@atlasdraw/common";
 import { CaptureUpdateAction } from "@atlasdraw/element";
 import { measureShape, scenePathLength, toScene } from "@atlasdraw/geo";
 import {
@@ -65,7 +66,7 @@ const CLICK_SLOP_PX = 4;
 /** A click this close to the last point ends the path (a double-click). */
 const END_RADIUS_PX = 6;
 
-/** Semi-axes closer than this are one radius. */
+/** Half-widths closer than this are one radius. */
 const ROUND_TOLERANCE = 0.01;
 
 type MeasureMap = Pick<
@@ -179,8 +180,8 @@ function radiusText(m: ShapeMeasure, units: UnitSystem): string | null {
   if (Math.abs(a - b) <= ROUND_TOLERANCE * Math.max(a, b)) {
     return `Radius ${formatLength((a + b) / 2, units)}`;
   }
-  return `Semi-axes ${formatLength(Math.max(a, b), units)} × ${formatLength(
-    Math.min(a, b),
+  return `Width ${formatLength(2 * a, units)} × height ${formatLength(
+    2 * b,
     units,
   )}`;
 }
@@ -337,7 +338,7 @@ function MeasureTool({
 
   const distance =
     state.points.length === 0
-      ? "Click the map to start"
+      ? hintForPointer("Click the map to start")
       : formatLength(pathLength(path), units);
 
   return (
@@ -436,9 +437,11 @@ function MeasureTool({
         )}
         {state.points.length > 0 && (
           <span className={styles.hint}>
-            {state.phase === "done"
-              ? "Click to start again"
-              : "Double-click to end the line"}
+            {hintForPointer(
+              state.phase === "done"
+                ? "Click to start again"
+                : "Double-click to end the line",
+            )}
           </span>
         )}
         <UnitsButton units={units} onToggle={onToggleUnits} />

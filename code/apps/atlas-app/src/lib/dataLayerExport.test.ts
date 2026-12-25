@@ -75,7 +75,7 @@ function docWithLayers() {
 describe("dataLayerFile", () => {
   it("names a GeoJSON file after the layer label, made safe", () => {
     const file = dataLayerFile(docWithLayers(), "dl:cafes", "geojson");
-    expect(file?.fileName).toBe("Caf_s_ 2026_10.geojson");
+    expect(file?.fileName).toBe("Cafés_ 2026_10.geojson");
     expect(file?.type).toBe("application/geo+json");
     expect(JSON.parse(file!.text)).toEqual({
       type: "FeatureCollection",
@@ -86,7 +86,7 @@ describe("dataLayerFile", () => {
 
   it("writes a point layer's CSV with longitude and latitude", () => {
     const file = dataLayerFile(docWithLayers(), "dl:cafes", "csv");
-    expect(file?.fileName).toBe("Caf_s_ 2026_10.csv");
+    expect(file?.fileName).toBe("Cafés_ 2026_10.csv");
     expect(file?.type).toBe("text/csv");
     expect(file?.text).toBe(
       'longitude,latitude,name,seats\r\n-122.4,47.6,"Pike, Place",12\r\n',
@@ -102,7 +102,7 @@ describe("dataLayerFile", () => {
 
   it("writes KML and GPX that the importers read back", async () => {
     const kml = dataLayerFile(docWithLayers(), "dl:cafes", "kml")!;
-    expect(kml.fileName).toBe("Caf_s_ 2026_10.kml");
+    expect(kml.fileName).toBe("Cafés_ 2026_10.kml");
     expect(kml.type).toBe("application/vnd.google-earth.kml+xml");
     expect((await parseKML(asBlob(kml.text))).fc.features).toEqual(
       cafes.features,
@@ -143,8 +143,8 @@ describe("exportChoices", () => {
   it("says when the CSV geometry goes out as WKT", () => {
     const csv = (fc: FeatureCollection) =>
       exportChoices(entry("line"), fc).find((c) => c.format === "csv")?.label;
-    expect(csv(cafes)).toBe("Export as CSV");
-    expect(csv(roads)).toBe("Export as CSV (geometry as WKT)");
+    expect(csv(cafes)).toBe("Export as CSV (spreadsheets)");
+    expect(csv(roads)).toBe("Export as CSV (shapes as WKT text)");
   });
 });
 

@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { useRef, useState } from "react";
 import { Popover } from "radix-ui";
 
 import { CLASSES, capitalizeString, isTransparent } from "@atlasdraw/common";
@@ -13,6 +12,7 @@ import {
   isLinearElement,
   isTextElement,
   isArrowElement,
+  isPin,
   hasStrokeColor,
   toolIsArrow,
 } from "@atlasdraw/element";
@@ -56,10 +56,8 @@ import Stack from "./Stack";
 import { ToolButton } from "./ToolButton";
 import { ToolPopover } from "./ToolPopover";
 import { Tooltip } from "./Tooltip";
-import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { PropertiesPopover } from "./PropertiesPopover";
 import {
-  extraToolsIcon,
   LassoIcon,
   sharpArrowIcon,
   roundArrowIcon,
@@ -120,6 +118,13 @@ export const canChangeBackgroundColor = (
   );
 };
 
+/**
+ * Atlasdraw: the map draws a pin as a dot, so a line's or a fill's look does
+ * nothing for it. Its colors, its order and the bin are left.
+ */
+const areAllPins = (targetElements: ExcalidrawElement[]) =>
+  targetElements.length > 0 && targetElements.every(isPin);
+
 const showLineEditorAction = (
   appState: UIAppState,
   targetElements: ExcalidrawElement[],
@@ -172,8 +177,11 @@ export const SelectedShapeActions = ({
     targetElements.length === 1 &&
     isImageElement(targetElements[0]);
 
+  const onlyPins = areAllPins(targetElements);
   const showAlignActions =
-    !isSingleElementBoundContainer && alignActionsPredicate(appState, app);
+    !onlyPins &&
+    !isSingleElementBoundContainer &&
+    alignActionsPredicate(appState, app);
 
   return (
     <div className="selected-shape-actions">
@@ -184,53 +192,57 @@ export const SelectedShapeActions = ({
       {canChangeBackgroundColor(appState, targetElements) && (
         <div>{renderAction("changeBackgroundColor")}</div>
       )}
-      {showFillIcons && renderAction("changeFillStyle")}
-
-      {(hasStrokeWidth(appState.activeTool.type) ||
-        targetElements.some((element) => hasStrokeWidth(element.type))) &&
-        renderAction("changeStrokeWidth")}
-
-      {(appState.activeTool.type === "freedraw" ||
-        targetElements.some((element) => element.type === "freedraw")) &&
-        renderAction("changeStrokeShape")}
-
-      {(hasStrokeStyle(appState.activeTool.type) ||
-        targetElements.some((element) => hasStrokeStyle(element.type))) && (
+      {!onlyPins && (
         <>
-          {renderAction("changeStrokeStyle")}
-          {renderAction("changeSloppiness")}
-        </>
-      )}
+          {showFillIcons && renderAction("changeFillStyle")}
 
-      {(canChangeRoundness(appState.activeTool.type) ||
-        targetElements.some((element) => canChangeRoundness(element.type))) && (
-        <>{renderAction("changeRoundness")}</>
-      )}
+          {(hasStrokeWidth(appState.activeTool.type) ||
+            targetElements.some((element) => hasStrokeWidth(element.type))) &&
+            renderAction("changeStrokeWidth")}
 
-      {(toolIsArrow(appState.activeTool.type) ||
-        targetElements.some((element) => toolIsArrow(element.type))) && (
-        <>{renderAction("changeArrowType")}</>
-      )}
+          {(appState.activeTool.type === "freedraw" ||
+            targetElements.some((element) => element.type === "freedraw")) &&
+            renderAction("changeStrokeShape")}
 
-      {(appState.activeTool.type === "text" ||
-        targetElements.some(isTextElement)) && (
-        <>
-          <fieldset>{renderAction("changeFontFamily")}</fieldset>
-          {renderAction("changeFontSize")}
+          {(hasStrokeStyle(appState.activeTool.type) ||
+            targetElements.some((element) => hasStrokeStyle(element.type))) && (
+            <>
+              {renderAction("changeStrokeStyle")}
+              {renderAction("changeSloppiness")}
+            </>
+          )}
+
+          {(canChangeRoundness(appState.activeTool.type) ||
+            targetElements.some((element) =>
+              canChangeRoundness(element.type),
+            )) && <>{renderAction("changeRoundness")}</>}
+
+          {(toolIsArrow(appState.activeTool.type) ||
+            targetElements.some((element) => toolIsArrow(element.type))) && (
+            <>{renderAction("changeArrowType")}</>
+          )}
+
           {(appState.activeTool.type === "text" ||
-            suppportsHorizontalAlign(targetElements, elementsMap)) &&
-            renderAction("changeTextAlign")}
+            targetElements.some(isTextElement)) && (
+            <>
+              <fieldset>{renderAction("changeFontFamily")}</fieldset>
+              {renderAction("changeFontSize")}
+              {(appState.activeTool.type === "text" ||
+                suppportsHorizontalAlign(targetElements, elementsMap)) &&
+                renderAction("changeTextAlign")}
+            </>
+          )}
+
+          {shouldAllowVerticalAlign(targetElements, elementsMap) &&
+            renderAction("changeVerticalAlign")}
+          {(canHaveArrowheads(appState.activeTool.type) ||
+            targetElements.some((element) =>
+              canHaveArrowheads(element.type),
+            )) && <>{renderAction("changeArrowhead")}</>}
+
+          {renderAction("changeOpacity")}
         </>
       )}
-
-      {shouldAllowVerticalAlign(targetElements, elementsMap) &&
-        renderAction("changeVerticalAlign")}
-      {(canHaveArrowheads(appState.activeTool.type) ||
-        targetElements.some((element) => canHaveArrowheads(element.type))) && (
-        <>{renderAction("changeArrowhead")}</>
-      )}
-
-      {renderAction("changeOpacity")}
 
       <fieldset>
         <legend>{t("labels.layers")}</legend>
@@ -289,15 +301,20 @@ export const SelectedShapeActions = ({
           <legend>{t("labels.actions")}</legend>
           <div className="buttonList">
             {editorInterface.formFactor !== "phone" &&
+              !onlyPins &&
               renderAction("duplicateSelection")}
             {editorInterface.formFactor !== "phone" &&
               renderAction("deleteSelectedElements")}
-            {renderAction("group")}
-            {renderAction("ungroup")}
-            {showLinkIcon && renderAction("hyperlink")}
-            {showCropEditorAction && renderAction("cropEditor")}
-            {showLineEditorAction(appState, targetElements) &&
-              renderAction("toggleLinearEditor")}
+            {!onlyPins && (
+              <>
+                {renderAction("group")}
+                {renderAction("ungroup")}
+                {showLinkIcon && renderAction("hyperlink")}
+                {showCropEditorAction && renderAction("cropEditor")}
+                {showLineEditorAction(appState, targetElements) &&
+                  renderAction("toggleLinearEditor")}
+              </>
+            )}
           </div>
         </fieldset>
       )}
@@ -318,16 +335,18 @@ const CombinedShapeProperties = ({
   setAppState: React.Component<any, AppState>["setState"];
   container: HTMLDivElement | null;
 }) => {
+  // Atlasdraw: a pin is a dot of one size; only its colors are the user's.
+  const shapes = targetElements.filter((element) => !isPin(element));
   const showFillIcons =
     (hasBackground(appState.activeTool.type) &&
       !isTransparent(appState.currentItemBackgroundColor)) ||
-    targetElements.some(
+    shapes.some(
       (element) =>
         hasBackground(element.type) && !isTransparent(element.backgroundColor),
     );
 
   const shouldShowCombinedProperties =
-    targetElements.length > 0 ||
+    (targetElements.length > 0 && !areAllPins(targetElements)) ||
     (appState.activeTool.type !== "selection" &&
       appState.activeTool.type !== "eraser" &&
       appState.activeTool.type !== "hand" &&
@@ -380,14 +399,10 @@ const CombinedShapeProperties = ({
             <div className="selected-shape-actions">
               {showFillIcons && renderAction("changeFillStyle")}
               {(hasStrokeWidth(appState.activeTool.type) ||
-                targetElements.some((element) =>
-                  hasStrokeWidth(element.type),
-                )) &&
+                shapes.some((element) => hasStrokeWidth(element.type))) &&
                 renderAction("changeStrokeWidth")}
               {(hasStrokeStyle(appState.activeTool.type) ||
-                targetElements.some((element) =>
-                  hasStrokeStyle(element.type),
-                )) && (
+                shapes.some((element) => hasStrokeStyle(element.type))) && (
                 <>
                   {renderAction("changeStrokeStyle")}
                   {renderAction("changeSloppiness")}
@@ -621,7 +636,8 @@ const CombinedExtraActions = ({
     targetElements.length === 1 &&
     isImageElement(targetElements[0]);
   const showLinkIcon = targetElements.length === 1;
-  const showAlignActions = alignActionsPredicate(appState, app);
+  const onlyPins = areAllPins(targetElements);
+  const showAlignActions = !onlyPins && alignActionsPredicate(appState, app);
   let isSingleElementBoundContainer = false;
   if (
     targetElements.length === 2 &&
@@ -728,19 +744,21 @@ const CombinedExtraActions = ({
                   </div>
                 </fieldset>
               )}
-              <fieldset>
-                <legend>{t("labels.actions")}</legend>
-                <div className="buttonList">
-                  {renderAction("group")}
-                  {renderAction("ungroup")}
-                  {showLinkIcon && renderAction("hyperlink")}
-                  {showCropEditorAction && renderAction("cropEditor")}
-                  {isMobile && renderAction("duplicateSelection")}
-                  {isMobile &&
-                    showLineEditorAction(appState, targetElements) &&
-                    renderAction("toggleLinearEditor")}
-                </div>
-              </fieldset>
+              {!onlyPins && (
+                <fieldset>
+                  <legend>{t("labels.actions")}</legend>
+                  <div className="buttonList">
+                    {renderAction("group")}
+                    {renderAction("ungroup")}
+                    {showLinkIcon && renderAction("hyperlink")}
+                    {showCropEditorAction && renderAction("cropEditor")}
+                    {isMobile && renderAction("duplicateSelection")}
+                    {isMobile &&
+                      showLineEditorAction(appState, targetElements) &&
+                      renderAction("toggleLinearEditor")}
+                  </div>
+                </fieldset>
+              )}
             </div>
           </PropertiesPopover>
         )}
@@ -827,11 +845,13 @@ export const CompactShapeActions = ({
       )}
 
       {/* Dedicated Copy Button */}
-      {!isEditingTextOrNewElement && targetElements.length > 0 && (
-        <div className="compact-action-item">
-          {renderAction("duplicateSelection")}
-        </div>
-      )}
+      {!isEditingTextOrNewElement &&
+        targetElements.length > 0 &&
+        !areAllPins(targetElements) && (
+          <div className="compact-action-item">
+            {renderAction("duplicateSelection")}
+          </div>
+        )}
 
       {/* Dedicated Delete Button */}
       {!isEditingTextOrNewElement && targetElements.length > 0 && (
@@ -950,10 +970,7 @@ export const ShapesSwitcher = ({
   app: AppClassProperties;
   UIOptions: AppProps["UIOptions"];
 }) => {
-  const [isExtraToolsMenuOpen, setIsExtraToolsMenuOpen] = useState(false);
-  const stylesPanelMode = useStylesPanelMode();
-  const isFullStylesPanel = stylesPanelMode === "full";
-  const isCompactStylesPanel = stylesPanelMode === "compact";
+  const isCompactStylesPanel = useStylesPanelMode() === "compact";
 
   const SELECTION_TOOLS = [
     {
@@ -967,11 +984,6 @@ export const ShapesSwitcher = ({
       title: capitalizeString(t("toolBar.lasso")),
     },
   ] as const;
-
-  const lassoToolSelected =
-    isFullStylesPanel &&
-    activeTool.type === "lasso" &&
-    app.state.preferredSelectionTool.type !== "lasso";
 
   return (
     <>
@@ -1049,14 +1061,6 @@ export const ShapesSwitcher = ({
                 if (!app.state.penDetected && pointerType === "pen") {
                   app.togglePenMode(true);
                 }
-
-                if (value === "selection") {
-                  if (app.state.activeTool.type === "selection") {
-                    app.setActiveTool({ type: "lasso" });
-                  } else {
-                    app.setActiveTool({ type: "selection" });
-                  }
-                }
               }}
               onChange={({ pointerType }) => {
                 if (app.state.activeTool.type !== value) {
@@ -1073,40 +1077,6 @@ export const ShapesSwitcher = ({
             />
           );
         },
-      )}
-      {isFullStylesPanel && (
-        <>
-          <div className="App-toolbar__divider" />
-
-          <DropdownMenu open={isExtraToolsMenuOpen}>
-            <DropdownMenu.Trigger
-              className={clsx("App-toolbar__extra-tools-trigger", {
-                "App-toolbar__extra-tools-trigger--selected": lassoToolSelected,
-              })}
-              onToggle={() => {
-                setIsExtraToolsMenuOpen(!isExtraToolsMenuOpen);
-                setAppState({ openMenu: null, openPopup: null });
-              }}
-              title={t("toolBar.extraTools")}
-            >
-              {lassoToolSelected ? LassoIcon : extraToolsIcon}
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Content
-              onClickOutside={() => setIsExtraToolsMenuOpen(false)}
-              onSelect={() => setIsExtraToolsMenuOpen(false)}
-              className="App-toolbar__extra-tools-dropdown"
-            >
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "lasso" })}
-                icon={LassoIcon}
-                data-testid="toolbar-lasso"
-                selected={lassoToolSelected}
-              >
-                {t("toolBar.lasso")}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu>
-        </>
       )}
     </>
   );

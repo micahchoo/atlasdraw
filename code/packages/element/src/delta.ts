@@ -713,6 +713,21 @@ export class AppStateDelta implements DeltaContainer<AppState> {
     return Delta.isEmpty(this.delta);
   }
 
+  /** Atlasdraw: true when nothing but the selection changed. */
+  public isSelectionOnly(): boolean {
+    const { deleted, inserted } = this.delta;
+    return (
+      !deleted.selectedLinearElement?.isEditing &&
+      !inserted.selectedLinearElement?.isEditing &&
+      Object.keys({ ...deleted, ...inserted }).every(
+        (key) =>
+          key === "selectedElementIds" ||
+          key === "selectedGroupIds" ||
+          key === "selectedLinearElement",
+      )
+    );
+  }
+
   /**
    * Mutates `nextAppState` be filtering out state related to deleted elements.
    *

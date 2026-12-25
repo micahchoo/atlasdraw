@@ -23,6 +23,7 @@
 import { useCallback, useRef } from "react";
 
 import { setCameraRotation } from "@atlasdraw/basemap";
+import { hintForPointer } from "@atlasdraw/common";
 
 import styles from "../styles/MapCompass.module.css";
 
@@ -188,7 +189,9 @@ export function MapCompass({ map, rotation }: MapCompassProps) {
       disabled={!map}
       aria-label={
         rotation.isRotated
-          ? `Map rotated ${shownDeg}° from north. Click to reset north; arrow keys to rotate.`
+          ? hintForPointer(
+              `Map rotated ${shownDeg}° from north. Click to reset north; arrow keys to rotate.`,
+            )
           : "Map is north-up. Drag or use arrow keys to rotate."
       }
       onPointerDown={onPointerDown}

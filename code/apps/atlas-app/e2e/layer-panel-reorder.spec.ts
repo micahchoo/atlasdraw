@@ -10,6 +10,8 @@
 
 import { test, expect } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface SceneElement {
   id: string;
   type: string;
@@ -29,27 +31,11 @@ interface AtlasdrawWindow {
   };
 }
 
-async function waitForApp(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  // The map canvas exists but is behind Excalidraw's transparent layer.
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  // Wait for the __atlasdraw__ bridge to appear (Dev-only, gated on import.meta.env.DEV).
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  // Let the map + Excalidraw finish initialising.
-  await page.waitForTimeout(2000);
-}
-
 test.describe("LayerPanel", () => {
   test("app loads and layer panel body renders when sidebar opens", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
 
     // Open the layers tab via the toggle-sidebar API.
     await page.evaluate(() => {
@@ -69,7 +55,7 @@ test.describe("LayerPanel", () => {
   test("layer panel shows empty state with no annotations", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
 
     await page.evaluate(() => {
       const w = window as unknown as AtlasdrawWindow;

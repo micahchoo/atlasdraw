@@ -726,14 +726,12 @@ export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
   trackEvent: false,
   perform: (elements, appState, value) => {
     return {
-      elements: changeProperty(
-        elements,
-        appState,
-        (el) =>
-          newElementWith(el, {
-            opacity: value,
-          }),
-        true,
+      // Atlasdraw: not the words in a shape. A pale area lets the map through;
+      // pale words cannot be read.
+      elements: changeProperty(elements, appState, (el) =>
+        newElementWith(el, {
+          opacity: value,
+        }),
       ),
       // Atlasdraw: a selected shape made see-through is about that shape. The
       // next shape must not come out pale; with nothing selected, the slider

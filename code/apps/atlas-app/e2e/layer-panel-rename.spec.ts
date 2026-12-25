@@ -3,8 +3,8 @@
  *
  * The unit tests prove the store guard and the panel's editor separately. What
  * only a browser can show is the two of them against the *real* chain — scene
- * change → generateLayerLabel reads the shape's position through the world
- * frame → "Rectangle near 20.8°N, 73.4°E" in the panel. That chain is what
+ * change → annotationRows names the shape by its kind
+ * → "Rectangle" in the panel. That chain is what
  * made the naive version of this feature silently lose renames: it re-runs on
  * every scene change, so a rename survived only until the shape next moved.
  *
@@ -14,6 +14,8 @@
  */
 
 import { test, expect } from "@playwright/test";
+
+import { openEditor } from "./helpers/atlas";
 
 interface SceneElement {
   id: string;
@@ -70,19 +72,6 @@ function rectangleAt(x: number, y: number) {
     locked: false,
     index: "a0",
   };
-}
-
-async function waitForApp(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  await page.waitForSelector(".maplibregl-canvas-container", {
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(2000);
 }
 
 async function putRectangle(
@@ -156,13 +145,13 @@ test.describe("LayerPanel — annotation rename", () => {
   test("a renamed annotation keeps its name when the shape moves", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await putRectangle(page, 400, 300);
     await openLayersTab(page);
 
     const name = page.locator(`[data-testid="layer-name-${RECT_ID}"]`);
-    // The generated name, geo segment and all — the thing being replaced.
-    await expect(name).toContainText("Rectangle near");
+    // The generated name — the thing being replaced.
+    await expect(name).toHaveText("Rectangle");
 
     await startRename(page);
     const input = page.locator(`[data-testid="layer-rename-input-${RECT_ID}"]`);
@@ -171,41 +160,13 @@ test.describe("LayerPanel — annotation rename", () => {
     await input.press("Enter");
     await expect(name).toHaveText("Ward 3");
 
-    // Move it far enough that the generator would produce a *different*
-    // "near …" string — so a label that survives is the guard working, not two
-    // coincidentally equal generated names.
     await putRectangle(page, 900, 600);
     await page.waitForTimeout(1000);
     await expect(name).toHaveText("Ward 3");
   });
 
-  test("the generated name follows the shape when it moves", async ({
-    page,
-  }) => {
-    await waitForApp(page);
-    await putRectangle(page, 400, 300);
-    await openLayersTab(page);
-
-    const name = page.locator(`[data-testid="layer-name-${RECT_ID}"]`);
-    await expect(name).toContainText("Rectangle near");
-    const before = await name.textContent();
-
-    // Far enough across the map for the one-decimal "near" text to change.
-    await page.evaluate(() => {
-      const w = window as unknown as {
-        __atlasdraw__: { map: { panBy: (o: [number, number]) => void } };
-      };
-      w.__atlasdraw__.map.panBy([-600, -400]);
-    });
-    await page.waitForTimeout(500);
-    await putRectangle(page, 400, 300);
-
-    await expect(name).toContainText("Rectangle near");
-    await expect(name).not.toHaveText(before ?? "");
-  });
-
   test("Escape leaves the generated name alone", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await putRectangle(page, 400, 300);
     await openLayersTab(page);
 

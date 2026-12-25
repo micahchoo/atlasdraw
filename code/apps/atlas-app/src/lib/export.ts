@@ -17,6 +17,8 @@
 
 import * as maplibregl from "maplibre-gl";
 
+import { worldLimit } from "@atlasdraw/basemap";
+
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
 import { creditText, exportSize, renderDrawing, type MapView } from "./mapView";
@@ -107,6 +109,8 @@ export async function renderMapOffscreen(
     minZoom: map.getMinZoom(),
     maxZoom: map.getMaxZoom(),
     renderWorldCopies: map.getRenderWorldCopies(),
+    // The live map's limit, or a view of the whole world exports as a part.
+    transformConstrain: worldLimit(() => ({ width, height })),
     pixelRatio,
     maxCanvasSize: [
       Math.ceil(width * pixelRatio),

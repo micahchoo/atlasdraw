@@ -21,6 +21,7 @@ import {
   openDocument,
 } from "../../state/document";
 import { useOverlayReport } from "../../hooks/useMapOverlays";
+import { shownFeatures } from "../../lib/layerStyle";
 
 const style = () => {
   const entry = currentDocument()
@@ -29,6 +30,14 @@ const style = () => {
   expect(entry?.kind).toBe("data");
   return entry?.kind === "data" ? entry.style : undefined;
 };
+
+const choose = (testId: string, value: string) =>
+  fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
+const choices = (testId: string) =>
+  [...(screen.getByTestId(testId) as HTMLSelectElement).options].map(
+    (o) => o.textContent,
+  );
 
 beforeEach(() => {
   openDocument(createDocument());
@@ -40,9 +49,14 @@ beforeEach(() => {
       features: [
         {
           type: "Feature",
-          properties: { name: "Well 4", depth: 12 },
+          properties: { name: "Well 4", kind: "well", depth: 12 },
           geometry: { type: "Point", coordinates: [0, 0] },
         },
+        ...["Well", "school", "park", "park"].map((kind, i) => ({
+          type: "Feature" as const,
+          properties: { name: `Place ${i}`, kind, depth: i },
+          geometry: { type: "Point" as const, coordinates: [i, 0] },
+        })),
       ],
     },
     label: "Wells",
@@ -79,6 +93,25 @@ describe("StylePanel — labels", () => {
     expect(style()?.label).toEqual({ property: "name", size: 12, halo: true });
   });
 
+  it("labels only one kind of place, and all of them again", () => {
+    render(<StylePanel layerId="dl:w" />);
+    choose("label-property", "name");
+    choose("label-only-property", "kind");
+    expect(style()?.label?.only).toBeUndefined();
+    choose("label-only-value", "school");
+    expect(style()?.label).toEqual({
+      property: "name",
+      size: 12,
+      halo: true,
+      only: { property: "kind", op: "==", value: "school", anyCase: true },
+    });
+    expect(style()?.filter).toBeUndefined();
+
+    choose("label-only-property", "");
+    expect(style()?.label?.only).toBeUndefined();
+    expect(style()?.label?.property).toBe("name");
+  });
+
   it("removes the labels", () => {
     currentDocument().dispatch({
       type: "restyle",
@@ -100,6 +133,24 @@ describe("StylePanel — labels", () => {
     expect(screen.getByTestId("label-no-glyphs").textContent).toMatch(
       /background map has no font/i,
     );
+  });
+});
+
+describe("StylePanel — the eye beside a class", () => {
+  it("hides the class and shows it again", () => {
+    render(<StylePanel layerId="dl:w" />);
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
+    choose("cat-property", "kind");
+    const { features } =
+      currentDocument().snapshot().featureCollections["dl:w"];
+    const kinds = () =>
+      shownFeatures(features, style()!).map((f) => f.properties?.kind);
+    fireEvent.click(screen.getByRole("button", { name: "Hide park" }));
+    expect(kinds()).toEqual(["well", "Well", "school"]);
+    fireEvent.click(screen.getByRole("button", { name: "Hide school" }));
+    expect(kinds()).toEqual(["well", "Well"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show park" }));
+    expect(kinds()).toEqual(["well", "Well", "park", "park"]);
   });
 });
 
@@ -138,6 +189,45 @@ describe("StylePanel — filter", () => {
     expect(steps).toEqual([]);
     expect(screen.queryByTestId("style-rejected")).toBeNull();
     stop();
+  });
+
+  it("offers the words of the column, each once, and finds them in any capitals", () => {
+    render(<StylePanel layerId="dl:w" />);
+    choose("filter-property", "kind");
+    // The most frequent first, as the color list has them.
+    expect(choices("filter-value")).toEqual([
+      "Choose…",
+      "park",
+      "school",
+      "well",
+    ]);
+    choose("filter-value", "well");
+    const { features } =
+      currentDocument().snapshot().featureCollections["dl:w"];
+    expect(
+      shownFeatures(features, style()!).map((f) => f.properties?.kind),
+    ).toEqual(["well", "Well"]);
+
+    // Another column has other values.
+    choose("filter-property", "name");
+    expect(style()?.filter).toBeUndefined();
+    expect(choices("filter-value")).toContain("Well 4");
+  });
+
+  it("shows a saved filter as it is, and an exact one stays exact", () => {
+    const filter = { property: "kind", op: "==", value: "Park" } as const;
+    currentDocument().dispatch({
+      type: "restyle",
+      id: "dl:w",
+      patch: { filter },
+    });
+    render(<StylePanel layerId="dl:w" />);
+    expect(
+      (screen.getByTestId("filter-value") as HTMLSelectElement).value,
+    ).toBe("Park");
+    const { features } =
+      currentDocument().snapshot().featureCollections["dl:w"];
+    expect(shownFeatures(features, style()!)).toEqual([]);
   });
 
   it("offers =, ≠, <, > and contains", () => {

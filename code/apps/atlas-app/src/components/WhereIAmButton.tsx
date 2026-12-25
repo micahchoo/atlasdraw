@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // WhereIAmButton — "Show where I am", over the compass, where phone maps
-// have it. The editor only: the embed is a page of someone else, and must
-// not ask its reader for a position.
+// have it. The editor's; the shared view has its own in ViewerTools.
 
 import { commandById } from "../commands/commands";
 import { WhereIAmIcon } from "../lib/icons";
 import { useSession, useView } from "../session/SessionContext";
 
 import styles from "../styles/WhereIAmButton.module.css";
+
+import { RoundMapButton } from "./RoundMapButton";
 
 const command = commandById("view.where-i-am")!;
 
@@ -17,17 +18,14 @@ export function WhereIAmButton() {
   const ready = useView((s) => s.map !== null);
   const locating = useView((s) => s.locating);
   return (
-    <button
-      type="button"
-      className={styles.button}
+    <RoundMapButton
+      className={styles.place}
+      label={command.label}
+      icon={WhereIAmIcon}
       disabled={!ready}
       aria-busy={locating}
-      aria-label={command.label}
-      title={command.label}
       onClick={() => command.run(session)}
       data-testid="where-i-am"
-    >
-      <WhereIAmIcon className={styles.icon} />
-    </button>
+    />
   );
 }

@@ -227,6 +227,15 @@ describe("copyOfSharedMap", () => {
     expect(copy.scene).toBe(shared.scene);
     expect(shared.manifest.id).toBe(A);
   });
+
+  it("takes a number when a map here already has the name", () => {
+    const shared = savedFile(A, "Wells", "2026-05-02T00:00:00.000Z");
+    const named = (...taken: string[]) =>
+      copyOfSharedMap(shared, undefined, taken).manifest.title;
+    expect(named("Dams")).toBe("Wells");
+    expect(named("Wells")).toBe("Wells 2");
+    expect(named("Wells", "Wells 2")).toBe("Wells 3");
+  });
 });
 
 describe("startNewMap", () => {

@@ -64,13 +64,17 @@ test("a data layer's ⋯ menu saves it as CSV and as GeoJSON", async ({
     .getAttribute("data-testid", { timeout: 15_000 })
     .then((t) => t!.replace("layer-disclosure-", ""));
 
-  const csv = await saveFromMenu(page, id, "Export as CSV");
+  const csv = await saveFromMenu(page, id, "Export as CSV (spreadsheets)");
   expect(csv.name).toBe("sites_geojson.csv");
   expect(csv.text).toBe(
     'longitude,latitude,name,depth\r\n2.3522,48.8566,"Well 4, north",12.5\r\n',
   );
 
-  const geojson = await saveFromMenu(page, id, "Export as GeoJSON");
+  const geojson = await saveFromMenu(
+    page,
+    id,
+    "Export as GeoJSON (map programs)",
+  );
   expect(geojson.name).toBe("sites_geojson.geojson");
   expect(JSON.parse(geojson.text)).toEqual({
     ...SITES,

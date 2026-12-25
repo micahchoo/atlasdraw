@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -25,7 +25,6 @@ import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom, useAtomValue } from "../editor-jotai";
 
 import { t } from "../i18n";
-import { calculateScrollCenter } from "../scene";
 
 import {
   SelectedShapeActions,
@@ -40,6 +39,7 @@ import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
 import { UserList } from "./UserList";
+import { adjustmentsIcon, collapseUpIcon } from "./icons";
 import { PenModeButton } from "./PenModeButton";
 import Footer from "./footer/Footer";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
@@ -539,6 +539,10 @@ const LayerUI = ({
     );
   };
 
+  // The panel lies over the map: folded, it leaves the map under it to be
+  // pressed, for every shape and tool until the user opens it again.
+  const [isLegendFolded, setIsLegendFolded] = useState(false);
+
   // Collar shell: the selected shape's properties, unfolding from the right
   // frame edge (appears on selection — not at-rest chrome). Reuses
   // renderSelectedShapeActions; the collar CSS neutralizes the Island float.
@@ -564,14 +568,29 @@ const LayerUI = ({
     return (
       <div
         className={clsx("App-collar-legend", {
+          "App-collar-legend--folded": isLegendFolded,
           "App-collar-legend--beside-sidebar": besideSidebar,
         })}
         data-testid="collar-legend"
       >
-        <div className="App-collar-legend__header">
-          {t("stats.elementProperties")}
-        </div>
-        {renderSelectedShapeActions()}
+        <button
+          type="button"
+          className="App-collar-legend__header"
+          aria-label={t("stats.elementProperties")}
+          aria-expanded={!isLegendFolded}
+          title={isLegendFolded ? t("stats.elementProperties") : undefined}
+          onClick={() => setIsLegendFolded(!isLegendFolded)}
+        >
+          {isLegendFolded ? (
+            adjustmentsIcon
+          ) : (
+            <>
+              {t("stats.elementProperties")}
+              {collapseUpIcon}
+            </>
+          )}
+        </button>
+        {!isLegendFolded && renderSelectedShapeActions()}
       </div>
     );
   };
@@ -712,7 +731,6 @@ const LayerUI = ({
         <MobileMenu
           app={app}
           appState={appState}
-          elements={elements}
           actionManager={actionManager}
           renderJSONExportDialog={renderJSONExportDialog}
           renderImageExportDialog={renderImageExportDialog}
@@ -752,29 +770,14 @@ const LayerUI = ({
                 renderWelcomeScreen={renderWelcomeScreen}
               />
             )}
-            {(appState.toast || appState.scrolledOutside) && (
+            {appState.toast && (
               <div className="floating-status-stack">
-                {appState.toast && (
-                  <Toast
-                    message={appState.toast.message}
-                    onClose={() => setAppState({ toast: null })}
-                    duration={appState.toast.duration}
-                    closable={appState.toast.closable}
-                  />
-                )}
-                {!appState.toast && appState.scrolledOutside && (
-                  <button
-                    type="button"
-                    className="scroll-back-to-content"
-                    onClick={() => {
-                      setAppState((appState) => ({
-                        ...calculateScrollCenter(elements, appState),
-                      }));
-                    }}
-                  >
-                    {t("buttons.scrollBackToContent")}
-                  </button>
-                )}
+                <Toast
+                  message={appState.toast.message}
+                  onClose={() => setAppState({ toast: null })}
+                  duration={appState.toast.duration}
+                  closable={appState.toast.closable}
+                />
               </div>
             )}
           </div>

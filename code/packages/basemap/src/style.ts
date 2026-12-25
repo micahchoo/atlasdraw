@@ -21,7 +21,8 @@ export type StyleExpression =
        * which keep their exact comparison and so their look.
        */
       asText?: true;
-      stops: Array<{ value: string | number; color: string }>;
+      /** `hidden`: the map leaves out the features with this value. */
+      stops: Array<{ value: string | number; color: string; hidden?: boolean }>;
       fallback: string;
     }
   | {
@@ -36,12 +37,14 @@ export type StyleExpression =
  * Labels from one property of each feature. `size` is in pixels
  * (6..48); `halo` draws a white outline round the text so it reads over any
  * colour. Labels need the basemap's glyphs: the compiler draws none without
- * a font (see `compileLayers`).
+ * a font (see `compileLayers`). `only` labels the features that pass it; the
+ * others are drawn without a label.
  */
 export interface LabelStyle {
   property: string;
   size: number;
   halo: boolean;
+  only?: FilterStyle;
 }
 
 /** The comparisons a filter offers: =, ≠, <, >, contains. */
@@ -55,6 +58,11 @@ export interface FilterStyle {
   property: string;
   op: FilterOp;
   value: string;
+  /**
+   * = and ≠ take "School" for "school". Absent in filters saved before
+   * 2026-12-25, which keep their exact comparison and so their map.
+   */
+  anyCase?: true;
 }
 
 /**

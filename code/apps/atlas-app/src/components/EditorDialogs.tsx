@@ -19,7 +19,8 @@ import { keyText } from "../commands/keys";
 import { useExportPNG } from "../hooks/useExportPNG";
 import { exportCompositeDataURL } from "../lib/export";
 import { captureView, type MapView } from "../lib/mapView";
-import { exportLegendEntries } from "../lib/legend";
+import { elementsInView, exportLegendEntries } from "../lib/legend";
+import { pinNotes, type PinNote } from "../lib/pinNotes";
 import {
   geoJsonExportFile,
   type GeoJsonExportOptions,
@@ -116,16 +117,18 @@ export function EditorDialogs() {
     if (!map || !api) {
       return [];
     }
-    const state = session.store.getState().doc.snapshot();
+    const { overlays } = session.store.getState().doc.snapshot();
     return exportLegendEntries(
-      [
-        ...annotationRows(api.getSceneElements(), state.world),
-        ...state.overlays,
-      ],
+      [...annotationRows(api.getSceneElements()), ...overlays],
       map,
       api,
     );
   }, [map, api, session]);
+
+  const notes = useCallback(
+    (): PinNote[] => (map && api ? pinNotes(elementsInView(map, api)) : []),
+    [map, api],
+  );
 
   const paletteActions = (): QuickAction[] =>
     paletteCommands(session).map((c) => ({
@@ -191,6 +194,7 @@ export function EditorDialogs() {
               captureView={capture}
               renderImage={mapImage}
               getLegendEntries={legend}
+              getPinNotes={notes}
               units={units}
             />
           </Suspense>

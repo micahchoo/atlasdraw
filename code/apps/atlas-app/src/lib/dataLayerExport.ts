@@ -47,18 +47,18 @@ export function exportChoices(
   fc: FeatureCollection | undefined,
 ): ExportChoice[] {
   return [
-    { format: "geojson", label: "Export as GeoJSON" },
+    { format: "geojson", label: "Export as GeoJSON (map programs)" },
     {
       format: "csv",
       label:
         !fc || csvGeometryMode(fc) === "point"
-          ? "Export as CSV"
-          : "Export as CSV (geometry as WKT)",
+          ? "Export as CSV (spreadsheets)"
+          : "Export as CSV (shapes as WKT text)",
     },
-    { format: "kml", label: "Export as KML" },
+    { format: "kml", label: "Export as KML (Google Earth)" },
     ...(entry.geometryKind === "fill"
       ? []
-      : [{ format: "gpx" as const, label: "Export as GPX" }]),
+      : [{ format: "gpx" as const, label: "Export as GPX (GPS devices)" }]),
   ];
 }
 

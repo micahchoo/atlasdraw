@@ -374,3 +374,34 @@ test("the map says what a pin is; undo takes the words off it", async ({
   await page.keyboard.press(`${MOD}+z`);
   await expect.poll(() => shownTitles(page)).toEqual(["Gate 3"]);
 });
+
+test("on a phone, the menu button never covers the title of a long card", async ({
+  browser,
+}, info) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await openEditor(page);
+  await page.getByTestId("pin-tool-button").click();
+  await page.mouse.click(195, 402);
+  await page.getByTestId("pin-details-title").fill("Park here");
+  await page
+    .getByTestId("pin-details-description")
+    .fill(
+      "Free after 6 pm. Behind the station, near the blue gate.\n".repeat(6),
+    );
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+  await page.mouse.click(195, 402);
+  const card = page.getByTestId("feature-popup");
+  await expect(card).toBeVisible();
+  await page.screenshot({ path: info.outputPath("long-card.png") });
+  const menu = (await page.getByTestId("main-menu-trigger").boundingBox())!;
+  expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(
+    menu.y + menu.height,
+  );
+  await context.close();
+});

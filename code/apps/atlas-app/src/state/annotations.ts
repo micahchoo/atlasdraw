@@ -28,14 +28,14 @@ import {
   newElementWith,
   syncMovedIndices,
 } from "@atlasdraw/element";
-import { shapeCenter, toLngLat, type WorldFrame } from "@atlasdraw/geo";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 import type { ElementOrToolType } from "@atlasdraw/excalidraw/types";
 import type { LocalPoint } from "@atlasdraw/math";
 
-import { useDocument } from "./document";
+import { freshNames } from "../lib/freshNames";
+
 import {
   PIN_LIMITS,
   isPin,
@@ -67,6 +67,8 @@ export interface AnnotationSource {
   readonly height?: number;
   readonly points?: ReadonlyArray<readonly [number, number]>;
   readonly text?: string;
+  /** A bound text before the editor broke its lines to fit the shape. */
+  readonly originalText?: string;
   readonly strokeColor?: string;
   readonly backgroundColor?: string;
   readonly isDeleted?: boolean;
@@ -79,8 +81,11 @@ export interface AnnotationRow {
   readonly kind: "annotation";
   readonly id: string;
   readonly label: string;
-  /** The label is the user's, not a generated one. */
-  readonly renamedByUser: boolean;
+  /**
+   * The label is the user's own words: a name they gave, a pin's title, or
+   * the text the shape holds. False for a kind and a number ("Arrow 2").
+   */
+  readonly named: boolean;
   readonly visible: boolean;
   /** Position among the annotation rows, bottom of the z-order first. */
   readonly order: number;
@@ -108,7 +113,7 @@ const TOOL_NAMES: Record<string, string> = {
   rectangle: "Rectangle",
   ellipse: "Ellipse",
   diamond: "Diamond",
-  freedraw: "Freehand",
+  freedraw: "Freehand line",
   arrow: "Arrow",
   line: "Line",
   text: "Text",
@@ -120,80 +125,26 @@ const TOOL_NAMES: Record<string, string> = {
   selection: "Selection",
 };
 
-/** Where on Earth the element's centre is, from its scene coordinates. */
-function placeOf(
-  el: AnnotationSource,
-  frame: WorldFrame,
-): { lat: number; lng: number } | null {
-  if (typeof el.x !== "number" || typeof el.y !== "number") {
-    return null;
-  }
-  return toLngLat(
-    frame,
-    shapeCenter({
-      type: el.type ?? "",
-      x: el.x,
-      y: el.y,
-      width: el.width,
-      height: el.height,
-      points: el.points,
-    }),
-  );
-}
-
-/** "40.7°N, 74.0°W". */
-function formatLatLng(lat: number, lng: number): string {
-  const latDir = lat >= 0 ? "N" : "S";
-  const lngDir = lng >= 0 ? "E" : "W";
-  return `${Math.abs(lat).toFixed(1)}°${latDir}, ${Math.abs(lng).toFixed(
-    1,
-  )}°${lngDir}`;
-}
-
 const isPinSource = (el: AnnotationSource): boolean =>
   isPin({ type: el.type ?? "", customData: el.customData });
+
+/** What a shape is, in one or two words. */
+const kindOf = (el: AnnotationSource): string =>
+  isPinSource(el)
+    ? pinName(el.customData)
+    : TOOL_NAMES[el.type ?? ""] ?? el.type ?? "Shape";
 
 /** The longest name taken from a note, in characters. */
 const NOTE_NAME_MAX = 40;
 
-/** A note's own first words, on one line; "" for an empty note. */
-function firstWords(text: string): string {
-  const line = text.trim().replace(/\s+/g, " ");
+/** A text's own first words, on one line; "" for an empty one. */
+function firstWords(el: AnnotationSource): string {
+  const line = (el.originalText ?? el.text ?? "").trim().replace(/\s+/g, " ");
   if (line.length <= NOTE_NAME_MAX) {
     return line;
   }
   const space = line.lastIndexOf(" ", NOTE_NAME_MAX);
   return `${line.slice(0, space > 0 ? space : NOTE_NAME_MAX)}…`;
-}
-
-/**
- * The label an element gets when the user has not named it. A text note is
- * called by its own first words. Any other element is
- * "Rectangle near 40.7°N, 74.0°W", from the element's centre in the world
- * frame. It changes whenever the element moves. Without a position:
- * "Rectangle". An unknown type without a position: the element id. A pin has
- * a name of its own, its title.
- */
-export function generateLayerLabel(
-  el: AnnotationSource,
-  frame: WorldFrame,
-): string {
-  if (isPinSource(el)) {
-    return pinName(el.customData);
-  }
-  const words = el.type === "text" ? firstWords(el.text ?? "") : "";
-  if (words) {
-    return words;
-  }
-  const typeName = el.type ? TOOL_NAMES[el.type] ?? el.type : null;
-  const center = placeOf(el, frame);
-  if (typeName && center) {
-    return `${typeName} near ${formatLatLng(center.lat, center.lng)}`;
-  }
-  if (typeName) {
-    return typeName;
-  }
-  return el.id;
 }
 
 // ---------------------------------------------------------------------------
@@ -231,39 +182,46 @@ function colorOf(el: AnnotationSource): string | null {
 /**
  * The panel's annotation rows: one per live element, in scene order (the
  * bottom of the z-order first). Pure: the same elements give equal rows.
+ *
+ * A label is the user's own words when there are any. Else it is the kind of
+ * shape, with a number from the second one on: "Rectangle", "Rectangle 2".
  */
 export function annotationRows(
   elements: readonly AnnotationSource[],
-  frame: WorldFrame,
 ): AnnotationRow[] {
-  const rows: AnnotationRow[] = [];
+  const held = new Map<string, string>();
   for (const el of elements) {
-    if (!isRow(el)) {
-      continue;
+    if (el.containerId && !el.isDeleted) {
+      held.set(el.containerId, firstWords(el));
     }
-    const atlas = atlasData(el);
-    // A pin's name is its title, not a second name in the panel only.
-    const userLabel =
-      (isPinSource(el) ? readPinDetails(el.customData).title : undefined) ??
-      (typeof atlas.label === "string" ? atlas.label : null);
-    rows.push({
-      kind: "annotation",
-      id: el.id,
-      label: userLabel ?? generateLayerLabel(el, frame),
-      renamedByUser: userLabel !== null,
-      visible: atlas.hidden !== true,
-      order: rows.length,
-      color: colorOf(el),
-    });
   }
-  return rows;
+  const words = (el: AnnotationSource): string | undefined => {
+    // A pin's name is its title, not a second name in the panel only.
+    const title = isPinSource(el)
+      ? readPinDetails(el.customData).title
+      : undefined;
+    const { label } = atlasData(el);
+    const own = el.type === "text" ? firstWords(el) : held.get(el.id);
+    return title ?? (typeof label === "string" ? label : own || undefined);
+  };
+
+  const shown = elements.filter(isRow).map((el) => ({ el, name: words(el) }));
+  const fresh = freshNames(shown.flatMap(({ name }) => name ?? []));
+  return shown.map(({ el, name }, order) => ({
+    kind: "annotation",
+    id: el.id,
+    label: name ?? fresh(kindOf(el)),
+    named: name !== undefined,
+    visible: atlasData(el).hidden !== true,
+    order,
+    color: colorOf(el),
+  }));
 }
 
-/** The layer panel's annotation rows, labelled in the open document's frame. */
+/** The layer panel's annotation rows. */
 export function useAnnotationRows(): AnnotationRow[] {
   const elements = useSceneStore((s) => s.elements);
-  const world = useDocument((s) => s.world);
-  return useMemo(() => annotationRows(elements, world), [elements, world]);
+  return useMemo(() => annotationRows(elements), [elements]);
 }
 
 // ---------------------------------------------------------------------------

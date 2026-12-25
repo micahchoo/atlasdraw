@@ -1,0 +1,48 @@
+/* RoundMapButton — the compass's twin (MapCompass.module.css). */
+
+.button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--ad-surface-raised);
+  border: 1px solid var(--ad-rule);
+  border-radius: 50%;
+  box-shadow: var(--ad-shadow-tracing);
+  color: var(--ad-ink-secondary);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--ad-surface);
+  color: var(--ad-ink);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ad-focus-ring);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* The browser can take seconds to find the user. */
+.button[aria-busy="true"] {
+  color: var(--ad-accent);
+  animation: look 1s ease-in-out infinite alternate;
+}
+
+@keyframes look {
+  to {
+    border-color: var(--ad-accent);
+    box-shadow: 0 0 0 4px var(--ad-accent-subtle);
+  }
+}

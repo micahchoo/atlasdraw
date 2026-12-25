@@ -32,13 +32,17 @@ function dataLayer(
   } as OverlayEntry;
 }
 
-function annotation(id: string, color: string | null = null): LegendSource {
+function annotation(
+  id: string,
+  color: string | null = null,
+  named = true,
+): LegendSource {
   return {
     kind: "annotation",
     id,
     label: id,
     visible: true,
-    renamedByUser: false,
+    named,
     order: 0,
     color,
   };
@@ -308,6 +312,41 @@ describe("buildLegendEntries", () => {
       ctx,
     );
     expect(entries.map((e) => e.id)).toEqual(["ann-in"]);
+  });
+
+  it("drops a shape that nobody named: its kind is no meaning", () => {
+    const entries = buildLegendEntries(
+      [annotation("ann-in", "#e03131", false)],
+      ctx,
+    );
+    expect(entries).toEqual([]);
+  });
+
+  it("says what the size of a dot means, once for the layer", () => {
+    const size = {
+      property: "visitors_per_day",
+      min: 12,
+      max: 3400,
+      minRadius: 3,
+      maxRadius: 15,
+    };
+    const names = (points?: "heatmap") =>
+      buildLegendEntries(
+        [
+          dataLayer("dl:painted", {
+            label: "Places",
+            geometryKind: "circle",
+            style: { fillColor: "#0aa", size, points },
+          }),
+        ],
+        ctx,
+      ).map((e) => [e.name, e.color]);
+    expect(names()).toEqual([
+      ["Places", "#0aa"],
+      ["Dot size: visitors_per_day, 12 to 3,400", null],
+    ]);
+    // A heatmap has no dots.
+    expect(names("heatmap")).toEqual([["Places", null]]);
   });
 
   it("carries the colour of the data layer and of the drawn shape", () => {

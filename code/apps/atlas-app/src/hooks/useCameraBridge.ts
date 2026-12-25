@@ -27,7 +27,8 @@ import type {
 } from "@atlasdraw/excalidraw/types";
 
 import { currentDocument, useDocumentStore } from "../state/document";
-import { fitMapToContent } from "../lib/fitMapToContent";
+import { contentBox } from "../lib/embed";
+import { fitMapToBox, fitMapToContent } from "../lib/fitMapToContent";
 
 import type * as maplibregl from "maplibre-gl";
 
@@ -40,8 +41,9 @@ type FitElements = Extract<ZoomAction, { type: "zoomToFit" }>["elements"];
  * camera, so the editor's own zoom never runs.
  *
  * "Reset zoom" (Ctrl+0) is Excalidraw's 100%, the reference zoom 22, which is
- * not a useful map view. A map has no 100%, so it frames everything drawn
- * (`drawn`), as zoom-to-fit does; with nothing drawn the camera stays.
+ * not a useful map view. A map has no 100%, so it frames all that the map
+ * holds: what is drawn (`drawn`) and the layers. An empty map keeps its
+ * camera.
  */
 export function zoomActionOnMap(
   map: Pick<maplibregl.Map, "zoomIn" | "zoomOut" | "fitBounds">,
@@ -58,9 +60,13 @@ export function zoomActionOnMap(
     case "zoomToFit":
       fitMapToContent(map, action.elements, frame());
       break;
-    case "resetZoom":
-      fitMapToContent(map, drawn(), frame());
+    case "resetZoom": {
+      const box = contentBox(currentDocument().snapshot(), drawn());
+      if (box) {
+        fitMapToBox(map, box);
+      }
       break;
+    }
   }
   return true;
 }

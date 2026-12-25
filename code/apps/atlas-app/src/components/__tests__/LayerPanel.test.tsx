@@ -71,12 +71,7 @@ describe("LayerPanel", () => {
     const headings = screen
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
-    expect(headings).toEqual([
-      "Drawing",
-      "Data",
-      "Map tiles",
-      "Background map",
-    ]);
+    expect(headings).toEqual(["Drawing", "Data", "Web maps", "Background map"]);
   });
 
   it("says what to do in plain words when it is empty", () => {
@@ -485,7 +480,7 @@ describe("LayerPanel — rename via the ⋯ menu", () => {
 
     expect(sceneRow("el-1")).toMatchObject({
       label: "Ward 3",
-      renamedByUser: true,
+      named: true,
     });
     expect(screen.getByText("Ward 3")).toBeTruthy();
   });
@@ -516,7 +511,7 @@ describe("LayerPanel — rename via the ⋯ menu", () => {
     const entry = sceneRow("el-1");
     expect(entry?.label).toBe("Rectangle");
     // An abandoned rename must not retire automatic naming for the shape.
-    expect(entry).not.toHaveProperty("renamedByUser", true);
+    expect(entry).not.toHaveProperty("named", true);
     expect(screen.getByTestId("layer-name-el-1")).toBeTruthy();
   });
 

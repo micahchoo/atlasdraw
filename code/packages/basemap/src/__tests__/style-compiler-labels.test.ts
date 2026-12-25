@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileFilter,
   compileLayers,
+  compileSourceOptions,
   filterProblem,
   labelLayerId,
   labelProblem,
@@ -26,6 +27,17 @@ describe("compileFilter", () => {
     expect(
       compileFilter({ property: "year", op: "!=", value: "2025" }),
     ).toEqual(["!=", ["to-string", ["get", "year"]], "2025"]);
+  });
+
+  it("takes any capitals for = and ≠ when asked, and only then", () => {
+    expect(
+      compileFilter({
+        property: "kind",
+        op: "!=",
+        value: "Park",
+        anyCase: true,
+      }),
+    ).toEqual(["!=", ["downcase", ["to-string", ["get", "kind"]]], "park"]);
   });
 
   it("compares < and > as numbers, and a feature without a number never matches", () => {
@@ -75,6 +87,14 @@ describe("labelProblem", () => {
     expect(labelProblem({ property: "name", size: 2, halo: true })).toBe(
       "Use a label size from 6 to 48.",
     );
+    expect(
+      labelProblem({
+        property: "name",
+        size: 12,
+        halo: true,
+        only: { property: "pop", op: "<", value: "many" },
+      }),
+    ).toBe("Type a number to compare with < or >.");
   });
 });
 
@@ -117,8 +137,10 @@ describe("compileLayers — labels and filter", () => {
         "text-field": ["to-string", ["get", "name"]],
         "text-font": FONT,
         "text-size": 14,
-        "text-anchor": "top",
-        "text-offset": [0, 0.6],
+        "text-variable-anchor": ["top", "left", "right", "bottom"],
+        "text-justify": "auto",
+        // The gap, then the dot's radius and outline, in text sizes.
+        "text-radial-offset": ["+", 0.4, ["/", ["+", 5, 1], 14]],
       },
       paint: {
         "text-color": "#212529",
@@ -126,6 +148,82 @@ describe("compileLayers — labels and filter", () => {
         "text-halo-width": 1.5,
       },
     });
+  });
+
+  it("keeps a label clear of a dot that is sized by the data", () => {
+    const [dot, label] = compileLayers(
+      "dl:a",
+      {
+        strokeWidth: 2,
+        size: { property: "n", min: 0, max: 9, minRadius: 3, maxRadius: 15 },
+        label: { property: "name", size: 10, halo: true },
+      },
+      "circle",
+      { labelFont: FONT },
+    ) as Array<{ paint: Record<string, unknown>; layout: unknown }>;
+    expect(label.layout).toMatchObject({
+      "text-radial-offset": [
+        "+",
+        0.4,
+        ["/", ["+", dot.paint["circle-radius"], 2], 10],
+      ],
+    });
+  });
+
+  it("labels only what passes the label's own filter", () => {
+    const only = { property: "kind", op: "==", value: "school" } as const;
+    const label = { property: "name", size: 12, halo: true, only };
+    const [dot, text] = compileLayers("dl:a", { label }, "circle", {
+      labelFont: FONT,
+    }) as Array<{ filter?: unknown }>;
+    expect(dot.filter).toBeUndefined();
+    expect(text.filter).toEqual(compileFilter(only));
+
+    const both = compileLayers(
+      "dl:a",
+      { label, points: "clusters", filter: filtered.filter },
+      "circle",
+      { labelFont: FONT },
+    ).at(-1) as { filter?: unknown };
+    expect(both.filter).toEqual([
+      "all",
+      ["!", ["has", "point_count"]],
+      compileFilter(only),
+    ]);
+  });
+
+  it("leaves out a hidden class, on every layer and in the clusters", () => {
+    const style: LayerStyle = {
+      expression: {
+        kind: "categorical",
+        property: "kind",
+        asText: true,
+        stops: [
+          { value: "school", color: "#111" },
+          { value: "park", color: "#222", hidden: true },
+        ],
+        fallback: "#999",
+      },
+    };
+    const shown = [
+      "!",
+      ["in", ["to-string", ["get", "kind"]], ["literal", ["park"]]],
+    ];
+    const [dot] = compileLayers("dl:a", style, "circle");
+    expect(dot).toMatchObject({ filter: shown });
+    const narrowed = compileLayers(
+      "dl:a",
+      { ...style, filter: filtered.filter },
+      "fill",
+    );
+    for (const layer of narrowed) {
+      expect(layer).toMatchObject({
+        filter: ["all", compileFilter(filtered.filter!), shown],
+      });
+    }
+    expect(
+      compileSourceOptions({ ...style, points: "clusters" }, "circle"),
+    ).toMatchObject({ filter: shown });
   });
 
   it("runs a line's label along the line, and draws no halo when it is off", () => {

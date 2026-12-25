@@ -45,6 +45,8 @@ import { measureTurn } from "./helpers/rotation";
 
 import type { Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -73,19 +75,6 @@ test.describe("map rotation — two-finger twist", () => {
     ({ browserName }) => browserName !== "chromium",
     "multi-touch needs CDP Input.dispatchTouchEvent",
   );
-
-  async function waitForApp(page: Page) {
-    await page.goto("/");
-    await page.waitForSelector(".maplibregl-canvas-container", {
-      state: "attached",
-      timeout: 30_000,
-    });
-    await page.waitForFunction(
-      () => (window as unknown as AtlasdrawWindow).__atlasdraw__ != null,
-      { timeout: 30_000 },
-    );
-    await page.waitForTimeout(2000);
-  }
 
   /** The state the map gestures live in. See the header. */
   async function pickUpHandTool(page: Page) {
@@ -164,7 +153,7 @@ test.describe("map rotation — two-finger twist", () => {
   test("under the default selection tool the plate swallows the gesture", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     expect((await measure(page)).eastDeg).toBeCloseTo(0, 4);
 
     await twist(page, 90);
@@ -188,7 +177,7 @@ test.describe("map rotation — two-finger twist", () => {
   test("with the hand tool the twist reaches the camera through the plate", async ({
     page,
   }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await pickUpHandTool(page);
 
     await twist(page, 90);
@@ -207,7 +196,7 @@ test.describe("map rotation — two-finger twist", () => {
   });
 
   test("the camera turns the way the fingers went", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await pickUpHandTool(page);
 
     await twist(page, 90);
@@ -229,7 +218,7 @@ test.describe("map rotation — two-finger twist", () => {
   });
 
   test("an annotation stays glued through a twist", async ({ page }) => {
-    await waitForApp(page);
+    await openEditor(page);
     await page.locator('[title*="Rectangle" i]').first().click();
     await page.waitForTimeout(250);
     await page.mouse.move(560, 260);

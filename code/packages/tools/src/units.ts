@@ -62,13 +62,29 @@ export function formatArea(sqMeters: number, system: UnitSystem): string {
     : `${amount(sqMeters / SQ_METERS_PER_SQ_MILE)} mi²`;
 }
 
-/** Imperial for a United States locale, metric for every other. */
-export function unitSystemForLocale(locale: string): UnitSystem {
+/** The IANA time zones of the United States. */
+const US_ZONE =
+  /^(US\/|Pacific\/Honolulu$|America\/(New_York|Detroit|Chicago|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Menominee|Louisville|Indianapolis|Kentucky\/|Indiana\/|North_Dakota\/|Puerto_Rico$))/;
+
+/**
+ * Imperial for a United States locale, metric for every other. Many browsers
+ * in other countries are set to US English, so a time zone that names a place
+ * outside the United States gives metric too.
+ */
+export function unitSystemForLocale(
+  locale: string,
+  timeZone?: string,
+): UnitSystem {
   let region: string | undefined;
   try {
     region = new Intl.Locale(locale).region;
   } catch {
     region = undefined;
   }
-  return region === "US" ? "imperial" : "metric";
+  // "UTC" and "Etc/…" name no place.
+  const elsewhere =
+    timeZone?.includes("/") &&
+    !timeZone.startsWith("Etc/") &&
+    !US_ZONE.test(timeZone);
+  return region === "US" && !elsewhere ? "imperial" : "metric";
 }

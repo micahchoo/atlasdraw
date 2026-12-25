@@ -101,7 +101,7 @@ export function buildToolContext(
     excalidraw: {
       addElement: (seed: AtlasdrawElementSeed) => {
         const drawing = excalidrawAPI.getSceneElementsIncludingDeleted();
-        const newEl = seedToElement(seed, frame(), drawing);
+        const newEl = seedToElement(seed, frame());
         // syncInvalidIndices assigns fractional indices to newly-inserted
         // elements (the seed factory leaves `index` undefined). Excalidraw's
         // Scene.replaceAllElements validates indices and throws
@@ -154,8 +154,10 @@ export function useAtlasdrawTool(
   const setActiveAtlasTool = useStore(view, (s) => s.setAtlasTool);
 
   // While the Pin or Measure is on, the drawing's own tool is "custom", so
-  // its toolbar lights no second tool. Taking a tool of the drawing leaves
-  // ours; leaving ours gives back the tool that was on.
+  // its toolbar lights no second tool, and the selection is let go, as for
+  // any tool that draws: its panel would cover places on the map. Taking a
+  // tool of the drawing leaves ours; leaving ours gives back the tool that
+  // was on.
   const measuring = useStore(view, (s) => s.measuring);
   const armed = activeAtlasTool !== null || measuring;
   useEffect(() => {
@@ -163,9 +165,7 @@ export function useAtlasdrawTool(
     if (!armed || !excalidrawAPI || !before) {
       return;
     }
-    const take = (activeTool: typeof before) =>
-      excalidrawAPI.updateScene({ appState: { activeTool } });
-    take({ ...before, type: "custom", customType: "atlas" });
+    excalidrawAPI.setActiveTool({ type: "custom", customType: "atlas" });
     const unfollow = excalidrawAPI.onChange((_elements, appState) => {
       if (appState.activeTool.type !== "custom") {
         view.getState().setAtlasTool(null);
@@ -175,7 +175,7 @@ export function useAtlasdrawTool(
     return () => {
       unfollow();
       if (excalidrawAPI.getAppState().activeTool.type === "custom") {
-        take(before);
+        excalidrawAPI.updateScene({ appState: { activeTool: before } });
       }
     };
   }, [armed, excalidrawAPI, view]);

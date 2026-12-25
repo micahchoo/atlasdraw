@@ -49,6 +49,15 @@ export const isIOS =
   /iPad|iPhone/i.test(navigator.platform) ||
   // iPadOS 13+
   (navigator.userAgent.includes("Mac") && "ontouchend" in document);
+/**
+ * Atlasdraw: a hint in the words of the pointer at hand. A hint is written
+ * for a mouse; a finger taps.
+ */
+export const hintForPointer = (hint: string): string =>
+  window.matchMedia?.("(pointer: coarse)").matches
+    ? hint.replace(/click/g, "tap").replace(/Click/g, "Tap")
+    : hint;
+
 // keeping function so it can be mocked in test
 export const isBrave = () =>
   (navigator as any).brave?.isBrave?.name === "isBrave";

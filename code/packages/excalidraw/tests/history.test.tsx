@@ -86,14 +86,8 @@ const checkpoint = (name: string) => {
   expect(renderStaticScene.mock.calls.length).toMatchSnapshot(
     `[${name}] number of renders`,
   );
-  // `scrolledOutside` does not appear to be stable between test runs
   // `selectedLinearElemnt` includes `startBindingElement` containing seed and versionNonce
-  const {
-    name: _,
-    scrolledOutside,
-    selectedLinearElement,
-    ...strippedAppState
-  } = h.state;
+  const { name: _, selectedLinearElement, ...strippedAppState } = h.state;
   expect(strippedAppState).toMatchSnapshot(`[${name}] appState`);
   expect(h.elements.length).toMatchSnapshot(`[${name}] number of elements`);
 
@@ -280,7 +274,7 @@ describe("history", () => {
       });
     });
 
-    it("should not clear the redo stack on standalone appstate change", async () => {
+    it("should not clear the redo stack on a change of selection", async () => {
       await render(<Excalidraw handleKeyboardGlobally={true} />);
 
       const rect1 = UI.createElement("rectangle", { x: 10 });
@@ -304,7 +298,7 @@ describe("history", () => {
       ]);
 
       mouse.clickAt(-10, -10);
-      expect(API.getUndoStack().length).toBe(2);
+      expect(API.getUndoStack().length).toBe(1);
       expect(API.getRedoStack().length).toBe(1); // we still have a possibility to redo!
       expect(API.getSelectedElements().length).toBe(0);
       expect(h.elements).toEqual([
@@ -316,7 +310,7 @@ describe("history", () => {
       mouse.moveTo(25, 25);
       mouse.moveTo(50, 50);
       mouse.upAt(50, 50);
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(1);
       expect(API.getRedoStack().length).toBe(1); // even after re-select!
       assertSelectedElements(rect1);
       expect(h.elements).toEqual([
@@ -325,7 +319,7 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(4);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements(rect2);
       expect(h.elements).toEqual([
@@ -366,7 +360,7 @@ describe("history", () => {
       ]);
 
       mouse.clickAt(-10, -10);
-      expect(API.getUndoStack().length).toBe(2); // pushed appstate change,
+      expect(API.getUndoStack().length).toBe(1); // a selection is no entry
       expect(API.getRedoStack().length).toBe(2); // redo stack is not cleared
       expect(API.getSelectedElements().length).toBe(0);
       expect(h.elements).toEqual([
@@ -374,7 +368,7 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(1);
       expect(API.getSelectedElements().length).toBe(0); // previously the item was selected, not it is not
       expect(h.elements).toEqual([
@@ -382,7 +376,7 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(4);
+      expect(API.getUndoStack().length).toBe(3);
       expect(API.getRedoStack().length).toBe(0);
       expect(API.getSelectedElements().length).toBe(0); // previously the item was selected, not it is not
       expect(h.elements).toEqual([
@@ -390,7 +384,7 @@ describe("history", () => {
       ]);
 
       Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(1);
       expect(API.getSelectedElements().length).toBe(0); // previously the item was selected, not it is not
       expect(h.elements).toEqual([
@@ -398,17 +392,9 @@ describe("history", () => {
       ]);
 
       Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(2);
+      expect(API.getUndoStack().length).toBe(1);
       expect(API.getRedoStack().length).toBe(2);
       expect(API.getSelectedElements().length).toBe(0);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: rect.id, backgroundColor: transparent }),
-      ]);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(3);
-      assertSelectedElements(rect); // get's reselected with out pushed entry!
       expect(h.elements).toEqual([
         expect.objectContaining({ id: rect.id, backgroundColor: transparent }),
       ]);
@@ -446,55 +432,6 @@ describe("history", () => {
       expect(h.elements).toEqual([
         expect.objectContaining({ id: rect1.id, isDeleted: true }),
         expect.objectContaining({ id: rect2.id, isDeleted: false }),
-      ]);
-    });
-
-    it("should iterate through the history when selection changes do not produce visible change", async () => {
-      await render(<Excalidraw handleKeyboardGlobally={true} />);
-
-      const rect = UI.createElement("rectangle", { x: 10 });
-
-      mouse.clickAt(-10, -10);
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(0);
-      expect(API.getSelectedElements().length).toBe(0);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(1);
-      assertSelectedElements(rect);
-
-      mouse.clickAt(-10, -10);
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
-      expect(API.getSelectedElements().length).toBe(0);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(2); // now we have two same redos
-      assertSelectedElements(rect);
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1); // didn't iterate through completely, as first redo already results in a visible change
-      expect(API.getSelectedElements().length).toBe(0);
-
-      Keyboard.redo(); // acceptable empty redo
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getRedoStack().length).toBe(0);
-      expect(API.getSelectedElements().length).toBe(0);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
-      assertSelectedElements(rect);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(0); // now we iterated through the same undos!
-      expect(API.getRedoStack().length).toBe(3);
-      expect(API.getSelectedElements().length).toBe(0);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: rect.id, isDeleted: true }),
       ]);
     });
 
@@ -717,7 +654,7 @@ describe("history", () => {
       expect(h.state.viewBackgroundColor).toBe("#000");
     });
 
-    it("should support element creation, deletion and appstate element selection change", async () => {
+    it("should support element creation and deletion", async () => {
       await render(<Excalidraw handleKeyboardGlobally={true} />);
 
       const rect1 = UI.createElement("rectangle", { x: 10 });
@@ -727,7 +664,7 @@ describe("history", () => {
       mouse.select([rect2, rect3]);
       Keyboard.keyDown(KEYS.DELETE);
 
-      expect(API.getUndoStack().length).toBe(6);
+      expect(API.getUndoStack().length).toBe(4);
 
       Keyboard.undo();
       assertSelectedElements(rect2, rect3);
@@ -736,12 +673,6 @@ describe("history", () => {
         expect.objectContaining({ id: rect2.id, isDeleted: false }),
         expect.objectContaining({ id: rect3.id, isDeleted: false }),
       ]);
-
-      Keyboard.undo();
-      assertSelectedElements(rect2);
-
-      Keyboard.undo();
-      assertSelectedElements(rect3);
 
       Keyboard.undo();
       assertSelectedElements(rect2);
@@ -794,12 +725,6 @@ describe("history", () => {
 
       Keyboard.redo();
       assertSelectedElements(rect3);
-
-      Keyboard.redo();
-      assertSelectedElements(rect2);
-
-      Keyboard.redo();
-      assertSelectedElements(rect2, rect3);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: rect1.id }),
         expect.objectContaining({ id: rect2.id, isDeleted: false }),
@@ -807,7 +732,7 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(6);
+      expect(API.getUndoStack().length).toBe(4);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements();
       expect(h.elements).toEqual([
@@ -818,7 +743,7 @@ describe("history", () => {
 
       // no-op
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(6);
+      expect(API.getUndoStack().length).toBe(4);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements();
       expect(h.elements).toEqual([
@@ -1077,7 +1002,7 @@ describe("history", () => {
       ]);
     });
 
-    it("should create entry when selecting freedraw", async () => {
+    it("should create no entry when selecting freedraw", async () => {
       await render(<Excalidraw handleKeyboardGlobally={true} />);
 
       UI.clickTool("rectangle");
@@ -1091,7 +1016,7 @@ describe("history", () => {
       const rectangle = h.elements[0];
       const freedraw1 = h.elements[1];
 
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(0);
       expect(API.getSelectedElements().length).toBe(0);
       expect(h.elements).toEqual([
@@ -1100,7 +1025,7 @@ describe("history", () => {
       ]);
 
       Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(2);
+      expect(API.getUndoStack().length).toBe(1);
       expect(API.getRedoStack().length).toBe(1);
       expect(API.getSelectedElements().length).toBe(0);
       expect(h.elements).toEqual([
@@ -1119,7 +1044,7 @@ describe("history", () => {
 
       const freedraw2 = h.elements[2];
 
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(0);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: rectangle.id }),
@@ -1136,7 +1061,7 @@ describe("history", () => {
 
       // ensure we don't end up with duplicated entries
       UI.clickTool("freedraw");
-      expect(API.getUndoStack().length).toBe(3);
+      expect(API.getUndoStack().length).toBe(2);
       expect(API.getRedoStack().length).toBe(0);
     });
 
@@ -1169,52 +1094,24 @@ describe("history", () => {
       expect(h.state.editingGroupId).toBe("A");
       expect(h.state.selectedGroupIds).not.toEqual({ A: true });
 
-      mouse.clickOn(rect1);
-      assertSelectedElements([rect1]);
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getRedoStack().length).toBe(0);
-      expect(h.state.editingGroupId).toBe("A");
-      expect(h.state.selectedGroupIds).not.toEqual({ A: true });
-
-      Keyboard.undo();
-      assertSelectedElements([rect2]);
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
-      expect(h.state.editingGroupId).toBe("A");
-      expect(h.state.selectedGroupIds).not.toEqual({ A: true });
-
       Keyboard.undo();
       assertSelectedElements([rect1, rect2]);
       expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(2);
+      expect(API.getRedoStack().length).toBe(1);
       expect(h.state.editingGroupId).toBeNull();
       expect(h.state.selectedGroupIds).toEqual({ A: true });
 
       Keyboard.redo();
       assertSelectedElements([rect2]);
       expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
-      expect(h.state.editingGroupId).toBe("A");
-      expect(h.state.selectedGroupIds).not.toEqual({ A: true });
-
-      Keyboard.redo();
-      assertSelectedElements([rect1]);
-      expect(API.getUndoStack().length).toBe(3);
       expect(API.getRedoStack().length).toBe(0);
-      expect(h.state.editingGroupId).toBe("A");
-      expect(h.state.selectedGroupIds).not.toEqual({ A: true });
-
-      Keyboard.undo();
-      assertSelectedElements([rect2]);
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
       expect(h.state.editingGroupId).toBe("A");
       expect(h.state.selectedGroupIds).not.toEqual({ A: true });
 
       Keyboard.undo();
       assertSelectedElements([rect1, rect2]);
       expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(2);
+      expect(API.getRedoStack().length).toBe(1);
       expect(h.state.editingGroupId).toBeNull();
       expect(h.state.selectedGroupIds).toEqual({ A: true });
 
@@ -1326,18 +1223,18 @@ describe("history", () => {
       ]);
 
       mouse.select([rect1, rect3]);
-      expect(API.getUndoStack().length).toBe(6);
+      expect(API.getUndoStack().length).toBe(4);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements([rect1, rect3]);
 
       API.executeAction(actionBringForward);
 
-      expect(API.getUndoStack().length).toBe(7);
+      expect(API.getUndoStack().length).toBe(5);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements([rect1, rect3]);
 
       Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(6);
+      expect(API.getUndoStack().length).toBe(4);
       expect(API.getRedoStack().length).toBe(1);
       assertSelectedElements([rect1, rect3]);
       expect(h.elements).toEqual([
@@ -1347,7 +1244,7 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(7);
+      expect(API.getUndoStack().length).toBe(5);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements([rect1, rect3]);
       expect(h.elements).toEqual([
@@ -1407,7 +1304,7 @@ describe("history", () => {
           )!,
         );
 
-        expect(API.getUndoStack().length).toBe(4);
+        expect(API.getUndoStack().length).toBe(2);
         expect(text.containerId).toBe(rect1.id);
         expect(rect1.boundElements).toStrictEqual([
           { id: text.id, type: "text" },
@@ -1421,7 +1318,7 @@ describe("history", () => {
 
         arrow = h.elements[3] as ExcalidrawLinearElement;
 
-        expect(API.getUndoStack().length).toBe(5);
+        expect(API.getUndoStack().length).toBe(3);
         expect(arrow.startBinding).toEqual({
           elementId: rect1.id,
           fixedPoint: expect.arrayContaining([1, 0.5001]),
@@ -1443,7 +1340,7 @@ describe("history", () => {
 
       it("should unbind arrow from non deleted bindable elements on undo and rebind on redo", async () => {
         Keyboard.undo();
-        expect(API.getUndoStack().length).toBe(4);
+        expect(API.getUndoStack().length).toBe(2);
         expect(API.getRedoStack().length).toBe(1);
         expect(arrow.startBinding).toEqual({
           elementId: rect1.id,
@@ -1466,7 +1363,7 @@ describe("history", () => {
         ]);
 
         Keyboard.redo();
-        expect(API.getUndoStack().length).toBe(5);
+        expect(API.getUndoStack().length).toBe(3);
         expect(API.getRedoStack().length).toBe(0);
         expect(arrow.startBinding).toEqual({
           elementId: rect1.id,
@@ -1497,7 +1394,7 @@ describe("history", () => {
 
       it("should unbind arrow from non deleted bindable elements on deletion and rebind on undo", async () => {
         Keyboard.keyDown(KEYS.DELETE);
-        expect(API.getUndoStack().length).toBe(6);
+        expect(API.getUndoStack().length).toBe(4);
         expect(API.getRedoStack().length).toBe(0);
         expect(arrow.startBinding).toEqual({
           elementId: rect1.id,
@@ -1520,7 +1417,7 @@ describe("history", () => {
         ]);
 
         Keyboard.undo();
-        expect(API.getUndoStack().length).toBe(5);
+        expect(API.getUndoStack().length).toBe(3);
         expect(API.getRedoStack().length).toBe(1);
         expect(arrow.startBinding).toEqual({
           elementId: rect1.id,
@@ -1553,11 +1450,9 @@ describe("history", () => {
         Keyboard.undo();
         Keyboard.undo();
         Keyboard.undo();
-        Keyboard.undo();
-        Keyboard.undo();
 
         expect(API.getUndoStack().length).toBe(0);
-        expect(API.getRedoStack().length).toBe(5);
+        expect(API.getRedoStack().length).toBe(3);
         expect(h.elements).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -1601,10 +1496,8 @@ describe("history", () => {
         Keyboard.redo();
         Keyboard.redo();
         Keyboard.redo();
-        Keyboard.redo();
-        Keyboard.redo();
 
-        expect(API.getUndoStack().length).toBe(5);
+        expect(API.getUndoStack().length).toBe(3);
         expect(API.getRedoStack().length).toBe(0);
         expect(h.elements).toEqual(
           expect.arrayContaining([
@@ -1653,7 +1546,7 @@ describe("history", () => {
       it("should unbind rectangle from arrow on deletion and rebind on undo", async () => {
         mouse.select(rect1);
         Keyboard.keyPress(KEYS.DELETE);
-        expect(API.getUndoStack().length).toBe(7);
+        expect(API.getUndoStack().length).toBe(4);
         expect(API.getRedoStack().length).toBe(0);
         expect(h.elements).toEqual(
           expect.arrayContaining([
@@ -1692,7 +1585,7 @@ describe("history", () => {
         );
 
         Keyboard.undo();
-        expect(API.getUndoStack().length).toBe(6);
+        expect(API.getUndoStack().length).toBe(3);
         expect(API.getRedoStack().length).toBe(1);
         expect(h.elements).toEqual(
           expect.arrayContaining([
@@ -1741,7 +1634,7 @@ describe("history", () => {
       it("should unbind rectangles from arrow on deletion and rebind on undo", async () => {
         mouse.select([rect1, rect2]);
         Keyboard.keyPress(KEYS.DELETE);
-        expect(API.getUndoStack().length).toBe(8);
+        expect(API.getUndoStack().length).toBe(4);
         expect(API.getRedoStack().length).toBe(0);
         expect(h.elements).toEqual([
           expect.objectContaining({
@@ -1771,7 +1664,7 @@ describe("history", () => {
         ]);
 
         Keyboard.undo();
-        expect(API.getUndoStack().length).toBe(7);
+        expect(API.getUndoStack().length).toBe(3);
         expect(API.getRedoStack().length).toBe(1);
         expect(h.elements).toEqual(
           expect.arrayContaining([
@@ -2546,193 +2439,6 @@ describe("history", () => {
       ]);
     });
 
-    it("should iterate through the history when selected elements relate only to remotely deleted elements", async () => {
-      const rect1 = API.createElement({ type: "rectangle", x: 10, y: 10 });
-      const rect2 = API.createElement({ type: "rectangle", x: 20, y: 20 });
-      const rect3 = API.createElement({ type: "rectangle", x: 30, y: 30 });
-
-      API.setElements([rect1, rect2, rect3]);
-      mouse.select(rect1);
-      mouse.select([rect2, rect3]);
-
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getSelectedElements()).toEqual([
-        expect.objectContaining({ id: rect2.id }),
-        expect.objectContaining({ id: rect3.id }),
-      ]);
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [
-          h.elements[0],
-          newElementWith(h.elements[1], {
-            isDeleted: true,
-          }),
-          newElementWith(h.elements[2], {
-            isDeleted: true,
-          }),
-        ],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(2);
-      expect(API.getSelectedElements()).toEqual([
-        expect.objectContaining({ id: rect1.id, isDeleted: false }),
-      ]);
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getRedoStack().length).toBe(0);
-      // do not expect any selectedElementIds, as all relate to deleted elements
-      expect(API.getSelectedElements()).toEqual([]);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: rect1.id, isDeleted: false }),
-        expect.objectContaining({ id: rect2.id, isDeleted: true }),
-        expect.objectContaining({ id: rect3.id, isDeleted: true }),
-      ]);
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(2);
-      expect(API.getSelectedElements()).toEqual([
-        expect.objectContaining({ id: rect1.id, isDeleted: false }),
-      ]);
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [
-          h.elements[0],
-          newElementWith(h.elements[1], {
-            isDeleted: false,
-          }),
-          newElementWith(h.elements[2], {
-            isDeleted: false,
-          }),
-        ],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(1);
-      expect(API.getSelectedElements()).toEqual([
-        expect.objectContaining({ id: rect2.id, isDeleted: false }),
-      ]);
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getRedoStack().length).toBe(0);
-      // now we again expect these as selected, as they got restored remotely
-      expect(API.getSelectedElements()).toEqual([
-        expect.objectContaining({ id: rect2.id }),
-        expect.objectContaining({ id: rect3.id }),
-      ]);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: rect1.id, isDeleted: false }),
-        expect.objectContaining({ id: rect2.id, isDeleted: false }),
-        expect.objectContaining({ id: rect3.id, isDeleted: false }),
-      ]);
-    });
-
-    it("should iterate through the history when selected groups contain only remotely deleted elements", async () => {
-      const rect1 = API.createElement({
-        type: "rectangle",
-        groupIds: ["A"],
-      });
-      const rect2 = API.createElement({
-        type: "rectangle",
-        groupIds: ["A"],
-      });
-      const rect3 = API.createElement({
-        type: "rectangle",
-        groupIds: ["B"],
-      });
-      const rect4 = API.createElement({
-        type: "rectangle",
-        groupIds: ["B"],
-      });
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [rect1, rect2],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.withModifierKeys({ ctrl: true }, () => {
-        Keyboard.keyPress(KEYS.A);
-      });
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [h.elements[0], h.elements[1], rect3, rect4],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.withModifierKeys({ ctrl: true }, () => {
-        Keyboard.keyPress(KEYS.A);
-      });
-
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(0);
-      expect(h.state.selectedGroupIds).toEqual({ A: true, B: true });
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [
-          newElementWith(h.elements[0], {
-            isDeleted: true,
-          }),
-          newElementWith(h.elements[1], {
-            isDeleted: true,
-          }),
-        ],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.undo();
-      expect(API.getUndoStack().length).toBe(0);
-      expect(API.getRedoStack().length).toBe(2); // iterated two steps back!
-      expect(h.state.selectedGroupIds).toEqual({});
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(2); // iterated two steps forward!
-      expect(API.getRedoStack().length).toBe(0);
-      expect(h.state.selectedGroupIds).toEqual({});
-
-      Keyboard.undo();
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [
-          newElementWith(h.elements[0], {
-            isDeleted: false,
-          }),
-          newElementWith(h.elements[1], {
-            isDeleted: false,
-          }),
-        ],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(1);
-      expect(API.getRedoStack().length).toBe(1);
-      expect(h.state.selectedGroupIds).toEqual({ A: true });
-
-      // Simulate remote update
-      API.updateScene({
-        elements: [h.elements[0], h.elements[1], rect3, rect4],
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-
-      Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(2);
-      expect(API.getRedoStack().length).toBe(0);
-      expect(h.state.selectedGroupIds).toEqual({ A: true, B: true });
-    });
-
     it("should iterate through the history when editing group contains only remotely deleted elements", async () => {
       const rect1 = API.createElement({
         type: "rectangle",
@@ -3232,7 +2938,7 @@ describe("history", () => {
       mouse.moveTo(50, 50);
 
       assertSelectedElements(rect1, rect2);
-      expect(API.getUndoStack().length).toBe(4);
+      expect(API.getUndoStack().length).toBe(2);
 
       const rect3Props = {
         type: "rectangle",
@@ -3250,7 +2956,7 @@ describe("history", () => {
       mouse.moveTo(100, 100);
       mouse.up();
 
-      expect(API.getUndoStack().length).toBe(5);
+      expect(API.getUndoStack().length).toBe(3);
       expect(API.getRedoStack().length).toBe(0);
       assertSelectedElements(rect1, rect2);
       expect(h.elements).toEqual([
@@ -3286,12 +2992,6 @@ describe("history", () => {
         }),
         expect.objectContaining(rect3Props),
       ]);
-
-      Keyboard.undo();
-      assertSelectedElements(rect1);
-
-      Keyboard.undo();
-      assertSelectedElements(rect2);
 
       Keyboard.undo();
       assertSelectedElements(rect1);
@@ -3349,12 +3049,6 @@ describe("history", () => {
 
       Keyboard.redo();
       assertSelectedElements(rect2);
-
-      Keyboard.redo();
-      assertSelectedElements(rect1);
-
-      Keyboard.redo();
-      assertSelectedElements(rect1, rect2);
       expect(h.elements).toEqual([
         expect.objectContaining({
           id: rect1.id,
@@ -3372,9 +3066,9 @@ describe("history", () => {
       ]);
 
       Keyboard.redo();
-      expect(API.getUndoStack().length).toBe(5);
+      expect(API.getUndoStack().length).toBe(3);
       expect(API.getRedoStack().length).toBe(0);
-      assertSelectedElements(rect1, rect2);
+      assertSelectedElements(rect2);
       expect(h.elements).toEqual([
         expect.objectContaining({
           id: rect1.id,

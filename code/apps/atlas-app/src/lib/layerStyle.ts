@@ -7,7 +7,7 @@
 // dispatch and the document gate. The answer is
 // MapLibre's own validator, run on the layers the style compiles to.
 //
-// Which features does its filter show? `shownFeatures` runs the compiled
+// Which features does it show? `shownFeatures` runs the compiled
 // filter with MapLibre's own evaluator, so a count or a table cannot
 // disagree with the map.
 //
@@ -20,12 +20,11 @@ import {
 } from "@maplibre/maplibre-gl-style-spec";
 
 import {
-  compileFilter,
+  compileShown,
   compileLayers,
   filterProblem,
   labelProblem,
   pointProblem,
-  type FilterStyle,
   type LayerStyle,
 } from "@atlasdraw/basemap";
 
@@ -150,18 +149,17 @@ export function validateLayerStyle(
   }
 }
 
-/** The features a filter shows on the map: all of them without one. */
+/** The features a style shows on the map: all but what a filter or a hidden
+ * class takes away. */
 export function shownFeatures(
   features: readonly Feature[],
-  filter: FilterStyle | undefined,
+  style: LayerStyle,
 ): readonly Feature[] {
-  if (!filter) {
+  const shown = compileShown(style);
+  if (!shown) {
     return features;
   }
-  const passes = featureFilter(
-    compileFilter(filter) as FilterSpecification,
-    "filter",
-  );
+  const passes = featureFilter(shown as FilterSpecification, "filter");
   return features.filter((f) =>
     passes.filter(
       { zoom: 0 },

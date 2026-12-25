@@ -49,7 +49,9 @@ export function GraticuleTicks({ map, axis, count }: GraticuleTicksProps) {
       setLabels(
         Array.from({ length: n }, (_, i) => {
           const t = n === 1 ? 0 : i / (n - 1);
-          return fmtTick(from + (to - from) * t, pos, neg);
+          const at = from + (to - from) * t;
+          // A wide screen has room beside the whole world.
+          return Math.abs(at) > 180 ? "" : fmtTick(at, pos, neg);
         }),
       );
     };

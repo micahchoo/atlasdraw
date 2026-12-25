@@ -19,8 +19,18 @@ Atlasdraw is now a static app. The link is the map
 - The build targets. `BASE_PATH` replaces them.
 - The Library panel and the dark theme. High contrast stays.
 
+- The "Scroll back to content" button and the "more shapes" menu on a wide
+  screen. "Zoom to the whole map" (Ctrl+0) frames the drawing and the data.
+
 ### Added
 
+- In a shared map: a key of the colors and dot sizes, "Show where I am",
+  "Show the whole map", and a choice of units on the scale bar.
+- "Copy position" on a pin's card.
+- "Print…" (Ctrl+P). The page has the pins' notes; the browser's own Print
+  gives the map too.
+- An eye for each class of a layer, a list of values in the filter, and labels
+  for a part of a layer only.
 - Place search: cities as you type, streets when you ask for them. A found
   place gets a mark, with one button to put a pin on it.
 - "Show where I am". The browser is asked only when you press it.
@@ -50,6 +60,27 @@ Atlasdraw is now a static app. The link is the map
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
 - A place search lists each city once, and says which result is the region.
+- A pin is a dot of one size at every zoom, also on older maps. A drag on it
+  moves it; it cannot be made wider. An arrow to a pin ends on the pin.
+- Every pin shows its title. Where pins are close, the title takes a free side.
+- A note too small to read shows as a label of a readable size, in the editor,
+  the shared view and the exports.
+- A new map opens on the whole world.
+- A shared map fills the width of a phone.
+- The map on the screen has its true colors. A tint made it differ from the
+  exports and from its own legend.
+- The first unit is miles only where the language and the time zone are both of
+  the United States, and paper is A4 except where Letter is usual.
+- Undo never spends a press on only a change of selection.
+- The shape panel folds, and it goes away while you place a pin or measure.
+- An unnamed shape is "Rectangle 2", without coordinates, and is in no legend.
+- Words on the map have a light outline.
+
+### Fixed
+
+- The Share window used the browser's serif font.
+- A pinch brought an old selection back, so the bin could delete it.
+- PNG and PDF exports lost each arrow longer than about 1.4 km.
 
 ## [1.0.0] — 2026-05-15
 

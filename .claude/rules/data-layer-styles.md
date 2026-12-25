@@ -25,7 +25,7 @@ document gate and `recordChecks.ts` all call it through
   nothing.
 - **A field that changes the GeoJSON source goes in
   `compileSourceOptions`**, never in a layer. Clusters live in the source,
-  and in cluster mode the filter does too, so a cluster counts only the
+  and in cluster mode the filter (`compileShown`) does too, so a cluster counts only the
   points that pass it.
 - **A change to the source options replaces the source.** `setData` keeps
   the options a source was made with. `mapOverlays.ts` compares
@@ -37,8 +37,11 @@ document gate and `recordChecks.ts` all call it through
   their numbers from the panel, which reads the layer. The compiler reads no
   feature.
 - **A count or a list of what a layer shows calls `shownFeatures`**
-  (`layerStyle.ts`), which runs the compiled filter with MapLibre's own
-  evaluator. A second reading of the filter drifts from the map.
+  (`layerStyle.ts`), which runs `compileShown` with MapLibre's own
+  evaluator. That is the filter and the hidden classes together. A second
+  reading of either drifts from the map.
+- **`FilterStyle.anyCase` is set by the panel, never assumed.** A filter
+  saved without it is from an old map and compares = and ≠ exactly.
 - **`categoryOf` and `isOther` (`colorBy.ts`) mirror `compileExpression`.**
   Change them together: the panel and the legend say with them what the map
   draws. A categorical expression without `asText` is from an old map and

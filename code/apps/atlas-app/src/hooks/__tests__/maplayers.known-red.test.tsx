@@ -238,10 +238,7 @@ describe("annotation rows act on the scene", () => {
       }),
     );
     expect(
-      annotationRows(
-        useSceneStore.getState().elements,
-        currentDocument().snapshot().world,
-      ).map((r) => r.id),
+      annotationRows(useSceneStore.getState().elements).map((r) => r.id),
     ).toEqual(["el-1"]);
 
     render(withSession(<LayerPanel />));

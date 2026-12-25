@@ -24,7 +24,7 @@ import {
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { AtlasdrawTool, UnitSystem } from "@atlasdraw/tools";
 
-import { loadUnitSystem, saveUnitSystem } from "../state/measure";
+import { loadUnitSystem, otherUnits, saveUnitSystem } from "../state/measure";
 
 import { focusOrigin } from "./focusReturn";
 
@@ -214,7 +214,7 @@ export function createViewStore(
     },
     toggleMeasuring: () => set({ measuring: !get().measuring }),
     toggleUnits: () => {
-      const units = get().units === "metric" ? "imperial" : "metric";
+      const units = otherUnits(get().units);
       set({ units });
       saveUnitSystem(units);
     },

@@ -9,7 +9,6 @@ import { documentFrame, toScene } from "@atlasdraw/geo";
 
 import {
   annotationRows,
-  generateLayerLabel,
   deleteAnnotation,
   moveAnnotation,
   renameAnnotation,
@@ -56,39 +55,33 @@ const plain = (id: string, index: string): FakeSceneElement => ({
 
 describe("annotationRows", () => {
   it("gives one row per live element, in scene order, with a generated label", () => {
-    const rows = annotationRows(
-      [
-        worldRect("a"),
-        { ...plain("gone", "a1"), isDeleted: true },
-        { ...plain("b", "a2"), type: "ellipse" },
-      ],
-      frame,
-    );
+    const rows = annotationRows([
+      worldRect("a"),
+      { ...plain("gone", "a1"), isDeleted: true },
+      { ...plain("b", "a2"), type: "ellipse" },
+    ]);
 
     expect(rows.map((r) => [r.id, r.label, r.order])).toEqual([
-      ["a", "Rectangle near 52.5°N, 13.4°E", 0],
+      ["a", "Rectangle", 0],
       ["b", "Ellipse", 1],
     ]);
-    expect(rows[0]).toMatchObject({ visible: true, renamedByUser: false });
+    expect(rows[0]).toMatchObject({ visible: true, named: false });
   });
 
   it("carries the shape's fill, or its line when it has none; an image has neither", () => {
-    const rows = annotationRows(
-      [
-        {
-          ...plain("filled", "a0"),
-          strokeColor: "#1e1e1e",
-          backgroundColor: "#ffc9c9",
-        },
-        {
-          ...plain("open", "a1"),
-          strokeColor: "#e03131",
-          backgroundColor: "transparent",
-        },
-        { ...plain("photo", "a2"), type: "image", strokeColor: "transparent" },
-      ],
-      frame,
-    );
+    const rows = annotationRows([
+      {
+        ...plain("filled", "a0"),
+        strokeColor: "#1e1e1e",
+        backgroundColor: "#ffc9c9",
+      },
+      {
+        ...plain("open", "a1"),
+        strokeColor: "#e03131",
+        backgroundColor: "transparent",
+      },
+      { ...plain("photo", "a2"), type: "image", strokeColor: "transparent" },
+    ]);
     expect(rows.map((r) => r.color)).toEqual(["#ffc9c9", "#e03131", null]);
   });
 
@@ -100,20 +93,17 @@ describe("annotationRows", () => {
       [100, 0],
       [100, 100],
     ];
-    const rows = annotationRows(
-      [
-        { ...plain("arrow", "a0"), ...red, type: "arrow", points: open },
-        { ...plain("text", "a1"), ...red, type: "text" },
-        { ...plain("path", "a2"), ...red, type: "line", points: open },
-        {
-          ...plain("area", "a3"),
-          ...red,
-          type: "line",
-          points: [...open, [0, 0]],
-        },
-      ],
-      frame,
-    );
+    const rows = annotationRows([
+      { ...plain("arrow", "a0"), ...red, type: "arrow", points: open },
+      { ...plain("text", "a1"), ...red, type: "text" },
+      { ...plain("path", "a2"), ...red, type: "line", points: open },
+      {
+        ...plain("area", "a3"),
+        ...red,
+        type: "line",
+        points: [...open, [0, 0]],
+      },
+    ]);
     expect(rows.map((r) => r.color)).toEqual([
       "#1971c2",
       "#1971c2",
@@ -128,27 +118,21 @@ describe("annotationRows", () => {
       type: "ellipse",
       customData: { tool: "pin", ...customData },
     });
-    const labels = annotationRows(
-      [
-        pin("a", { pin: { title: "Lunch" } }),
-        pin("b", {}),
-        // A name from the panel of an older version, before the title.
-        pin("c", { atlas: { label: "Gate" } }),
-        pin("d", { atlas: { label: "Gate" }, pin: { title: "Parking" } }),
-      ],
-      frame,
-    ).map((r) => r.label);
+    const labels = annotationRows([
+      pin("a", { pin: { title: "Lunch" } }),
+      pin("b", {}),
+      // A name from the panel of an older version, before the title.
+      pin("c", { atlas: { label: "Gate" } }),
+      pin("d", { atlas: { label: "Gate" }, pin: { title: "Parking" } }),
+    ]).map((r) => r.label);
     expect(labels).toEqual(["Lunch", "Pin", "Gate", "Parking"]);
   });
 
   it("leaves out text bound to a container: it belongs to its container's row", () => {
-    const rows = annotationRows(
-      [
-        plain("box", "a0"),
-        { ...plain("label", "a1"), type: "text", containerId: "box" },
-      ],
-      frame,
-    );
+    const rows = annotationRows([
+      plain("box", "a0"),
+      { ...plain("label", "a1"), type: "text", containerId: "box" },
+    ]);
 
     expect(rows.map((r) => r.id)).toEqual(["box"]);
   });
@@ -162,9 +146,9 @@ describe("annotationRows", () => {
       },
     };
 
-    expect(annotationRows([el], frame)[0]).toMatchObject({
+    expect(annotationRows([el])[0]).toMatchObject({
       label: "Ward 3",
-      renamedByUser: true,
+      named: true,
       visible: false,
     });
   });
@@ -195,7 +179,7 @@ describe("annotation commands write the element", () => {
       tool: "pin",
       pin: { title: "Late lunch", description: "x" },
     });
-    expect(annotationRows(fx.all(), frame)[0].label).toBe("Late lunch");
+    expect(annotationRows(fx.all())[0].label).toBe("Late lunch");
   });
 
   it("hide sets the flag and leaves opacity alone; show removes the flag", () => {
@@ -207,7 +191,7 @@ describe("annotation commands write the element", () => {
 
     setAnnotationVisible(fx.api, "a", true);
     expect(fx.all()[0].customData?.atlas).toEqual({});
-    expect(annotationRows(fx.all(), frame)[0].visible).toBe(true);
+    expect(annotationRows(fx.all())[0].visible).toBe(true);
   });
 
   it("delete marks the element and its bound text deleted", () => {
@@ -231,11 +215,7 @@ describe("annotation commands write the element", () => {
 
     moveAnnotation(fx.api, "a", 2);
 
-    expect(annotationRows(fx.all(), frame).map((r) => r.id)).toEqual([
-      "b",
-      "c",
-      "a",
-    ]);
+    expect(annotationRows(fx.all()).map((r) => r.id)).toEqual(["b", "c", "a"]);
     const indices = fx.all().map((e) => e.index as string);
     expect([...indices].sort()).toEqual(indices);
   });
@@ -249,7 +229,7 @@ describe("annotation commands write the element", () => {
     fx.setElements([{ ...before, isDeleted: true }]);
     fx.setElements([before]);
 
-    expect(annotationRows(fx.all(), frame)[0]).toMatchObject({
+    expect(annotationRows(fx.all())[0]).toMatchObject({
       label: "Ward 3",
       visible: false,
     });
@@ -274,69 +254,87 @@ describe("the scene store", () => {
 
     renameAnnotation(fx.api, "a", "Ward 3");
     expect(published).toBe(1);
-    expect(
-      annotationRows(useSceneStore.getState().elements, frame)[0].label,
-    ).toBe("Ward 3");
+    expect(annotationRows(useSceneStore.getState().elements)[0].label).toBe(
+      "Ward 3",
+    );
     unsub();
   });
 });
 
-describe("generateLayerLabel", () => {
-  it('formats "Type near lat, lng" from the element\'s centre', () => {
-    expect(generateLayerLabel(worldRect("x", -74.006, 40.7128), frame)).toBe(
-      "Rectangle near 40.7°N, 74.0°W",
-    );
+describe("the name of a shape the user has not named", () => {
+  const names = (...elements: FakeSceneElement[]) =>
+    annotationRows(elements).map((r) => [r.label, r.named]);
+  const words = (text: string): FakeSceneElement => ({
+    ...plain("t", "a0"),
+    type: "text",
+    text,
   });
 
-  it("calls a text note by its own first words", () => {
-    const note = (text: string) =>
-      generateLayerLabel({ id: "t", type: "text", x: 0, y: 0, text }, frame);
-    expect(note("Fires cluster\n  near the centre")).toBe(
-      "Fires cluster near the centre",
-    );
+  it("is its kind, with a number from the second one on, and never a place", () => {
     expect(
-      note("Meet at the north gate, not the main one, at ten o'clock"),
-    ).toBe("Meet at the north gate, not the main…");
-    expect(note("a".repeat(60))).toBe(`${"a".repeat(40)}…`);
-    expect(note(" ")).toMatch(/^Text near /);
-  });
-
-  it("uses only the type name when the element has no position", () => {
-    expect(generateLayerLabel({ id: "x", type: "freedraw" }, frame)).toBe(
-      "Freehand",
-    );
-  });
-
-  it("falls back to id when type is missing", () => {
-    expect(generateLayerLabel({ id: "abc-123" }, frame)).toBe("abc-123");
-  });
-
-  it("reads a linear element's centre from its points", () => {
-    const a = toScene(frame, -0.2, 51.6);
-    const b = toScene(frame, 0.0, 51.4);
-    expect(
-      generateLayerLabel(
-        {
-          id: "x",
-          type: "line",
-          x: a.x,
-          y: a.y,
-          points: [
-            [0, 0],
-            [b.x - a.x, b.y - a.y],
-          ],
-        },
-        frame,
+      names(
+        worldRect("a"),
+        { ...plain("b", "a1"), type: "arrow" },
+        worldRect("c", -74, 40.7),
+        { ...plain("d", "a3"), type: "freedraw" },
+        worldRect("e", 0, 0),
       ),
-    ).toBe("Line near 51.5°N, 0.1°W");
+    ).toEqual([
+      ["Rectangle", false],
+      ["Arrow", false],
+      ["Rectangle 2", false],
+      ["Freehand line", false],
+      ["Rectangle 3", false],
+    ]);
   });
 
-  it("follows the element when it moves", () => {
-    const el = worldRect("x", 76.6, 24.3);
-    expect(generateLayerLabel(el, frame)).toBe("Rectangle near 24.3°N, 76.6°E");
-    const to = toScene(frame, 77.2, 28.6);
+  it("skips a number that a name of the user's already has", () => {
+    const named = {
+      ...worldRect("a"),
+      customData: { atlas: { label: "Rectangle 2" } },
+    };
+    expect(names(worldRect("b"), named, worldRect("c"))).toEqual([
+      ["Rectangle", false],
+      ["Rectangle 2", true],
+      ["Rectangle 3", false],
+    ]);
+  });
+
+  it("is the words the shape holds", () => {
+    const label = (text: string, extra = {}) => ({
+      ...plain("label", "a1"),
+      type: "text",
+      containerId: "box",
+      text,
+      ...extra,
+    });
     expect(
-      generateLayerLabel({ ...el, x: to.x - 50, y: to.y - 40 }, frame),
-    ).toBe("Rectangle near 28.6°N, 77.2°E");
+      names(
+        plain("box", "a0"),
+        // Broken to fit the box; the user's own line has no break.
+        label("PARK\nING\nallowed here", {
+          originalText: "PARKING allowed here",
+        }),
+      ),
+    ).toEqual([["PARKING allowed here", true]]);
+    expect(names(plain("box", "a0"), label(" "))).toEqual([
+      ["Rectangle", false],
+    ]);
+    expect(
+      names(plain("box", "a0"), label("Gone", { isDeleted: true })),
+    ).toEqual([["Rectangle", false]]);
+  });
+
+  it("is a text note's own first words", () => {
+    expect(names(words("Fires cluster\n  near the centre"))).toEqual([
+      ["Fires cluster near the centre", true],
+    ]);
+    expect(
+      names(words("Meet at the north gate, not the main one, at ten o'clock")),
+    ).toEqual([["Meet at the north gate, not the main…", true]]);
+    expect(names(words("a".repeat(60)))).toEqual([
+      [`${"a".repeat(40)}…`, true],
+    ]);
+    expect(names(words(" "))).toEqual([["Text", false]]);
   });
 });

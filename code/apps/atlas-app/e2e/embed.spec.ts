@@ -18,6 +18,7 @@ import {
   getRectangle,
   openEditor,
   shareLink,
+  type SceneElement,
 } from "./helpers/atlas";
 
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
@@ -30,6 +31,12 @@ async function snippetFor(
   await openEditor(page);
   await drawRectangle(page, RECT);
   expect(await getRectangle(page), "rectangle drawn").toBeDefined();
+  if (choices.legend) {
+    // A legend lists what has a name: the shape is called by its words.
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Parking");
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("Escape");
   await page.evaluate(() =>
     (
@@ -167,6 +174,6 @@ test.describe("embed", () => {
     const legend = frame.getByTestId("embed-legend");
     await expect(legend).toBeVisible();
     await expect(legend).toContainText("Legend");
-    await expect(legend).toContainText("Rectangle");
+    await expect(legend).toContainText("Parking");
   });
 });

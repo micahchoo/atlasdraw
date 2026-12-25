@@ -13,6 +13,7 @@ import { pointsEqual } from "@atlasdraw/math";
 
 import type { AppState, Offsets, Zoom } from "@atlasdraw/excalidraw/types";
 
+import { isPin, pinReach } from "./atlasPin";
 import { getCommonBounds, getElementBounds } from "./bounds";
 import {
   isArrowElement,
@@ -60,6 +61,7 @@ export const isElementInViewport = (
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
+  const past = isPin(element) ? pinReach(viewTransformations.zoom) : 0; // Atlasdraw
   const topLeftSceneCoords = viewportCoordsToSceneCoords(
     {
       clientX: viewTransformations.offsetLeft,
@@ -76,10 +78,10 @@ export const isElementInViewport = (
   );
 
   return (
-    topLeftSceneCoords.x <= x2 &&
-    topLeftSceneCoords.y <= y2 &&
-    bottomRightSceneCoords.x >= x1 &&
-    bottomRightSceneCoords.y >= y1
+    topLeftSceneCoords.x <= x2 + past &&
+    topLeftSceneCoords.y <= y2 + past &&
+    bottomRightSceneCoords.x >= x1 - past &&
+    bottomRightSceneCoords.y >= y1 - past
   );
 };
 

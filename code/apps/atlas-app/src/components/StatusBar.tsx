@@ -49,6 +49,7 @@ interface StatusBarProps {
   dirty?: boolean;
   /** The units of the scale bar. */
   units?: UnitSystem;
+  onToggleUnits?: () => void;
 }
 
 interface Readout {
@@ -62,6 +63,7 @@ export function StatusBar({
   map,
   dirty = false,
   units = "metric",
+  onToggleUnits,
 }: StatusBarProps) {
   // The credits of the open document: its basemap's, then each visible tile
   // layer's (lib/mapView#documentCredits, one rule for every surface).
@@ -108,7 +110,12 @@ export function StatusBar({
     <div className={styles.bar} data-testid="status-bar">
       {map && readout ? (
         <>
-          <ScaleBar map={map} units={units} testId="status-bar-scalebar" />
+          <ScaleBar
+            map={map}
+            units={units}
+            onToggleUnits={onToggleUnits}
+            testId="status-bar-scalebar"
+          />
           <span className={styles.coord} data-testid="status-bar-coords">
             {fmtLat(readout.center.lat)}&ensp;{fmtLng(readout.center.lng)}
           </span>

@@ -142,9 +142,16 @@ export class History {
   /**
    * Record a non-empty local durable increment, which will go into the undo stack..
    * Do not re-record history entries, which were already pushed to undo / redo stack, as part of history action.
+   *
+   * Atlasdraw: nor a change of only the selection. A press of Undo that just
+   * selects a shape again looks like an Undo that failed.
    */
   public record(delta: StoreDelta) {
-    if (delta.isEmpty() || delta instanceof HistoryDelta) {
+    if (
+      delta.isEmpty() ||
+      delta instanceof HistoryDelta ||
+      (delta.elements.isEmpty() && delta.appState.isSelectionOnly())
+    ) {
       return;
     }
 
@@ -257,7 +264,10 @@ export class History {
         historyDelta = pop();
       }
 
-      return [nextElements, nextAppState];
+      return [
+        nextElements,
+        History.deselectDeleted(nextElements, nextAppState),
+      ];
     } finally {
       // trigger the history change event before returning completely
       // also trigger it just once, no need doing so on each entry
@@ -265,6 +275,31 @@ export class History {
         new HistoryChangedEvent(this.isUndoStackEmpty, this.isRedoStackEmpty),
       );
     }
+  }
+
+  /**
+   * Atlasdraw: a selection is not an entry (`record`), so a shape that this
+   * step took away can be selected by a click the history does not know.
+   */
+  private static deselectDeleted(
+    elements: SceneElementsMap,
+    appState: AppState,
+  ): AppState {
+    const { selectedElementIds, selectedLinearElement } = appState;
+    const isDeleted = (id: string) => elements.get(id)?.isDeleted;
+    if (!Object.keys(selectedElementIds).some(isDeleted)) {
+      return appState;
+    }
+    return {
+      ...appState,
+      selectedElementIds: Object.fromEntries(
+        Object.entries(selectedElementIds).filter(([id]) => !isDeleted(id)),
+      ),
+      selectedLinearElement:
+        selectedLinearElement && isDeleted(selectedLinearElement.elementId)
+          ? null
+          : selectedLinearElement,
+    };
   }
 
   private static pop(stack: HistoryDelta[]): HistoryDelta | null {

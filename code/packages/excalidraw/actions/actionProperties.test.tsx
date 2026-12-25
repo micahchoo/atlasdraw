@@ -9,7 +9,7 @@ import {
 
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
-import { UI } from "../tests/helpers/ui";
+import { Pointer, UI } from "../tests/helpers/ui";
 import { render } from "../tests/test-utils";
 
 describe("element locking", () => {
@@ -196,5 +196,29 @@ describe("opacity", () => {
     setOpacity("50");
     const box = UI.createElement("rectangle", { width: 50, height: 50 });
     expect(box.get().opacity).toBe(50);
+  });
+
+  it("of a shape leaves the words in it as they are", () => {
+    const [box, words] = API.createTextContainer();
+    API.setElements([box, words]);
+    API.setSelectedElements([box]);
+
+    setOpacity("40");
+
+    expect(window.h.elements.map((el) => [el.type, el.opacity])).toEqual([
+      ["rectangle", 40],
+      ["text", 100],
+    ]);
+  });
+
+  it("set for the next shape does not fade the words written in it", () => {
+    UI.clickTool("rectangle");
+    setOpacity("40");
+    const box = UI.createElement("rectangle", { size: 200 });
+    new Pointer("mouse").doubleClickOn(box.get());
+
+    expect(box.get().opacity).toBe(40);
+    expect(window.h.state.editingTextElement?.containerId).toBe(box.get().id);
+    expect(window.h.state.editingTextElement?.opacity).toBe(100);
   });
 });

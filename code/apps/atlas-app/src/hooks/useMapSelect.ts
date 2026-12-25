@@ -16,11 +16,9 @@ import { useCallback, useEffect } from "react";
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { OpenTarget } from "@atlasdraw/excalidraw/types";
 
-import { toLngLat } from "@atlasdraw/geo";
-
 import { featureAt } from "../lib/featureHit";
 import { askPinDetails } from "../session/view";
-import { isPin, pinAtPoint } from "../state/pinDetails";
+import { isPin, noteAtPoint, pinAtPoint } from "../state/pinDetails";
 
 import { useCanvasClickThrough } from "./useCanvasClickThrough";
 import { pinHitOf, useFeaturePopup, type PopupMap } from "./useFeaturePopup";
@@ -65,11 +63,9 @@ export function useMapSelect(
       if (!api) {
         return;
       }
-      const centre = toLngLat(session.store.getState().doc.snapshot().world, {
-        x: el.x + el.width / 2,
-        y: el.y + el.height / 2,
-      });
-      show(pinHitOf(api, el), centre, takesFocus);
+      const { world } = session.store.getState().doc.snapshot();
+      const hit = pinHitOf(api, el, world);
+      show(hit, hit.place, takesFocus);
     },
     [session, api, show],
   );
@@ -85,6 +81,13 @@ export function useMapSelect(
       if (pin) {
         view.clearSelection();
         showPin(pin, true);
+        return;
+      }
+      // A label is larger than the small note it stands for.
+      const note = api && noteAtPoint(map, api.getSceneElements(), point);
+      if (note) {
+        close();
+        view.select(note.id);
         return;
       }
       const hit = featureAt(map, overlays, point);
@@ -181,18 +184,23 @@ export function useMapSelect(
         return false;
       }
       let pin: ExcalidrawElement | null;
+      let onNote = false;
       if ("element" in target) {
         pin = isPin(target.element) ? target.element : null;
       } else {
         const plate = map.getContainer().getBoundingClientRect();
         const { world } = session.store.getState().doc.snapshot();
-        pin = pinAtPoint(map, api.getSceneElements(), world, {
+        const elements = api.getSceneElements();
+        const point = {
           x: target.at.clientX - plate.left,
           y: target.at.clientY - plate.top,
-        });
+        };
+        pin = pinAtPoint(map, elements, world, point);
+        onNote = noteAtPoint(map, elements, point) !== null;
       }
       if (!pin) {
-        return false;
+        // The first click selected the note; a second one starts no new text.
+        return onNote;
       }
       close();
       askPinDetails(session.view)(pin.id);

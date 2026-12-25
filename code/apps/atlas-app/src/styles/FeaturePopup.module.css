@@ -36,11 +36,6 @@
   border-bottom: 1px solid var(--ad-rule, #adb5bd);
 }
 
-/* A pin with only a title. */
-.header:last-child {
-  border-bottom: 0;
-}
-
 .title {
   flex: 1;
   min-width: 0;
@@ -108,6 +103,17 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border-width: 0;
+}
+
+.copy {
+  align-self: flex-start;
+  margin: var(--ad-space-2);
+}
+
+.position {
+  margin: var(--ad-space-2);
+  font-size: var(--ad-text-sm);
+  user-select: all;
 }
 
 /* A pin's details: photo, description, link. */

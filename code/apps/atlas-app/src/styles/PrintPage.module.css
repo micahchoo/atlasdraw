@@ -1,0 +1,77 @@
+/* PrintPage — the one thing on paper while the browser prints. */
+
+.paper {
+  display: none;
+}
+
+@media print {
+  .paper {
+    display: block;
+    color: var(--ad-ink);
+    font-family: var(--ad-font-sans);
+    font-size: var(--ad-text-md);
+    line-height: 1.4;
+  }
+
+  body:has(> .paper) > :not(.paper) {
+    display: none;
+  }
+
+  /* index.html fixes these to one screen; notes can fill a second page. */
+  html:has(.paper),
+  body:has(> .paper) {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+}
+
+.title {
+  margin: 0 0 8pt;
+  font-size: var(--ad-text-2xl);
+  line-height: 1.2;
+}
+
+/* As wide as the paper, but never taller than a page. */
+.picture {
+  display: block;
+  width: min(100%, calc(80vh * var(--view-ratio)));
+  aspect-ratio: var(--view-ratio);
+  print-color-adjust: exact;
+}
+
+.credit {
+  margin: 4pt 0 0;
+  color: var(--ad-ink-secondary);
+  font-size: var(--ad-text-2xs);
+}
+
+.notes {
+  margin: 12pt 0 0;
+  padding: 0;
+  columns: 2;
+  column-gap: 16pt;
+  list-style: none;
+}
+
+.note {
+  margin: 0 0 8pt;
+  break-inside: avoid;
+}
+
+.dot {
+  display: inline-block;
+  width: 7pt;
+  height: 7pt;
+  margin-right: 5pt;
+  border: 0.5pt solid var(--ad-ink-secondary);
+  border-radius: 50%;
+  print-color-adjust: exact;
+}
+
+/* The writer's own line breaks; a web address breaks anywhere. */
+.words {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

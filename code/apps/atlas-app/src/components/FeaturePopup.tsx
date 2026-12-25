@@ -27,6 +27,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { attributeRows, type FeatureHit } from "../lib/featureHit";
+import { useCopy } from "../hooks/useCopy";
 import { CloseIcon } from "../lib/icons";
 import {
   POPUP_ROWS,
@@ -41,6 +42,8 @@ import { Button } from "./Button";
 
 /** Pixels between the popup and its point, and the plate's edge. */
 const GAP = 8;
+/** The corner of a phone's map that the menu button is in, in pixels. */
+const MENU_CORNER = 52;
 
 export interface FeaturePopupProps {
   popup: OpenPopup | null;
@@ -148,9 +151,14 @@ function OpenFeaturePopup({
     const lowest = parent.clientHeight - el.offsetHeight - GAP;
     const above = popup.y - el.offsetHeight - GAP;
     const rightmost = parent.clientWidth - el.offsetWidth - GAP;
+    const left = inside(popup.x + GAP, rightmost);
+    const top = inside(below > lowest ? above : below, lowest);
+    // Only the editor on a phone has bars, and with them the menu button.
+    const underMenu =
+      plate.clientHeight > parent.clientHeight && left < MENU_CORNER;
     setShift({
-      x: inside(popup.x + GAP, rightmost) - popup.x,
-      y: inside(below > lowest ? above : below, lowest) - popup.y,
+      x: left - popup.x,
+      y: (underMenu ? Math.max(top, MENU_CORNER) : top) - popup.y,
     });
   }, [popup.x, popup.y, showAll]);
 
@@ -193,14 +201,17 @@ function OpenFeaturePopup({
         </Button>
       </div>
       {"kind" in hit ? (
-        <PinBody pin={hit} />
+        <>
+          <PinBody pin={hit} />
+          <CopyPosition place={hit.place} />
+        </>
       ) : rows.length === 0 ? (
-        <p className={styles.empty}>This feature has no attributes.</p>
+        <p className={styles.empty}>Nothing more is known about this place.</p>
       ) : (
         <div className={styles.scroll}>
           <table className={styles.table}>
             <caption className={styles.srOnly}>
-              {`Attributes of a feature in ${title}`}
+              {`Details of a place in ${title}`}
             </caption>
             <tbody>
               {shown.map((row) => (
@@ -224,6 +235,28 @@ function OpenFeaturePopup({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * A pin's position as any map app reads it: "47.2692, 11.4041". A receiver
+ * pastes it there to get directions. When the browser does not let the page
+ * copy, the numbers are shown, to copy by hand.
+ */
+function CopyPosition({ place }: { place: PinHit["place"] }) {
+  const [copied, copy] = useCopy();
+  const [refused, setRefused] = useState(false);
+  const text = `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`;
+  if (refused) {
+    return <p className={styles.position}>{text}</p>;
+  }
+  return (
+    <Button
+      className={styles.copy}
+      onClick={() => void copy(text).then((ok) => setRefused(!ok))}
+    >
+      {copied ? "Copied" : "Copy position"}
+    </Button>
   );
 }
 

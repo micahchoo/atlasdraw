@@ -103,7 +103,7 @@ describe("data layer ⋯ menu — export", () => {
   it("Export as GeoJSON saves the layer's features under the layer's name", async () => {
     addDataLayer("dl:stations", stations, "Metro stations");
     openMenu("dl:stations");
-    fireEvent.click(screen.getByText("Export as GeoJSON"));
+    fireEvent.click(screen.getByText("Export as GeoJSON (map programs)"));
 
     expect(saved.map((s) => s.fileName)).toEqual(["Metro stations.geojson"]);
     expect(JSON.parse(await readText(saved[0].blob))).toEqual({
@@ -118,7 +118,7 @@ describe("data layer ⋯ menu — export", () => {
   it("Export as CSV saves longitude, latitude and the properties", async () => {
     addDataLayer("dl:stations", stations, "Metro stations");
     openMenu("dl:stations");
-    fireEvent.click(screen.getByText("Export as CSV"));
+    fireEvent.click(screen.getByText("Export as CSV (spreadsheets)"));
 
     expect(saved.map((s) => s.fileName)).toEqual(["Metro stations.csv"]);
     expect(await readText(saved[0].blob)).toBe(
@@ -129,8 +129,8 @@ describe("data layer ⋯ menu — export", () => {
   it("a line layer's CSV item says the geometry goes out as WKT", async () => {
     addDataLayer("dl:rivers", rivers, "Rivers");
     openMenu("dl:rivers");
-    expect(screen.queryByText("Export as CSV")).toBeNull();
-    fireEvent.click(screen.getByText("Export as CSV (geometry as WKT)"));
+    expect(screen.queryByText("Export as CSV (spreadsheets)")).toBeNull();
+    fireEvent.click(screen.getByText("Export as CSV (shapes as WKT text)"));
 
     expect(await readText(saved[0].blob)).toBe(
       'geometry,name\r\n"LINESTRING (2.2 48.8, 2.4 48.9)",Seine\r\n',

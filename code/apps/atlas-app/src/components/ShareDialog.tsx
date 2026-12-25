@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
+import { useCopy } from "../hooks/useCopy";
 import { embedSnippet, type EmbedChoices } from "../lib/embed";
 import { makeShareLink, type ShareLink } from "../lib/shareLink";
 
@@ -25,23 +26,6 @@ type LinkState =
   | ({ kind: "ready" } & ShareLink)
   | { kind: "too-big" }
   | { kind: "failed" };
-
-/** Copy text, and say for a moment that it is copied. */
-function useCopy(): [boolean, (text: string) => Promise<boolean>] {
-  const [copied, setCopied] = useState(false);
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-      return true;
-    } catch {
-      // The browser refused: the field can be selected and copied by hand.
-      return false;
-    }
-  };
-  return [copied, copy];
-}
 
 const hint: React.CSSProperties = {
   margin: "0 0 0.75rem 0",
@@ -222,7 +206,13 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
         </>
       )}
 
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          marginTop: "0.75rem",
+        }}
+      >
         <Button onClick={onCloseRequest} data-testid="share-dialog-close">
           Close
         </Button>

@@ -1,10 +1,7 @@
 import React from "react";
 
-import type { NonDeletedExcalidrawElement } from "@atlasdraw/element/types";
-
 import { useTunnels } from "../context/tunnels";
 import { t } from "../i18n";
-import { calculateScrollCenter } from "../scene";
 import { SCROLLBAR_WIDTH, SCROLLBAR_MARGIN } from "../scene/scrollbars";
 
 import { MobileShapeActions } from "./Actions";
@@ -30,7 +27,6 @@ type MobileMenuProps = {
   renderJSONExportDialog: () => React.ReactNode;
   renderImageExportDialog: () => React.ReactNode;
   setAppState: React.Component<any, AppState>["setState"];
-  elements: readonly NonDeletedExcalidrawElement[];
   onHandToolToggle: () => void;
   onPenModeToggle: AppClassProperties["togglePenMode"];
 
@@ -51,7 +47,6 @@ type MobileMenuProps = {
 
 export const MobileMenu = ({
   appState,
-  elements,
   actionManager,
   setAppState,
   onHandToolToggle,
@@ -147,21 +142,6 @@ export const MobileMenu = ({
             {!appState.viewModeEnabled &&
               appState.openDialog?.name !== "elementLinkSelector" &&
               renderToolbar()}
-            {appState.scrolledOutside &&
-              !appState.openMenu &&
-              !appState.openSidebar && (
-                <button
-                  type="button"
-                  className="scroll-back-to-content"
-                  onClick={() => {
-                    setAppState((appState) => ({
-                      ...calculateScrollCenter(elements, appState),
-                    }));
-                  }}
-                >
-                  {t("buttons.scrollBackToContent")}
-                </button>
-              )}
           </Island>
         </div>
       )}

@@ -29,7 +29,7 @@ import {
 } from "../state/documentIO";
 import { admit, type Admitted } from "../state/documentGate";
 import { loadShareDocument } from "../state/loadShareDocument";
-import { copyOfSharedMap } from "../state/myMaps";
+import { copyOfSharedMap, distinctTitles } from "../state/myMaps";
 import { answerConflict, holdOpenMaps } from "../session/mapOwnership";
 import { contentBox } from "../lib/embed";
 import { showAllOf } from "../lib/fitMapToContent";
@@ -207,6 +207,7 @@ export function usePersistenceWiring(
     let cancelled = false;
     const abort = new AbortController();
     let unsubCamera: () => void = () => {};
+    let copiedFrom = "";
     // A copy of a shared map, or null when there is none or it did not load.
     const sharedCopy = async (): Promise<Admitted | null> => {
       const link = openRef.current;
@@ -219,10 +220,18 @@ export function usePersistenceWiring(
         documentNotify.error(shared.message);
         return null;
       }
-      // A new id and new dates; the content is what the gate admitted.
+      copiedFrom = shared.admitted.doc.manifest.title;
+      // Without the list the copy still opens, under the name it came with.
+      const mine = await store.list().catch(() => []);
+      // A new id, a name of its own and new dates; the content is what the
+      // gate admitted.
       return {
         ...shared.admitted,
-        doc: copyOfSharedMap(shared.admitted.doc),
+        doc: copyOfSharedMap(
+          shared.admitted.doc,
+          undefined,
+          distinctTitles(mine).values(),
+        ),
       };
     };
 
@@ -283,9 +292,7 @@ export function usePersistenceWiring(
               "",
               buildRoute({ kind: "editor", open: null }),
             );
-            documentNotify.success?.(
-              `Opened a copy of "${copy.doc.manifest.title}"`,
-            );
+            documentNotify.success?.(`Opened a copy of "${copiedFrom}"`);
           }
           // loadDocument moved the map if there was one. The autosave can load
           // before the map exists; then the saved camera waits for the map,

@@ -19,7 +19,7 @@ import { defaultLayerStyle } from "@atlasdraw/basemap";
 
 import {
   annotationParts,
-  generateLayerLabel,
+  annotationRows,
   setDeletedOutsideDrawingHistory,
 } from "../state/annotations";
 
@@ -68,7 +68,9 @@ export function convertSelection(s: EditorSession): void {
         type: "add-data-layer",
         id: `dl:${crypto.randomUUID()}`,
         fc,
-        label: generateLayerLabel(el, world),
+        label: annotationRows(api.getSceneElements()).find(
+          (r) => r.id === el.id,
+        )!.label,
         style: defaultLayerStyle(fc),
       });
       if (!added.ok) {

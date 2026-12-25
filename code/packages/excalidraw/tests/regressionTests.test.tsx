@@ -415,16 +415,16 @@ describe("regression tests", () => {
 
     expect(API.getUndoStack().length).toBe(2);
 
-    // clicking an element should add to history
+    // nor does a click that selects another element
     mouse.click();
-    expect(API.getUndoStack().length).toBe(3);
+    expect(API.getUndoStack().length).toBe(2);
 
     const firstSelectedElementId = API.getSelectedElement().id;
 
     // same for clicking the element just redo-ed
     mouse.restorePosition(...secondElementEndPoint);
     mouse.click();
-    expect(API.getUndoStack().length).toBe(4);
+    expect(API.getUndoStack().length).toBe(2);
 
     expect(API.getSelectedElement().id).not.toEqual(firstSelectedElementId);
   });

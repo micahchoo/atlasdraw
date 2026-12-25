@@ -25,14 +25,6 @@ const EmbedView = lazy(() =>
   import("./components/EmbedView").then((m) => ({ default: m.EmbedView })),
 );
 
-// India default viewport — matches both the maintainer's interest area and
-// the world-low-zoom.pmtiles archive (zoom 0-6 global coverage). There is no
-// per-user override.
-const INITIAL_VIEW = {
-  center: [78.5, 22] as [number, number],
-  zoom: 4,
-};
-
 function pickView() {
   const route = parseRoute(window.location);
   switch (route.kind) {
@@ -42,9 +34,9 @@ function pickView() {
       if (getAppConfig().embedEnabled) {
         return <EmbedView chrome="minimal" map={route.map} />;
       }
-      return <MapEditor initialView={INITIAL_VIEW} />;
+      return <MapEditor />;
     case "editor":
-      return <MapEditor initialView={INITIAL_VIEW} open={route.open} />;
+      return <MapEditor open={route.open} />;
   }
 }
 

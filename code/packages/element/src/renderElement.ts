@@ -43,7 +43,10 @@ import type {
   InteractiveCanvasRenderConfig,
 } from "@atlasdraw/excalidraw/scene/types";
 
+import { isSmallNote } from "./atlasNote";
+import { drawPin, isPin } from "./atlasPin";
 import { styleUnit } from "./atlasStyleUnit";
+import { getTextOutline } from "./atlasTextOutline";
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
 import { LinearElementEditor } from "./linearElementEditor";
@@ -153,6 +156,8 @@ export interface ExcalidrawElementWithCanvas {
   boundTextElementVersion: number | null;
   imageCrop: ExcalidrawImageElement["crop"] | null;
   containingFrameOpacity: number;
+  /** Words lose their outline when the shape around them gets a fill. */
+  textOutline: boolean;
   boundTextCanvas: HTMLCanvasElement;
 }
 
@@ -263,7 +268,8 @@ const generateElementCanvas = (
 
   const rc = rough.canvas(canvas);
 
-  drawElementOnCanvas(element, rc, context, renderConfig);
+  const textOutline = outlineOf(element, elementsMap);
+  drawElementOnCanvas(element, rc, context, renderConfig, textOutline);
 
   context.restore();
 
@@ -336,6 +342,7 @@ const generateElementCanvas = (
       getBoundTextElement(element, elementsMap)?.version || null,
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
+    textOutline: textOutline !== null,
     boundTextCanvas,
     angle: element.angle,
     imageCrop: isImageElement(element) ? element.crop : null,
@@ -388,11 +395,17 @@ const drawImagePlaceholder = (
   );
 };
 
+const outlineOf = (element: ExcalidrawElement, elementsMap: ElementsMap) =>
+  isTextElement(element)
+    ? getTextOutline(element, getContainerElement(element, elementsMap))
+    : null;
+
 const drawElementOnCanvas = (
   element: NonDeletedExcalidrawElement,
   rc: RoughCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
+  textOutline: ReturnType<typeof getTextOutline> = null,
 ) => {
   switch (element.type) {
     case "rectangle":
@@ -597,12 +610,22 @@ const drawElementOnCanvas = (
           lineHeightPx,
         );
 
+        if (textOutline) {
+          context.strokeStyle =
+            renderConfig.theme === THEME.DARK
+              ? applyDarkModeFilter(textOutline.color)
+              : textOutline.color;
+          context.lineWidth = textOutline.width / fontScale;
+          context.lineJoin = "round";
+        }
+
         for (let index = 0; index < lines.length; index++) {
-          context.fillText(
-            lines[index],
-            horizontalOffset / fontScale,
-            (index * lineHeightPx + verticalOffset) / fontScale,
-          );
+          const x = horizontalOffset / fontScale;
+          const y = (index * lineHeightPx + verticalOffset) / fontScale;
+          if (textOutline) {
+            context.strokeText(lines[index], x, y);
+          }
+          context.fillText(lines[index], x, y);
         }
         context.restore();
         if (shouldTemporarilyAttach) {
@@ -650,6 +673,8 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    prevElementWithCanvas.textOutline !==
+      (outlineOf(element, elementsMap) !== null) ||
     // since we rotate the canvas when copying from cached canvas, we don't
     // regenerate the cached canvas. But we need to in case of labels which are
     // cached alongside the arrow, and we want the labels to remain unrotated
@@ -801,6 +826,15 @@ export const renderElement = (
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
 ) => {
+  // Atlasdraw: the map draws this note's words (atlasNote.ts).
+  if (
+    "smallNotesOnMap" in appState &&
+    appState.smallNotesOnMap &&
+    isSmallNote(element, appState.zoom.value)
+  ) {
+    return;
+  }
+
   const reduceAlphaForSelection =
     appState.openDialog?.name === "elementLinkSelector" &&
     !appState.selectedElementIds[element.id] &&
@@ -813,6 +847,13 @@ export const renderElement = (
     renderConfig.pendingFlowchartNodes,
     reduceAlphaForSelection ? DEFAULT_REDUCED_GLOBAL_ALPHA : 1,
   );
+
+  // Atlasdraw: a dot of one size at every zoom, never the ellipse.
+  if (isPin(element)) {
+    drawPin(element, context, appState);
+    context.globalAlpha = 1;
+    return;
+  }
 
   switch (element.type) {
     case "magicframe":
@@ -994,7 +1035,13 @@ export const renderElement = (
           }
 
           context.translate(-shiftX, -shiftY);
-          drawElementOnCanvas(element, rc, context, renderConfig);
+          drawElementOnCanvas(
+            element,
+            rc,
+            context,
+            renderConfig,
+            outlineOf(element, elementsMap),
+          );
         }
 
         context.restore();

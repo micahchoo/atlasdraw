@@ -54,6 +54,7 @@ import { validateTileTemplate } from "../lib/tileLayers";
 
 import { commentPins } from "./commentPins";
 import { elementFileIds } from "./pinDetails";
+import { pinsAsPoints } from "./pinPoints";
 import {
   checkElement,
   checkFeatures,
@@ -335,16 +336,19 @@ async function admitContent(
   const dropped = { elements: 0, layers: 0, files: 0 };
   const repaired = { styles: 0 };
 
-  const scene: SceneElement[] = [];
+  const elements: SceneElement[] = [];
   for (const raw of file.scene as readonly unknown[]) {
     const el = checkElement(raw);
     if (el) {
-      scene.push(el as unknown as SceneElement);
+      elements.push(el as unknown as SceneElement);
     } else {
       dropped.elements += 1;
     }
   }
-  scene.push(...commentPins(file.comments, scene, file.manifest));
+  const scene = pinsAsPoints([
+    ...elements,
+    ...commentPins(file.comments, elements, file.manifest),
+  ]);
 
   const keptFiles = new Map<string, Blob>();
   const layers = new Map<string, FeatureCollection>();

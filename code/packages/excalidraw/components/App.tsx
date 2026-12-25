@@ -107,6 +107,7 @@ import {
   loadDesktopUIModePreference,
   setDesktopUIMode,
   isSelectionLikeTool,
+  DEFAULT_ELEMENT_PROPS,
 } from "@atlasdraw/common";
 
 import {
@@ -141,6 +142,7 @@ import {
   isImageElement,
   isEmbeddableElement,
   isInitializedImageElement,
+  isFreeDrawElement,
   isLinearElement,
   isLinearElementType,
   isUsingAdaptiveRadius,
@@ -248,9 +250,13 @@ import {
   getUncroppedWidthAndHeight,
   getActiveTextElement,
   isAtlasHidden,
+  isPin,
+  pinReach,
 } from "@atlasdraw/element";
 
 import type { GlobalPoint, LocalPoint, Radians } from "@atlasdraw/math";
+
+import type { MaybeTransformHandleType } from "@atlasdraw/element";
 
 import type {
   ExcalidrawElement,
@@ -263,6 +269,7 @@ import type {
   ExcalidrawImageElement,
   FileId,
   NonDeletedExcalidrawElement,
+  PointerType,
   ExcalidrawTextContainer,
   ExcalidrawFrameLikeElement,
   ExcalidrawArrowElement,
@@ -613,6 +620,7 @@ const gesture: Gesture = {
   lastCenter: null,
   initialDistance: null,
   initialScale: null,
+  selectedElementIds: {},
 };
 
 class App extends React.Component<AppProps, AppState> {
@@ -2761,20 +2769,10 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   private renderInteractiveSceneCallback = ({
-    atLeastOneVisibleElement,
     scrollBars,
-    elementsMap,
   }: RenderInteractiveSceneCallback) => {
     if (scrollBars) {
       currentScrollBars = scrollBars;
-    }
-    const scrolledOutside =
-      // hide when editing text
-      this.state.editingTextElement
-        ? false
-        : !atLeastOneVisibleElement && elementsMap.size > 0;
-    if (this.state.scrolledOutside !== scrolledOutside) {
-      this.setState({ scrolledOutside });
     }
 
     this.scheduleImageRefresh();
@@ -2889,10 +2887,11 @@ class App extends React.Component<AppProps, AppState> {
   private onTouchEnd = (event: TouchEvent) => {
     this.resetContextMenuTimer();
     if (event.touches.length > 0) {
+      // The first finger of a gesture pressed the canvas, which may have
+      // changed the selection.
       this.setState({
-        previousSelectedElementIds: {},
         selectedElementIds: makeNextSelectedElementIds(
-          this.state.previousSelectedElementIds,
+          gesture.selectedElementIds,
           this.state,
         ),
       });
@@ -4868,15 +4867,6 @@ class App extends React.Component<AppProps, AppState> {
   // fires only on Safari
   private onGestureStart = withBatchedUpdates((event: GestureEvent) => {
     event.preventDefault();
-
-    // we only want to deselect on touch screens because user may have selected
-    // elements by mistake while zooming
-    if (this.isTouchScreenMultiTouchGesture()) {
-      this.setState({
-        selectedElementIds: makeNextSelectedElementIds({}, this.state),
-        activeEmbeddable: null,
-      });
-    }
     gesture.initialScale = this.state.zoom.value;
   });
 
@@ -4927,16 +4917,6 @@ class App extends React.Component<AppProps, AppState> {
   // fires only on Safari
   private onGestureEnd = withBatchedUpdates((event: GestureEvent) => {
     event.preventDefault();
-    // reselect elements only on touch screens (see onGestureStart)
-    if (this.isTouchScreenMultiTouchGesture()) {
-      this.setState({
-        previousSelectedElementIds: {},
-        selectedElementIds: makeNextSelectedElementIds(
-          this.state.previousSelectedElementIds,
-          this.state,
-        ),
-      });
-    }
     gesture.initialScale = null;
   });
 
@@ -5244,6 +5224,18 @@ class App extends React.Component<AppProps, AppState> {
 
       // If we're hitting element with highest z-index only on its bounding box
       // while also hitting other element figure, the latter should be considered.
+      // Atlasdraw: an arrow or a route ends on a pin, and the pin takes the
+      // press there. The line has the rest of its length.
+      if (
+        isLinearElement(elementWithHighestZIndex) ||
+        isFreeDrawElement(elementWithHighestZIndex)
+      ) {
+        const pin = allHitElements.findLast(isPin);
+        if (pin) {
+          return pin;
+        }
+      }
+
       return hitElementItself({
         point: pointFrom(x, y),
         element: elementWithHighestZIndex,
@@ -5304,9 +5296,38 @@ class App extends React.Component<AppProps, AppState> {
     return elements;
   }
 
+  /**
+   * The handle of a selection of several elements. Atlasdraw: a pin at the
+   * corner of the selection keeps its own press, and pins alone have no size.
+   */
+  private getGroupHandleAtPosition(
+    selectedElements: readonly NonDeletedExcalidrawElement[],
+    { x, y }: { x: number; y: number },
+    pointerType: PointerType,
+  ): MaybeTransformHandleType {
+    if (
+      selectedElements.every(isPin) ||
+      selectedElements.some((el) => isPin(el) && this.hitElement(x, y, el))
+    ) {
+      return false;
+    }
+    return getTransformHandleTypeFromCoords(
+      getCommonBounds(selectedElements),
+      x,
+      y,
+      this.state.zoom,
+      pointerType,
+      this.editorInterface,
+    );
+  }
+
   getElementHitThreshold(element: ExcalidrawElement) {
     return Math.max(
-      element.strokeWidth / 2 + 0.1,
+      // Atlasdraw: a pin is as wide as its dot, whatever its element says.
+      isPin(element)
+        ? pinReach(this.state.zoom) +
+            DEFAULT_COLLISION_THRESHOLD / this.state.zoom.value
+        : element.strokeWidth / 2 + 0.1,
       // NOTE: Here be dragons. Do not go under the 0.63 multiplier unless you're
       // willing to test extensively. The hit testing starts to become unreliable
       // due to FP imprecision under 0.63 in high zoom levels.
@@ -5523,7 +5544,10 @@ class App extends React.Component<AppProps, AppState> {
           strokeWidth: this.sceneStyleSize(this.state.currentItemStrokeWidth),
           strokeStyle: this.state.currentItemStrokeStyle,
           roughness: this.state.currentItemRoughness,
-          opacity: this.state.currentItemOpacity,
+          // Atlasdraw: words in a see-through shape stay easy to read.
+          opacity: shouldBindToContainer
+            ? DEFAULT_ELEMENT_PROPS.opacity
+            : this.state.currentItemOpacity,
           text: "",
           fontSize,
           fontFamily,
@@ -6428,13 +6452,10 @@ class App extends React.Component<AppProps, AppState> {
       !isOverScrollBar &&
       this.state.openDialog?.name !== "elementLinkSelector"
     ) {
-      const transformHandleType = getTransformHandleTypeFromCoords(
-        getCommonBounds(selectedElements),
-        scenePointerX,
-        scenePointerY,
-        this.state.zoom,
+      const transformHandleType = this.getGroupHandleAtPosition(
+        selectedElements,
+        { x: scenePointerX, y: scenePointerY },
         event.pointerType,
-        this.editorInterface,
       );
       if (transformHandleType) {
         setCursor(
@@ -7444,6 +7465,9 @@ class App extends React.Component<AppProps, AppState> {
       y: event.clientY,
     });
 
+    if (gesture.pointers.size === 1) {
+      gesture.selectedElementIds = this.state.selectedElementIds;
+    }
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
       gesture.initialScale = this.state.zoom.value;
@@ -7642,13 +7666,10 @@ class App extends React.Component<AppProps, AppState> {
           }
         }
       } else if (selectedElements.length > 1) {
-        pointerDownState.resize.handleType = getTransformHandleTypeFromCoords(
-          getCommonBounds(selectedElements),
-          pointerDownState.origin.x,
-          pointerDownState.origin.y,
-          this.state.zoom,
+        pointerDownState.resize.handleType = this.getGroupHandleAtPosition(
+          selectedElements,
+          pointerDownState.origin,
           event.pointerType,
-          this.editorInterface,
         );
       }
       if (pointerDownState.resize.handleType) {

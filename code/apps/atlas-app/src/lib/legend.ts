@@ -19,6 +19,7 @@
 // test would miss.
 
 import { compilePaint } from "@atlasdraw/basemap";
+import { isAtlasHidden } from "@atlasdraw/element";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
@@ -173,11 +174,35 @@ export function visibleRasterIds(
   return visible;
 }
 
-type DataSource = Extract<LegendSource, { kind: "data" }>;
+export type DataSource = Extract<LegendSource, { kind: "data" }>;
 
 /** The layer has a color for each class of a column, not one of its own. */
-const hasClasses = ({ style }: DataSource): boolean =>
+export const hasClasses = ({ style }: DataSource): boolean =>
   style.points !== "heatmap" && (style.expression?.stops.length ?? 0) > 0;
+
+export const hasSize = ({ geometryKind, style }: DataSource): boolean =>
+  geometryKind === "circle" &&
+  (style.points ?? "points") === "points" &&
+  style.size !== undefined;
+
+/** What the size of a layer's dots says, when a number column sets it. */
+function sizeEntry(source: DataSource, nameLayer: boolean): LayerLegendEntry[] {
+  const { size } = source.style;
+  if (!size || !hasSize(source)) {
+    return [];
+  }
+  const { property, min, max, minRadius, maxRadius } = size;
+  const n = (value: number) => value.toLocaleString("en-US");
+  const title = `Dot size: ${property}${nameLayer ? ` (${source.label})` : ""}`;
+  return [
+    {
+      id: `${source.id}::size`,
+      name: `${title}, ${n(min)} to ${n(max)}`,
+      color: null,
+      dots: { title, min, max, minRadius, maxRadius },
+    },
+  ];
+}
 
 /**
  * What the map draws a data layer in, from the compiler that draws it. A
@@ -186,10 +211,11 @@ const hasClasses = ({ style }: DataSource): boolean =>
  * of a number column are a scale, so all of them are listed.
  */
 function dataEntries(
-  { id, label, geometryKind, style }: DataSource,
+  source: DataSource,
   painted: readonly Painted[],
   nameLayer: boolean,
 ): LayerLegendEntry[] {
+  const { id, label, geometryKind, style } = source;
   // A heatmap's colours say how dense the points are, not which layer it is.
   if (style.points === "heatmap") {
     return [{ id, name: label, color: null }];
@@ -212,12 +238,13 @@ function dataEntries(
     if (painted.some((f) => isOther(expression, f.properties))) {
       classes.push({ name: "Other", color: expression.fallback });
     }
-    return classes.map(({ name, color }, i) => ({
+    const listed = classes.map(({ name, color }, i) => ({
       id: `${id}::class-${i}`,
       // The class is named before the layer: a narrow legend cuts the end.
       name: nameLayer ? `${name} (${label})` : name,
       color,
     }));
+    return listed;
   }
   const color = compilePaint(style, geometryKind)[`${geometryKind}-color`];
   return [{ id, name: label, color: typeof color === "string" ? color : null }];
@@ -235,14 +262,18 @@ export interface LegendContext {
  * actually shows. `visible` is checked first because a hidden layer is not
  * painted regardless of where the camera is — and because that check needs no
  * map at all. A tile layer is a backdrop, like the basemap: it is never a
- * legend entry, and its credit is in the attribution line.
+ * legend entry, and its credit is in the attribution line. A shape without a
+ * name of its own is no entry: "Rectangle 2" tells a reader nothing.
  */
 export function buildLegendEntries(
   entries: readonly LegendSource[],
   ctx: LegendContext,
 ): LayerLegendEntry[] {
   const listed = entries
-    .filter((e) => e.visible && e.kind !== "tile")
+    .filter(
+      (e) =>
+        e.visible && e.kind !== "tile" && (e.kind !== "annotation" || e.named),
+    )
     .filter((e) =>
       e.kind === "data"
         ? ctx.rendered.has(e.id)
@@ -253,9 +284,14 @@ export function buildLegendEntries(
   // Two layers can have the same class; one layer's classes need no name.
   const nameLayer =
     listed.filter((e) => e.kind === "data" && hasClasses(e)).length > 1;
+  const nameSized =
+    listed.filter((e) => e.kind === "data" && hasSize(e)).length > 1;
   return listed.flatMap<LayerLegendEntry>((e) =>
     e.kind === "data"
-      ? dataEntries(e, ctx.rendered.get(e.id) ?? [], nameLayer)
+      ? [
+          ...dataEntries(e, ctx.rendered.get(e.id) ?? [], nameLayer),
+          ...sizeEntry(e, nameSized),
+        ]
       : [
           {
             id: e.id,
@@ -266,17 +302,34 @@ export function buildLegendEntries(
   );
 }
 
-/**
- * The legend for an export of the live view: the document's layers, less what
- * is hidden or not on the page. Read at export time, like the image, so both
- * answer the same viewport.
- */
+/** The drawing's elements that the live view shows. */
+export function elementsInView(
+  map: Pick<LegendMapSurface, "getCanvas" | "getBearing">,
+  api: Pick<ExcalidrawImperativeAPI, "getSceneElements" | "getAppState">,
+) {
+  const { clientWidth, clientHeight } = map.getCanvas();
+  const elements = api.getSceneElements().filter((el) => !isAtlasHidden(el));
+  const ids = visibleAnnotationIds(
+    elements,
+    api.getAppState(),
+    clientWidth,
+    clientHeight,
+    map.getBearing(),
+  );
+  return elements.filter((el) => ids.has(el.id));
+}
+
 /** The parts of the map the legend asks. */
 export type LegendMapSurface = Pick<
   maplibregl.Map,
   "getCanvas" | "getBearing" | "project" | "queryRenderedFeatures"
 >;
 
+/**
+ * The legend for an export of the live view: the document's layers, less what
+ * is hidden or not on the page. Read at export time, like the image, so both
+ * answer the same viewport.
+ */
 export function exportLegendEntries(
   entries: readonly LegendSource[],
   map: LegendMapSurface,
@@ -290,13 +343,11 @@ export function exportLegendEntries(
       map,
       entries.filter((e) => e.kind === "data").map((e) => e.id),
     ),
-    visibleAnnotationIds: visibleAnnotationIds(
+    visibleAnnotationIds: new Set(
       // A text note says its own words on the map; a key to it says nothing.
-      excalidrawAPI.getSceneElements().filter((el) => el.type !== "text"),
-      excalidrawAPI.getAppState(),
-      width,
-      height,
-      map.getBearing(),
+      elementsInView(map, excalidrawAPI)
+        .filter((el) => el.type !== "text")
+        .map((el) => el.id),
     ),
     visibleRasterIds: visibleRasterIds(
       entries,

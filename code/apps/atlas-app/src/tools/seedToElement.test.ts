@@ -13,6 +13,8 @@ import { documentFrame, sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
 
 import type { AtlasdrawElementSeed } from "@atlasdraw/tools";
 
+import { PIN_SIZE } from "@atlasdraw/element";
+
 import { readPinDetails } from "../state/pinDetails";
 
 import { seedToElement } from "./seedToElement.js";
@@ -63,36 +65,13 @@ describe("seedToElement: pin", () => {
     data: { label: "NYC" },
   };
 
-  it("is an ellipse centred on the click, 16 screen px wide at its zoom", () => {
+  it("is a point centred on the click, whatever the zoom", () => {
     const el = seedToElement(seed, frame);
     expect(el.type).toBe("ellipse");
     const c = at(-73.97, 40.76);
     expect(el.x + el.width / 2).toBeCloseTo(c.x, 6);
     expect(el.y + el.height / 2).toBeCloseTo(c.y, 6);
-    expect(el.width).toBeCloseTo(16 * UNIT, 9);
-    expect(el.strokeWidth).toBeCloseTo(2 * UNIT, 9);
-  });
-
-  it("has the size of the last pin on the map, whatever the zoom", () => {
-    const at = (zRef: number) => ({
-      ...seed,
-      geo: { ...seed.geo, zRef } as AtlasdrawElementSeed["geo"],
-    });
-    const first = seedToElement(seed, frame);
-    const closer = seedToElement(at(Z_REF + 0.5), frame, [first]);
-    expect(closer.width).toBeCloseTo(first.width, 9);
-    expect(closer.strokeWidth).toBeCloseTo(first.strokeWidth, 9);
-    // Far from that zoom it stays between 14 and 32 px on the screen.
-    const px = (z: number) =>
-      seedToElement(at(z), frame, [first]).width / sceneUnitsPerPixel(frame, z);
-    expect(px(Z_REF - 4)).toBeCloseTo(14, 6);
-    expect(px(Z_REF + 4)).toBeCloseTo(32, 6);
-    // A deleted pin and another shape say nothing about the size.
-    const gone = { ...first, isDeleted: true };
-    expect(seedToElement(at(Z_REF + 0.5), frame, [gone]).width).toBeCloseTo(
-      16 * sceneUnitsPerPixel(frame, Z_REF + 0.5),
-      9,
-    );
+    expect([el.width, el.height]).toEqual([PIN_SIZE, PIN_SIZE]);
   });
 
   it("keeps the tool data and marks the pin", () => {

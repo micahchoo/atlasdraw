@@ -15,6 +15,7 @@ import type { GlobalPoint, LineSegment, LocalPoint } from "@atlasdraw/math";
 import type { AppState, Zoom } from "@atlasdraw/excalidraw/types";
 import type { Bounds } from "@atlasdraw/common";
 
+import { isPin } from "./atlasPin";
 import { getElementAbsoluteCoords } from "./bounds";
 import {
   getTransformHandlesFromCoords,
@@ -56,7 +57,8 @@ export const resizeTest = <Point extends GlobalPoint | LocalPoint>(
   pointerType: PointerType,
   editorInterface: EditorInterface,
 ): MaybeTransformHandleType => {
-  if (!appState.selectedElementIds[element.id]) {
+  // Atlasdraw: a drag on a pin always moves it.
+  if (!appState.selectedElementIds[element.id] || isPin(element)) {
     return false;
   }
 

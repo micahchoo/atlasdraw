@@ -213,6 +213,7 @@ export type StaticCanvasAppState = Readonly<
     suggestedBinding: AppState["suggestedBinding"];
     // Cropping
     croppingElementId: AppState["croppingElementId"];
+    smallNotesOnMap: AppState["smallNotesOnMap"]; // Atlasdraw
   }
 >;
 
@@ -326,6 +327,11 @@ export interface AppState {
    */
   screenSizedStyles: boolean;
   /**
+   * Atlasdraw: the host's map draws the notes that are too small to read, so
+   * the drawing leaves them out (element/src/atlasNote.ts).
+   */
+  smallNotesOnMap: boolean;
+  /**
    * The bindable element the UI highlights for the user when an arrow is
    * dragged or otherwise its endpoint being close to said element.
    */
@@ -388,7 +394,6 @@ export interface AppState {
   scrollX: number;
   scrollY: number;
   cursorButton: "up" | "down";
-  scrolledOutside: boolean;
   name: string | null;
   isResizing: boolean;
   isRotating: boolean;
@@ -554,6 +559,8 @@ export type Gesture = {
   lastCenter: { x: number; y: number } | null;
   initialDistance: number | null;
   initialScale: number | null;
+  /** What was selected before the first finger came down. */
+  selectedElementIds: AppState["selectedElementIds"];
 };
 
 export declare class GestureEvent extends UIEvent {

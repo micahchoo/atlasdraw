@@ -496,10 +496,7 @@ function shownOnCanvas(el: {
 
 /** The annotation rows the layer panel shows. */
 function panelRows() {
-  return annotationRows(
-    useSceneStore.getState().elements,
-    currentDocument().snapshot().world,
-  );
+  return annotationRows(useSceneStore.getState().elements);
 }
 
 describe("annotation rows after reload and undo", () => {
@@ -541,7 +538,7 @@ describe("annotation rows after reload and undo", () => {
     const entry = panelRows().find((r) => r.id === "rect-9");
     expect(entry).toMatchObject({
       label: "Ward 3",
-      renamedByUser: true,
+      named: true,
       visible: false,
     });
     expect(shownOnCanvas(fx.api.getSceneElements()[0])).toBe(entry?.visible);

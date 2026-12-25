@@ -13,12 +13,15 @@ import { computeSceneBounds } from "@atlasdraw/geo";
 
 import type { LngLatBox, WorldFrame } from "@atlasdraw/geo";
 
+import { isPhoneScreen } from "./phoneScreen";
 import { titleReach, type PinPlace } from "./pinPlaces";
 
 import type { Feature, FeatureCollection, Point, Position } from "geojson";
 
 /** Padding (px) around the framed content, and the closest zoom fitBounds may pick. */
 const FIT_PADDING = 64;
+/** A phone is narrow: at the big margin the content is a third of its map. */
+const PHONE_FIT_PADDING = 20;
 const FIT_MAX_ZOOM = 16;
 const FIT_DURATION_MS = 600;
 
@@ -41,6 +44,20 @@ interface Padding {
   right: number;
   bottom: number;
   left: number;
+}
+
+function fitPadding(roomRight = 0): number | Padding {
+  const side = isPhoneScreen() ? PHONE_FIT_PADDING : FIT_PADDING;
+  return side === FIT_PADDING && roomRight === 0
+    ? FIT_PADDING
+    : {
+        top: side,
+        right: side + roomRight,
+        // The editor's toolbar is over the bottom of a phone's map. The
+        // shared view keeps the same room, so both open on one view.
+        bottom: FIT_PADDING,
+        left: side,
+      };
 }
 
 /** The narrowest MapLibre surface a camera fit needs, so tests can stub it. */
@@ -209,6 +226,20 @@ export function fitWithTitles(
   }
 }
 
+/** True when all of `box` is on the screen. */
+export function showsAll(
+  map: Pick<FirstLookSurface, "getBounds">,
+  box: LngLatBox,
+): boolean {
+  const seen = map.getBounds();
+  return (
+    box.west >= seen.getWest() &&
+    box.east <= seen.getEast() &&
+    box.south >= seen.getSouth() &&
+    box.north <= seen.getNorth()
+  );
+}
+
 /**
  * The first look at a map from a link, in the viewer and in the editor: the
  * author's view if it shows all of `box` and the pins' titles on this screen, or else a fit. When
@@ -220,23 +251,15 @@ export function showAllOf(
   box: LngLatBox,
   pins: readonly PinFeature[],
 ): void {
-  const seen = map.getBounds();
-  const [west, east] = [seen.getWest(), seen.getEast()];
-  const [south, north] = [seen.getSouth(), seen.getNorth()];
-  if (
-    box.west >= west &&
-    box.east <= east &&
-    box.south >= south &&
-    box.north <= north &&
-    titleOverflow(map, pins) === 0
-  ) {
+  if (showsAll(map, box) && titleOverflow(map, pins) === 0) {
     return;
   }
+  const seen = map.getBounds();
   const showsPart =
-    box.west < east &&
-    box.east > west &&
-    box.south < north &&
-    box.north > south;
+    box.west < seen.getEast() &&
+    box.east > seen.getWest() &&
+    box.south < seen.getNorth() &&
+    box.north > seen.getSouth();
   fitWithTitles(map, box, pins, showsPart ? map.getZoom() : undefined);
 }
 
@@ -265,14 +288,7 @@ export function fitMapToBox(
         [box.east, box.north],
       ],
       {
-        padding: opts.roomRight
-          ? {
-              top: FIT_PADDING,
-              right: FIT_PADDING + opts.roomRight,
-              bottom: FIT_PADDING,
-              left: FIT_PADDING,
-            }
-          : FIT_PADDING,
+        padding: fitPadding(opts.roomRight),
         maxZoom: Math.min(FIT_MAX_ZOOM, opts.maxZoom ?? Infinity),
         // A view that opens on the box jumps there; a user's "zoom to" glides.
         duration: opts.animate === false ? 0 : FIT_DURATION_MS,

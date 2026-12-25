@@ -21,6 +21,8 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { openEditor } from "./helpers/atlas";
+
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -122,24 +124,6 @@ function drift(m: Measured): number {
   );
 }
 
-/** Wait until the dev-only window expose is populated AND the map style loads. */
-async function waitForAtlasdrawReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const w = window as unknown as AtlasdrawWindow;
-      return Boolean(
-        w.__atlasdraw__?.map &&
-          w.__atlasdraw__.excalidrawAPI &&
-          w.__atlasdraw__.map.isStyleLoaded(),
-      );
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-  // Small settle for first render frame after style-loaded.
-  await page.waitForTimeout(250);
-}
-
 async function panBy(page: Page, dx: number, dy: number): Promise<void> {
   await page.evaluate(
     ([x, y]) => {
@@ -196,11 +180,7 @@ async function dragRectangle(page: Page): Promise<void> {
 
 test.describe("geo foundation stays glued", () => {
   test("pin stays glued during pan", async ({ page }) => {
-    await page.goto("/");
-
-    // The Pin button is one of the first pieces of MapEditor to render.
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await placePin(page, 640, 400);
 
@@ -240,10 +220,7 @@ test.describe("geo foundation stays glued", () => {
   });
 
   test("rectangle stays glued during pan", async ({ page }) => {
-    await page.goto("/");
-
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await selectRectangleTool(page);
     await dragRectangle(page);
@@ -281,9 +258,7 @@ test.describe("geo foundation stays glued", () => {
   // a box's drawn size must be its geographic span.
 
   test("pin stays glued during ZOOM", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await placePin(page, 640, 400);
     const pin1 = await measure(page, "pin");
@@ -303,9 +278,7 @@ test.describe("geo foundation stays glued", () => {
   });
 
   test("rectangle stays glued during ZOOM", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await selectRectangleTool(page);
     await dragRectangle(page);
@@ -350,9 +323,7 @@ test.describe("geo foundation stays glued", () => {
 
   // Interactive wheel zoom — the path the user actually uses.
   test("pin stays glued during INTERACTIVE wheel zoom", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await placePin(page, 640, 400);
     const pin1 = await measure(page, "pin");
@@ -396,9 +367,7 @@ test.describe("geo foundation stays glued", () => {
   test("pin stays glued during wheel zoom in DRAWING mode", async ({
     page,
   }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("pin-tool-button")).toBeVisible();
-    await waitForAtlasdrawReady(page);
+    await openEditor(page);
 
     await placePin(page, 640, 400);
     await page.evaluate(() => {

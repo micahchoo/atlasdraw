@@ -233,7 +233,7 @@ describe("data layer card — a filter is on", () => {
     const id = filterParcels("9000");
     const count = screen.getByTestId(`layer-count-${id}`);
     expect(count.textContent).toBe("2 of 3");
-    expect(count.title).toBe("The filter shows 2 of 3 features");
+    expect(count.title).toBe("2 of 3 rows are on the map");
   });
 
   it("the small table lists only the rows the filter shows", () => {
@@ -242,14 +242,14 @@ describe("data layer card — a filter is on", () => {
     const table = screen.getByTestId(`layer-attrs-${id}`);
     expect(within(table).queryByText("P-002")).toBeNull();
     expect(within(table).getByText("P-003")).toBeTruthy();
-    expect(table.textContent).toContain("Showing 2 of 2. The filter hides 1.");
+    expect(table.textContent).toContain("Showing 2 of 2. 1 hidden.");
   });
 
   it("says so when the filter hides every row", () => {
     const id = filterParcels("99999");
     fireEvent.click(screen.getByTestId(`layer-disclosure-${id}`));
     expect(screen.getByTestId(`layer-attrs-${id}`).textContent).toBe(
-      "The filter hides all 3 features.",
+      "All 3 rows are hidden.",
     );
   });
 

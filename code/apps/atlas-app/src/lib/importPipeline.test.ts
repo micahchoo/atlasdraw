@@ -142,9 +142,7 @@ describe("runImport: data the map can draw", () => {
       "geojson",
     );
     expect(outcome.ok).toBe(false);
-    expect(!outcome.ok && outcome.message).toMatch(
-      /empty\.geojson.*no feature/,
-    );
+    expect(!outcome.ok && outcome.message).toMatch(/empty\.geojson.*no place/);
   });
 
   it("refuses a CSV with x and y in metres, and names the fix", async () => {

@@ -5,7 +5,7 @@
 // handlers are on, whether cooperative gestures are on, and every fit. Its
 // events fire synchronously, as MapLibre's do.
 
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { LngLatBox } from "@atlasdraw/geo";
@@ -59,7 +59,14 @@ function fakeMap() {
       getEast: () => map.seen.east,
       getNorth: () => map.seen.north,
     }),
-    getZoom: () => 11,
+    zoom: 11,
+    getZoom: () => map.zoom,
+    getCenter: () => ({ lng: 10, lat: 50 }),
+    jumps: [] as unknown[],
+    jumpTo: (to: { zoom: number }) => {
+      map.jumps.push(to);
+      map.zoom = to.zoom;
+    },
     on: (type: string, fn: (e: unknown) => void) => {
       if (!listeners.has(type)) {
         listeners.set(type, new Set());
@@ -184,6 +191,57 @@ describe("useEmbedCamera", () => {
       map.seen = { west: 100, south: 0, east: 120, north: 10 };
       renderHook(() => useEmbedCamera(map as unknown as EmbedMap, page, BOX));
       expect(map.fits).toMatchObject([{ maxZoom: 16 }]);
+    });
+  });
+
+  describe("the way back", () => {
+    const page = opts({ view: "saved-or-fit", framed: false });
+    const open = () => {
+      const map = fakeMap();
+      const { result } = renderHook(() =>
+        useEmbedCamera(map as unknown as EmbedMap, page, BOX),
+      );
+      const readerMoves = (to: Partial<Pick<typeof map, "seen" | "zoom">>) =>
+        act(() => {
+          map.fire("movestart", { originalEvent: new Event("touchmove") });
+          Object.assign(map, to);
+          map.fire("moveend");
+        });
+      return { map, result, readerMoves };
+    };
+
+    it("is there only while a part of the content is off the screen", () => {
+      const { result, readerMoves } = open();
+      expect(result.current.away).toBe(false);
+      readerMoves({ seen: { west: 8, south: 45, east: 28, north: 65 } });
+      expect(result.current.away).toBe(false);
+      readerMoves({ seen: { west: 30, south: 40, east: 50, north: 60 } });
+      expect(result.current.away).toBe(true);
+      readerMoves({ seen: { west: 0, south: 40, east: 20, north: 60 } });
+      expect(result.current.away).toBe(false);
+    });
+
+    it("is there when the content is much smaller than it was at first", () => {
+      const { result, readerMoves } = open();
+      readerMoves({ zoom: 9 });
+      expect(result.current.away).toBe(true);
+    });
+
+    it("brings back the author's view, and follows the frame again", () => {
+      const { map, result, readerMoves } = open();
+      readerMoves({
+        seen: { west: 30, south: 40, east: 50, north: 60 },
+        zoom: 14,
+      });
+      act(() => result.current.back());
+      expect(map.jumps.at(-1)).toEqual({
+        center: { lng: 10, lat: 50 },
+        zoom: 11,
+      });
+      expect(result.current.away).toBe(false);
+      const before = map.jumps.length;
+      map.fire("resize");
+      expect(map.jumps.length).toBeGreaterThan(before);
     });
   });
 

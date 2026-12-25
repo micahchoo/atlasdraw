@@ -18,7 +18,12 @@ feature. Ask them the three questions there.
 - A real iPhone or Android phone has not been tried; touch is emulated.
 - The place index has no country, so a smaller city with a shared name says
   "near" a larger one.
-- Pins keep a size in the world, so a pin dropped from far out can be wider
-  than the others. One fixed screen size needs a change in the drawing layer.
+- An arrow can cross a pin's title: the map does not know where drawn lines are.
+- Titles of pins in a dense crowd are drawn over each other. None is dropped.
+- Line width is a distance on the map, so a line gets thick when you zoom in.
+- Print is tested in Chromium only, without a real printer.
+- The format cards in the Export window cannot be reached with the keyboard.
+- The console of a shared map with data shows one error: the key asks for a
+  layer before the map has it. Nothing is lost.
 - The fork can still draw a dark theme, which nothing turns on.
 - Raster layers have no reprojection, no band choice and no colour ramp.

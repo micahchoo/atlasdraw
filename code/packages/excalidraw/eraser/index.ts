@@ -3,6 +3,7 @@ import { arrayToMap, easeOut, THEME } from "@atlasdraw/common";
 import {
   computeBoundTextPosition,
   doBoundsIntersect,
+  elementCenterPoint,
   getBoundTextElement,
   getElementBounds,
   getElementLineSegments,
@@ -12,10 +13,13 @@ import {
   isArrowElement,
   isFreeDrawElement,
   isLineElement,
+  isPin,
   isPointInElement,
+  pinReach,
   styleUnit,
 } from "@atlasdraw/element";
 import {
+  distanceToLineSegment,
   lineSegment,
   lineSegmentsDistance,
   pointFrom,
@@ -204,6 +208,16 @@ export const eraserTest = (
   zoom: number,
 ): boolean => {
   const lastPoint = pathSegment[1];
+
+  // Atlasdraw: a pin is its dot.
+  if (isPin(element)) {
+    return (
+      distanceToLineSegment(
+        elementCenterPoint(element, elementsMap),
+        pathSegment,
+      ) <= pinReach({ value: zoom })
+    );
+  }
 
   // PERF: Do a quick bounds intersection test first because it's cheap
   // Atlasdraw: in the element's pixel unit, and zoom relative to it (atlasStyleUnit.ts).

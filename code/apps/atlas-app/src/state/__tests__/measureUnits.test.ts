@@ -7,13 +7,14 @@ describe("loadUnitSystem", () => {
   beforeEach(() => localStorage.clear());
 
   it("follows the locale when nothing is stored", () => {
-    expect(loadUnitSystem("en-US")).toBe("imperial");
+    expect(loadUnitSystem("en-US", "America/Denver")).toBe("imperial");
+    expect(loadUnitSystem("en-US", "Africa/Nairobi")).toBe("metric");
     expect(loadUnitSystem("fr-FR")).toBe("metric");
   });
 
   it("prefers what the user chose over the locale", () => {
     localStorage.setItem(MEASURE_UNITS_KEY, "metric");
-    expect(loadUnitSystem("en-US")).toBe("metric");
+    expect(loadUnitSystem("en-US", "America/Denver")).toBe("metric");
   });
 
   it("ignores a stored value that is not a unit system", () => {
@@ -27,7 +28,7 @@ describe("loadUnitSystem", () => {
       throw new Error("blocked");
     };
     try {
-      expect(loadUnitSystem("en-US")).toBe("imperial");
+      expect(loadUnitSystem("en-US", "America/Denver")).toBe("imperial");
     } finally {
       Storage.prototype.getItem = original;
     }

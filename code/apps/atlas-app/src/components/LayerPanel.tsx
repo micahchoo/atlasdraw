@@ -36,6 +36,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -106,6 +107,9 @@ const FILTER_THRESHOLD = 10;
 /** Attribute-preview size: rows sampled, and columns that fit the panel width. */
 const ATTR_PREVIEW_ROWS = 3;
 const ATTR_PREVIEW_COLS = 4;
+
+/** Between a row's menu and the edge of the window, in px. */
+const MENU_MARGIN = 8;
 
 function joinClass(...names: Array<string | false | null | undefined>): string {
   return names.filter(Boolean).join(" ");
@@ -565,6 +569,7 @@ function OverflowMenu({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const [focusIndex, setFocusIndex] = useState(0);
 
@@ -644,7 +649,7 @@ function OverflowMenu({
               {
                 key: "table",
                 testid: `layer-table-${entry.id}`,
-                label: "Show attribute table",
+                label: "Show table",
                 danger: false,
                 onSelect: () => {
                   close();
@@ -683,6 +688,40 @@ function OverflowMenu({
           onSelect: () => setConfirmingDelete(true),
         },
       ];
+
+  // The menu is in the browser's top layer: the panel cuts off what goes past
+  // its edge. It opens under its button, or over it when the window ends
+  // first. Where there is no top layer, the menu still has its place.
+  useLayoutEffect(() => {
+    if (open) {
+      menuRef.current?.showPopover?.();
+    }
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+    const place = () => {
+      const menu = menuRef.current;
+      const at = triggerRef.current?.getBoundingClientRect();
+      if (!menu || !at) {
+        return;
+      }
+      const height = menu.offsetHeight;
+      const lowest = window.innerHeight - MENU_MARGIN - height;
+      const top = at.bottom <= lowest ? at.bottom : at.top - height;
+      menu.style.top = `${Math.max(MENU_MARGIN, top)}px`;
+      menu.style.right = `${document.documentElement.clientWidth - at.right}px`;
+    };
+    place();
+    // The menu goes with its button when the panel scrolls.
+    document.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      document.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, items.length]);
 
   // Focus the first item on open, and again when the confirm step swaps the
   // list out from under it. Without the second half, stepping into "Delete…"
@@ -782,6 +821,8 @@ function OverflowMenu({
       </Button>
       {open && (
         <div
+          ref={menuRef}
+          popover="manual"
           role="menu"
           aria-label={`Actions for ${entry.label}`}
           className={styles.menu}
@@ -876,7 +917,7 @@ function AttributePreview({
         {rows.length > 0
           ? "This layer has no columns."
           : hidden > 0
-          ? `The filter hides all ${hidden} features.`
+          ? `All ${hidden} rows are hidden.`
           : "This layer is empty."}
       </p>
     );
@@ -886,7 +927,7 @@ function AttributePreview({
     <div className={styles.attrTable} data-testid={`layer-attrs-${entry.id}`}>
       <table>
         <caption className={styles.srOnly}>
-          {`Attribute preview for ${entry.label}`}
+          {`The first rows of ${entry.label}`}
         </caption>
         <thead>
           <tr>
@@ -911,7 +952,7 @@ function AttributePreview({
       </table>
       <p className={styles.attrHint}>
         {`Showing ${rows.length} of ${features.length}${
-          hidden > 0 ? `. The filter hides ${hidden}.` : ""
+          hidden > 0 ? `. ${hidden} hidden.` : ""
         }`}
       </p>
     </div>
@@ -944,11 +985,13 @@ function DataLayerCard({
   const { setVisibility } = mutators;
   const { id, label, visible, featureCount } = entry;
   const fc = useDocument((s) => s.featureCollections[id]);
-  const { filter } = entry.style;
+  const { style } = entry;
   const shown = useMemo(
-    () => shownFeatures(fc?.features ?? [], filter),
-    [fc, filter],
+    () => shownFeatures(fc?.features ?? [], style),
+    [fc, style],
   );
+  const narrowed =
+    style.filter !== undefined || shown.length < (fc?.features.length ?? 0);
   const [renaming, setRenaming] = useState(false);
   const bodyId = `layer-card-body-${id}`;
 
@@ -1024,7 +1067,10 @@ function DataLayerCard({
         </button>
         <RejectedBadge id={id} />
         <div
-          className={joinClass(styles.nameAndCount, filter && styles.filtered)}
+          className={joinClass(
+            styles.nameAndCount,
+            narrowed && styles.filtered,
+          )}
         >
           <LayerNameField
             id={id}
@@ -1036,14 +1082,14 @@ function DataLayerCard({
           <span
             className={styles.featureCount}
             title={
-              filter
-                ? `The filter shows ${shown.length} of ${featureCount} features`
-                : `${featureCount} features`
+              narrowed
+                ? `${shown.length} of ${featureCount} rows are on the map`
+                : `${featureCount} rows`
             }
             data-testid={`layer-count-${id}`}
           >
-            {filter && <FilterIcon className={styles.icon} />}
-            {filter ? `${shown.length} of ${featureCount}` : featureCount}
+            {narrowed && <FilterIcon className={styles.icon} />}
+            {narrowed ? `${shown.length} of ${featureCount}` : featureCount}
           </span>
         </div>
         <Button
@@ -1328,7 +1374,7 @@ function TileLayerRow({
 /**
  * Tile layers: XYZ map tiles (aerial imagery, historic maps). The bottom
  * band of the overlays, so the section sits just above the basemap. Always
- * shown, because "Add map tiles…" is here.
+ * shown, because "Add a web map…" is here.
  */
 function TileLayersSection({
   tiles,
@@ -1346,8 +1392,8 @@ function TileLayersSection({
   const [adding, setAdding] = useState(false);
   const tileIds = tiles.map((e) => e.id);
   return (
-    <section aria-label="Map tiles" className={styles.section}>
-      <h3 className={styles.heading}>Map tiles</h3>
+    <section aria-label="Web maps" className={styles.section}>
+      <h3 className={styles.heading}>Web maps</h3>
       {tiles.map((entry) => (
         <TileLayerRow
           key={entry.id}
@@ -1368,7 +1414,7 @@ function TileLayersSection({
             data-testid="tile-add-open"
             onClick={() => setAdding(true)}
           >
-            Add map tiles…
+            Add a web map…
           </Button>
         </div>
       )}
@@ -1566,7 +1612,7 @@ export function LayerPanel() {
         if (fitMapToLayer(map, fc)) {
           announce(`Zoomed to "${name}"`);
         } else {
-          announce(`"${name}" has no geometry to zoom to`);
+          announce(`"${name}" has no place to zoom to`);
         }
       } else if (entry?.kind === "raster") {
         if (map && entry.corners) {
@@ -1595,7 +1641,7 @@ export function LayerPanel() {
             announce(`"${name}" has no position the map can zoom to`);
           }
         } else {
-          announce(`"${name}" has no geometry to zoom to`);
+          announce(`"${name}" has no place to zoom to`);
         }
       } else {
         // Annotation: fit the map to the element's geographic bounds.
@@ -1608,7 +1654,7 @@ export function LayerPanel() {
         ) {
           announce(`Zoomed to "${name}"`);
         } else {
-          announce(`"${name}" has no geometry to zoom to`);
+          announce(`"${name}" has no place to zoom to`);
         }
       }
     },

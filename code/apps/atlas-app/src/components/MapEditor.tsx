@@ -30,10 +30,10 @@ import {
 import { useStore } from "zustand";
 
 import { MapCanvas } from "@atlasdraw/basemap";
+import { hintForPointer } from "@atlasdraw/common";
 import { atlasStampNewElements } from "@atlasdraw/element";
 import { Excalidraw, MainMenu } from "@atlasdraw/excalidraw";
 
-import type { MapCanvasInitialView } from "@atlasdraw/basemap";
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
 import { commandById, paletteKeyText } from "../commands/commands";
@@ -80,6 +80,7 @@ import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
 import { PinToolButton } from "./PinToolButton";
 import { PlaceMark } from "./PlaceMark";
+import { PrintPage } from "./PrintPage";
 import { SheetNameField } from "./SheetNameField";
 import { SheetPanelResizer } from "./SheetPanelResizer";
 import { SheetRail } from "./SheetRail";
@@ -125,13 +126,11 @@ const EXCALIDRAW_UI_OPTIONS = {
 type SheetPanelLayout = { open: boolean; shrunk: boolean; collar: boolean };
 
 export interface MapEditorProps {
-  /** Initial map viewport; changes after mount are ignored. */
-  initialView?: MapCanvasInitialView;
   /** A shared map to open as a copy when the editor starts (routes.ts). */
   open?: SharedMap | null;
 }
 
-export function MapEditor({ initialView, open }: MapEditorProps) {
+export function MapEditor({ open }: MapEditorProps) {
   const toast = useToast();
   const [session] = useState(() =>
     createSession({
@@ -249,6 +248,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   const measuring = useStore(view, (s) => s.measuring);
   const mapBackground = useStore(view, (s) => s.mapBackground);
   const units = useStore(view, (s) => s.units);
+  const toggleUnits = useStore(view, (s) => s.toggleUnits);
   const palette = commandById("app.palette")!;
 
   // The Layers panel is a tab of Excalidraw's sidebar. It renders inside
@@ -293,7 +293,14 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
         menuHostRef={setMenuHost}
         tabs={<SheetRail excalidrawAPI={api} />}
         panelInset={panel.shrunk ? sheetPanelWidth : 0}
-        foot={<StatusBar map={map} dirty={isDirty} units={units} />}
+        foot={
+          <StatusBar
+            map={map}
+            dirty={isDirty}
+            units={units}
+            onToggleUnits={toggleUnits}
+          />
+        }
       >
         <div
           ref={rootRef}
@@ -310,7 +317,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             onMouseUp={focusDrawing}
           >
             <MapCanvas
-              initialView={initialView}
               onMapReady={onMapReady}
               className={styles.fullSize}
               // The collar's foot prints the attribution.
@@ -479,11 +485,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               <ToolOptionsBar
                 label={activeAtlasTool.label}
                 onExit={() => setActiveAtlasTool(null)}
-                hint={`${
-                  window.matchMedia?.("(pointer: coarse)").matches
-                    ? "Tap"
-                    : "Click"
-                } the map to place a pin`}
+                hint={hintForPointer("Click the map to place a pin")}
               />
             </>
           )}
@@ -499,6 +501,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
       {/* Outside the plate, whose stacking context would put a dialog under
       the frame around it. */}
       <EditorDialogs />
+      <PrintPage map={map} api={api} layer={drawingLayer} />
     </SessionProvider>
   );
 }

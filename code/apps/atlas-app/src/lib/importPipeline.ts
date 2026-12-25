@@ -147,7 +147,7 @@ async function importVector(
   if (parts.length === 0) {
     return {
       ok: false,
-      message: `${file.name}: no feature in this file has coordinates the map can draw.`,
+      message: `${file.name}: no place in this file has coordinates the map can draw.`,
     };
   }
   return {

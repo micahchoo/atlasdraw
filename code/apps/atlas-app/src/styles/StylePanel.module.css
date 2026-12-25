@@ -123,6 +123,21 @@
   gap: 4px;
 }
 
+.classRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ad-space-1);
+}
+
+.classRow .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.classRow [aria-pressed="false"] + .field {
+  opacity: 0.55;
+}
+
 /* --- ramp picker ---------------------------------------------------------- */
 
 .rampRow {

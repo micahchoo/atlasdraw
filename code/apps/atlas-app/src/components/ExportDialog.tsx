@@ -21,8 +21,8 @@ import { useState } from "react";
 import { PNG_PIXEL_RATIOS, type PngPixelRatio } from "../lib/export";
 import {
   PRINT_DPI,
+  defaultPageSize,
   exportPDF,
-  printPixelRatio,
   printViewOf,
   type LayerLegendEntry,
   type Orientation,
@@ -37,6 +37,8 @@ import {
   type IconProps,
 } from "../lib/icons";
 import { safeFileName } from "../lib/safeFileName";
+
+import type { PinNote } from "../lib/pinNotes";
 
 import { useDocument } from "../state/document";
 
@@ -75,13 +77,13 @@ const FORMATS: FormatDef[] = [
     id: "pdf",
     label: "PDF",
     Icon: PageIcon,
-    hint: "Page with a map image, legend and scale",
+    hint: "Page to print: the map, its notes and a legend",
   },
   {
     id: "geojson",
     label: "GeoJSON",
     Icon: ShapesIcon,
-    hint: "Drawn shapes, and data layers if you choose",
+    hint: "Your shapes and data, for other map programs",
   },
   {
     id: "atlasdraw",
@@ -126,9 +128,11 @@ interface ExportDialogProps {
    * was still animating.
    */
   getLegendEntries: () => LayerLegendEntry[];
+  /** What the pins in the view say, read at export time like the legend. */
+  getPinNotes: () => PinNote[];
   /** The units of the PDF's scale bar: the ones the editor shows. */
   units: UnitSystem;
-  /** Preselected format card (e.g. quick-actions "Export PDF"). */
+  /** Preselected format card (Print opens it at "pdf"). */
   initialFormat?: ExportFormat;
   /**
    * Test seam: lets tests swap in a mock exportPDF without intercepting
@@ -147,6 +151,7 @@ export function ExportDialog({
   captureView,
   renderImage,
   getLegendEntries,
+  getPinNotes,
   units,
   initialFormat = "png",
   exportPDFImpl = exportPDF,
@@ -158,7 +163,7 @@ export function ExportDialog({
   const [pixelRatio, setPixelRatio] = useState<PngPixelRatio>(2);
 
   // PDF pane state.
-  const [pageSize, setPageSize] = useState<PageSize>("letter");
+  const [pageSize, setPageSize] = useState<PageSize>(() => defaultPageSize());
   const [orientation, setOrientation] = useState<Orientation>("landscape");
   // Seeded from the document name, then editable — a one-off PDF title
   // shouldn't rename the map, so this stays local state and never writes
@@ -181,30 +186,26 @@ export function ExportDialog({
     setExporting(true);
     setError(null);
     try {
-      // The view, legend and image are all read now, so they describe the
-      // same viewport. The legend is read before the image because its length
-      // sets the size of the map frame, and the image is rendered for that
-      // frame at PRINT_DPI.
+      // The view, legend, notes and image are all read now, so they describe
+      // the same viewport.
       const mapView = captureView();
       if (!mapView) {
         setError("The map is not ready. Try again in a moment.");
         return;
       }
-      const printed = printViewOf(mapView);
-      const layers = getLegendEntries();
-      const page = { pageSize, orientation };
-      // Compositing is async and can fail (no 2D context, image too large),
-      // so it runs inside the try with the export itself.
-      const mapImageDataUrl = await renderImage(
-        mapView,
-        printPixelRatio(page, printed.view, layers.length),
-      );
+      const notes = getPinNotes();
+      const noted = new Set(notes.map((n) => n.id));
       const blob = await exportPDFImpl({
-        ...page,
-        ...printed,
+        pageSize,
+        orientation,
+        ...printViewOf(mapView),
         title: title.trim() || documentTitle,
-        mapImageDataUrl,
-        layers,
+        // Compositing is async and can fail (no 2D context, image too large),
+        // so it runs inside the try with the export itself.
+        renderMap: (pixelRatio) => renderImage(mapView, pixelRatio),
+        notes,
+        // The notes name their pins: not a second time in the legend.
+        layers: getLegendEntries().filter((e) => !noted.has(e.id)),
         units,
       });
       const safeName = `${safeFileName(title.trim() || documentTitle)}.pdf`;
@@ -393,8 +394,8 @@ export function ExportDialog({
                 data-testid="export-pdf-note"
               >
                 The map is an image at {PRINT_DPI} dpi, not vector shapes. The
-                page also has a legend, a scale bar, a north arrow and the
-                credit of the background map.
+                page also has the notes of the pins, a legend, a scale bar, a
+                north arrow and the credit of the background map.
               </span>
             </div>
             {error && (

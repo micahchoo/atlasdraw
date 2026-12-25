@@ -17,7 +17,11 @@ import { hashString } from "@atlasdraw/element";
 import { getUncroppedWidthAndHeight } from "@atlasdraw/element";
 import { createPlaceholderEmbeddableLabel } from "@atlasdraw/element";
 import { LinearElementEditor } from "@atlasdraw/element";
-import { getBoundTextElement, getContainerElement } from "@atlasdraw/element";
+import {
+  getBoundTextElement,
+  getContainerElement,
+  getTextOutline,
+} from "@atlasdraw/element";
 import { getLineHeightInPx } from "@atlasdraw/element";
 import {
   isArrowElement,
@@ -570,9 +574,9 @@ const renderElementToSvg = (
     default: {
       if (isTextElement(element)) {
         const node = svgRoot.ownerDocument.createElementNS(SVG_NS, "g");
+        // Atlasdraw: of the words and their outline as one, as on the canvas.
         if (opacity !== 1) {
-          node.setAttribute("stroke-opacity", `${opacity}`);
-          node.setAttribute("fill-opacity", `${opacity}`);
+          node.setAttribute("opacity", `${opacity}`);
         }
 
         node.setAttribute(
@@ -580,6 +584,10 @@ const renderElementToSvg = (
           `translate(${offsetX || 0} ${
             offsetY || 0
           }) rotate(${degree} ${cx} ${cy})`,
+        );
+        const outline = getTextOutline(
+          element,
+          getContainerElement(element, elementsMap),
         );
         const lines = element.text.replace(/\r\n?/g, "\n").split("\n");
         const lineHeightPx = getLineHeightInPx(
@@ -630,6 +638,17 @@ const renderElementToSvg = (
               ? applyDarkModeFilter(element.strokeColor)
               : element.strokeColor,
           );
+          if (outline) {
+            text.setAttribute(
+              "stroke",
+              renderConfig.theme === THEME.DARK
+                ? applyDarkModeFilter(outline.color)
+                : outline.color,
+            );
+            text.setAttribute("stroke-width", `${outline.width / fontScale}`);
+            text.setAttribute("stroke-linejoin", "round");
+            text.setAttribute("paint-order", "stroke");
+          }
           text.setAttribute("text-anchor", textAnchor);
           text.setAttribute("style", "white-space: pre;");
           text.setAttribute("direction", direction);

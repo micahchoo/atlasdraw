@@ -41,7 +41,7 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
 - **The frame is read when it is used**, not captured: opening a document
   replaces it. The bridge takes a getter for that reason.
 - **Pixel-sized things are scene units at a zoom.** A size given in screen
-  pixels (stroke, font, pin, default circle) is multiplied by
+  pixels (stroke, font, default circle) is multiplied by
   `sceneUnitsPerPixel(frame, zoom)` at creation, and the element records that
   number as `customData.atlas.unit`. The fork draws arrowheads, dashes, rough
   jitter, the adaptive corner radius and cache padding in it
@@ -89,7 +89,9 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   `renderDrawing` makes the same turn (`map-view.md`).
 
 Scene numbers reach 2^31. Upstream had 1e6 limits (elbow arrows,
-`newElement`); they are `MAX_SCENE_EXTENT` now. Chromium clamps canvas,
+`newElement`); they are `MAX_SCENE_EXTENT` now. `restore.ts` deleted an arrow
+longer than 75,000 units (1.4 km) until 2026-12-25: the PNG, the PDF and a
+paste lost it with no error. Chromium clamps canvas,
 CSS and SVG fonts to 10000px; text above `MAX_CANVAS_FONT_SIZE` is measured,
 drawn, typed (`textWysiwyg.tsx`) and exported scaled. Any new upstream code with a fixed scene-unit size or limit needs
 the same treatment.

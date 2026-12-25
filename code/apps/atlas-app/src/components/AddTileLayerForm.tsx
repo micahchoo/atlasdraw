@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// AddTileLayerForm — "Add tile layer…" in the layer panel.
+// AddTileLayerForm — "Add a web map…" in the layer panel.
 //
 // Surface decision (atlasdraw-ui-conventions, Rule 0): adding a layer is
 // layer management, so it is in the layer panel, inline, like the panel's
@@ -44,7 +44,7 @@ function hostOf(url: string): string {
   try {
     return new URL(url.replace(/\{[a-z]\}/g, "0")).host;
   } catch {
-    return "Map tiles";
+    return "Web map";
   }
 }
 
@@ -91,7 +91,7 @@ export function AddTileLayerForm({ onDone }: { onDone: () => void }) {
     <form
       className={styles.form}
       onSubmit={submit}
-      aria-label="Add map tiles"
+      aria-label="Add a web map"
       data-testid="tile-add-form"
       noValidate
     >

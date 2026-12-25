@@ -25,6 +25,7 @@ import React, { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 
 import { applyRotationPolicy } from "./cameraRotation";
+import { ALL_LAND, worldLimit } from "./worldLimit";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -44,7 +45,10 @@ export interface MapCanvasProps {
    */
   styleUrl?: string | maplibregl.StyleSpecification;
 
-  /** Initial viewport; changes after mount are ignored (map controls its own state). */
+  /**
+   * Initial viewport, or the whole world without one. Changes after mount are
+   * ignored (map controls its own state).
+   */
   initialView?: MapCanvasInitialView;
 
   /**
@@ -94,9 +98,6 @@ const DEFAULT_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
-const DEFAULT_CENTER: [number, number] = [0, 20];
-const DEFAULT_ZOOM = 2;
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -119,7 +120,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   const mapRef = useRef<maplibregl.Map | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current) {
+    const container = containerRef.current;
+    if (!container) {
       return;
     }
 
@@ -130,11 +132,18 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       mapRef.current = null;
     }
 
+    // Read when it changes: a read during a camera move forces a layout.
+    const measure = () => ({
+      width: container.clientWidth,
+      height: container.clientHeight,
+    });
+    let size = measure();
+
     const map = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style: styleUrl,
-      center: initialView?.center ?? DEFAULT_CENTER,
-      zoom: initialView?.zoom ?? DEFAULT_ZOOM,
+      ...(initialView ?? { bounds: ALL_LAND }),
+      transformConstrain: worldLimit(() => size),
       // A 2D top-down view: the drawing layer follows the map with a scroll,
       // a zoom and a rotation, and has no perspective
       // (docs/architecture/adr/0015-world-coordinates-gate.md).
@@ -172,9 +181,13 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     // has settled. Without this, the canvas is locked at the initial measured
     // size — producing a small rectangle in the upper-left corner regardless
     // of viewport. ResizeObserver keeps it in sync if the parent resizes too.
-    requestAnimationFrame(() => map.resize());
-    const ro = new ResizeObserver(() => map.resize());
-    ro.observe(containerRef.current);
+    const resize = () => {
+      size = measure();
+      map.resize();
+    };
+    requestAnimationFrame(resize);
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
 
     return () => {
       ro.disconnect();

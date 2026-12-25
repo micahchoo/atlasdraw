@@ -200,13 +200,13 @@ describe("selection readout", () => {
     expect(text("measure-area")).toBe("Area 3.12 km²");
   });
 
-  it("gives an ellipse both semi-axes", () => {
+  it("gives an ellipse its width and height", () => {
     const dx = 2000 / 111_319.491;
     const dy = 1000 / 110_574.389;
     const el = boxOn("ellipse", -dx, dy, dx, -dy);
     const ed = fakeEditor([el], [el.id]);
     renderLayer(new MeasureMap(13, { lng: 0, lat: 0 }), ed.api);
-    expect(text("measure-radius")).toBe("Semi-axes 2 km × 1 km");
+    expect(text("measure-radius")).toBe("Width 4 km × height 2 km");
   });
 
   it("follows the selection and shows nothing for two elements", () => {
@@ -270,6 +270,25 @@ describe("Measure tool", () => {
     expect(session.view.getState().measuring).toBe(false);
     // The kept line measures what the tool measured.
     expect(text("measure-length")).toBe("Length 344 km");
+  });
+
+  it("tells a finger to tap", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+    }));
+    try {
+      const map = new MeasureMap(7, { lng: 1, lat: 50.2 });
+      renderLayer(map, fakeEditor([]).api);
+      act(() => session.view.getState().setMeasuring(true));
+      expect(text("measure-distance")).toBe("Tap the map to start");
+      clickAt(map, LONDON);
+      expect(screen.getByText("Double-tap to end the line")).toBeTruthy();
+      clickAt(map, PARIS);
+      clickAt(map, PARIS);
+      expect(screen.getByText("Tap to start again")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("shows the running distance to the pointer", () => {

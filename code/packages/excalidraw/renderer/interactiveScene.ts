@@ -38,6 +38,9 @@ import {
   isImageElement,
   isLinearElement,
   isLineElement,
+  isPin,
+  PIN_REACH_PX,
+  pinReach,
   maxBindingDistance_simple,
   isTextElement,
   LinearElementEditor,
@@ -308,12 +311,16 @@ const renderBindingHighlightForBindableElement_simple = (
 
       switch (suggestedBinding.element.type) {
         case "ellipse":
+          // Atlasdraw: around a pin's dot.
+          const past = isPin(suggestedBinding.element)
+            ? pinReach(appState.zoom)
+            : 0;
           context.beginPath();
           context.ellipse(
             suggestedBinding.element.width / 2,
             suggestedBinding.element.height / 2,
-            suggestedBinding.element.width / 2,
-            suggestedBinding.element.height / 2,
+            suggestedBinding.element.width / 2 + past,
+            suggestedBinding.element.height / 2 + past,
             0,
             0,
             2 * Math.PI,
@@ -1561,12 +1568,10 @@ const _renderInteractiveScene = ({
   deltaTime,
 }: InteractiveSceneRenderConfig): {
   scrollBars?: ReturnType<typeof getScrollBars>;
-  atLeastOneVisibleElement: boolean;
-  elementsMap: RenderableElementsMap;
   animationState?: typeof animationState;
 } => {
   if (canvas === null) {
-    return { atLeastOneVisibleElement: false, elementsMap };
+    return {};
   }
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
@@ -1850,6 +1855,8 @@ const _renderInteractiveScene = ({
               element.id === appState.croppingElementId ||
               isImageElement(element)
                 ? 0
+                : isPin(element) // Atlasdraw: around the dot.
+                ? PIN_REACH_PX + DEFAULT_TRANSFORM_HANDLE_SPACING
                 : undefined,
           });
         }
@@ -1933,7 +1940,8 @@ const _renderInteractiveScene = ({
     } else if (
       selectedElements.length > 1 &&
       !appState.isRotating &&
-      !selectedElements.some((el) => el.locked)
+      !selectedElements.some((el) => el.locked) &&
+      !selectedElements.every(isPin) // Atlasdraw: points, with nothing to size.
     ) {
       const dashedLinePadding =
         (DEFAULT_TRANSFORM_HANDLE_SPACING * 2) / appState.zoom.value;
@@ -2066,8 +2074,6 @@ const _renderInteractiveScene = ({
 
   return {
     scrollBars,
-    atLeastOneVisibleElement: visibleElements.length > 0,
-    elementsMap,
     animationState: nextAnimationState,
   };
 };

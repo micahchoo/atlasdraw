@@ -18,6 +18,7 @@ import {
   getSizeFromPoints,
   normalizeLink,
   getLineHeight,
+  MAX_SCENE_EXTENT,
 } from "@atlasdraw/common";
 import {
   calculateFixedPointForNonElbowArrowBinding,
@@ -91,8 +92,6 @@ type RestoredAppState = Omit<
   AppState,
   "offsetTop" | "offsetLeft" | "width" | "height"
 >;
-
-const MAX_ARROW_PX = 75_000;
 
 export const AllowedExcalidrawActiveTools: Record<
   AppState["activeTool"]["type"],
@@ -512,44 +511,12 @@ export const restoreElement = (
           })
         : restoreElementWithProperties(element as ExcalidrawArrowElement, base);
 
-      const normalizedRestoredElement = {
+      return {
         ...restoredElement,
         ...LinearElementEditor.getNormalizeElementPointsAndCoords(
           restoredElement,
         ),
       };
-
-      // Last resort fix for extremely large arrows
-      if (
-        normalizedRestoredElement.width > MAX_ARROW_PX ||
-        normalizedRestoredElement.height > MAX_ARROW_PX
-      ) {
-        console.error(
-          `Removing extremely large arrow ${
-            normalizedRestoredElement.id
-          } (type: ${
-            isElbowArrow(normalizedRestoredElement) ? "elbow" : "simple"
-          }, width: ${normalizedRestoredElement.width}, height: ${
-            normalizedRestoredElement.height
-          }, x: ${normalizedRestoredElement.x}, y: ${
-            normalizedRestoredElement.y
-          })`,
-        );
-        return {
-          ...normalizedRestoredElement,
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 100,
-          points: [
-            pointFrom<LocalPoint>(0, 0),
-            pointFrom<LocalPoint>(100, 100),
-          ],
-          isDeleted: true,
-        };
-      }
-
-      return normalizedRestoredElement;
     }
 
     // generic elements
@@ -837,7 +804,8 @@ export const restoreElements = <T extends ExcalidrawElement>(
       element.startBinding.elementId === element.endBinding.elementId &&
       element.points.length > 1 &&
       element.points.some(
-        ([rx, ry]) => Math.abs(rx) > 1e6 || Math.abs(ry) > 1e6,
+        ([rx, ry]) =>
+          Math.abs(rx) > MAX_SCENE_EXTENT || Math.abs(ry) > MAX_SCENE_EXTENT,
       )
     ) {
       console.error("Fixing self-bound elbow arrow", element.id);

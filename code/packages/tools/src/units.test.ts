@@ -51,4 +51,21 @@ describe("unitSystemForLocale", () => {
     expect(unitSystemForLocale("en")).toBe("metric");
     expect(unitSystemForLocale("not a locale")).toBe("metric");
   });
+
+  it("gives metric to a browser set to US English in another country", () => {
+    expect(unitSystemForLocale("en-US", "Africa/Nairobi")).toBe("metric");
+    expect(unitSystemForLocale("en-US", "Europe/Rome")).toBe("metric");
+    expect(unitSystemForLocale("en-US", "America/Mexico_City")).toBe("metric");
+    expect(unitSystemForLocale("en-US", "America/Chicago")).toBe("imperial");
+    expect(unitSystemForLocale("en-US", "America/Indiana/Knox")).toBe(
+      "imperial",
+    );
+    expect(unitSystemForLocale("en-US", "Pacific/Honolulu")).toBe("imperial");
+  });
+
+  it("asks only the locale when the time zone names no place", () => {
+    expect(unitSystemForLocale("en-US", "UTC")).toBe("imperial");
+    expect(unitSystemForLocale("en-US", "Etc/GMT+5")).toBe("imperial");
+    expect(unitSystemForLocale("fr-FR", "America/New_York")).toBe("metric");
+  });
 });

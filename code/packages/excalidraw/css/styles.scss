@@ -479,29 +479,6 @@ body.excalidraw-cursor-resize * {
     }
   }
 
-  .scroll-back-to-content {
-    border-radius: var(--border-radius-lg);
-    background-color: var(--island-bg-color);
-    color: var(--icon-fill-color);
-
-    border: 1px solid var(--default-border-color);
-    padding: 10px 20px;
-    position: absolute;
-    left: 50%;
-    bottom: 30px;
-    transform: translateX(-50%);
-    pointer-events: var(--ui-pointerEvents);
-    font-family: inherit;
-
-    &:hover {
-      background-color: var(--button-hover-bg);
-    }
-
-    &:active {
-      border: 1px solid var(--button-active-border);
-    }
-  }
-
   .floating-status-stack {
     position: absolute;
     left: 50%;
@@ -512,14 +489,6 @@ body.excalidraw-cursor-resize * {
     align-items: center;
     gap: 0.5rem;
     pointer-events: none;
-
-    .scroll-back-to-content {
-      position: static;
-      left: auto;
-      bottom: auto;
-      transform: none;
-      pointer-events: var(--ui-pointerEvents);
-    }
   }
 
   .help-icon {
@@ -560,10 +529,6 @@ body.excalidraw-cursor-resize * {
   @include isMobile {
     aside {
       display: none;
-    }
-    .scroll-back-to-content {
-      bottom: calc(100px + var(--sab, 0));
-      z-index: -1;
     }
   }
 

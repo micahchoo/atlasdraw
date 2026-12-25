@@ -15,6 +15,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { shapeCenter, toLngLat, type WorldFrame } from "@atlasdraw/geo";
+
 import {
   featureAt,
   type FeatureHit,
@@ -52,12 +54,15 @@ export interface PinHit {
   details: PinDetails;
   /** A `data:image/…` URL of the drawing's own file, or null. */
   photoUrl: string | null;
+  /** Where the pin is. The click that opened it can be on its title. */
+  place: LngLat;
 }
 
 /** What a click on the pin `el` opens. */
 export function pinHitOf(
   api: Pick<ExcalidrawImperativeAPI, "getFiles">,
   el: ExcalidrawElement,
+  world: WorldFrame,
 ): PinHit {
   const details = readPinDetails(el.customData);
   return {
@@ -65,6 +70,7 @@ export function pinHitOf(
     id: el.id,
     details,
     photoUrl: photoUrlOf(details, api.getFiles()),
+    place: toLngLat(world, shapeCenter(el)),
   };
 }
 

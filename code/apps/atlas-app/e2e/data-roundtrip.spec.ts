@@ -66,7 +66,12 @@ test("a WKT CSV imports as lines; its KML export reads back; the attribute table
   await page.getByTestId(`layer-menu-${roads}`).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("menuitem", { name: "Export as KML", exact: true }).click(),
+    page
+      .getByRole("menuitem", {
+        name: "Export as KML (Google Earth)",
+        exact: true,
+      })
+      .click(),
   ]);
   expect(download.suggestedFilename()).toBe("roads_csv.kml");
   const kml = await readFile((await download.path())!, "utf8");
@@ -79,7 +84,7 @@ test("a WKT CSV imports as lines; its KML export reads back; the attribute table
   // The table of the layer read back from KML.
   await page.getByTestId(`layer-menu-${back}`).click();
   await page.getByTestId(`layer-table-${back}`).click();
-  const dialog = page.getByRole("dialog", { name: "Attributes: roads.kml" });
+  const dialog = page.getByRole("dialog", { name: "Table: roads.kml" });
   await expect(dialog).toBeVisible();
   const firstColumn = () =>
     dialog
@@ -101,7 +106,7 @@ test("a WKT CSV imports as lines; its KML export reads back; the attribute table
   await dialog.getByTestId("attribute-table-search").fill("ridge");
   expect(await firstColumn()).toEqual(["Ridge Road"]);
   await expect(dialog.getByTestId("attribute-table-count")).toHaveText(
-    "1 of 2 features match",
+    "1 of 2 rows match",
   );
 
   // Zoom frames the feature and closes the dialog, so the map shows it.

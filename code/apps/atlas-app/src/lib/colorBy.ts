@@ -7,6 +7,7 @@
 //
 //   columnsOf(features)      the layer's columns, and which hold numbers
 //   byCategory / byNumber    the expression for a column
+//   valuesOf                 a column's values, for a list to choose from
 //   RAMPS / pickEvenly       the color ramps, and some of their colors
 //   categoryOf / isOther     the class one feature falls in, as the map
 //                            draws it, for the panel and the legend
@@ -85,7 +86,10 @@ export function columnsOf(features: readonly Feature[]): {
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 /** The column's values as text, the most frequent first, without blanks. */
-function valuesOf(features: readonly Feature[], property: string) {
+export function valuesOf(
+  features: readonly Feature[],
+  property: string,
+): string[] {
   const counts = new Map<string, number>();
   for (const { properties } of features) {
     const value = properties?.[property];

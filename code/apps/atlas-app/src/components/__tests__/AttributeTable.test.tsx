@@ -101,7 +101,7 @@ describe("AttributeTable", () => {
     );
     expect(bodyRows()).toHaveLength(TABLE_ROW_CAP);
     expect(screen.getByTestId("attribute-table-count").textContent).toBe(
-      `Showing ${TABLE_ROW_CAP} of 50,000 features. Search to find the others.`,
+      `Showing ${TABLE_ROW_CAP} of 50,000 rows. Search to find the others.`,
     );
   });
 
@@ -118,7 +118,7 @@ describe("AttributeTable", () => {
     );
     expect(firstCells()).toEqual(["Well 10", "Pit"]);
     expect(screen.getByTestId("attribute-table-count").textContent).toBe(
-      "2 features. The filter hides 1.",
+      "2 rows. 1 hidden.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Zoom to Pit" }));
     expect(onZoom.mock.calls[0][0].properties.name).toBe("Pit");

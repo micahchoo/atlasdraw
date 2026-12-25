@@ -215,30 +215,28 @@ test("a shape's menu keeps the drawing's own items and adds the registry's", asy
     .toEqual([]);
 });
 
-test("a feature's menu: Show attribute table and Zoom to feature", async ({
-  page,
-}) => {
+test("a feature's menu: Show table and Zoom to place", async ({ page }) => {
   await openEditor(page);
   const parcel = await addParcel(page);
   await setTool(page, "selection");
 
   await page.mouse.click(parcel.x, parcel.y, { button: "right" });
   const labels = (await items(page)).map((i) => i.label);
-  expect(labels).toContain("Show attribute table");
-  expect(labels).toContain("Zoom to feature");
-  await menu(page).getByText("Show attribute table").click();
+  expect(labels).toContain("Show table");
+  expect(labels).toContain("Zoom to place");
+  await menu(page).getByText("Show table").click();
   await expect(page.getByTestId("attribute-table-count")).toBeVisible();
   await page.getByTestId("attribute-table-close").click();
 
   const before = (await hook(page)).zoom;
   await page.mouse.click(parcel.x, parcel.y, { button: "right" });
-  await menu(page).getByText("Zoom to feature").click();
+  await menu(page).getByText("Zoom to place").click();
   await expect.poll(async () => (await hook(page)).zoom).not.toBe(before);
 
   // Off the feature, the canvas menu has no feature items.
   await page.mouse.click(60, 700, { button: "right" });
   const off = (await items(page)).map((i) => i.label);
-  expect(off).not.toContain("Show attribute table");
+  expect(off).not.toContain("Show table");
   expect(off).toContain("Pin here");
 });
 

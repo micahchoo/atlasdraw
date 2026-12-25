@@ -134,3 +134,9 @@
   --ad-shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.08),
     0 0 0 1px rgba(0, 0, 0, 0.04);
 }
+
+/* Everything on the page, a dialog outside the drawing too. Without it a
+ * surface that names no font is set in the browser's serif. */
+body {
+  font-family: var(--ad-font-sans);
+}

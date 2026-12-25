@@ -29,7 +29,7 @@ import {
   paletteCommands,
   shortcutRows,
 } from "./commands";
-import { bindingId, keyLabels } from "./keys";
+import { bindingId, keyLabels, keyText } from "./keys";
 
 import type { MenuTarget } from "./commands";
 
@@ -215,12 +215,19 @@ describe("what a command does", () => {
     ]);
   });
 
-  it("Export opens the export dialog at PNG, Export PDF at PDF", () => {
+  it("Export opens the export dialog at PNG, Print at PDF", () => {
     const { s } = session();
     run(s, "file.export");
     expect(s.view.getState().dialog).toEqual({ kind: "export", format: "png" });
-    run(s, "file.export-pdf");
+    run(s, "file.print");
     expect(s.view.getState().dialog).toEqual({ kind: "export", format: "pdf" });
+  });
+
+  it("Print is in the menu and has the key that prints", () => {
+    expect(MAIN_MENU).toContain("file.print");
+    const print = commandById("file.print")!;
+    expect(keyText(print.keys![0]!, false)).toBe("Ctrl+P");
+    expect(keyText(print.keys![0]!, true)).toBe("⌘P");
   });
 
   it("commands that work on the drawing wait for it to mount", () => {
@@ -464,7 +471,7 @@ describe("what a command does from a right-click menu", () => {
     expect(midpoints.checked?.(s)).toBe(false);
   });
 
-  it("Show attribute table opens the selected data layer's table, or from the feature menu the layer under the pointer", () => {
+  it("Show table opens the selected data layer's table, or from the feature menu the layer under the pointer", () => {
     const { s } = session();
     addParcels("dl:a");
     addParcels("dl:b");
@@ -492,13 +499,13 @@ describe("what a command does from a right-click menu", () => {
     });
   });
 
-  it("from the feature menu, Zoom to selection is Zoom to feature: it fits the map to the one feature under the pointer", () => {
+  it("from the feature menu, Zoom to selection is Zoom to place: it fits the map to the one feature under the pointer", () => {
     const { s } = session();
     addParcels();
     const map = pointingMap({ "dl:parcels": { name: "south" } });
     s.view.getState().setMap(map as unknown as maplibregl.Map);
     const zoomTo = commandById("view.zoom-selection")!;
-    expect(zoomTo.menuLabel?.feature).toBe("Zoom to feature");
+    expect(zoomTo.menuLabel?.feature).toBe("Zoom to place");
 
     expect(zoomTo.appliesAt?.(s, at("feature"))).toBe(true);
     zoomTo.run(s, at("feature"));
@@ -508,7 +515,7 @@ describe("what a command does from a right-click menu", () => {
     ]);
   });
 
-  it("Zoom to feature is not offered when two features carry the same properties", () => {
+  it("Zoom to place is not offered when two features carry the same properties", () => {
     const { s } = session();
     addParcels();
     s.view

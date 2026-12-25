@@ -248,10 +248,12 @@ export const COMMANDS: readonly Command[] = [
     run: (s) => s.view.getState().openDialog({ kind: "export", format: "png" }),
   },
   {
-    id: "file.export-pdf",
-    label: "Export PDF…",
+    // Paper is the PDF: the browser's own print shows the editor, not the map.
+    id: "file.print",
+    label: "Print…",
     group: "File",
-    keywords: ["print", "document"],
+    keys: [{ key: "p", mod: true, whileTyping: true }],
+    keywords: ["export pdf", "paper", "document"],
     available: hasDrawing,
     run: (s) => s.view.getState().openDialog({ kind: "export", format: "pdf" }),
   },
@@ -428,7 +430,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "layer.table",
-    label: "Show attribute table",
+    label: "Show table",
     group: "View",
     keywords: ["attributes", "properties", "rows", "data", "features"],
     contexts: ["feature"],
@@ -493,10 +495,10 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: "view.zoom-drawing",
-    label: "Zoom to the drawing",
+    label: "Zoom to the whole map",
     group: "View",
     keys: [{ key: "0", mod: true, codes: ["Digit0", "Numpad0"] }],
-    keywords: ["fit", "reset", "content"],
+    keywords: ["fit", "reset", "content", "drawing", "all", "back"],
     available: hasMap,
     run: (s) => zoom(s, { type: "resetZoom" }),
   },
@@ -507,7 +509,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ["fit", "shapes", "feature", "frame"],
     contexts: ["element", "feature"],
     // Over a feature, the feature is what the click selects.
-    menuLabel: { feature: "Zoom to feature" },
+    menuLabel: { feature: "Zoom to place" },
     available: (s) => hasMap(s) && selectedShapes(s).length > 0,
     appliesAt: (s, at) =>
       at.context === "feature"
@@ -570,11 +572,15 @@ export const MAIN_MENU: readonly string[] = [
   "file.my-maps",
   "file.import",
   "file.export",
+  "file.print",
   "file.share",
   "---",
   "edit.undo",
   "edit.redo",
   "edit.clear",
+  "---",
+  // A phone has no key and no palette for the way back to one's own places.
+  "view.zoom-drawing",
   "---",
   "help.shortcuts",
   "help.about",

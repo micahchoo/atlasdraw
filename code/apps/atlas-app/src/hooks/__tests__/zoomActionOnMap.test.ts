@@ -5,6 +5,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  createDocument,
+  currentDocument,
+  openDocument,
+} from "../../state/document";
 import { zoomActionOnMap } from "../useCameraBridge";
 
 const rect = {
@@ -39,7 +44,35 @@ describe("zoomActionOnMap", () => {
     expect(reset.fitBounds.mock.calls[0]).toEqual(fit.fitBounds.mock.calls[0]);
   });
 
-  it("reset zoom with nothing drawn leaves the camera where it is", () => {
+  it("reset zoom frames the data layers too", () => {
+    const map = stubMap();
+    openDocument(createDocument());
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id: "dl:a",
+      label: "A",
+      style: {},
+      fc: {
+        type: "FeatureCollection",
+        features: [
+          [10, 1],
+          [12, 3],
+        ].map((coordinates) => ({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates },
+        })),
+      },
+    });
+    zoomActionOnMap(map, { type: "resetZoom" }, () => []);
+    expect(map.fitBounds.mock.calls[0][0]).toEqual([
+      [10, 1],
+      [12, 3],
+    ]);
+    openDocument(createDocument());
+  });
+
+  it("reset zoom with nothing on the map leaves the camera where it is", () => {
     const map = stubMap();
     expect(zoomActionOnMap(map, { type: "resetZoom" }, () => [])).toBe(true);
     expect(map.fitBounds).not.toHaveBeenCalled();

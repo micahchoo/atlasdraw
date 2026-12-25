@@ -20,7 +20,9 @@
  * the map's own gestures. */
 .embedRoot :global(.layer-ui__wrapper__footer),
 .embedRoot :global(.App-menu_top),
-.embedRoot :global(.help-icon) {
+.embedRoot :global(.help-icon),
+/* The page has its own way back, for a map with no drawing too. */
+.shareRoot :global(.scroll-back-to-content) {
   /* !important: Excalidraw's own `.layer-ui__wrapper__footer { display: flex }`
    * out-specifies a plain scoped selector. This is feature-scoped display
    * control for the viewer, not the excalidraw-theme.css token-override
@@ -110,6 +112,43 @@
   height: 10px;
   border-radius: var(--ad-radius-xs);
   border: 1px solid var(--ad-emphasis);
+}
+
+.legendSize {
+  padding-top: 6px;
+}
+
+/* The outline of a dot: its size is the point, and its color can be any. */
+.legendDot {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ad-ink-secondary);
+  border-radius: 50%;
+}
+
+/* The round buttons, in reach of the thumb, over the scale. */
+.tools {
+  position: absolute;
+  bottom: 48px;
+  left: 12px;
+  z-index: var(--ad-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-space-2);
+}
+
+/* A finger needs 40px to open and close the key. */
+@media (pointer: coarse) {
+  .legendTitle {
+    margin: -4px -8px;
+    padding: 0 8px;
+    line-height: 40px;
+  }
+
+  .legendList {
+    margin-top: 8px;
+    margin-bottom: 4px;
+  }
 }
 
 /* --- share page: a head bar like the editor's collar, then the map ------- */

@@ -3,8 +3,8 @@
 // The status bar's zoom readout is the map's zoom level, written as a level
 // ("z 4.0"), not as a magnification ("4.0×").
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StatusBar } from "../StatusBar";
 
@@ -34,6 +34,13 @@ describe("StatusBar zoom", () => {
 });
 
 describe("StatusBar scale bar", () => {
+  it("is a button that switches the units", () => {
+    const toggle = vi.fn();
+    render(<StatusBar map={mapAt(4)} units="metric" onToggleUnits={toggle} />);
+    fireEvent.click(screen.getByRole("button", { name: /Switch to miles/ }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
   it("fits its place in the footer at every zoom", () => {
     for (let zoom = 0; zoom <= 22; zoom += 0.1) {
       render(<StatusBar map={mapAt(zoom)} />);

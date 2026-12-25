@@ -40,6 +40,49 @@ test("on a phone the compass and the map credit are clear of everything else", a
   await context.close();
 });
 
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+  [1366, 768],
+  [1920, 1080],
+]) {
+  test(`the first look is the whole world at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    // The far ends of the land: Alaska, Cape Horn, New Zealand, Chukotka and
+    // the north of Greenland.
+    const ENDS: Array<[number, number]> = [
+      [-166, 65],
+      [-67, -55],
+      [178, -38],
+      [179, 67],
+      [-35, 78],
+    ];
+    const offScreen = () =>
+      page.evaluate((ends) => {
+        const { map } = (
+          window as unknown as {
+            __atlasdraw__?: {
+              map: {
+                project: (at: [number, number]) => { x: number; y: number };
+                getContainer: () => HTMLElement;
+              };
+            };
+          }
+        ).__atlasdraw__!;
+        const { clientWidth, clientHeight } = map.getContainer();
+        return ends.filter((at) => {
+          const { x, y } = map.project(at);
+          return x < 0 || y < 0 || x > clientWidth || y > clientHeight;
+        });
+      }, ENDS);
+    await page.waitForFunction(() => "__atlasdraw__" in window);
+    await expect.poll(offScreen).toEqual([]);
+  });
+}
+
 test("a shape drawn two seconds before a reload is still there", async ({
   page,
 }) => {
