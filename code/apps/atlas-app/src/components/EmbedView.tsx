@@ -5,8 +5,9 @@
 //   - the MapLibre basemap (manifest.basemap.id) at the saved camera
 //   - the document's data, raster and tile layers (useMapOverlays), opened
 //     with the editor's loader (documentIO.loadDocument)
-//   - the drawing, in world coordinates; the camera bridge moves
-//     Excalidraw's viewport with the map (useCameraBridge)
+//   - the drawing, in world coordinates, painted as the editor paints it but
+//     without the editor (ReadOnlyScene); the camera bridge moves its
+//     viewport with the map (useCameraBridge)
 //
 // `chrome` decides what goes around the map: "minimal" for an iframe embed,
 // "share" for a page of its own, with the map's title and a link that opens
@@ -22,9 +23,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { MapCanvas, type MapCanvasInitialView } from "@atlasdraw/basemap";
-import { Excalidraw } from "@atlasdraw/excalidraw";
+// By its own path: the package index holds the whole editor.
+import { ReadOnlyScene } from "@atlasdraw/excalidraw/components/ReadOnlyScene";
 
-import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
+import type { ReadOnlySceneAPI } from "@atlasdraw/excalidraw/components/ReadOnlyScene";
 
 import { useMapRef } from "../hooks/useMapRef";
 import { useBasemapStyle } from "../hooks/useBasemapStyle";
@@ -67,18 +69,6 @@ import { ScaleBar } from "./ScaleBar";
 import { ViewerTools } from "./ViewerTools";
 
 import type { Admitted } from "../state/documentGate";
-
-// Read-only: disable Excalidraw's own persistence actions, and its help:
-// the viewer has no editing keys to explain, so `?` opens nothing. The
-// background is transparent (initialData below), so the map shows through.
-const EMBED_UI_OPTIONS = {
-  canvasActions: {
-    loadScene: false,
-    saveToActiveFile: false,
-    export: false as const,
-    toggleShortcuts: false,
-  },
-} as const;
 
 /** What the first view must show. */
 interface EmbedContent {
@@ -165,7 +155,7 @@ const EmbedCanvas: React.FC<{
 }> = ({ admitted, options }) => {
   const doc = admitted.doc;
   const { map, onMapReady } = useMapRef();
-  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [api, setApi] = useState<ReadOnlySceneAPI | null>(null);
 
   // Resolve + apply the authored basemap once the map is up.
   const basemapId = doc.manifest?.basemap?.id ?? "blank";
@@ -192,9 +182,9 @@ const EmbedCanvas: React.FC<{
     saveUnitSystem(next);
   };
 
-  // Excalidraw's viewport follows the map camera.
+  // The drawing's viewport follows the map camera.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
-  const { bridge, onZoomAction } = useCameraBridge(map, api, layer);
+  useCameraBridge(map, api, layer);
 
   // Draw the open document's layers and its pins' titles on the map.
   useMapOverlays(map, api);
@@ -250,11 +240,6 @@ const EmbedCanvas: React.FC<{
   // Which gestures move the map, and where the camera opens.
   const wayBack = useEmbedCamera(map, options, content.box, content.pins);
 
-  const initialData = useMemo(
-    () => ({ appState: { viewBackgroundColor: "transparent" } }),
-    [],
-  );
-
   const camera = doc.manifest?.camera;
   const initialView: MapCanvasInitialView | undefined = camera
     ? { center: camera.center, zoom: camera.zoom }
@@ -271,18 +256,10 @@ const EmbedCanvas: React.FC<{
           hideAttribution
         />
       </div>
-      {/* Top layer: transparent, read-only Excalidraw. pointer-events:none
+      {/* Top layer: the drawing, transparent. pointer-events:none
           (from .excalidrawLayer) so the map underneath stays pannable. */}
       <div ref={setLayer} className={mapStyles.excalidrawLayer}>
-        <Excalidraw
-          initialData={initialData}
-          viewModeEnabled
-          gridModeEnabled={false}
-          onExcalidrawAPI={(a) => setApi(a)}
-          onScrollChange={bridge?.onScrollChange}
-          onZoomAction={onZoomAction}
-          UIOptions={EMBED_UI_OPTIONS}
-        />
+        <ReadOnlyScene onAPI={setApi} />
       </div>
       <FeaturePopup popup={featurePopup.popup} onClose={featurePopup.close} />
       <PrintPage map={map} api={api} layer={layer} />

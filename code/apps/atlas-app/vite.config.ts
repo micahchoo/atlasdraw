@@ -258,9 +258,11 @@ const cspPlugin = (() => {
   };
 })();
 
-// Both route roots import one shared chunk, about 650 KB gzip, that the
+// Both route roots import one shared chunk, about 360 KB gzip, that the
 // browser would otherwise find only after the entry has loaded and run. Name
-// it in the page. Rollup picks the chunk's name, so read it from the bundle.
+// it in the page. The editor's own chunk, about 200 KB, is not named: a reader
+// of a shared map never needs it. Rollup picks the chunk's name, so read it
+// from the bundle.
 const preloadSharedPlugin = (() => {
   let base = BASE;
   return {

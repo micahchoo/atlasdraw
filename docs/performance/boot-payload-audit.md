@@ -35,13 +35,17 @@ worker, each with every chunk it imports statically
 - Since 2026-12-25 Vite never inlines a `.woff2` file. Six font parts for rare
   characters left the script and load when a map uses them. The editor went
   from 923 KB to 910 KB, the viewer from 855 KB to 843 KB.
+- Since 2026-12-25 the viewer draws with `ReadOnlyScene`, a small component
+  of the fork, and not with the whole editor. The viewer went from 843 KB to
+  624 KB. The editor went from 910 KB to 918 KB, because two chunks compress
+  worse than one. A reader who presses "Open in Atlasdraw" downloads the
+  editor then.
 - The `boot-size` CI job fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 921 KB, viewer 854 KB).
+  (`scripts/check-boot-size.ts`: editor 921 KB, viewer 635 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
-  left is what both routes render with: the fork (about 1 MB raw) and
+  left is what both routes render with: the fork's element and canvas code and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a
   share link and the editor restores its autosave through it.
-  An embed near 120 KB needs a renderer without the Excalidraw editor.
 
 ## Still open
 

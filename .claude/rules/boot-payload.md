@@ -4,6 +4,11 @@ paths:
   - code/apps/atlas-app/src/lib/importPipeline.ts
   - code/apps/atlas-app/src/lib/importClient.ts
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
+  - code/apps/atlas-app/src/lib/mapView.ts
+  - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/packages/excalidraw/components/ReadOnlyScene.tsx
+  - code/packages/excalidraw/components/frameName.ts
+  - code/packages/excalidraw/data/addNewFiles.ts
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/hooks/useDataFileImport.ts
   - code/apps/atlas-app/scripts/check-boot-size.ts
@@ -22,9 +27,17 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Seven things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Eight things hold the numbers down or the map
 up. Each fails silently.
 
+- **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
+  The index holds the whole editor, 220 KB gzip. The viewer draws with
+  `components/ReadOnlyScene.tsx`, imported by its own path, and
+  `lib/mapView.ts` loads `exportToCanvas` with `import()`. Types are free.
+  `ReadOnlyScene` must not reach `data/blob.ts` either: that brings the export
+  code. The drawing now has two hosts. Ink on the canvas comes from the one
+  `StaticCanvas`; a mark that the editor draws as an element over it, as a
+  frame's name is (`components/frameName.ts`), must be added to both.
 - **Never import a value from `lib/importPipeline.ts` outside the import
   worker.** It reaches every parser, and proj4, papaparse and wkt-parser
   statically. Rollup puts a whole module in one
@@ -42,7 +55,8 @@ up. Each fails silently.
 - **Never import `fonts/Xiaolai` statically in the fork.** It is the table of
   the CJK font: 209 faces, 43 KB gzip. `Fonts.ts` loads it with `import()`:
   at once for a map or an export with CJK text, otherwise when the browser is
-  idle. Keep the idle load: it gives typed CJK text its font. Keep the check
+  idle. Keep the idle load: it gives typed CJK text its font. The viewer has
+  no idle load, because a reader does not type. Keep the check
   in `updateScene`: the app opens every map through it, after the fork's own
   first font load. A failed download is final until a reload; a browser does
   not request a failed module again.

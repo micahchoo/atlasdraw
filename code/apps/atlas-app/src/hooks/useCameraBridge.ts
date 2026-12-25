@@ -78,6 +78,13 @@ export function zoomActionOnMap(
   return true;
 }
 
+/** The editor, or the viewer's drawing: that one has no `onEvent`. */
+export type CameraScene = Pick<
+  ExcalidrawImperativeAPI,
+  "getSceneElements" | "updateScene"
+> &
+  Partial<Pick<ExcalidrawImperativeAPI, "onEvent">>;
+
 export interface CameraWiring {
   bridge: CameraBridge | null;
   /** For Excalidraw's `onZoomAction` prop. */
@@ -89,7 +96,7 @@ export interface CameraWiring {
  */
 export function useCameraBridge(
   map: maplibregl.Map | null,
-  excalidrawAPI: ExcalidrawImperativeAPI | null,
+  excalidrawAPI: CameraScene | null,
   layer: HTMLElement | null,
 ): CameraWiring {
   const [bridge, setBridge] = useState<CameraBridge | null>(null);

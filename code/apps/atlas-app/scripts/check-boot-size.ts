@@ -50,9 +50,12 @@ const KB = 1024;
 // 923 KB, viewer 877 KB to 855 KB. The margins stay under pako's 14 KB.
 // Lowered 2026-12-25: small font files are no longer inlined in the script.
 // Editor 923 KB to 910 KB, viewer 855 KB to 843 KB.
+// Lowered 2026-12-25: the viewer draws without the editor (ReadOnlyScene).
+// Viewer 843 KB to 624 KB. The editor is now two chunks and those compress a
+// little worse: 910 KB to 918 KB, under the same budget.
 const BUDGETS: Record<string, number> = {
   editor: 921 * KB,
-  viewer: 854 * KB,
+  viewer: 635 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };

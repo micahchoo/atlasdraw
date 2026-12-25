@@ -19,10 +19,10 @@
 // the credit then describe the same moment, even if the camera moves while
 // the export runs.
 
-import { exportToCanvas } from "@atlasdraw/excalidraw";
 import { getBasemap } from "@atlasdraw/basemap";
 import { viewportFor, type WorldFrame } from "@atlasdraw/geo";
 
+import type { exportToCanvas } from "@atlasdraw/excalidraw";
 import type { NormalizedZoomValue } from "@atlasdraw/excalidraw/types";
 
 import type { OverlayEntry } from "../state/document";
@@ -193,7 +193,10 @@ export async function renderDrawing(
     width: cover.width,
     height: cover.height,
   });
-  const drawing = await exportToCanvas({
+  // Only an export draws this way. The viewer imports this module too, and a
+  // static import would make it download the whole editor.
+  const excalidraw = await import("@atlasdraw/excalidraw");
+  const drawing = await excalidraw.exportToCanvas({
     elements: scene.elements,
     appState: { ...scene.appState, exportBackground: false },
     files: scene.files,

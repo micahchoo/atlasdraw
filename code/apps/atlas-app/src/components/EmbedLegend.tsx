@@ -51,7 +51,7 @@ export function EmbedLegend({
   always = !ownPage,
 }: {
   map: LegendMap | null;
-  api: ExcalidrawImperativeAPI | null;
+  api: Pick<ExcalidrawImperativeAPI, "getSceneElements" | "getAppState"> | null;
   /** On the map's own page, not in a frame. */
   ownPage?: boolean;
   /** Show it even when no color or size has a meaning. */

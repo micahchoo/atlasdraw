@@ -1,0 +1,19 @@
+// The rules of css/styles.scss that a drawing without the editor needs.
+.excalidraw-read-only {
+  position: relative;
+  overflow: clip;
+  width: 100%;
+  height: 100%;
+  font-family: Assistant, system-ui, BlinkMacSystemFont, -apple-system, Segoe UI,
+    Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+
+  canvas {
+    position: absolute;
+    pointer-events: none;
+    // Sharper at some values of devicePixelRatio, as in the editor.
+    image-rendering: pixelated; // chromium
+    // NOTE: must be declared *after* the above
+    image-rendering: -moz-crisp-edges; // FF
+  }
+}

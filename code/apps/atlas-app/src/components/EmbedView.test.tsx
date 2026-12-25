@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The read-only viewer: what it shows for each link, in each chrome.
-// Excalidraw and the map canvas are stubbed. `map` stays null unless a test
+// The drawing and the map canvas are stubbed. `map` stays null unless a test
 // puts a ReaderMap in `ready`; the e2e known-red.spec.ts checks the real map
 // and the drawing on it.
 import React from "react";
@@ -15,8 +15,8 @@ import { buildRoute, type SharedMap } from "../routes";
 
 import { EmbedView } from "./EmbedView";
 
-vi.mock("@atlasdraw/excalidraw", () => ({
-  Excalidraw: () => null,
+vi.mock("@atlasdraw/excalidraw/components/ReadOnlyScene", () => ({
+  ReadOnlyScene: () => null,
 }));
 
 /** The map the canvas hands to the viewer, or null: it never loads. */
