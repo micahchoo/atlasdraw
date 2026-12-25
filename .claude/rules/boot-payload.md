@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/apps/atlas-app/src/components/EditorDialogs.tsx
   - code/packages/excalidraw/components/ReadOnlyScene.tsx
   - code/packages/excalidraw/components/frameName.ts
   - code/packages/excalidraw/data/addNewFiles.ts
@@ -27,7 +28,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Eight things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Nine things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -66,6 +67,11 @@ up. Each fails silently.
   not turn it into an error about the file, or a drop puts the scene on the
   map as a picture. A browser does not request a failed module again, so the
   message asks for a reload.
+- **Export, About and the attribute table load when the browser is idle**
+  (`EditorDialogs.tsx`), so a later deploy or a lost connection does not take
+  them from an open tab. The idle load and `lazy()` must share one `import()`
+  call: Vite fetches the dialog's CSS only through that call. A static import
+  puts about 8 KB gzip in the editor's boot.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to

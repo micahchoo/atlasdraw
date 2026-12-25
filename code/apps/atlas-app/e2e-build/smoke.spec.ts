@@ -359,6 +359,52 @@ async function openExport(page: Page, format: "png" | "pdf"): Promise<void> {
   await page.getByTestId(`export-format-${format}`).click();
 }
 
+test("Export and About open after a new deploy has removed their files", async ({
+  page,
+}) => {
+  // What each dialog needs, loaded without a click.
+  const loaded = Promise.all(
+    [
+      /ExportDialog.*\.js$/,
+      /ExportDialog.*\.css$/,
+      /AboutDialog.*\.js$/,
+      /AttributeTable.*\.js$/,
+      /AttributeTable.*\.css$/,
+    ].map((file) =>
+      page.waitForResponse(file).then((response) => response.finished()),
+    ),
+  );
+  await openEditor(page);
+  await loaded;
+  await page.route("**/assets/**", (route) => route.fulfill({ status: 404 }));
+
+  await openExport(page, "png");
+  await expect(page.getByTestId("export-dialog-export")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("main-menu-about").click();
+  await expect(page.getByTestId("about-dialog-overlay")).toBeVisible();
+});
+
+test("a dialog whose code did not load leaves the map open and says so", async ({
+  page,
+}) => {
+  await page.route("**/ExportDialog*.js", (route) => route.abort());
+  await openEditor(page);
+  await drawRectangle(page);
+  // Twice: the menu must work again after the first failure.
+  for (let i = 1; i <= 2; i++) {
+    await page.getByTestId("main-menu-trigger").click();
+    await page.getByTestId("main-menu-export").click();
+    await expect(page.getByTestId("toast-error")).toHaveCount(i);
+  }
+  await expect(page.getByTestId("toast-error").first()).toContainText(
+    "This window did not load. Check your connection, then reload the page.",
+  );
+  await expectRectangle(page);
+  await expect(page.getByTestId("main-menu-trigger")).toBeFocused();
+});
+
 /** Press Export and return the bytes of the file that downloads. */
 async function exportFile(page: Page): Promise<Buffer> {
   const [download] = await Promise.all([
@@ -397,10 +443,9 @@ test("a PNG export does not download the PDF writer; a PDF export does", async (
   await openExport(page, "png");
   const png = await exportFile(page);
   expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
-  // The dialog is about 8 KB of script; the PDF writer is over 500 KB.
-  const beforePdf = await scriptBytes();
-  expect(beforePdf).toBeGreaterThan(0);
-  expect(beforePdf).toBeLessThan(50_000);
+  // The dialogs are about 15 KB of script, and may have loaded already when
+  // the browser was idle; the PDF writer is over 500 KB.
+  expect(await scriptBytes()).toBeLessThan(50_000);
 
   await openExport(page, "pdf");
   const pdf = await exportFile(page);
@@ -450,7 +495,7 @@ test("a dropped SVG opens its scene; the code that unpacks it loads at the drop"
   await expect(page.getByTestId("toast-success")).toContainText("Opened");
   await expectRectangle(page, true);
   // None: the unpacker is back in what every visitor downloads at boot.
-  expect(scripts).not.toEqual([]);
+  expect(scripts.filter((url) => url.includes("/pako"))).not.toEqual([]);
   await expectClean(page, seen);
 });
 
