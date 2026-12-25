@@ -6,6 +6,8 @@ import zlib from "zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import type { IndexHtmlTransformContext } from "vite";
+
 import {
   contentSecurityPolicy,
   inlineScripts,
@@ -256,6 +258,49 @@ const cspPlugin = (() => {
   };
 })();
 
+// Both route roots import one shared chunk, about 780 KB gzip, that the
+// browser would otherwise find only after the entry has loaded and run. Name
+// it in the page. Rollup picks the chunk's name, so read it from the bundle.
+const preloadSharedPlugin = {
+  name: "atlasdraw-preload-shared",
+  apply: "build" as const,
+  transformIndexHtml: {
+    order: "post" as const,
+    handler(_html: string, { bundle }: IndexHtmlTransformContext) {
+      const chunks = Object.values(bundle ?? {}).filter(
+        (c) => c.type === "chunk",
+      );
+      const [editor, viewer] = ["MapEditor", "EmbedView"].map((name) => {
+        const roots = chunks.filter((c) => c.isDynamicEntry && c.name === name);
+        if (roots.length !== 1) {
+          throw new Error(`Expected 1 route root ${name}, got ${roots.length}`);
+        }
+        return roots[0];
+      });
+      const shared = chunks.filter(
+        (c) =>
+          !c.isEntry &&
+          editor.imports.includes(c.fileName) &&
+          viewer.imports.includes(c.fileName),
+      );
+      if (shared.length === 0) {
+        throw new Error("The route roots share no chunk to preload");
+      }
+      const tag = (attrs: Record<string, string | boolean>) => ({
+        tag: "link",
+        attrs: { ...attrs, crossorigin: true },
+        injectTo: "head" as const,
+      });
+      return shared.flatMap((c) => [
+        ...[...(c.viteMetadata?.importedCss ?? [])].map((css) =>
+          tag({ rel: "preload", as: "style", href: BASE + css }),
+        ),
+        tag({ rel: "modulepreload", href: BASE + c.fileName }),
+      ]);
+    },
+  },
+};
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -267,6 +312,7 @@ export default defineConfig({
     pmtilesNotFoundPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
+    preloadSharedPlugin,
     routePagesPlugin,
     precompressPlugin,
   ] as any,

@@ -176,6 +176,29 @@ test("the editor boots under its base path, without the development hook", async
   await expectClean(page, seen);
 });
 
+for (const route of ["./", "./m"]) {
+  test(`${route} preloads its largest script, and fetches it once`, async ({
+    page,
+  }) => {
+    // The page as it was served: at run time Vite adds preload links too.
+    const html = (await (await page.goto(route))?.text()) ?? "";
+    await expect(page.locator("#boot-shell")).toHaveCount(0);
+    const scripts = await page.evaluate(() =>
+      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+        .map((e) => ({
+          path: new URL(e.name).pathname,
+          size: e.decodedBodySize,
+        }))
+        .filter((e) => e.path.endsWith(".js"))
+        .sort((a, b) => b.size - a.size),
+    );
+    const largest = scripts[0].path;
+    const preloads = html.match(/<link rel="modulepreload"[^>]*>/g) ?? [];
+    expect(preloads.join("\n")).toContain(`href="${largest}"`);
+    expect(scripts.filter((e) => e.path === largest)).toHaveLength(1);
+  });
+}
+
 test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);
   await openEditor(page);

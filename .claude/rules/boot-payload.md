@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/hooks/useDataFileImport.ts
   - code/apps/atlas-app/scripts/check-boot-size.ts
+  - code/apps/atlas-app/vite.config.ts
   - code/packages/data/package.json
 tags: [bundle, boot-size, maplibre, import]
 priority: high
@@ -32,6 +33,12 @@ up. Each failed silently before it was found (2026-10-01).
   404s and the map paints no tiles. The only symptom is "Worker failed to
   load" in the console. Keep the import in `useBasemapStyle.ts` (or wherever
   the first map is made). The production e2e boot test catches its loss.
+
+The size gate does not see when a file starts. Most of both routes is one
+shared chunk, and the browser would find it only after the entry has loaded
+and run, so `preloadSharedPlugin` in `vite.config.ts` names it in the page.
+The build fails if the routes stop sharing a chunk. The production e2e test
+reads the served HTML, because Vite adds its own preload links at run time.
 
 Verify with `vite build --manifest` and
 `node --experimental-strip-types scripts/check-boot-size.ts` in
