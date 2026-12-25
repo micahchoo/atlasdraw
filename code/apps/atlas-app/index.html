@@ -43,7 +43,8 @@
          var(--ad-*): tokens.css arrives in the 315 KB CSS bundle, and a shell
          that waits for that bundle is not a shell. Source of truth for the
          colours is src/styles/tokens.css (--ad-surface, --ad-surface-inset,
-         --ad-hairline, --ad-rule), and for the grid
+         --ad-hairline, --ad-rule, --ad-ink, --ad-accent,
+         --ad-ink-inverse), and for the grid
          src/styles/CollarShell.module.css. Change them together;
          e2e/boot-shell.spec.ts compares the two frames. */
       #boot-shell {
@@ -106,12 +107,39 @@
       [data-boot="embed"] #boot-shell .head {
         display: none;
       }
+      /* Over the frame, not in its grid: the frame must not move. */
+      #boot-shell .failed {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 16px 56px;
+        color: #2d2218;
+        font: 16px/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+      #boot-shell .failed button {
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 4px;
+        background: #1971c2;
+        color: #faf6ee;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <!-- Removed by dismissBootShell() once the route mounts, or when
-         ErrorBoundary catches. aria-hidden: it is decoration, and a screen
-         reader announcing an empty silhouette would be noise. -->
+         ErrorBoundary catches. Both arrive in the entry script, so the
+         inline script speaks when that one fails to load. aria-hidden: until
+         then the shell is decoration, and a screen reader announcing an
+         empty silhouette would be noise. -->
     <script>
       // Before the first paint: the viewer routes (src/routes.ts) have no
       // collar, so the shell takes their frame instead.
@@ -124,6 +152,31 @@
           );
         }
       })();
+
+      // The entry script did not load. The error of a failed load does not
+      // bubble, so listen in the capture phase. No timer: a slow download is
+      // not a failure.
+      window.addEventListener(
+        "error",
+        function (event) {
+          var shell = document.getElementById("boot-shell");
+          if (!shell || event.target.type !== "module") {
+            return;
+          }
+          shell.removeAttribute("aria-hidden");
+          shell.insertAdjacentHTML(
+            "beforeend",
+            '<div class="failed" role="alert">' +
+              "<p>Atlasdraw did not load. Check your connection, then reload.</p>" +
+              '<button type="button">Reload</button></div>',
+          );
+          // Not onclick="": the content security policy refuses it.
+          shell.querySelector("button").addEventListener("click", function () {
+            location.reload();
+          });
+        },
+        true,
+      );
     </script>
     <div id="boot-shell" aria-hidden="true">
       <div class="head"></div>

@@ -413,6 +413,44 @@ test("a dialog whose code did not load leaves the map open and says so", async (
   await expect(page.getByTestId("main-menu-trigger")).toBeFocused();
 });
 
+for (const route of ["editor", "viewer", "embed"] as const) {
+  test(`${route}: when the first script does not load, the page says so and Reload opens the map`, async ({
+    page,
+  }) => {
+    const link = await shareLink(page);
+    const url = {
+      editor: "./",
+      viewer: link,
+      embed: link.replace("/m#", "/embed#"),
+    }[route];
+    // The same file on all three pages.
+    const entry = await page
+      .locator('script[type="module"][src]')
+      .getAttribute("src");
+    expect(entry).toMatch(/\.js$/);
+
+    const opened = await page.context().newPage();
+    const seen = await watch(opened);
+    await opened.route(`**${entry}`, (r) => r.abort());
+    await opened.goto(url);
+    await expect(opened.getByRole("alert")).toContainText(
+      "Atlasdraw did not load. Check your connection, then reload.",
+    );
+    await expectClean(opened, seen);
+
+    const before = opened.url();
+    await opened.unroute(`**${entry}`);
+    await opened.getByRole("button", { name: "Reload" }).click();
+    await expect(opened.locator("canvas.maplibregl-canvas")).toBeVisible();
+    await expect(opened.locator("#boot-shell")).toHaveCount(0);
+    expect(opened.url()).toBe(before);
+    if (route !== "editor") {
+      await expectRectangle(opened, route === "embed");
+    }
+    await expectClean(opened, seen);
+  });
+}
+
 /** Press Export and return the bytes of the file that downloads. */
 async function exportFile(page: Page): Promise<Buffer> {
   const [download] = await Promise.all([
