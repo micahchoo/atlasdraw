@@ -138,6 +138,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       height: container.clientHeight,
     });
     let size = measure();
+    // This observer only keeps worldLimit's size. MapLibre has its own, which
+    // resizes the map and draws it in one step; a map.resize() from here empties
+    // the canvas with no draw, and the map vanishes while a panel edge moves.
+    // Made before the map: observers run in the order they were made, and
+    // MapLibre's calls worldLimit.
+    const ro = new ResizeObserver(() => {
+      size = measure();
+    });
+    ro.observe(container);
 
     const map = new maplibregl.Map({
       container,
@@ -174,20 +183,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         onMapReady(map);
       });
     }
-
-    // Keep the WebGL canvas sized to the container. With an
-    // inline `style` arg, the map's "load" fires synchronously enough that
-    // MapLibre measures the container BEFORE the surrounding flex/grid layout
-    // has settled. Without this, the canvas is locked at the initial measured
-    // size — producing a small rectangle in the upper-left corner regardless
-    // of viewport. ResizeObserver keeps it in sync if the parent resizes too.
-    const resize = () => {
-      size = measure();
-      map.resize();
-    };
-    requestAnimationFrame(resize);
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
 
     return () => {
       ro.disconnect();

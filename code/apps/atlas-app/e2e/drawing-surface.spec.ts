@@ -1,7 +1,7 @@
 /**
  * The drawing surface holds still: nothing slides the drawing off the map, a
- * finger that drags opens no menu, the right-click menu fits, and the keys
- * work again when a dialog has closed.
+ * finger that drags opens no menu, the right-click menu fits, the keys work
+ * again when a dialog has closed, and the map stays drawn as its box changes.
  */
 
 import { test, expect } from "@playwright/test";
@@ -35,6 +35,17 @@ const drawingOffset = (page: Page) =>
       .querySelector("canvas.excalidraw__canvas.static")!
       .getBoundingClientRect();
     return { x: drawing.x - map.x, y: drawing.y - map.y };
+  });
+
+/** The map's canvas is as large as the box that holds it. */
+const canvasFillsMap = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector(".maplibregl-map")!;
+    const canvas = box.querySelector("canvas.maplibregl-canvas")!;
+    return (
+      canvas.clientWidth === box.clientWidth &&
+      canvas.clientHeight === box.clientHeight
+    );
   });
 
 const menu = (page: Page) => page.locator(".context-menu-popover");
@@ -134,6 +145,69 @@ test("a field past the edge of the map takes the focus, and the drawing does not
     field.focus();
   });
   expect(await drawingOffset(page)).toEqual(before);
+});
+
+test("dragging the panel edge draws the map again in every step that resizes it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openEditor(page);
+  await page.getByTestId("sheet-rail-layers").click();
+  const edge = (await page.getByTestId("sheet-panel-resizer").boundingBox())!;
+  // A resize empties the canvas. If no draw follows in the same task, the
+  // browser shows a frame with no map.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __atlasdraw__: { map: { on(type: string, f: () => void): void } };
+      drawnAfterResize: boolean[];
+    };
+    w.drawnAfterResize = [];
+    let drawn = false;
+    w.__atlasdraw__.map.on("render", () => {
+      drawn = true;
+    });
+    w.__atlasdraw__.map.on("resize", () => {
+      drawn = false;
+      queueMicrotask(() => w.drawnAfterResize.push(drawn));
+    });
+  });
+  const y = edge.y + edge.height / 2;
+  await page.mouse.move(edge.x + edge.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 120, y, { steps: 24 });
+  await page.mouse.up();
+  await expect.poll(() => canvasFillsMap(page)).toBe(true);
+  const drawn = await page.evaluate(
+    () =>
+      (window as unknown as { drawnAfterResize: boolean[] }).drawnAfterResize,
+  );
+  expect(drawn.length).toBeGreaterThan(0);
+  expect(drawn.filter((d) => !d)).toEqual([]);
+});
+
+test("after the window changes shape, the whole world still fits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 764 });
+  await openEditor(page);
+  await page.setViewportSize({ width: 612, height: 864 });
+  await expect.poll(() => canvasFillsMap(page)).toBe(true);
+  const { zoom, side } = await page.evaluate(() => {
+    const { map } = (
+      window as unknown as {
+        __atlasdraw__: {
+          map: { jumpTo(o: object): void; getZoom(): number };
+        };
+      }
+    ).__atlasdraw__;
+    map.jumpTo({ zoom: -5 });
+    const box = document.querySelector(".maplibregl-map")!;
+    return {
+      zoom: map.getZoom(),
+      side: Math.min(box.clientWidth, box.clientHeight),
+    };
+  });
+  expect(zoom).toBeCloseTo(Math.log2(side / 512), 4);
 });
 
 test("after Share closes, Ctrl+Z and Delete work on the map at once", async ({
