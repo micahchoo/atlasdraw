@@ -1,9 +1,10 @@
+import { render as renderNow } from "@testing-library/react";
 import React from "react";
 
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { render, waitFor } from "./test-utils";
+import { act, render, waitFor } from "./test-utils";
 
 const JAPANESE = "日本";
 
@@ -29,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.doUnmock("../fonts/Xiaolai");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -66,4 +68,83 @@ describe("the CJK font", () => {
     expect(faces.size).toBeGreaterThan(0);
     expect(cjkFaces()).toHaveLength(0);
   }, 30_000);
+
+  describe("after the editor is gone", () => {
+    /** Unmount, and forget every face the editor added to the page. */
+    const close = (unmount: () => void) => {
+      unmount();
+      faces.clear();
+    };
+
+    /** The table has arrived, and what waited for it has run. */
+    const settle = async () => {
+      await import("../fonts/Xiaolai");
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+
+    it("does not start the idle load", async () => {
+      const { unmount } = await render(<Excalidraw />);
+      await waitFor(() => expect(whenIdle).not.toHaveLength(0));
+
+      close(unmount);
+      whenIdle.forEach((run) => run());
+      await settle();
+      expect(faces.size).toBe(0);
+    }, 30_000);
+
+    it("does not start it from the timer of a browser without requestIdleCallback", async () => {
+      vi.stubGlobal("requestIdleCallback", undefined);
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout"],
+        shouldAdvanceTime: true,
+      });
+      const { unmount } = await render(<Excalidraw />);
+
+      close(unmount);
+      vi.advanceTimersByTime(2000);
+      await settle();
+      expect(faces.size).toBe(0);
+    }, 30_000);
+
+    it("does not go on with an idle load that waits for the font table", async () => {
+      const { unmount } = await render(<Excalidraw />);
+      await waitFor(() => expect(whenIdle).not.toHaveLength(0));
+
+      whenIdle.forEach((run) => run());
+      close(unmount);
+      await settle();
+      expect(faces.size).toBe(0);
+    }, 30_000);
+
+    it("does not plan an idle load when the map arrives late", async () => {
+      let open!: (map: null) => void;
+      const map = vi.fn(() => new Promise<null>((r) => (open = r)));
+      const { unmount } = renderNow(<Excalidraw initialData={map} />);
+      await waitFor(() => expect(map).toHaveBeenCalled());
+
+      close(unmount);
+      await act(async () => open(null));
+      await settle();
+      expect(whenIdle).toHaveLength(0);
+      expect(faces.size).toBe(0);
+    }, 30_000);
+
+    it("still loads the font in the next editor, and in one that React mounts twice", async () => {
+      const first = await render(<Excalidraw />);
+      close(first.unmount);
+      whenIdle = [];
+
+      await render(
+        <React.StrictMode>
+          <Excalidraw />
+        </React.StrictMode>,
+      );
+      await waitFor(() => expect(whenIdle).not.toHaveLength(0));
+      faces.clear();
+      whenIdle.forEach((run) => run());
+      await waitFor(() => expect(cjkFaces()).toHaveLength(209), {
+        timeout: 20_000,
+      });
+    }, 30_000);
+  });
 });
