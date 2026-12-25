@@ -213,7 +213,9 @@ describe("useBasemapStyle — switching", () => {
     // The abandoned switch finally resolves — it must not overwrite the style
     // the surviving switch already applied.
     releaseFirst({ version: 8, sources: {}, layers: [], stale: true });
-    await Promise.resolve();
+    // A macrotask: the abandoned run awaits several promises before it could
+    // write its style.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(map.setStyle).toHaveBeenCalledTimes(1);
     expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
   });

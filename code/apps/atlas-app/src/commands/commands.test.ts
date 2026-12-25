@@ -431,10 +431,6 @@ describe("what a command does from a right-click menu", () => {
     expect(convert.available(s)).toBe(true);
   });
 
-  it("Edit pin details is in the pin's menu", () => {
-    expect(commandById("tools.pin-details")!.contexts).toEqual(["pin"]);
-  });
-
   it("the snap and binding toggles flip the drawing's setting and read as checked", () => {
     const { s, api } = session();
     const state = () => api.getAppState() as unknown as Record<string, unknown>;

@@ -301,18 +301,13 @@ describe("useDataFileImport — drag-and-drop", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("ignores drops with no file (dataTransfer.files empty)", () => {
-    const { root } = renderHarness();
-    fireEvent.drop(root, { dataTransfer: { files: [] } });
-    expect(parseMock).not.toHaveBeenCalled();
-  });
-
-  it("passes through unrecognized extensions (no preventDefault, no parse)", () => {
+  it.each([
+    ["with no file", []],
+    ["of an unrecognized extension", [makeFile("notes.txt")]],
+  ])("passes through a drop %s (no preventDefault, no parse)", (_, files) => {
     const { root } = renderHarness();
     const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", {
-      value: { files: [makeFile("notes.txt")] },
-    });
+    Object.defineProperty(event, "dataTransfer", { value: { files } });
     root.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
     expect(parseMock).not.toHaveBeenCalled();
@@ -430,15 +425,18 @@ describe("useDataFileImport — drag-and-drop", () => {
     },
   );
 
-  it("removes the drop/dragover listeners on unmount (no parse after unmount)", () => {
+  it("removes the drop/dragover listeners on unmount", () => {
     const { root, unmount } = renderHarness();
     unmount();
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", {
-      value: { files: [makeFile("test.geojson")] },
-    });
-    root.dispatchEvent(event);
-    expect(parseMock).not.toHaveBeenCalled();
+    // Each listener calls preventDefault at once, so a leaked one shows here.
+    for (const type of ["drop", "dragover"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", {
+        value: { files: [makeFile("test.geojson")] },
+      });
+      root.dispatchEvent(event);
+      expect(event.defaultPrevented, type).toBe(false);
+    }
   });
 
   it("does nothing when the root ref never attaches to a DOM node", () => {
@@ -691,13 +689,6 @@ describe("useDataFileImport — onImported (success-only signal)", () => {
 
     await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
     expect(onImported).toHaveBeenCalledTimes(1);
-  });
-
-  it("fires once per import, not once per feature", async () => {
-    const { root, onImported } = renderHarness();
-
-    fireEvent.drop(root, { dataTransfer: { files: [makeFile("a.geojson")] } });
-    await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
   });
 
   it("does NOT fire when the parse fails", async () => {
