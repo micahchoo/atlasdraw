@@ -313,6 +313,35 @@ test("a shared map with Japanese text loads its font without waiting for an idle
   await expectClean(viewer, seen);
 });
 
+test("a rare character fetches its part of the drawing font when it is typed", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  await tool(page, "text");
+  await page.mouse.click(600, 400);
+  await page.keyboard.type("Atlas");
+  await expect
+    .poll(() => page.evaluate(() => document.fonts.check("20px Excalifont")))
+    .toBe(true);
+
+  // The sum sign is in a part of Excalifont that is under Vite's 4 KB inline
+  // limit. Inlined, every visitor downloads it and no request shows here.
+  const [font] = await Promise.all([
+    page.waitForResponse(/Excalifont.*\.woff2/),
+    page.keyboard.type("\u2211"),
+  ]);
+  const own = new URL(test.info().project.use.baseURL ?? "").origin;
+  expect(new URL(font.url()).origin).toBe(own);
+  expect((await font.body()).length).toBeLessThan(4096);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.fonts.check("20px Excalifont", "\u2211")),
+    )
+    .toBe(true);
+  await expectClean(page, seen);
+});
+
 test("place search finds a city in the shipped build", async ({ page }) => {
   const seen = await watch(page);
   await openEditor(page);

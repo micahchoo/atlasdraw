@@ -42,9 +42,11 @@ const KB = 1024;
 // to 1001 KB, viewer 1057 KB to 934 KB.
 // Lowered 2026-12-25: the CJK font table loads after the boot, not in it.
 // Editor 1001 KB to 958 KB, viewer 934 KB to 891 KB.
+// Lowered 2026-12-25: small font files are no longer inlined in the script.
+// Editor 958 KB to 946 KB, viewer 891 KB to 879 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 980 * KB,
-  viewer: 910 * KB,
+  editor: 968 * KB,
+  viewer: 898 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };
