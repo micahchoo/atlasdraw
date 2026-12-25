@@ -78,6 +78,7 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.
 - The Share window used the browser's serif font.
