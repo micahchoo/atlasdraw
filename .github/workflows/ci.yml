@@ -188,6 +188,11 @@ jobs:
           curl -fsS localhost:3000/data/places-index.json -o /dev/null
           curl -fsSI localhost:3000/embed | grep -i 'frame-ancestors \*'
           curl -fsSI localhost:3000/m | grep -i "frame-ancestors 'self'"
+      # .claude/rules/static-serving-cache-policy.md
+      - name: Label glyphs are compressed, and the map data still answers by range
+        run: |
+          curl -fsS -D - -o /dev/null -H 'Accept-Encoding: gzip' localhost:3000/basemap/fonts/Noto%20Sans%20Regular/0-255.pbf | grep -i '^content-encoding: gzip'
+          curl -fsS -D - -o /dev/null -H 'Accept-Encoding: gzip' -r 0-16383 localhost:3000/data/world-low-zoom.pmtiles | grep -i '^content-range: bytes 0-16383/'
       # docs/architecture/adr/0012-embed-frame-ancestors.md
       - run: docker run -d --name atlasdraw-allowlist -p 3001:3000 -e EMBED_FRAME_ANCESTORS="https://news.example https://blog.example" atlasdraw
       - name: Only the allowlist may frame an embed, and only this origin any other page
