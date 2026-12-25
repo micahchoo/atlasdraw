@@ -313,6 +313,14 @@ test("a PNG export does not download the PDF writer; a PDF export does", async (
   const seen = await watch(page);
   await openEditor(page);
   await drawRectangle(page);
+  // The CJK font table (114 KB of script) loads when the browser is idle.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.fonts].some((f) => f.family === "Xiaolai"),
+      ),
+    )
+    .toBe(true);
   const scripts: Response[] = [];
   page.on("response", (r) => {
     if (r.request().resourceType() === "script") {

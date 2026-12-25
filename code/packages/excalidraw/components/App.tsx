@@ -2238,6 +2238,7 @@ class App extends React.Component<AppProps, AppState> {
     this.fonts.loadSceneFonts().then((fontFaces) => {
       this.fonts.onLoaded(fontFaces);
     });
+    this.fonts.loadCJKWhenIdle();
 
     if (isElementLink(window.location.href)) {
       this.scrollToContent(window.location.href, { animate: false });

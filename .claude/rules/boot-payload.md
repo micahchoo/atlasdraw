@@ -12,6 +12,7 @@ paths:
   - code/packages/data/src/geoxml.ts
   - code/packages/data/src/shapefile.ts
   - code/packages/data/src/geotiff.ts
+  - code/packages/excalidraw/fonts/**
 tags: [bundle, boot-size, maplibre, import]
 priority: high
 source: hand-written
@@ -20,7 +21,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Five things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Six things hold the numbers down or the map
 up. Each fails silently.
 
 - **Never import a value from `lib/importPipeline.ts` outside the import
@@ -37,6 +38,10 @@ up. Each fails silently.
 - **`packages/data` is `sideEffects: false`.** Without it a consumer of one
   adapter keeps them all (the viewer kept the parsers). A new module there
   must stay free of top-level effects.
+- **Never import `fonts/Xiaolai` statically in the fork.** It is the table of
+  the CJK font: 209 faces, 43 KB gzip. `Fonts.ts` loads it with `import()`:
+  at once for a map or an export with CJK text, otherwise when the browser is
+  idle. Keep the idle load: it gives typed and pasted CJK text its font.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to

@@ -40,9 +40,11 @@ const KB = 1024;
 // did not see before. In the same change the worker stopped carrying its own
 // copy of the shared module, so the download fell by 123 KB: editor 1124 KB
 // to 1001 KB, viewer 1057 KB to 934 KB.
+// Lowered 2026-12-25: the CJK font table loads after the boot, not in it.
+// Editor 1001 KB to 958 KB, viewer 934 KB to 891 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 1020 * KB,
-  viewer: 950 * KB,
+  editor: 980 * KB,
+  viewer: 910 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };
