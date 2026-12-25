@@ -658,7 +658,10 @@ const generateElementWithCanvas = (
   const shouldRegenerateBecauseZoom =
     prevElementWithCanvas &&
     prevElementWithCanvas.zoomValue !== zoom.value &&
-    !appState?.shouldCacheIgnoreZoom;
+    (!appState?.shouldCacheIgnoreZoom ||
+      // Atlasdraw: one map zoom can cross many levels (a flight to a place).
+      // A bitmap stretched past 2x loses thin shapes and borders.
+      Math.abs(Math.log2(prevElementWithCanvas.zoomValue / zoom.value)) > 1);
   const boundTextElement = getBoundTextElement(element, elementsMap);
   const boundTextElementVersion = boundTextElement?.version || null;
   const imageCrop = isImageElement(element) ? element.crop : null;
