@@ -12,7 +12,7 @@ source: hand-written
 
 `nginx.conf` serves the image. GitHub Pages sets its own headers, and no file
 here changes them. `/m` and `/embed` must serve `index.html`: nginx does it
-with `try_files`, Pages with `404.html`.
+with `try_files`, Pages with `m.html`, `embed.html` and `404.html`.
 
 The policy is two paired rules, and they are only correct together:
 

@@ -48,10 +48,9 @@ async function watch(page: Page): Promise<Seen> {
   });
   page.on("pageerror", (e) => seen.errors.push(`pageerror: ${e.message}`));
   page.on("response", (r) => {
-    // GitHub Pages answers a deep link (/atlasdraw/m#...) with 404.html and
-    // status 404; the page then boots from it. That is the one 404 allowed.
-    const deepLink = r.request().resourceType() === "document";
-    if (r.status() >= 400 && !deepLink) {
+    // Also the page itself: a chat app takes a link that answers 404 for a
+    // dead one, although the map opens from Pages' 404.html.
+    if (r.status() >= 400) {
       seen.errors.push(`HTTP ${r.status()} ${r.url()}`);
     }
   });

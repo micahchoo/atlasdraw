@@ -200,17 +200,23 @@ const precompressPlugin = {
   },
 };
 
-// GitHub Pages serves 404.html for a path with no file, such as a share link
-// `/atlasdraw/m#v3:…`. A copy of index.html there boots the app on every
-// route; routes.ts then reads the path.
-const fallbackPagePlugin = {
-  name: "atlasdraw-fallback-page",
+// GitHub Pages answers `/atlasdraw/m` with m.html and status 200, and a path
+// with no file with 404.html and status 404. A copy of index.html in each
+// boots the app; routes.ts then reads the path. The shared pages have files of
+// their own because a chat app takes a link that answers 404 for a dead one.
+const routePagesPlugin = {
+  name: "atlasdraw-route-pages",
   apply: "build" as const,
   // Not closeBundle: that also runs after a failed build, and an error here
   // would hide the one that broke it.
   writeBundle({ dir }: { dir?: string }) {
     const dist = dir ?? path.resolve(__dirname, "dist");
-    fs.copyFileSync(path.join(dist, "index.html"), path.join(dist, "404.html"));
+    for (const page of ["m", "embed", "404"]) {
+      fs.copyFileSync(
+        path.join(dist, "index.html"),
+        path.join(dist, `${page}.html`),
+      );
+    }
   },
 };
 
@@ -261,7 +267,7 @@ export default defineConfig({
     pmtilesNotFoundPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
-    fallbackPagePlugin,
+    routePagesPlugin,
     precompressPlugin,
   ] as any,
   // The import worker (src/lib/import.worker.ts) imports the parsers, which

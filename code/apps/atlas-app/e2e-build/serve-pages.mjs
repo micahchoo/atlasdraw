@@ -4,9 +4,9 @@
 //   node e2e-build/serve-pages.mjs <dist> <port>
 //
 // - Everything is under /atlasdraw/, as on https://<user>.github.io/atlasdraw/.
-// - A path with no file gets 404.html WITH status 404. That is how Pages
-//   boots a deep link such as /atlasdraw/m#v2:..., and `vite preview` does
-//   not do it (it answers index.html with 200).
+// - A path without an extension gets the .html file of that name: /m is m.html.
+// - A path with no file gets 404.html WITH status 404, as on Pages.
+//   `vite preview` answers index.html with 200.
 // - Range requests get 206: the basemap archive (.pmtiles) is read by range.
 
 import { createReadStream, existsSync, statSync } from "node:fs";
@@ -41,6 +41,9 @@ function fileFor(pathname) {
     return null;
   }
   let file = join(dist, rel);
+  if (!existsSync(file) && existsSync(`${file}.html`)) {
+    return `${file}.html`;
+  }
   if (existsSync(file) && statSync(file).isDirectory()) {
     file = join(file, "index.html");
   }

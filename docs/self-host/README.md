@@ -28,7 +28,7 @@ yarn build        # writes apps/atlas-app/dist
 
 Copy `apps/atlas-app/dist` to your server. The server must do three things:
 
-1. Send `index.html` for a path that is not a file, such as `/m` and `/embed`. `dist/404.html` is a copy of it, for hosts such as GitHub Pages that work that way.
+1. Send `index.html` for a path that is not a file, such as `/m` and `/embed`. `dist/m.html`, `dist/embed.html` and `dist/404.html` are copies of it, for hosts such as GitHub Pages that look for a file.
 2. Answer range requests for `/data/*.pmtiles`. The bundled map reads parts of that file.
 3. Not cache `index.html`. Files in `/assets/` have a new name in each build, so they can be cached for ever.
 
