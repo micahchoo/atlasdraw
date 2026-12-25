@@ -256,6 +256,41 @@ const cspPlugin = (() => {
   };
 })();
 
+// Vite bundles a `?worker&url` import as a build of its own, so MapLibre's
+// 500 KB shared module shipped twice: once for the page, once in the worker.
+// This makes the worker a chunk of the page's build, and both import one
+// shared chunk. Build only: the dev server bundles nothing, and there Vite's
+// own `?worker&url` answers. The boot-size gate fails if this stops matching.
+const MAPLIBRE_WORKER = "maplibre-gl/dist/maplibre-gl-worker.mjs";
+const MAPLIBRE_WORKER_URL = "\0atlasdraw:maplibre-worker-url";
+const maplibreWorkerPlugin = {
+  name: "atlasdraw-maplibre-worker",
+  apply: "build" as const,
+  enforce: "pre" as const,
+  resolveId(source: string) {
+    return source === `${MAPLIBRE_WORKER}?worker&url`
+      ? MAPLIBRE_WORKER_URL
+      : null;
+  },
+  load(
+    this: {
+      emitFile: (chunk: { type: "chunk"; id: string; name: string }) => string;
+    },
+    id: string,
+  ) {
+    if (id !== MAPLIBRE_WORKER_URL) {
+      return null;
+    }
+    const ref = this.emitFile({
+      type: "chunk",
+      id: MAPLIBRE_WORKER,
+      // src/lib/bootPayload.ts finds the worker by this name.
+      name: "maplibre-gl-worker",
+    });
+    return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+  },
+};
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -265,6 +300,7 @@ export default defineConfig({
   plugins: [
     react(),
     pmtilesNotFoundPlugin,
+    maplibreWorkerPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
     routePagesPlugin,

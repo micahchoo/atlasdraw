@@ -7,8 +7,9 @@
 // `./maplibre-gl-worker.mjs` beside its own module. A bundle moves that
 // module into assets/ under another name, so the worker 404s and the map
 // paints no tiles, with only "Worker failed to load" in the console.
-// `?worker&url` makes Vite bundle the worker as its own entry (with the
-// shared code it imports) and gives its real URL.
+// `?worker&url` gives the worker's real URL. Vite answers it on the dev
+// server; in a build maplibreWorkerPlugin (vite.config.ts) does, so that the
+// worker and the page share one copy of MapLibre's shared module.
 
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
