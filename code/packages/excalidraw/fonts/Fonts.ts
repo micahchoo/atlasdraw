@@ -41,7 +41,6 @@ import { LiberationFontFaces } from "./Liberation";
 import { LilitaFontFaces } from "./Lilita";
 import { NunitoFontFaces } from "./Nunito";
 import { VirgilFontFaces } from "./Virgil";
-import { XiaolaiFontFaces } from "./Xiaolai";
 
 export class Fonts {
   // it's ok to track fonts across multiple instances only once, so let's use
@@ -59,6 +58,8 @@ export class Fonts {
     | undefined;
 
   private static _initialized: boolean = false;
+
+  private static _cjk: Promise<void> | undefined;
 
   public static get registered() {
     // lazy load the font registration
@@ -158,6 +159,41 @@ export class Fonts {
   };
 
   /**
+   * Register the CJK font once the browser is idle, then load what the scene
+   * needs of it. From then on the browser finds the font by itself for text
+   * that is typed, pasted or set by the host.
+   */
+  public loadCJKWhenIdle = (): void => {
+    const load = async () => {
+      await Fonts.registerCJK();
+      this.onLoaded(await this.loadSceneFonts());
+    };
+
+    // Safari has no requestIdleCallback
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(load, { timeout: 2000 });
+    } else {
+      window.setTimeout(load, 2000);
+    }
+  };
+
+  /**
+   * Load the CJK font now if the scene has CJK text and nothing has asked for
+   * the font yet. The host opens a map with `updateScene`, after the first
+   * `loadSceneFonts`. Free once the font was asked for.
+   */
+  public loadCJKIfNeeded = (): void => {
+    if (
+      !Fonts._cjk &&
+      this.scene
+        .getNonDeletedElements()
+        .some((el) => isTextElement(el) && containsCJK(el.originalText))
+    ) {
+      this.loadSceneFonts().then(this.onLoaded);
+    }
+  };
+
+  /**
    * Load font faces for passed elements - use when the scene is unavailable (i.e. export).
    */
   public static loadElementsFonts = async (
@@ -187,6 +223,8 @@ export class Fonts {
       const characters = Fonts.getCharacters(charsPerFamily, familyWithCJK);
 
       if (containsCJK(characters)) {
+        await Fonts.registerCJK();
+
         const family = FONT_FAMILY_FALLBACKS[CJK_HAND_DRAWN_FALLBACK_FONT];
 
         // adding the same characters to the CJK handrawn family
@@ -213,6 +251,14 @@ export class Fonts {
     fontFamilies: Array<ExcalidrawTextElement["fontFamily"]>,
     charsPerFamily: Record<number, Set<string>>,
   ) {
+    if (
+      fontFamilies.some((family) =>
+        containsCJK(Fonts.getCharacters(charsPerFamily, family)),
+      )
+    ) {
+      await Fonts.registerCJK();
+    }
+
     // add all registered font faces into the `document.fonts` (if not added already)
     for (const { fontFaces, metadata } of Fonts.registered.values()) {
       // skip registering font faces for local fonts (i.e. Helvetica)
@@ -357,6 +403,32 @@ export class Fonts {
   }
 
   /**
+   * The CJK font has 209 faces, and their table is 43 KB gzip. It is a chunk of
+   * its own so that nobody waits for it before the first paint.
+   *
+   * Never rejects: without the table, text falls back to a system font. A
+   * failed download is final until the page is reloaded, because the browser
+   * remembers a module that failed and does not request it again.
+   */
+  private static registerCJK(): Promise<void> {
+    Fonts._cjk ??= import("./Xiaolai").then(
+      ({ XiaolaiFontFaces }) => {
+        Fonts.register.call(
+          Fonts,
+          CJK_HAND_DRAWN_FALLBACK_FONT,
+          FONT_METADATA[FONT_FAMILY_FALLBACKS[CJK_HAND_DRAWN_FALLBACK_FONT]],
+          ...XiaolaiFontFaces,
+        );
+      },
+      (error) => {
+        console.error("Failed to load the CJK font table", error);
+      },
+    );
+
+    return Fonts._cjk;
+  }
+
+  /**
    * WARN: should be called just once on init, even across multiple instances.
    */
   private static init() {
@@ -394,7 +466,7 @@ export class Fonts {
     init("Virgil", ...VirgilFontFaces);
 
     // fallback font faces
-    init(CJK_HAND_DRAWN_FALLBACK_FONT, ...XiaolaiFontFaces);
+    // (the CJK one is registered later, see `registerCJK`)
     init(WINDOWS_EMOJI_FALLBACK_FONT, ...EmojiFontFaces);
 
     Fonts._initialized = true;
