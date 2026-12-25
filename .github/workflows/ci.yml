@@ -89,8 +89,14 @@ jobs:
         run: yarn workspace @atlasdraw/bench ab --base "${{ steps.base.outputs.dir }}" --runs 5
 
   e2e:
-    name: Browser tests on the dev server (chromium)
+    name: Browser tests on the dev server (chromium, ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
+    # The longest job, so it is split. Each shard has its own runner and its
+    # own dev server, so workers: 1 in playwright.config.ts still holds.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: code
@@ -105,13 +111,13 @@ jobs:
           cache-dependency-path: code/yarn.lock
       - run: yarn install --immutable
       - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps chromium
-      - run: yarn workspace @atlasdraw/atlas-app exec playwright test --project=chromium
+      - run: yarn workspace @atlasdraw/atlas-app exec playwright test --project=chromium --shard=${{ matrix.shard }}/4
         env:
           CI: "true"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: code/apps/atlas-app/test-results
 
   e2e-build:
