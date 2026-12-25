@@ -75,6 +75,9 @@ Atlasdraw is now a static app. The link is the map
 - The shape panel folds, and it goes away while you place a pin or measure.
 - An unnamed shape is "Rectangle 2", without coordinates, and is in no legend.
 - Words on the map have a light outline.
+- The "Bright" basemap draws its place names in a font of your device, so the
+  first map shows sooner on a slow connection. Names can look a little
+  different on two devices.
 
 ### Fixed
 

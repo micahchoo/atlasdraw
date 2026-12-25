@@ -126,7 +126,7 @@ describe("useMapOverlays", () => {
     });
   });
 
-  it("draws labels once the basemap has glyphs, and says when it has none", () => {
+  it("draws labels once the basemap has a label font, and says when it has none", () => {
     const map = new StyledMap();
     map.loadBasemap();
     currentDocument().dispatch({
@@ -143,9 +143,8 @@ describe("useMapOverlays", () => {
     expect(map.getLayer(labelLayerId("dl:a"))).toBeUndefined();
     expect(useOverlayReport.getState().labelFont).toBeNull();
 
-    // A basemap with glyphs and a label font, like the Protomaps styles.
+    // A basemap with a label font and no glyphs URL, like Bright.
     act(() => {
-      map.glyphs = "https://glyphs.example.org/{fontstack}/{range}.pbf";
       map.loadBasemap();
       map.addLayer({
         id: "roads-label",

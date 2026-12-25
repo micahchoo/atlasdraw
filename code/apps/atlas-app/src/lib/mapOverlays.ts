@@ -104,8 +104,8 @@ export interface OverlaySpecOptions {
   /** An object URL for a raster's image. */
   imageUrl?: (id: string, image: Blob) => string;
   /**
-   * A font the basemap's glyphs serve (labelFontOf). Without one the
-   * basemap has no glyphs, and data layers draw without their labels.
+   * A font of the basemap's own labels (labelFontOf). Without one, data
+   * layers draw without their labels.
    */
   labelFont?: string[] | null;
   /** The words of the drawing's pins and small notes (pinPlaces), on top. */
@@ -132,30 +132,27 @@ function versionOf(payload: object): number {
 
 /** The part of a map labelFontOf reads. */
 export interface FontSource {
-  getGlyphs(): string | null;
   getLayersOrder(): string[];
   getLayer(id: string): unknown;
   getLayoutProperty(id: string, name: string): unknown;
 }
 
 /**
- * A font for labels: one the basemap's own labels use, so its glyph server
- * has it. `face` is the kind to prefer: "Regular" for a data layer's labels.
- * Null when the basemap has no glyphs (no text can be drawn) or no label
- * layer to learn a font from.
+ * A font for labels: one the basemap's own labels use, so its glyph server,
+ * if it has one, has the font. `face` is the kind to prefer: "Regular" for a
+ * data layer's labels. Null when the basemap has no label layer to learn a
+ * font from; the words of the drawing's pins are not the basemap's.
  */
 export function labelFontOf(
   map: FontSource,
   face: RegExp = /regular/i,
 ): string[] | null {
-  if (!map.getGlyphs()) {
-    return null;
-  }
   const fonts: string[][] = [];
   for (const id of map.getLayersOrder()) {
-    if (
-      (map.getLayer(id) as { type?: string } | undefined)?.type !== "symbol"
-    ) {
+    const layer = map.getLayer(id) as
+      | { type?: string; source?: string }
+      | undefined;
+    if (layer?.type !== "symbol" || layer.source === PINS_ID) {
       continue;
     }
     const font = map.getLayoutProperty(id, "text-font");
@@ -172,7 +169,7 @@ export function labelFontOf(
 
 /**
  * The font of the user's own words: bold, to stand out from the basemap's.
- * They must show on a basemap without glyphs too, and there MapLibre draws
+ * They must show on a basemap without labels too, and there MapLibre draws
  * the letters itself, in a font of the reader's machine.
  */
 export function pinFontOf(map: FontSource): string[] {

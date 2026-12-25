@@ -533,13 +533,26 @@ describe("labels and filter (W9d)", () => {
     return map;
   }
 
-  it("labelFontOf reads the basemap's glyphs and prefers a Regular font", () => {
+  it("labelFontOf reads the basemap's labels and prefers a Regular font", () => {
     expect(labelFontOf(basemapWithGlyphs() as never)).toEqual(FONT);
   });
 
-  it("labelFontOf is null for a basemap without glyphs", () => {
+  it("labelFontOf needs no glyphs URL: MapLibre then draws the letters", () => {
     const map = basemapWithGlyphs();
     map.glyphs = null;
+    expect(labelFontOf(map as never)).toEqual(FONT);
+  });
+
+  it("labelFontOf takes no font from the drawing's own pins", () => {
+    // A basemap of pictures has no labels, so pins do not give it a font.
+    const map = new FakeMapLibre();
+    createMapOverlays(asTarget(map)).apply(
+      overlaySpec(createDocument().snapshot(), {
+        pins: NAMED,
+        pinFont: ["Noto Sans Bold"],
+      }),
+    );
+    expect(map.getLayersOrder()).not.toEqual([]);
     expect(labelFontOf(map as never)).toBeNull();
   });
 

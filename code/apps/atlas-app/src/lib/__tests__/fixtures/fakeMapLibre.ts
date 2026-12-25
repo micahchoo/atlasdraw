@@ -41,8 +41,8 @@ export class FakeMapLibre {
   readonly order: string[] = [];
   readonly errors: string[] = [];
   /**
-   * The style's glyphs URL. A symbol layer with text needs it: MapLibre's
-   * validator refuses `text-field` in a style without `glyphs`.
+   * The style's glyphs URL. Without one MapLibre draws the letters in a font
+   * of the device; its validator accepts `text-field` either way.
    */
   glyphs: string | null = null;
 

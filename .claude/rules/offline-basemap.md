@@ -39,6 +39,15 @@ map drew roads and water and no name, and only the console said why.
   a layout and checks the stacks and sprite sheets against the files.
 - **Regenerate the styles with `node scripts/build-styles.mjs`**, never by
   hand. It refetches "Bright" verbatim; check its diff.
+- **A remote style loses its glyphs URL when it is resolved**
+  (`style-builder.ts`). MapLibre then draws the labels in the device's own
+  font. With the URL, the map stayed blank until about 20 font files
+  (0.9 MB) came. So a missing `glyphs` does not mean "no labels":
+  `mapOverlays.ts#labelFontOf` reads the label layers instead.
+- **The URL stays when `canDrawLetters()` is false. Keep that check.**
+  MapLibre reads each letter back from a canvas, and Firefox with
+  `privacy.resistFingerprinting` answers with noise and no error: every name
+  was a row of grey blocks. No Chromium test sees this.
 - **The CSP follows the styles.** `contentSecurityPolicy.ts#styleOrigins`
   reads the style files at build time; a token is no origin, so an
   offline basemap adds no host. A remote basemap adds its hosts.

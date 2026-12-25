@@ -6,6 +6,8 @@
 // that holds the bundled `fonts/` and `sprites/`). A config whose styleFile
 // is not in ./styles/ gets a minimal valid placeholder style.
 
+import { canDrawLetters } from "./canDrawLetters";
+
 import type * as maplibregl from "maplibre-gl";
 
 import type { BasemapConfig } from "./BasemapRegistry";
@@ -65,6 +67,11 @@ export async function buildStyle(
       serialized = serialized.split(ASSETS_TOKEN).join(folder);
     }
     raw = JSON.parse(serialized);
+  } else if (canDrawLetters()) {
+    // Without a glyphs URL MapLibre draws the labels in the device's own
+    // font. With it, the map stays blank until every font file is here.
+    const { glyphs, ...withoutGlyphs } = raw as maplibregl.StyleSpecification;
+    raw = withoutGlyphs;
   }
 
   return raw as maplibregl.StyleSpecification;

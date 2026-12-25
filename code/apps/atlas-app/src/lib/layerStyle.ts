@@ -83,8 +83,8 @@ export function validateLayers(
       sources[layer.source] = EMPTY_SOURCES[sourceType];
     }
   }
-  // A symbol layer with text needs glyphs in the style. Whether the basemap
-  // has them is the caller's question (labelFont); this checks the layers.
+  // Whether the basemap has a label font is the caller's question
+  // (labelFont); this checks the layers.
   const hasText = layers.some((l) => l.type === "symbol");
   const style: StyleSpecification = {
     version: 8,
@@ -126,8 +126,8 @@ export function styleProblem(
 /**
  * MapLibre's objections to a data-layer style, or an empty list. A style
  * MapLibre rejects is never stored. A label is checked as if the basemap had
- * glyphs: whether it has is a different question, which the panel answers
- * on its own.
+ * a label font: whether it has is a different question, which the panel
+ * answers on its own.
  */
 export function validateLayerStyle(
   style: unknown,

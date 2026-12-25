@@ -3,7 +3,7 @@
 // StylePanel — labels from a property and a filter by property. The
 // panel writes `style.label` and `style.filter` through a restyle command,
 // refuses what the map cannot apply with the reason, and says when the
-// basemap has no glyphs to draw labels with.
+// basemap has no font to draw labels with.
 
 import {
   act,
@@ -125,7 +125,7 @@ describe("StylePanel — labels", () => {
     expect(style()?.label).toBeUndefined();
   });
 
-  it("says so when the basemap has no glyphs, and not otherwise", () => {
+  it("says so when the basemap has no label font, and not otherwise", () => {
     render(<StylePanel layerId="dl:w" />);
     expect(screen.queryByTestId("label-no-glyphs")).toBeNull();
 

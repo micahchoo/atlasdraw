@@ -14,9 +14,9 @@
 //     layer, gets the overlays back. The reconciler is level-triggered, so an
 //     apply with nothing to change writes nothing.
 //
-// Labels need the basemap's glyphs. Each apply reads a label font from the
+// Labels use a font of the basemap's own labels. Each apply reads it from the
 // map (labelFontOf) and publishes it: null tells the style panel that this
-// basemap cannot draw labels.
+// basemap has none.
 
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
@@ -65,7 +65,7 @@ function overlaysFor(map: maplibregl.Map): MapOverlays {
 /**
  * What the last apply did to each overlay, for the layer panel, and the
  * font labels are drawn in: undefined before a map has a style, null when
- * the basemap has no glyphs.
+ * the basemap has no labels.
  */
 export const useOverlayReport = create<{
   report: ApplyReport;
@@ -115,7 +115,7 @@ export function useMapOverlays(
       return;
     }
     const unfollow = followDocument(() => applyRef.current(map));
-    // A new style can bring or take away glyphs: build the spec again.
+    // A new style can bring or take away the font: build the spec again.
     const onStyleData = () => {
       if (lastSpec.current) {
         applyRef.current(map);
