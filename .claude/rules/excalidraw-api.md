@@ -21,7 +21,7 @@ a doc names an Excalidraw prop, field, factory or method, find it in the fork
   goes in `initialData.appState`.
 - Atlasdraw's own props are in the same interface, marked "Atlasdraw
   addition": `screenSizedStyles`, `stampNewElements`, `placementBlocked`,
-  `onZoomAction`, `onSidebarLayoutChange` and others. They are not upstream
+  `onZoomAction`, `onEmptyCanvasPress`, `onSidebarLayoutChange` and others. They are not upstream
   API; upstream docs do not describe them.
 - Imperative API — `interface ExcalidrawImperativeAPI`, same file. `onChange`
   returns an unsubscribe function.

@@ -609,6 +609,11 @@ let tappedTwiceTimer = 0;
 let firstTapPosition: { x: number; y: number } | null = null;
 let isHoldingSpace: boolean = false;
 let isPanning: boolean = false;
+/**
+ * A press on empty canvas that moves less than this is a click. It is
+ * MapLibre's click tolerance, so the host's map and the editor agree.
+ */
+const EMPTY_CANVAS_CLICK_TOLERANCE = 3; // px
 let isDraggingScrollBar: boolean = false;
 let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
 let touchTimeout = 0;
@@ -2201,8 +2206,12 @@ class App extends React.Component<AppProps, AppState> {
 
     if (!restoredAppState.preferredSelectionTool.initialized) {
       restoredAppState.preferredSelectionTool = {
+        // A lasso on empty canvas would take the drag that belongs to the host.
         type:
-          this.editorInterface.formFactor === "phone" ? "lasso" : "selection",
+          this.editorInterface.formFactor === "phone" &&
+          !this.props.onEmptyCanvasPress
+            ? "lasso"
+            : "selection",
         initialized: true,
       };
     }
@@ -6536,6 +6545,8 @@ class App extends React.Component<AppProps, AppState> {
         setCursor(this.interactiveCanvas, CURSOR_TYPE.AUTO);
       } else if (isOverScrollBar) {
         setCursor(this.interactiveCanvas, CURSOR_TYPE.AUTO);
+      } else if (!hitElement && this.isEmptyCanvasPressForHost(event)) {
+        setCursor(this.interactiveCanvas, CURSOR_TYPE.GRAB);
       } else if (
         // if using cmd/ctrl, we're not dragging
         !event[KEYS.CTRL_OR_CMD] &&
@@ -7171,7 +7182,9 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       this.state.activeTool.type !== "eraser" &&
       this.state.activeTool.type !== "hand" &&
-      this.state.activeTool.type !== "image"
+      this.state.activeTool.type !== "image" &&
+      // the host has the drag, so there is no selection box
+      !isPanning
     ) {
       this.createGenericElementOnPointerDown(
         this.state.activeTool.type,
@@ -7571,6 +7584,16 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /** Whether a press here, if it hits nothing, is the host's to pan with. */
+  private isEmptyCanvasPressForHost = (
+    event: React.PointerEvent<HTMLElement>,
+  ): boolean =>
+    !!this.props.onEmptyCanvasPress &&
+    this.state.activeTool.type === "selection" &&
+    // Shift draws the selection box; Ctrl/Cmd draws it over shapes too
+    !event.shiftKey &&
+    !event[KEYS.CTRL_OR_CMD];
+
   /**
    * @returns whether the pointer event has been completely handled
    */
@@ -7806,7 +7829,15 @@ class App extends React.Component<AppProps, AppState> {
             (hitElement &&
               hitElement?.id !== this.state.selectedLinearElement?.elementId))
         ) {
-          this.clearSelection(hitElement);
+          if (!hitElement && this.isEmptyCanvasPressForHost(event)) {
+            // The host pans. The selection stays until the pointer goes up:
+            // only a click clears it.
+            isPanning = true;
+            setCursor(this.interactiveCanvas, CURSOR_TYPE.GRABBING);
+            this.props.onEmptyCanvasPress?.(event.nativeEvent);
+          } else {
+            this.clearSelection(hitElement);
+          }
         }
 
         if (this.state.selectedLinearElement?.isEditing) {
@@ -8662,6 +8693,21 @@ class App extends React.Component<AppProps, AppState> {
   ) {
     return withBatchedUpdatesThrottled((event: PointerEvent) => {
       if (this.state.openDialog?.name === "elementLinkSelector") {
+        return;
+      }
+      if (isPanning) {
+        const press = this.lastPointerDownEvent;
+        if (
+          press &&
+          Math.hypot(
+            event.clientX - press.clientX,
+            event.clientY - press.clientY,
+          ) >= EMPTY_CANVAS_CLICK_TOLERANCE
+        ) {
+          // Not `drag.hasOccurred`: that one binds the selected arrows again
+          // on pointer up, and a pan writes no element.
+          pointerDownState.boxSelection.hasOccurred = true;
+        }
         return;
       }
       const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
@@ -9579,6 +9625,17 @@ class App extends React.Component<AppProps, AppState> {
       if (pointerDownState.eventListeners.onMove) {
         pointerDownState.eventListeners.onMove.flush();
       }
+      const wasEmptyCanvasPress = isPanning;
+      if (wasEmptyCanvasPress) {
+        isPanning = false;
+        if (childEvent.type !== EVENT.POINTER_UP) {
+          // A second finger ended the press: a pinch, not a click.
+          pointerDownState.boxSelection.hasOccurred = true;
+        }
+        if (!pointerDownState.boxSelection.hasOccurred) {
+          this.clearSelection(null);
+        }
+      }
       const {
         newElement,
         resizingElement,
@@ -9715,7 +9772,7 @@ class App extends React.Component<AppProps, AppState> {
             });
           }
         }
-      } else if (this.state.selectedLinearElement) {
+      } else if (this.state.selectedLinearElement && !wasEmptyCanvasPress) {
         // Normalize elbow arrow points, remove close parallel segments
         if (this.state.selectedLinearElement.elbowed) {
           const element = LinearElementEditor.getElement(
@@ -9806,6 +9863,11 @@ class App extends React.Component<AppProps, AppState> {
         pointerDownState,
         childEvent,
       );
+
+      if (wasEmptyCanvasPress) {
+        setCursor(this.interactiveCanvas, CURSOR_TYPE.GRAB);
+        return;
+      }
 
       if (newElement?.type === "freedraw") {
         const pointerCoords = viewportCoordsToSceneCoords(

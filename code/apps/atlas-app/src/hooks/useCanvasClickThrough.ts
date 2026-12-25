@@ -4,8 +4,8 @@
 // on the map.
 //
 // Only the hand tool lets the pointer through to MapLibre (classifyTool):
-// with the selection tool, Excalidraw takes every press on the plate, so the
-// map never sees a "click". This hook listens to Excalidraw's pointer-up
+// with the selection tool, Excalidraw takes every press on the plate. It hands
+// a drag on empty canvas to the map (lib/pressMap.ts), but no "click". This hook listens to Excalidraw's pointer-up
 // and, when the press hit no drawing and did not drag, hands the map point
 // under the pointer to `onMapClick`. The editor's map-click handler is the
 // one receiver, so a click means the same thing with either tool.

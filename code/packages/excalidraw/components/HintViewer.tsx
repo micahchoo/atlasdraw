@@ -174,7 +174,7 @@ const getHints = ({
 
     if (!selectedElements.length && !isMobile) {
       return t("hints.canvasPanning", {
-        shortcut: getTaggedShortcutKey("Space"),
+        shortcut: getTaggedShortcutKey("Shift"),
       });
     }
 

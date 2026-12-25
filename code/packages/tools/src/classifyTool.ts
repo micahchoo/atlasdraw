@@ -9,9 +9,11 @@
  *   isDrawingMode = toolType !== "hand"
  *
  * Selection is drawing mode, so users can click drawn elements (pins,
- * rectangles), and a drag with the selection tool selects. Only the "hand"
- * tool passes the pointer through to the map. Space+drag, wheel and pinch
- * move the map with any tool (atlas-app's MapEditor).
+ * rectangles). A drag on empty map with it still moves the map: Excalidraw
+ * takes the press, finds no shape under it, and hands it to the host
+ * (`onEmptyCanvasPress`). Only the "hand" tool passes the pointer straight
+ * through to the map. Space+drag, wheel and pinch move the map with any tool
+ * (atlas-app's MapEditor).
  *
  * @param toolType - The `activeTool.type` string from Excalidraw AppState.
  * @returns true if the Excalidraw layer should capture pointer events.

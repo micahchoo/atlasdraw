@@ -636,16 +636,21 @@ const digit = (n: string, label: string): EditorKey => ({
  * and its actions) and the map's gestures.
  */
 export const EDITOR_KEYS: readonly EditorKey[] = [
-  { keys: ["Drag"], label: "Select shapes in a box", group: "Map" },
-  { keys: ["Space", "Drag"], label: "Pan the map", group: "Map" },
+  { keys: ["Drag"], label: "Move the map", group: "Map" },
+  { keys: ["Shift", "Drag"], label: "Select shapes in a box", group: "Map" },
+  {
+    keys: ["Space", "Drag"],
+    label: "Move the map with any tool",
+    group: "Map",
+  },
   {
     keys: ["H"],
-    label: "Hand tool: a drag pans the map",
+    label: "Hand tool: a drag always moves the map",
     group: "Map",
     binding: { key: "h" },
   },
   { keys: ["Scroll"], label: "Zoom in or out", group: "Map" },
-  { keys: ["Shift", "Drag"], label: "Box zoom (hand tool)", group: "Map" },
+  { keys: ["Shift", "Drag"], label: "Zoom to a box (hand tool)", group: "Map" },
   digit("1", "Selection tool"),
   digit("2", "Rectangle"),
   digit("3", "Diamond"),

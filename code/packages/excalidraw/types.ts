@@ -869,6 +869,15 @@ export interface ExcalidrawProps {
    * Excalidraw's zoom steps and clamp do not fit a map zoom.
    */
   onZoomAction?: (action: ZoomAction) => boolean;
+  /**
+   * Atlasdraw addition (docs/architecture/adr/0015-world-coordinates-gate.md).
+   * With it, a press of the selection tool on empty canvas is the host's to
+   * pan with: the editor calls this and draws no selection box. Shift+drag
+   * (and Ctrl/Cmd+drag) still draws one, and a press that does not move is
+   * still a click that clears the selection. The atlas app hands the press to
+   * the map. Phones then start with the selection tool, not the lasso.
+   */
+  onEmptyCanvasPress?: (press: PointerEvent) => void;
   langCode?: Language["code"];
   viewModeEnabled?: boolean;
   zenModeEnabled?: boolean;

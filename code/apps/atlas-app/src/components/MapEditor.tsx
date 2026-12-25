@@ -7,10 +7,11 @@
  * the commands (commands/commands.ts) and the hooks it wires here.
  *
  * Who takes the pointer: every Excalidraw tool except the hand tool captures
- * pointer events (classifyTool), so a drag with the
- * selection tool selects. The hand tool lets the pointer through to the map,
- * and Space+drag pans with any tool. Wheel and pinch always go to the map
- * (useMapWheelRouter).
+ * pointer events (classifyTool). With the selection tool, a press on a shape
+ * is the drawing's, and a drag on empty map moves the map: the drawing hands
+ * that press over (lib/pressMap.ts). Shift+drag selects in a box. The hand
+ * tool lets the pointer through to the map, and Space+drag pans with any
+ * tool. Wheel and pinch always go to the map (useMapWheelRouter).
  *
  * The map owns the camera; Excalidraw's scroll and zoom follow it
  * (useCameraBridge, docs/architecture/adr/0015-world-coordinates-gate.md).
@@ -57,6 +58,7 @@ import { useSelectionSync } from "../hooks/useSelectionSync";
 import { useSessionImport } from "../hooks/useSessionImport";
 import { useToolState } from "../hooks/useToolState";
 import { LayersIcon } from "../lib/icons";
+import { pressMap } from "../lib/pressMap";
 import { createSession } from "../session/EditorSession";
 import { historyHost } from "../session/history";
 import { SessionProvider } from "../session/SessionContext";
@@ -179,6 +181,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   );
 
   const { bridge, onZoomAction } = useCameraBridge(map, api, drawingLayer);
+  // Stable: <Excalidraw> is memoized on a shallow prop compare.
+  const onEmptyCanvasPress = useCallback(
+    (press: PointerEvent) => map && pressMap(map, press),
+    [map],
+  );
   useBrowserTabTitle();
   useSelectionSync(view, api);
   const popup = useMapSelect(session, map, api);
@@ -312,6 +319,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               onChange={onDrawingChange}
               onScrollChange={bridge?.onScrollChange}
               onZoomAction={onZoomAction}
+              onEmptyCanvasPress={onEmptyCanvasPress}
               // A dropped .excalidraw file (or an image that carries one)
               // opens as Open does, never into the open map.
               onSceneFileDrop={onSceneFileDrop}

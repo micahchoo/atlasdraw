@@ -71,6 +71,14 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   zoom unclamped (`App.tsx#pinchZoom`). Excalidraw clamps zoom to [0.1, 30]
   and steps by 0.1, which at zoom value 2^-10 jumps the map many levels.
   Ctrl+0 (Excalidraw's 100%, map zoom 22) frames the drawing instead.
+- **A drag on empty map is the map's own drag.** With the selection tool the
+  fork decides what was pressed (`App.tsx#handleSelectionOnPointerDown`): a
+  shape, a handle or the selection's box keeps the press; empty canvas goes
+  to `onEmptyCanvasPress`, and `lib/pressMap.ts` gives it to MapLibre.
+  Shift+drag (and Ctrl/Cmd+drag) draws the selection box, so a test that
+  box-selects holds Shift. The selection stays through the pan. A path on
+  pointer up that mutates a selected element must not run after one
+  (`wasEmptyCanvasPress`).
 - **Bearing is a CSS turn of the canvases only** (`--world-rotate`), and
   drawing stays blocked while turned: `MapEditor#drawingBlocked` turns off
   the pointer (CSS) and the keyboard (the fork's `placementBlocked` prop

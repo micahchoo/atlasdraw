@@ -30,7 +30,7 @@ export interface ToolState {
   activeTool: { type: string } | null;
   /**
    * True when the active tool requires Excalidraw to capture pointer events
-   * (i.e. any tool other than "hand" or "selection").
+   * (i.e. any tool other than "hand").
    * Defaults to false (map-interactive) until the API delivers tool state.
    */
   isDrawingMode: boolean;

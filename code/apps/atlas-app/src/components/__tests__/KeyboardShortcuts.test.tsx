@@ -30,12 +30,13 @@ describe("KeyboardShortcuts", () => {
     }
   });
 
-  it("says that a drag selects, and Space or the hand tool pans", () => {
+  it("says that a drag moves the map, and Shift+drag selects", () => {
     const labels = EDITOR_KEYS.filter((s) => s.group === "Map").map(
       (s) => `${s.keys.join("+")}: ${s.label}`,
     );
-    expect(labels).toContain("Space+Drag: Pan the map");
-    expect(labels).toContain("H: Hand tool: a drag pans the map");
+    expect(labels).toContain("Drag: Move the map");
+    expect(labels).toContain("Shift+Drag: Select shapes in a box");
+    expect(labels).toContain("Space+Drag: Move the map with any tool");
   });
 
   it("shows a row for every command key, with the command's label", () => {
