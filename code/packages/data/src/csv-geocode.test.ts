@@ -221,3 +221,72 @@ describe("parseCSV — geocoding progress", () => {
     ]);
   });
 });
+
+describe("parseCSV — an address service that fails", () => {
+  /** Reads `count` addresses; `reply` answers the nth request, from 1. */
+  async function lookUp(
+    count: number,
+    reply: (n: number) => Response | Promise<Response>,
+  ) {
+    const fetchMock = vi.fn(async () => {
+      const n = fetchMock.mock.calls.length;
+      await new Promise((r) => setTimeout(r, 0));
+      return reply(n);
+    });
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      fetchMock as unknown as typeof fetch,
+    );
+    const rows = Array.from({ length: count }, (_, i) => `${i} Main St,n${i}`);
+    const outcome = await parseCSV(
+      csvBlob(`address,name\n${rows.join("\n")}`),
+      { geocoder: g },
+    ).then(
+      (fc) => ({ features: fc.features.length, code: null }),
+      (err) => ({ features: 0, code: err.code }),
+    );
+    return { ...outcome, requests: fetchMock.mock.calls.length };
+  }
+  const offline = () => Promise.reject(new TypeError("Failed to fetch"));
+  const status = (code: number) => new Response("", { status: code });
+  // The limit is 10 failures before an answer, and 4 other lookups can be in flight.
+  const MOST_REQUESTS = 14;
+
+  it.each([
+    ["offline", offline],
+    ["HTTP 429", () => status(429)],
+    ["HTTP 503", () => status(503)],
+  ])("%s on every row → stops and says so", async (_name, reply) => {
+    const { requests, code } = await lookUp(500, reply);
+    expect(code).toBe("GEOCODER_UNAVAILABLE");
+    expect(requests).toBeLessThanOrEqual(MOST_REQUESTS);
+  });
+
+  it("a file with fewer rows than the limit gets the same error", async () => {
+    const { code } = await lookUp(3, offline);
+    expect(code).toBe("GEOCODER_UNAVAILABLE");
+  });
+
+  it("a refused address among the failures does not hide the error", async () => {
+    const { code } = await lookUp(3, (n) => status(n === 1 ? 400 : 429));
+    expect(code).toBe("GEOCODER_UNAVAILABLE");
+  });
+
+  it("a failure part way → later addresses are still found", async () => {
+    const { features, requests, code } = await lookUp(500, (n) =>
+      n > 100 && n <= 150 ? status(429) : photonOk([10, 20]),
+    );
+    expect(code).toBeNull();
+    expect(requests).toBe(500);
+    expect(features).toBe(450);
+  });
+
+  it.each([
+    ["no match", () => photonEmpty()],
+    ["HTTP 400", () => status(400)],
+  ])("%s on every row → asks for every address", async (_name, reply) => {
+    const { requests, code } = await lookUp(50, reply);
+    expect(code).toBeNull();
+    expect(requests).toBe(50);
+  });
+});

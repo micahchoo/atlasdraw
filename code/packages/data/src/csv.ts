@@ -37,10 +37,12 @@
 // Optional geocoder hook (CsvReadOptions.geocoder). When set AND the CSV has
 // an address column, rows that don't already carry a valid lat/lng pair are
 // resolved via the geocoder. Without it the reader makes no network call, and
-// a CSV with addresses only → ONLY_ADDRESSES.
+// a CSV with addresses only → ONLY_ADDRESSES. A geocoder that fails from the
+// start is not asked again; if no row has a place → GEOCODER_UNAVAILABLE.
 
 import Papa from "papaparse";
 
+import { GeocoderNetworkError, GeocoderResponseError } from "./geocode.js";
 import { parseWKT } from "./wkt.js";
 
 import type { Feature, FeatureCollection } from "geojson";
@@ -90,6 +92,12 @@ export interface CsvImportStats {
  */
 const GEOCODE_MAX_CONCURRENCY = 5;
 
+/**
+ * Service failures before the first answer that end the lookups. Twice the
+ * concurrency, so one lost batch of requests does not.
+ */
+const GEOCODE_MAX_FAILURES = 2 * GEOCODE_MAX_CONCURRENCY;
+
 export const CSV_HEURISTIC_THRESHOLD = 0.8;
 export const CSV_HEURISTIC_THRESHOLD_SMALL_DATASET = 1.0;
 
@@ -103,6 +111,8 @@ type CSVErrorCode =
   | "NO_COORD_COLUMNS"
   /** There is an address column, but no coordinates and no geocoder. */
   | "ONLY_ADDRESSES"
+  /** The geocoder failed, never answered a lookup, and no row has a place. */
+  | "GEOCODER_UNAVAILABLE"
   | "NO_VALID_WKT"
   | "PARSE_FAILED"
   | "PROJECTED_COORDINATES";
@@ -243,7 +253,11 @@ export async function parseCSV(
   // Pass 2: geocode pending rows. Concurrency-capped — Komoot rate-limits
   // the public Photon instance, and self-hosted instances appreciate the
   // courtesy too. Null geocoder results drop the row (do NOT throw).
-  // Per-row network errors also drop the row to keep imports resilient.
+  // Per-row network errors also drop the row to keep imports resilient, but
+  // a service that fails from the start is not asked for the rest. One that
+  // has answered is always asked: its failures can be a short rate limit.
+  let answered = false;
+  let failures = 0;
   if (opts?.geocoder && pending.length > 0) {
     let geocoded = 0;
     opts.onGeocodeProgress?.(0, pending.length);
@@ -251,8 +265,12 @@ export async function parseCSV(
       pending,
       GEOCODE_MAX_CONCURRENCY,
       async (p) => {
+        if (!answered && failures >= GEOCODE_MAX_FAILURES) {
+          return null;
+        }
         try {
           const r = await opts.geocoder!.geocode(p.address);
+          answered = true;
           opts.onGeocodeProgress?.(++geocoded, pending.length);
           if (!r) {
             return null;
@@ -268,7 +286,10 @@ export async function parseCSV(
             },
           };
           return feat;
-        } catch {
+        } catch (err) {
+          if (isServiceFailure(err)) {
+            failures++;
+          }
           opts.onGeocodeProgress?.(++geocoded, pending.length);
           return null;
         }
@@ -290,6 +311,12 @@ export async function parseCSV(
         "(EPSG:4326) and import the file again.",
     );
   }
+  if (features.length === 0 && !answered && failures > 0) {
+    throw new CSVParseError(
+      "GEOCODER_UNAVAILABLE",
+      "The address service did not answer. Check your connection, or try again later.",
+    );
+  }
 
   opts?.onStats?.({
     read: rows.length,
@@ -298,6 +325,15 @@ export async function parseCSV(
   });
 
   return { type: "FeatureCollection", features };
+}
+
+/** The service is at fault, not the address: a 400 is about one address. */
+function isServiceFailure(err: unknown): boolean {
+  return (
+    err instanceof GeocoderNetworkError ||
+    (err instanceof GeocoderResponseError &&
+      (err.status === 429 || err.status >= 500))
+  );
 }
 
 /**
