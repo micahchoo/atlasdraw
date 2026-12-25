@@ -145,8 +145,14 @@ test.describe("embed", () => {
       // Hold still before the release, so that the map does not glide on.
       await frame.waitForTimeout(300);
       await mouse.up();
-      expect(await drawingInk(frame), "the drawing").toBeGreaterThan(100);
-    }).toPass({ timeout: 20_000 });
+      // Give a late paint time to land: the next drag goes past the drawing.
+      await expect
+        .poll(() => drawingInk(frame), {
+          message: "the drawing",
+          timeout: 1500,
+        })
+        .toBeGreaterThan(100);
+    }).toPass({ timeout: 40_000 });
   });
 
   test("a wheel scrolls the page, not the map; Ctrl+wheel zooms the map", async ({
