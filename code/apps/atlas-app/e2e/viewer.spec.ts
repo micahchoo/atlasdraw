@@ -260,6 +260,85 @@ test("a share link shows a frame's name, an image and Chinese text", async ({
   expect(gap).toBeLessThan(12);
 });
 
+/** Fill the first shape red and the second blue; put `link` on the first. */
+async function dressShapes(page: Page, link: string | null): Promise<void> {
+  await page.evaluate((url) => {
+    const { excalidrawAPI: api } = (
+      window as unknown as {
+        __atlasdraw__: {
+          excalidrawAPI: {
+            getSceneElements: () => object[];
+            updateScene: (scene: { elements: object[] }) => void;
+          };
+        };
+      }
+    ).__atlasdraw__;
+    api.updateScene({
+      elements: api.getSceneElements().map((element, i) => ({
+        ...element,
+        strokeColor: ["#ff0000", "#0000ff"][i],
+        backgroundColor: ["#ff0000", "#0000ff"][i],
+        fillStyle: "solid",
+        roughness: 0,
+        link: i === 0 ? url : null,
+      })),
+    });
+  }, link);
+  await page.waitForTimeout(500);
+}
+
+test("a web link on a shape shows its icon and moves no other shape", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page, { x0: 440, y0: 330, x1: 560, y1: 430 });
+  await drawRectangle(page, { x0: 640, y0: 330, x1: 760, y1: 430 });
+  await setTool(page, "selection");
+
+  const look = async (path: string, link: string | null) => {
+    await dressShapes(page, link);
+    const url = await shareLink(page);
+    await page.keyboard.press("Escape");
+    const viewer = await page.context().newPage();
+    const errors: string[] = [];
+    viewer.on("console", (message) => {
+      if (message.text().includes("drawImage")) {
+        errors.push(message.text());
+      }
+    });
+    await viewer.goto(path + url.slice(url.indexOf("#")));
+    await viewer
+      .locator("canvas.excalidraw__canvas.static")
+      .waitFor({ timeout: 15_000 });
+    await expect
+      .poll(async () => (await inkBox(viewer, "red"))?.pixels ?? 0)
+      .toBeGreaterThan(1000);
+    // The camera bridge sets the viewport once the drawing has mounted.
+    await viewer.waitForTimeout(1500);
+    const seen = {
+      linked: await inkBox(viewer, "red"),
+      after: await inkBox(viewer, "blue"),
+      height: (await paintedBox(viewer))!.height,
+      errors,
+    };
+    await viewer.close();
+    return seen;
+  };
+
+  for (const path of ["/m", "/embed?view=saved"]) {
+    const plain = await look(path, null);
+    const linked = await look(path, "https://example.com/");
+    expect(plain.after, path).not.toBeNull();
+    expect(linked.linked, path).toEqual(plain.linked);
+    expect(linked.after, path).toEqual(plain.after);
+    expect(linked.errors, path).toEqual([]);
+    // The icon, 12 pixels high, is just above the shape's corner.
+    const above = linked.height - plain.height;
+    expect(above, path).toBeGreaterThan(8);
+    expect(above, path).toBeLessThan(16);
+  }
+});
+
 test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
   page,
 }) => {

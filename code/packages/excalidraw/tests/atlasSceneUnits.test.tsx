@@ -486,3 +486,51 @@ describe("the link icon is the size upstream's is at zoom 1", () => {
     expect(handle(ATLAS)).toEqual(handle(UPSTREAM));
   });
 });
+
+describe("a link icon smaller than one pixel", () => {
+  it("does not move the shapes after it", async () => {
+    // An editor without `screenSizedStyles`, far out.
+    await open({ atlas: false, unit: U });
+    act(() => API.setAppState({ width: 200, height: 100 }));
+    const context = GlobalTestState.canvas.getContext(
+      "2d",
+    ) as unknown as CanvasRenderingContext2D & {
+      __clearDrawCalls(): void;
+      __getDrawCalls(): { type: string; transform: number[] }[];
+    };
+    // The mock canvas takes an empty image; a browser throws.
+    const drawImage = context.drawImage as (...args: unknown[]) => void;
+    context.drawImage = (...args: unknown[]) => {
+      if (!(args[0] as HTMLCanvasElement).width) {
+        throw new DOMException("empty canvas", "InvalidStateError");
+      }
+      drawImage.apply(context, args);
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const places = (link: string | null) => {
+      context.__clearDrawCalls();
+      API.setElements(
+        [20, 120].map((x, i) => ({
+          ...API.createElement({
+            type: "rectangle",
+            x: x * U,
+            y: 30 * U,
+            width: 40 * U,
+            height: 40 * U,
+          }),
+          link: i === 0 ? link : null,
+        })),
+      );
+      return context.__getDrawCalls().map(({ transform }) => transform);
+    };
+    const plain = places(null);
+    const linked = places("https://example.com/");
+    const errors = [...logged.mock.calls];
+    logged.mockRestore();
+
+    expect(plain.length).toBeGreaterThan(1);
+    expect(linked).toEqual(plain);
+    expect(errors).toEqual([]);
+  });
+});
