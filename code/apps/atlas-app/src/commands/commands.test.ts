@@ -389,6 +389,7 @@ describe("what a command does from a right-click menu", () => {
     expect(s.view.getState().dialog).toEqual({
       kind: "pin-details",
       pinId: pins[0].id,
+      dropped: true,
     });
     expect(commandById("tools.pin")!.menuLabel?.canvas).toBe("Pin here");
   });

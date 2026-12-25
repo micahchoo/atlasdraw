@@ -7,15 +7,20 @@
 // MapLibre; with the selection tool the drawing takes the press, and a click
 // on empty canvas reaches the same handler (useCanvasClickThrough). A
 // drawing tool's click draws and selects nothing.
+//
+// `openPin` is the drawing's `onOpen`: a double-click or Enter on a pin edits
+// its details, where another shape starts a text.
 
 import { useCallback, useEffect } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
+import type { OpenTarget } from "@atlasdraw/excalidraw/types";
 
 import { toLngLat } from "@atlasdraw/geo";
 
 import { featureAt } from "../lib/featureHit";
-import { isPin, pinAt } from "../state/pinDetails";
+import { askPinDetails } from "../session/view";
+import { isPin, pinAtPoint } from "../state/pinDetails";
 
 import { useCanvasClickThrough } from "./useCanvasClickThrough";
 import { pinHitOf, useFeaturePopup, type PopupMap } from "./useFeaturePopup";
@@ -76,8 +81,7 @@ export function useMapSelect(
       }
       const view = session.view.getState();
       const { overlays, world } = session.store.getState().doc.snapshot();
-      const pin =
-        api && pinAt(api.getSceneElements(), world, lngLat, map.getZoom());
+      const pin = api && pinAtPoint(map, api.getSceneElements(), world, point);
       if (pin) {
         view.clearSelection();
         showPin(pin, true);
@@ -125,7 +129,9 @@ export function useMapSelect(
           el &&
           isPin(el) &&
           !state.drag.hasOccurred &&
-          !state.boxSelection.hasOccurred
+          !state.boxSelection.hasOccurred &&
+          // The second tap of a double tap ends over the pin's dialog.
+          session.view.getState().dialog === null
         ) {
           shown = { id: el.id, version: el.version };
           showPin(el, false);
@@ -148,7 +154,7 @@ export function useMapSelect(
       }),
     ];
     return () => stops.forEach((stop) => stop());
-  }, [api, showPin, close]);
+  }, [session, api, showPin, close]);
 
   useEffect(() => {
     if (!map) {
@@ -168,5 +174,32 @@ export function useMapSelect(
   }, [map, api, onMapClick]);
   useCanvasClickThrough(api, map, onMapClick);
 
-  return popup;
+  const openPin = useCallback(
+    (target: OpenTarget): boolean => {
+      // A map that another tab holds is read only: the popup shows its pins.
+      if (!map || !api || session.persistence.getState().readOnly) {
+        return false;
+      }
+      let pin: ExcalidrawElement | null;
+      if ("element" in target) {
+        pin = isPin(target.element) ? target.element : null;
+      } else {
+        const plate = map.getContainer().getBoundingClientRect();
+        const { world } = session.store.getState().doc.snapshot();
+        pin = pinAtPoint(map, api.getSceneElements(), world, {
+          x: target.at.clientX - plate.left,
+          y: target.at.clientY - plate.top,
+        });
+      }
+      if (!pin) {
+        return false;
+      }
+      close();
+      askPinDetails(session.view)(pin.id);
+      return true;
+    },
+    [session, map, api, close],
+  );
+
+  return { ...popup, openPin };
 }

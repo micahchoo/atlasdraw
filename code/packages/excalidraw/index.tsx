@@ -83,6 +83,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     stampNewElements,
     placementBlocked,
     onEmptyCanvasPress,
+    onOpen,
     historyHost,
     flowchart,
     canvasMenuToggles,
@@ -204,6 +205,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           stampNewElements={stampNewElements}
           placementBlocked={placementBlocked}
           onEmptyCanvasPress={onEmptyCanvasPress}
+          onOpen={onOpen}
           historyHost={historyHost}
           flowchart={flowchart}
           canvasMenuToggles={canvasMenuToggles}

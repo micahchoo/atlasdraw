@@ -74,7 +74,8 @@ cannot show this; `e2e/context-menus.spec.ts` does.
 ## Where a fork item is shown
 
 The fork appends host items behind one separator, after its own items, and
-not in view mode. `ContextMenu.tsx` draws no separator at either end, because
+not in view mode. An item with `first` (a pin's own: Edit pin details) is
+above them. `ContextMenu.tsx` draws no separator at either end, because
 the predicates can hide every host item.
 
 ## The menu fits, and a finger that moves opens none

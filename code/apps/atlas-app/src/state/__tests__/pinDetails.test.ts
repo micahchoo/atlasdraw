@@ -7,15 +7,22 @@
 
 import { describe, expect, it } from "vitest";
 
-import { documentFrame, sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
+import {
+  documentFrame,
+  sceneUnitsPerPixel,
+  toLngLat,
+  toScene,
+} from "@atlasdraw/geo";
 
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 import {
+  PIN_FINGER_REACH_PX,
   PIN_LIMITS,
   elementFileIds,
   photoUrlOf,
   pinAt,
+  pinAtPoint,
   readPinDetails,
   safeLink,
   selectedPin,
@@ -166,6 +173,68 @@ describe("pinAt", () => {
   it("skips a deleted pin", () => {
     const gone = { ...a, isDeleted: true } as ExcalidrawElement;
     expect(pinAt([gone], frame, { lng: 13.4, lat: 52.5 }, 12)).toBeNull();
+  });
+});
+
+describe("pinAt, with a reach", () => {
+  // Zoom 12; a pin made there is 16 px wide.
+  const px = sceneUnitsPerPixel(frame, 12);
+  const place = (dx: number, dy = 0) => {
+    const c = toScene(frame, 13.4, 52.5);
+    return toLngLat(frame, { x: c.x + dx * px, y: c.y + dy * px });
+  };
+  const a = pin("a", 13.4, 52.5, 12);
+
+  it("a finger opens a pin from 20 px away, a mouse from beside it", () => {
+    expect(pinAt([a], frame, place(20), 12)).toBeNull();
+    expect(pinAt([a], frame, place(20), 12, PIN_FINGER_REACH_PX)?.id).toBe("a");
+  });
+
+  it("reaches as far when the map is zoomed out and only the dot is left", () => {
+    const far = pin("far", 13.4, 52.5, 20);
+    expect(pinAt([far], frame, place(19), 12, PIN_FINGER_REACH_PX)?.id).toBe(
+      "far",
+    );
+  });
+
+  it("of two pins in reach, opens the nearer", () => {
+    const { lng, lat } = place(24);
+    const b = pin("b", lng, lat, 12);
+    const at = (dx: number) =>
+      pinAt([a, b], frame, place(dx), 12, PIN_FINGER_REACH_PX)?.id;
+    expect(at(9)).toBe("a");
+    expect(at(15)).toBe("b");
+  });
+
+  it("does not open a pin the user hid", () => {
+    const hidden = pin("h", 13.4, 52.5, 12, { atlas: { hidden: true } });
+    expect(pinAt([hidden], frame, place(0), 12)).toBeNull();
+  });
+});
+
+describe("pinAtPoint", () => {
+  const a = pin("a", 13.4, 52.5, 12);
+  /** A map that draws the title of "a" from (100, 40) to (160, 60). */
+  const map = (titles = true) => ({
+    unproject: () => ({ lng: 0, lat: 0 }),
+    getZoom: () => 12,
+    getLayer: () => (titles ? {} : undefined),
+    queryRenderedFeatures: ([[x0, y0], [x1, y1]]: [
+      [number, number],
+      [number, number],
+    ]) =>
+      x1 >= 100 && x0 <= 160 && y1 >= 40 && y0 <= 60
+        ? [{ properties: { id: "a" } }]
+        : [],
+  });
+
+  it("a click on the title of a pin finds the pin", () => {
+    expect(pinAtPoint(map(), [a], frame, { x: 130, y: 50 })?.id).toBe("a");
+    expect(pinAtPoint(map(), [a], frame, { x: 130, y: 90 })).toBeNull();
+  });
+
+  it("asks for no title where the map draws none", () => {
+    expect(pinAtPoint(map(false), [a], frame, { x: 130, y: 50 })).toBeNull();
   });
 });
 

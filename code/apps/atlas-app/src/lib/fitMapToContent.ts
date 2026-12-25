@@ -34,11 +34,18 @@ export function fitMapToContent(
   return box ? fitMapToBox(map, box) : false;
 }
 
+interface Padding {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 /** The narrowest MapLibre surface a camera fit needs, so tests can stub it. */
 export interface FitBoundsSurface {
   fitBounds(
     bounds: [[number, number], [number, number]],
-    opts: { padding: number; maxZoom: number; duration: number },
+    opts: { padding: number | Padding; maxZoom: number; duration: number },
   ): void;
 }
 
@@ -155,7 +162,12 @@ function onGlobe(box: LngLatBox): boolean {
 export function fitMapToBox(
   map: FitBoundsSurface | null,
   box: LngLatBox,
-  opts: { animate?: boolean; maxZoom?: number } = {},
+  opts: {
+    animate?: boolean;
+    maxZoom?: number;
+    /** More room at the right, in px, for the titles of pins. */
+    roomRight?: number;
+  } = {},
 ): boolean {
   if (!map || !onGlobe(box)) {
     return false;
@@ -167,7 +179,14 @@ export function fitMapToBox(
         [box.east, box.north],
       ],
       {
-        padding: FIT_PADDING,
+        padding: opts.roomRight
+          ? {
+              top: FIT_PADDING,
+              right: FIT_PADDING + opts.roomRight,
+              bottom: FIT_PADDING,
+              left: FIT_PADDING,
+            }
+          : FIT_PADDING,
         maxZoom: Math.min(FIT_MAX_ZOOM, opts.maxZoom ?? Infinity),
         // A view that opens on the box jumps there; a user's "zoom to" glides.
         duration: opts.animate === false ? 0 : FIT_DURATION_MS,

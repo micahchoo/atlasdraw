@@ -30,3 +30,9 @@
   color: var(--ad-ink);
   white-space: nowrap;
 }
+
+.hint {
+  font-family: var(--ad-font-sans);
+  font-size: var(--ad-text-sm);
+  color: var(--ad-ink);
+}

@@ -169,9 +169,9 @@ test("Pin here places a pin where the menu opened", async ({ page }) => {
   await setTool(page, "selection");
   await page.mouse.click(640, 420, { button: "right" });
   await menu(page).getByText("Pin here").click();
-  // A new pin asks for its words; Escape keeps it bare.
+  // A new pin asks for its words; Enter keeps it without any.
   await expect(page.getByTestId("pin-details-title")).toBeFocused();
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
 
   await expect
     .poll(async () =>
@@ -185,7 +185,7 @@ test("Pin here places a pin where the menu opened", async ({ page }) => {
   // The pin is under the point: a left click there selects it.
   await page.mouse.click(640, 420);
   await page.mouse.click(640, 420, { button: "right" });
-  await expect(menu(page).getByText("Edit pin details…")).toBeVisible();
+  expect((await items(page))[0].label).toBe("Edit pin details…");
   await menu(page).getByText("Edit pin details…").click();
   await expect(page.getByTestId("pin-details-dialog")).toBeVisible();
 });

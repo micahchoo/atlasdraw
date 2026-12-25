@@ -585,6 +585,11 @@ export interface HistoryHost {
   subscribe(listener: () => void): () => void;
 }
 
+/** Atlasdraw: what `onOpen` was asked to open. */
+export type OpenTarget =
+  | { element: NonDeletedExcalidrawElement }
+  | { at: { clientX: number; clientY: number } };
+
 export interface ExcalidrawProps {
   onChange?: (
     elements: readonly OrderedExcalidrawElement[],
@@ -845,6 +850,13 @@ export interface ExcalidrawProps {
    * the map. Phones then start with the selection tool, not the lasso.
    */
   onEmptyCanvasPress?: (press: PointerEvent) => void;
+  /**
+   * Atlasdraw addition. A double-click or double-tap of the selection tool
+   * at `at`, or Enter on the one selected `element`. Return true when the
+   * host opened something for it (the atlas app: a pin's details); the
+   * editor then starts no text there.
+   */
+  onOpen?: (target: OpenTarget) => boolean;
   langCode?: Language["code"];
   viewModeEnabled?: boolean;
   zenModeEnabled?: boolean;
@@ -1178,6 +1190,8 @@ export type ProjectContextMenuItem = {
   label: string;
   /** The menus that list the item. Without it: the element menu only. */
   contexts?: readonly ProjectContextMenuContext[];
+  /** True puts the item above the editor's own in the element menu. */
+  first?: boolean;
   /** When false, the item is hidden for the current selection. */
   predicate: (
     elements: readonly ExcalidrawElement[],

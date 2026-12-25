@@ -25,20 +25,20 @@ import { Excalidraw } from "@atlasdraw/excalidraw";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
-import type { LngLatBox } from "@atlasdraw/geo";
-
 import { useMapRef } from "../hooks/useMapRef";
 import { useBasemapStyle } from "../hooks/useBasemapStyle";
 import { useCameraBridge } from "../hooks/useCameraBridge";
 import { useEmbedCamera } from "../hooks/useEmbedCamera";
 import { useMapOverlays } from "../hooks/useMapOverlays";
 import {
+  pinHitOf,
   useFeaturePopup,
   usePopupOnClick,
   type PinHit,
   type PopupMap,
 } from "../hooks/useFeaturePopup";
 import { creditText, documentCredits } from "../lib/mapView";
+import { pinPlaces } from "../lib/pinPlaces";
 import {
   contentBox,
   parseEmbedOptions,
@@ -47,7 +47,7 @@ import {
 } from "../lib/embed";
 import { currentDocument } from "../state/document";
 import { fromFile, loadDocument } from "../state/documentIO";
-import { pinAt, photoUrlOf, readPinDetails } from "../state/pinDetails";
+import { PIN_FINGER_REACH_PX, pinAtPoint } from "../state/pinDetails";
 
 import { getAppConfig } from "../config/app-config";
 import { buildRoute, type SharedMap } from "../routes";
@@ -74,6 +74,12 @@ const EMBED_UI_OPTIONS = {
     toggleShortcuts: false,
   },
 } as const;
+
+/** What the first view must show. */
+interface EmbedContent {
+  box: ReturnType<typeof contentBox>;
+  pins?: ReturnType<typeof pinPlaces>["features"];
+}
 
 type ViewState = { kind: "loading" } | ShareLoadResult;
 
@@ -186,26 +192,18 @@ const EmbedCanvas: React.FC<{
   const popupMap = map as unknown as PopupMap | null;
   const featurePopup = useFeaturePopup(popupMap);
   const pinHit = useCallback(
-    (lngLat: { lng: number; lat: number }): PinHit | null => {
-      if (!api || !map) {
-        return null;
-      }
-      const el = pinAt(
-        api.getSceneElements(),
-        currentDocument().snapshot().world,
-        lngLat,
-        map.getZoom(),
-      );
-      if (!el) {
-        return null;
-      }
-      const details = readPinDetails(el.customData);
-      return {
-        kind: "pin",
-        id: el.id,
-        details,
-        photoUrl: photoUrlOf(details, api.getFiles()),
-      };
+    (_place: unknown, point: { x: number; y: number }): PinHit | null => {
+      const el =
+        api &&
+        map &&
+        pinAtPoint(
+          map,
+          api.getSceneElements(),
+          currentDocument().snapshot().world,
+          point,
+          PIN_FINGER_REACH_PX,
+        );
+      return el ? pinHitOf(api, el) : null;
     },
     [api, map],
   );
@@ -214,8 +212,8 @@ const EmbedCanvas: React.FC<{
   // Open the document the way the editor opens a file (documentIO): its
   // layers, rasters and drawing. One loader, so the embed shows what the
   // editor shows.
-  // The box of what it holds is read once it is open, for the fit.
-  const [box, setBox] = useState<LngLatBox | null>(null);
+  // What it holds is read once it is open, for the fit.
+  const [content, setContent] = useState<EmbedContent>({ box: null });
   useEffect(() => {
     if (!api) {
       return;
@@ -224,7 +222,12 @@ const EmbedCanvas: React.FC<{
     void loadDocument(admitted, api, { signal: abort.signal }).then(
       (opened) => {
         if (opened && !abort.signal.aborted) {
-          setBox(contentBox(opened.snapshot(), api.getSceneElements()));
+          const doc = opened.snapshot();
+          const elements = api.getSceneElements();
+          setContent({
+            box: contentBox(doc, elements),
+            pins: pinPlaces(elements, doc.world).features,
+          });
         }
       },
     );
@@ -232,7 +235,7 @@ const EmbedCanvas: React.FC<{
   }, [admitted, api]);
 
   // Which gestures move the map, and where the camera opens.
-  useEmbedCamera(map, options, box);
+  useEmbedCamera(map, options, content.box, content.pins);
 
   const initialData = useMemo(
     () => ({ appState: { viewBackgroundColor: "transparent" } }),

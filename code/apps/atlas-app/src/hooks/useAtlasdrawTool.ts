@@ -62,7 +62,8 @@ export interface UseAtlasdrawToolResult {
  *
  * @param map           - MapLibre Map instance.
  * @param excalidrawAPI - Excalidraw imperative API.
- * @param onPlaced      - Told the id of each element a tool places.
+ * @param onPlaced      - Asks about each element a tool places. The answer
+ *                        makes it a step of the history, or takes it away.
  * @param frame         - The open document's world frame, read per element.
  */
 export function buildToolContext(
@@ -71,7 +72,7 @@ export function buildToolContext(
     "project" | "unproject" | "getContainer" | "getZoom" | "getBounds"
   >,
   excalidrawAPI: ExcalidrawImperativeAPI,
-  onPlaced: (elementId: string) => void = () => {},
+  onPlaced?: (elementId: string) => void,
   frame: () => WorldFrame = () => currentDocument().snapshot().world,
 ): ToolContext {
   return {
@@ -99,22 +100,24 @@ export function buildToolContext(
     },
     excalidraw: {
       addElement: (seed: AtlasdrawElementSeed) => {
-        const newEl = seedToElement(seed, frame());
+        const drawing = excalidrawAPI.getSceneElementsIncludingDeleted();
+        const newEl = seedToElement(seed, frame(), drawing);
         // syncInvalidIndices assigns fractional indices to newly-inserted
         // elements (the seed factory leaves `index` undefined). Excalidraw's
         // Scene.replaceAllElements validates indices and throws
         // InvalidFractionalIndexError if any neighbor is unset. Mirror the
         // pattern used in code/packages/excalidraw/data/restore.ts:704.
-        // Deleted elements stay in the scene: undo needs them. Placing an element is a user action, so undo records it.
-        const nextElements = syncInvalidIndices([
-          ...excalidrawAPI.getSceneElementsIncludingDeleted(),
-          newEl,
-        ]);
+        // Deleted elements stay in the scene: undo needs them.
+        const nextElements = syncInvalidIndices([...drawing, newEl]);
         excalidrawAPI.updateScene({
           elements: nextElements,
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+          // A user action, so a step for undo; but one the user is still
+          // asked about is none yet: Cancel must leave nothing to redo.
+          captureUpdate: onPlaced
+            ? CaptureUpdateAction.EVENTUALLY
+            : CaptureUpdateAction.IMMEDIATELY,
         });
-        onPlaced(newEl.id);
+        onPlaced?.(newEl.id);
         return newEl.id;
       },
       getActiveTool: () =>
@@ -150,21 +153,31 @@ export function useAtlasdrawTool(
   const activeAtlasTool = useStore(view, (s) => s.atlasTool);
   const setActiveAtlasTool = useStore(view, (s) => s.setAtlasTool);
 
-  // Taking a tool of the drawing leaves the Pin or Measure. Each choice makes
-  // a new activeTool object, also when the tool is the one already on.
+  // While the Pin or Measure is on, the drawing's own tool is "custom", so
+  // its toolbar lights no second tool. Taking a tool of the drawing leaves
+  // ours; leaving ours gives back the tool that was on.
   const measuring = useStore(view, (s) => s.measuring);
   const armed = activeAtlasTool !== null || measuring;
   useEffect(() => {
-    if (!armed || !excalidrawAPI) {
+    const before = excalidrawAPI?.getAppState()?.activeTool;
+    if (!armed || !excalidrawAPI || !before) {
       return;
     }
-    const before = excalidrawAPI.getAppState()?.activeTool;
-    return excalidrawAPI.onChange((_elements, appState) => {
-      if (appState.activeTool !== before) {
+    const take = (activeTool: typeof before) =>
+      excalidrawAPI.updateScene({ appState: { activeTool } });
+    take({ ...before, type: "custom", customType: "atlas" });
+    const unfollow = excalidrawAPI.onChange((_elements, appState) => {
+      if (appState.activeTool.type !== "custom") {
         view.getState().setAtlasTool(null);
         view.getState().setMeasuring(false);
       }
     });
+    return () => {
+      unfollow();
+      if (excalidrawAPI.getAppState().activeTool.type === "custom") {
+        take(before);
+      }
+    };
   }, [armed, excalidrawAPI, view]);
 
   // ToolContext factory — re-built when (map, api) changes. The context is a
@@ -174,7 +187,7 @@ export function useAtlasdrawTool(
     if (!map || !excalidrawAPI) {
       return null;
     }
-    return buildToolContext(map, excalidrawAPI, askPinDetails(view));
+    return buildToolContext(map, excalidrawAPI, askPinDetails(view, "dropped"));
   }, [map, excalidrawAPI, view]);
 
   const dispatchPointerDown = useCallback(

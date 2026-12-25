@@ -60,7 +60,8 @@ export type Dialog =
   | { kind: "export"; format: ExportFormat }
   /** One data layer's features, read-only (components/AttributeTable). */
   | { kind: "attribute-table"; layerId: string }
-  | { kind: "pin-details"; pinId: string }
+  /** `dropped`: the pin was just placed, so Cancel takes it off the map. */
+  | { kind: "pin-details"; pinId: string; dropped?: boolean }
   | ({ kind: "confirm"; answer(yes: boolean): void } & Question);
 
 export const SHEET_PANEL_WIDTH_KEY = "atlasdraw:sheet-panel:width";
@@ -235,7 +236,15 @@ export function createViewStore(
   }));
 }
 
-/** Open a pin's details: when it is dropped, and from its popup's Edit. */
-export function askPinDetails(view: ViewStore): (pinId: string) => void {
-  return (pinId) => view.getState().openDialog({ kind: "pin-details", pinId });
+/** Open a pin's details, or ask for those of a pin that was just dropped. */
+export function askPinDetails(
+  view: ViewStore,
+  dropped?: "dropped",
+): (pinId: string) => void {
+  return (pinId) =>
+    view.getState().openDialog({
+      kind: "pin-details",
+      pinId,
+      ...(dropped ? { dropped: true } : {}),
+    });
 }

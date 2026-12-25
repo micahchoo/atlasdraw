@@ -6,7 +6,7 @@
 // events fire synchronously, as MapLibre's do.
 
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { LngLatBox } from "@atlasdraw/geo";
 
@@ -204,5 +204,83 @@ describe("useEmbedCamera", () => {
     empty.fire("resize");
     expect(saved.fits).toEqual([]);
     expect(empty.fits).toEqual([]);
+  });
+
+  describe("the titles of the pins", () => {
+    // jsdom has no canvas: each letter is 8 px wide.
+    beforeAll(() => {
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        measureText: (text: string) => ({ width: text.length * 8 }),
+      } as never);
+    });
+    afterAll(() => {
+      vi.restoreAllMocks();
+    });
+
+    const WIDTH = 390;
+    const HEIGHT = 700;
+
+    /** A flat map, `px` pixels to a degree, that fits a box as MapLibre does. */
+    function phone() {
+      const map = Object.assign(fakeMap(), {
+        px: 30,
+        west: 0,
+        project: ([lng]: [number, number]) => ({
+          x: (lng - map.west) * map.px,
+          y: 0,
+        }),
+        getContainer: () => ({ clientWidth: WIDTH }),
+        getBounds: () => ({
+          getWest: () => map.west,
+          getEast: () => map.west + WIDTH / map.px,
+          getSouth: () => 0,
+          getNorth: () => 80,
+        }),
+        fitBounds: (
+          [[west, south], [east, north]]: [[number, number], [number, number]],
+          { padding }: { padding: number | { left: number; right: number } },
+        ) => {
+          const { left, right } =
+            typeof padding === "number"
+              ? { left: padding, right: padding }
+              : padding;
+          map.px = Math.min(
+            (WIDTH - left - right) / (east - west),
+            (HEIGHT - 128) / (north - south),
+          );
+          map.west =
+            (west + east) / 2 - (left + (WIDTH - left - right) / 2) / map.px;
+        },
+      });
+      return map;
+    }
+
+    const pin = (lng: number, title: string) => ({
+      type: "Feature" as const,
+      geometry: { type: "Point" as const, coordinates: [lng, 50] },
+      properties: { id: title, title, color: "", radius: 0 },
+    });
+    const PINS = [pin(9, "Meet here"), pin(12, "Parking lot 4")];
+    /** Where the title of the east pin ends: 13 letters, 11 px beside it. */
+    const end = (map: ReturnType<typeof phone>) =>
+      map.project([12, 50]).x + 11 + 13 * 8;
+
+    for (const view of ["fit", "saved-or-fit"] as const) {
+      it(`${view}: no title is cut off at the edge, and each pin is on the map`, () => {
+        const map = phone();
+        // All the places are in the author's view; the last title is not.
+        map.west = 0;
+        renderHook(() =>
+          useEmbedCamera(
+            map as unknown as EmbedMap,
+            opts({ view, framed: false }),
+            BOX,
+            PINS,
+          ),
+        );
+        expect(end(map)).toBeLessThanOrEqual(WIDTH);
+        expect(map.project([9, 50]).x).toBeGreaterThanOrEqual(0);
+      });
+    }
   });
 });

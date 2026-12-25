@@ -67,22 +67,152 @@ test("a dropped pin asks for its title; Enter saves it, and undo takes the title
   await expect.poll(() => pins(page)).toEqual([]);
 });
 
-for (const key of ["Escape", "Enter"]) {
-  test(`${key} with nothing typed keeps the bare pin, and one undo removes it`, async ({
+test("Enter with nothing typed keeps the bare pin, and one undo removes it", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+  await expect
+    .poll(async () => (await pins(page)).map((p) => p.title))
+    .toEqual([null]);
+
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => pins(page)).toEqual([]);
+});
+
+const cancels: Record<string, (page: Page) => Promise<void>> = {
+  Escape: (page) => page.keyboard.press("Escape"),
+  Cancel: (page) => page.getByTestId("pin-details-cancel").click(),
+  "a press beside the dialog": (page) => page.mouse.click(120, 700),
+};
+for (const [name, cancel] of Object.entries(cancels)) {
+  test(`${name} on a dropped pin leaves no pin, and undo and redo skip it`, async ({
     page,
   }) => {
     await openEditor(page);
-    await dropPin(page);
-    await page.keyboard.press(key);
+    await dropPin(page, 500, 400);
+    await page.keyboard.type("Gate 3");
+    await page.keyboard.press("Enter");
+    await dropPin(page, 800, 420);
+    await page.keyboard.type("no");
+    await cancel(page);
     await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
-    await expect
-      .poll(async () => (await pins(page)).map((p) => p.title))
-      .toEqual([null]);
+    const titles = async () => (await pins(page)).map((p) => p.title);
+    await expect.poll(titles).toEqual(["Gate 3"]);
 
+    await page.keyboard.press(`${MOD}+Shift+z`);
+    await expect.poll(titles).toEqual(["Gate 3"]);
     await page.keyboard.press(`${MOD}+z`);
-    await expect.poll(() => pins(page)).toEqual([]);
+    await expect.poll(titles).toEqual([null]);
+    await page.keyboard.press(`${MOD}+z`);
+    await expect.poll(titles).toEqual([]);
   });
 }
+
+/** Where the map draws the title of a pin, in page pixels: its middle. */
+async function titlePoint(page: Page, right = 40) {
+  return page.evaluate((dx) => {
+    const { map } = (
+      window as unknown as {
+        __atlasdraw__: {
+          map: {
+            getContainer(): HTMLElement;
+            queryRenderedFeatures(
+              box: [[number, number], [number, number]],
+              o: { layers: string[] },
+            ): unknown[];
+          };
+        };
+      }
+    ).__atlasdraw__;
+    const plate = map.getContainer().getBoundingClientRect();
+    const hits = (x: number, y: number) =>
+      map.queryRenderedFeatures(
+        [
+          [x, y],
+          [x, y],
+        ],
+        { layers: ["atlasdraw:pins:title"] },
+      ).length > 0;
+    const y = 400 - plate.top;
+    for (let x = 640 - plate.left; x < 1100 - plate.left; x += 2) {
+      if (hits(x, y)) {
+        return { x: plate.left + x + dx, y: 400 };
+      }
+    }
+    return null;
+  }, right);
+}
+
+const pinBox = (page: Page) =>
+  page.evaluate(() => {
+    const [el] = (
+      window as unknown as { __atlasdraw__: AtlasdrawHook }
+    ).__atlasdraw__.excalidrawAPI.getSceneElements();
+    return [el.x, el.y, el.width, el.height];
+  });
+
+test("a double-click on a pin or on its title, and Enter, edit its details and draw nothing", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.type("Meet here 10:00");
+  await page.keyboard.press("Enter");
+  await setTool(page, "selection");
+  await expect.poll(() => titlePoint(page)).not.toBeNull();
+  const before = await pinBox(page);
+  const title = page.getByTestId("pin-details-title");
+  const count = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as { __atlasdraw__: AtlasdrawHook }
+        ).__atlasdraw__.excalidrawAPI.getSceneElements().length,
+    );
+
+  const onTitle = (await titlePoint(page))!;
+  for (const open of [
+    () => page.mouse.dblclick(640, 400),
+    () => page.mouse.dblclick(onTitle.x, onTitle.y),
+    async () => {
+      await page.mouse.click(640, 400);
+      await page.keyboard.press("Enter");
+    },
+  ]) {
+    await open();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("Meet here 10:00");
+    await page.keyboard.press("Escape");
+    await expect(title).toHaveCount(0);
+    expect(await pinBox(page)).toEqual(before);
+    expect(await count()).toBe(1);
+  }
+});
+
+test("a click on a pin's title opens the pin", async ({ page }) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.type("Meet here 10:00");
+  await page.keyboard.press("Enter");
+  await setTool(page, "selection");
+  await expect.poll(() => titlePoint(page)).not.toBeNull();
+  const at = (await titlePoint(page))!;
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("feature-popup")).toContainText(
+    "Meet here 10:00",
+  );
+});
+
+test("the armed Pin says what to do next", async ({ page }) => {
+  await openEditor(page);
+  await page.getByTestId("pin-tool-button").click();
+  await expect(page.getByTestId("tool-options-bar")).toContainText(
+    "Click the map to place a pin",
+  );
+});
 
 for (const tool of ["selection", "hand"]) {
   test(`${tool} tool: a click on a pin shows its words, and Edit changes them`, async ({
@@ -117,24 +247,12 @@ for (const tool of ["selection", "hand"]) {
   });
 }
 
-test("a press beside the dialog keeps the bare pin, and undo still works", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await dropPin(page);
-  await page.mouse.click(120, 700);
-  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
-  await expect.poll(() => pins(page)).toHaveLength(1);
-  await page.keyboard.press(`${MOD}+z`);
-  await expect.poll(() => pins(page)).toEqual([]);
-});
-
 test("a pin's popup goes when the pin moves, and leaves the plate with its place", async ({
   page,
 }) => {
   await openEditor(page);
   await dropPin(page);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
   await setTool(page, "selection");
   const popup = page.getByTestId("feature-popup");
   const panBy = (x: number) =>
@@ -162,7 +280,7 @@ test("a clicked pin is still selected: Delete removes it, and its words go", asy
 }) => {
   await openEditor(page);
   await dropPin(page);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
   await setTool(page, "selection");
   await page.mouse.click(640, 400);
   await page.keyboard.press("Delete");
@@ -175,7 +293,7 @@ test("Delete removes a clicked pin after its popup is closed", async ({
 }) => {
   await openEditor(page);
   await dropPin(page);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
   await setTool(page, "selection");
   await page.mouse.click(640, 400);
   await page.getByTestId("feature-popup-close").click();
@@ -189,7 +307,7 @@ test("edit a pin's details from the palette; undo takes the edit back", async ({
   await openEditor(page);
 
   await dropPin(page);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
   await expect.poll(() => pins(page)).toHaveLength(1);
 
   // Select the pin as a user does: the selection tool, a click on it.

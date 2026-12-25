@@ -13,6 +13,8 @@
 //   A move with an input event is the reader's; the fit's own move has none.
 // - view=saved-or-fit: the same, but only when a part of the content is
 //   outside the saved view.
+// - The titles of the pins are content too: they are screen-sized text beside
+//   a pin, so a fit of the places alone cuts the last one at the edge.
 //
 // The option meanings and the view decision are in lib/embed.ts.
 
@@ -23,8 +25,10 @@ import { disableCameraRotation } from "@atlasdraw/basemap";
 import type { LngLatBox } from "@atlasdraw/geo";
 
 import { fitMapToBox } from "../lib/fitMapToContent";
+import { titleReach, type PinPlace } from "../lib/pinPlaces";
 
 import type { EmbedOptions } from "../lib/embed";
+import type { Feature, Point } from "geojson";
 import type * as maplibregl from "maplibre-gl";
 
 /** The parts of the map this hook uses. */
@@ -41,14 +45,36 @@ export type EmbedMap = Pick<
   | "fitBounds"
   | "getBounds"
   | "getZoom"
+  | "project"
+  | "getContainer"
   | "on"
   | "off"
 >;
+
+const NO_PINS: readonly Feature<Point, PinPlace>[] = [];
+
+/** How far the pins' titles go past the right edge of the map, in px. */
+function titleOverflow(
+  map: EmbedMap,
+  pins: readonly Feature<Point, PinPlace>[],
+): number {
+  const width = pins.length > 0 ? map.getContainer().clientWidth : 0;
+  return Math.max(
+    0,
+    ...pins.map(
+      ({ geometry, properties }) =>
+        map.project(geometry.coordinates as [number, number]).x +
+        titleReach(properties, map.getZoom()) -
+        width,
+    ),
+  );
+}
 
 export function useEmbedCamera(
   map: EmbedMap | null,
   options: EmbedOptions,
   box: LngLatBox | null,
+  pins: readonly Feature<Point, PinPlace>[] = NO_PINS,
 ): void {
   const { lock, view, framed } = options;
 
@@ -96,8 +122,25 @@ export function useEmbedCamera(
       if (readerMoved) {
         return;
       }
+      // A title keeps its size when the map zooms out, so each try gives it
+      // the room it lacks. Half the map is the most the titles may take.
+      const fitWithTitles = (maxZoom?: number) => {
+        fitMapToBox(map, box, { animate: false, maxZoom });
+        let roomRight = 0;
+        for (let tries = 0; tries < 8; tries++) {
+          const lacks = titleOverflow(map, pins);
+          if (lacks === 0) {
+            return;
+          }
+          roomRight = Math.min(
+            roomRight + lacks,
+            map.getContainer().clientWidth / 2,
+          );
+          fitMapToBox(map, box, { animate: false, maxZoom, roomRight });
+        }
+      };
       if (view === "fit") {
-        fitMapToBox(map, box, { animate: false });
+        fitWithTitles();
         return;
       }
       const seen = map.getBounds();
@@ -107,7 +150,8 @@ export function useEmbedCamera(
         box.west >= west &&
         box.east <= east &&
         box.south >= south &&
-        box.north <= north
+        box.north <= north &&
+        titleOverflow(map, pins) === 0
       ) {
         return;
       }
@@ -118,10 +162,7 @@ export function useEmbedCamera(
         box.east > west &&
         box.south < north &&
         box.north > south;
-      fitMapToBox(map, box, {
-        animate: false,
-        maxZoom: showsPart ? map.getZoom() : undefined,
-      });
+      fitWithTitles(showsPart ? map.getZoom() : undefined);
     };
     const onMoveStart = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) {
@@ -135,5 +176,5 @@ export function useEmbedCamera(
       map.off("resize", fit);
       map.off("movestart", onMoveStart);
     };
-  }, [map, view, box]);
+  }, [map, view, box, pins]);
 }

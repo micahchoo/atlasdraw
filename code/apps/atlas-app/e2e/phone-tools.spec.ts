@@ -255,3 +255,26 @@ test("844x390: the compass does not cover a pin's words", async ({
   ).toBe(true);
   await page.context().close();
 });
+
+test("a double tap on a pin opens its details, and they stay open", async ({
+  browser,
+}) => {
+  const page = await phone(browser, SIZES[1]);
+  const at = await plateCentre(page);
+  await page.getByTestId("pin-tool-button").tap();
+  await page.touchscreen.tap(at.x, at.y);
+  const title = page.getByTestId("pin-details-title");
+  await title.fill("Gate 3");
+  await page.getByTestId("pin-details-save").tap();
+  await expect(title).toHaveCount(0);
+
+  await page.touchscreen.tap(at.x, at.y);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(title).toHaveValue("Gate 3");
+  // The mouse events of the second tap would press the dialog's scrim.
+  await page.waitForTimeout(400);
+  await expect(title).toBeVisible();
+  await page.getByTestId("pin-details-cancel").tap();
+  await expect(page.getByTestId("feature-popup")).toHaveCount(0);
+  await page.context().close();
+});

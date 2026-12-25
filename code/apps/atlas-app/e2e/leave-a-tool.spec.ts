@@ -42,12 +42,19 @@ for (const tool of ["Pin to map", "Measure distance"]) {
     await expect.poll(() => types(page)).toEqual(["rectangle"]);
   });
 
-  test(`${tool}: its bar has a button to leave`, async ({ page }) => {
+  test(`${tool}: its bar has a button to leave, and only its own button is lit`, async ({
+    page,
+  }) => {
     await openEditor(page);
     const button = page.getByRole("button", { name: tool }).first();
+    const arrow = page.getByTestId("toolbar-selection");
+    await setTool(page, "selection");
+    await expect(arrow).toBeChecked();
     await button.click();
+    await expect(arrow).not.toBeChecked();
     await page.getByTestId("tool-exit").click();
     await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(arrow).toBeChecked();
   });
 }
 
@@ -78,7 +85,7 @@ test.describe("touch", () => {
     await openEditor(page);
     await page.getByTestId("pin-tool-button").tap();
     await page.touchscreen.tap(200, 350);
-    await page.getByTestId("pin-details-cancel").tap();
+    await page.getByTestId("pin-details-save").tap();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",

@@ -15,7 +15,8 @@
 //   pin      the element menu, when the selection is one pin
 //
 // The fork's own items come first: Paste, Select all on the canvas; cut,
-// copy, order, group, lock and delete on a shape. These items follow them.
+// copy, order, group, lock and delete on a shape. These items follow them;
+// only a pin's own item is above them, since a pin is no shape to its user.
 
 import { useEffect } from "react";
 
@@ -90,6 +91,7 @@ export function registerCommandMenus(
       name: `${context}:${command.id}`,
       label: command.menuLabel?.[context] ?? command.label,
       contexts: [FORK_MENU[context]],
+      first: context === "pin",
       predicate: (_elements, _appState, at) => applies(s, command, target(at)),
       perform: (_elements, _appState, at) => {
         command.run(s, target(at));

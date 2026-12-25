@@ -6,6 +6,8 @@ import type { ElementOrToolType } from "@atlasdraw/excalidraw/types";
 
 import type { MarkNonNullable } from "@atlasdraw/common/utility-types";
 
+import { isPin } from "./atlasPin";
+
 import type {
   ExcalidrawElement,
   ExcalidrawTextElement,
@@ -248,6 +250,7 @@ export const isTextBindableContainer = (
   return (
     element != null &&
     (!element.locked || includeLocked === true) &&
+    !isPin(element) && // Atlasdraw
     (element.type === "rectangle" ||
       element.type === "diamond" ||
       element.type === "ellipse" ||

@@ -213,7 +213,12 @@ export function EditorDialogs() {
         );
       case "pin-details":
         return api ? (
-          <PinDetailsDialog api={api} pinId={dialog.pinId} onClose={close} />
+          <PinDetailsDialog
+            api={api}
+            pinId={dialog.pinId}
+            dropped={dialog.dropped}
+            onClose={close}
+          />
         ) : null;
       case "my-maps":
         return api ? (

@@ -120,6 +120,25 @@ describe("useExcalidrawChangeHandler — 2. selection aria-live announce", () =>
     );
   });
 
+  it("announces a pin by its title, not by its shape", () => {
+    const params = makeParams();
+    const { result } = renderHook(() => useExcalidrawChangeHandler(params));
+
+    result.current(
+      fakeElements([
+        {
+          id: "p",
+          type: "ellipse",
+          customData: { tool: "pin", pin: { title: "Lunch" } },
+        },
+      ]),
+      makeAppState({ selectedElementIds: { p: true } }),
+      NO_FILES,
+    );
+
+    expect(params.announceMapEditor).toHaveBeenCalledWith("Selected: Lunch");
+  });
+
   it("announces a multi-selection by count", () => {
     const params = makeParams();
     const { result } = renderHook(() => useExcalidrawChangeHandler(params));

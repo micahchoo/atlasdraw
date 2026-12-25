@@ -14,7 +14,12 @@ import { shapeCenter, toLngLat, type WorldFrame } from "@atlasdraw/geo";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 import { atlasData } from "../state/annotations";
-import { isPin, readPinDetails } from "../state/pinDetails";
+import {
+  PIN_DOT_PX,
+  PIN_TITLES_ID,
+  isPin,
+  readPinDetails,
+} from "../state/pinDetails";
 
 import type { LayerSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { FeatureCollection, Point } from "geojson";
@@ -25,8 +30,15 @@ export const PINS_ID = "atlasdraw:pins";
 const TEXT_SIZE = 15;
 /** From the edge of the pin to its title, in text sizes. */
 const TEXT_GAP = 0.4;
+/** A longer title goes on a new line, in text sizes. */
+const TEXT_MAX_WIDTH = 12;
+
+/** Between a title and the edge of the first view, in screen pixels. */
+const TITLE_MARGIN = 8;
 
 export interface PinPlace {
+  /** The pin's element, so a click on its title finds it. */
+  id: string;
   title: string;
   color: string;
   /** The radius of the drawn circle, in screen pixels at zoom 22. */
@@ -49,6 +61,7 @@ export function pinPlaces(
           type: "Feature",
           geometry: { type: "Point", coordinates: [lng, lat] },
           properties: {
+            id: el.id,
             title: readPinDetails(el.customData).title ?? "",
             color:
               el.backgroundColor === "transparent"
@@ -67,28 +80,28 @@ export function pinLayers(font: string[] | null): LayerSpecification[] {
   const offsetAt = (scale: number) => [
     "+",
     TEXT_GAP,
-    ["/", ["max", 5, ["*", ["get", "radius"], scale]], TEXT_SIZE],
+    ["/", ["max", PIN_DOT_PX, ["*", ["get", "radius"], scale]], TEXT_SIZE],
   ];
   const dot = {
     id: PINS_ID,
     type: "circle",
     source: PINS_ID,
     paint: {
-      "circle-radius": 5,
+      "circle-radius": PIN_DOT_PX,
       "circle-color": ["to-color", ["get", "color"], "#1971c2"],
       "circle-stroke-width": 1,
       "circle-stroke-color": "#ffffff",
     },
   };
   const title = {
-    id: `${PINS_ID}:title`,
+    id: PIN_TITLES_ID,
     type: "symbol",
     source: PINS_ID,
     layout: {
       "text-field": ["get", "title"],
       "text-font": font,
       "text-size": TEXT_SIZE,
-      "text-max-width": 12,
+      "text-max-width": TEXT_MAX_WIDTH,
       "text-justify": "auto",
       "text-variable-anchor": ["left", "right", "top", "bottom"],
       "text-radial-offset": [
@@ -108,4 +121,29 @@ export function pinLayers(font: string[] | null): LayerSpecification[] {
     },
   };
   return (font ? [dot, title] : [dot]) as LayerSpecification[];
+}
+
+/**
+ * How far right of its place a pin's title reaches at a zoom, in screen
+ * pixels: the map puts the title there when nothing is in the way. The
+ * width is the browser's font, near the map's own, so it has a margin.
+ */
+export function titleReach({ title, radius }: PinPlace, zoom: number): number {
+  const ink = document.createElement("canvas").getContext("2d");
+  if (!title || !ink) {
+    return 0;
+  }
+  ink.font = `bold ${TEXT_SIZE}px "Noto Sans", sans-serif`;
+  const width = (text: string) => ink.measureText(text).width;
+  // A title wraps between words, so a long word can be wider than the line.
+  const line = Math.max(
+    Math.min(width(title), TEXT_MAX_WIDTH * TEXT_SIZE),
+    ...title.split(/\s+/).map(width),
+  );
+  return (
+    Math.max(PIN_DOT_PX, radius * 2 ** (zoom - 22)) +
+    TEXT_GAP * TEXT_SIZE +
+    line * 1.1 +
+    TITLE_MARGIN
+  );
 }

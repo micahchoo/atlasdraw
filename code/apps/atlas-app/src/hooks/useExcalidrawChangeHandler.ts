@@ -17,6 +17,7 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@atlasdraw/excalidraw";
 
+import { isPin, pinName } from "../state/pinDetails";
 import { isOverlayId } from "../state/selectedLayer";
 
 import type { ViewStore } from "../session/view";
@@ -94,10 +95,12 @@ export function useExcalidrawChangeHandler({
           lastSelectionAnnounceAtRef.current = now;
           const ids = selectedIds.split(",");
           if (ids.length === 1) {
-            const el = elements.find((e: { id: string }) => e.id === ids[0]) as
-              | { type?: string }
-              | undefined;
-            announceMapEditor(`Selected: ${el?.type ?? "element"}`);
+            const el = elements.find((e) => e.id === ids[0]);
+            announceMapEditor(
+              `Selected: ${
+                el && isPin(el) ? pinName(el.customData) : el?.type ?? "element"
+              }`,
+            );
           } else {
             announceMapEditor(`Selected: ${ids.length} elements`);
           }

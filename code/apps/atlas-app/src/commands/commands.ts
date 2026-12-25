@@ -376,7 +376,7 @@ export const COMMANDS: readonly Command[] = [
           buildToolContext(
             map,
             api,
-            askPinDetails(s.view),
+            askPinDetails(s.view, "dropped"),
             () => s.store.getState().doc.snapshot().world,
           ),
         );

@@ -19,7 +19,12 @@
 //
 // No DOM: the gate's node tests load it.
 
-import { CaptureUpdateAction, newElementWith } from "@atlasdraw/element";
+import {
+  CaptureUpdateAction,
+  isAtlasHidden,
+  isPin,
+  newElementWith,
+} from "@atlasdraw/element";
 import { sceneUnitsPerPixel, toScene, type WorldFrame } from "@atlasdraw/geo";
 
 import type {
@@ -47,8 +52,14 @@ export interface PinDetails {
   photo?: string;
 }
 
-/** How near a click must come to a pin, in screen pixels past its edge. */
+export { isPin };
+
+/** The radius of the dot the map draws for a pin, however small it is. */
+export const PIN_DOT_PX = 5;
+/** How far from a pin's dot or title a click still opens it, in px. */
 const PIN_REACH_PX = 6;
+/** The same for a finger: the dot is then a target 40 px wide. */
+export const PIN_FINGER_REACH_PX = 15;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -121,15 +132,6 @@ interface ElementLike {
   readonly fileId?: unknown;
 }
 
-/** True for an element the pin tool made. */
-export function isPin(el: ElementLike): boolean {
-  return (
-    el.type === "ellipse" &&
-    isRecord(el.customData) &&
-    el.customData.tool === "pin"
-  );
-}
-
 /**
  * The files an element needs: an image's file, a pin's photo. Each path
  * that keeps, saves or sends the drawing's files asks this, so a photo is
@@ -152,31 +154,87 @@ export function elementFileIds(el: ElementLike): string[] {
   return ids;
 }
 
+/** The name of a pin wherever the app names it. */
+export function pinName(customData: unknown): string {
+  return readPinDetails(customData).title ?? "Pin";
+}
+
 /**
- * The topmost pin at a place on the map, or null. A pin is a circle; the
- * reach past its edge is a few screen pixels at the map's zoom.
+ * The pin at a place on the map, or null: the one whose edge is nearest, and
+ * of two as near the topmost. A pin is a circle, never smaller than its dot,
+ * and the reach past its edge is screen pixels at the map's zoom.
  */
 export function pinAt(
   elements: readonly ExcalidrawElement[],
   frame: WorldFrame,
   lngLat: { lng: number; lat: number },
   zoom: number,
+  reachPx = PIN_REACH_PX,
 ): ExcalidrawElement | null {
   const p = toScene(frame, lngLat.lng, lngLat.lat);
-  const reach = PIN_REACH_PX * sceneUnitsPerPixel(frame, zoom);
-  for (let i = elements.length - 1; i >= 0; i--) {
-    const el = elements[i];
-    if (el.isDeleted || !isPin(el)) {
+  const px = sceneUnitsPerPixel(frame, zoom);
+  let nearest: ExcalidrawElement | null = null;
+  let best = reachPx * px;
+  for (const el of elements) {
+    if (el.isDeleted || !isPin(el) || isAtlasHidden(el)) {
       continue;
     }
-    const r = Math.max(el.width, el.height) / 2;
+    const r = Math.max(el.width / 2, el.height / 2, PIN_DOT_PX * px);
     const dx = p.x - (el.x + el.width / 2);
     const dy = p.y - (el.y + el.height / 2);
-    if (Math.hypot(dx, dy) <= r + reach) {
-      return el;
+    const past = Math.max(0, Math.hypot(dx, dy) - r);
+    if (past <= best) {
+      best = past;
+      nearest = el;
     }
   }
-  return null;
+  return nearest;
+}
+
+/** The parts of a map `pinAtPoint` asks. */
+export interface PinMap {
+  unproject(point: [number, number]): { lng: number; lat: number };
+  getZoom(): number;
+  getLayer(id: string): unknown;
+  queryRenderedFeatures(
+    box: [[number, number], [number, number]],
+    options: { layers: string[] },
+  ): Array<{ properties?: Record<string, unknown> | null }>;
+}
+
+/** The map layer of the pins' titles (lib/pinPlaces.ts). */
+export const PIN_TITLES_ID = "atlasdraw:pins:title";
+
+/**
+ * The pin a click at a point of the map opens: the pin under it, else the
+ * pin whose title is there. Only the map knows where it put a title.
+ */
+export function pinAtPoint(
+  map: PinMap,
+  elements: readonly ExcalidrawElement[],
+  frame: WorldFrame,
+  { x, y }: { x: number; y: number },
+  reachPx = PIN_REACH_PX,
+): ExcalidrawElement | null {
+  const pin = pinAt(
+    elements,
+    frame,
+    map.unproject([x, y]),
+    map.getZoom(),
+    reachPx,
+  );
+  if (pin || !map.getLayer(PIN_TITLES_ID)) {
+    return pin;
+  }
+  const [title] = map.queryRenderedFeatures(
+    [
+      [x - reachPx, y - reachPx],
+      [x + reachPx, y + reachPx],
+    ],
+    { layers: [PIN_TITLES_ID] },
+  );
+  const id = title?.properties?.id;
+  return elements.find((el) => el.id === id && !el.isDeleted) ?? null;
 }
 
 /**
@@ -256,5 +314,41 @@ export function setPinDetails(
       e.id === pinId ? newElementWith(e, { customData }) : e,
     ),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+/**
+ * A dropped pin is no step of the history until its dialog is answered
+ * (useAtlasdrawTool.ts#buildToolContext). `keepPin` makes it one.
+ */
+export function keepPin(
+  api: Pick<
+    ExcalidrawImperativeAPI,
+    "getSceneElementsIncludingDeleted" | "updateScene"
+  >,
+  pinId: string,
+): void {
+  api.updateScene({
+    elements: api
+      .getSceneElementsIncludingDeleted()
+      // The store records only what differs from the scene: a new version.
+      .map((e) => (e.id === pinId ? newElementWith(e, {}, true) : e)),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+/** Take a dropped pin off the map, as if it was never dropped. */
+export function discardPin(
+  api: Pick<
+    ExcalidrawImperativeAPI,
+    "getSceneElementsIncludingDeleted" | "updateScene"
+  >,
+  pinId: string,
+): void {
+  api.updateScene({
+    elements: api
+      .getSceneElementsIncludingDeleted()
+      .filter((e) => e.id !== pinId),
+    captureUpdate: CaptureUpdateAction.EVENTUALLY,
   });
 }

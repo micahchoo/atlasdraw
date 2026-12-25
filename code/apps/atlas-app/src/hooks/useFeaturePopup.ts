@@ -128,8 +128,8 @@ export function usePopupOnClick(
   map: PopupMap | null,
   enabled: boolean,
   { show, close }: Pick<FeaturePopupControl, "show" | "close">,
-  /** The pin at a place, or null. Absent: the map shows no pins. */
-  pinAt?: (lngLat: LngLat) => PinHit | null,
+  /** The pin a click opens, or null. Absent: the map shows no pins. */
+  pinAt?: (lngLat: LngLat, point: { x: number; y: number }) => PinHit | null,
 ): void {
   useEffect(() => {
     if (!map || !enabled) {
@@ -139,7 +139,7 @@ export function usePopupOnClick(
       point: { x: number; y: number };
       lngLat: LngLat;
     }) => {
-      const pin = pinAt?.(e.lngLat);
+      const pin = pinAt?.(e.lngLat, e.point);
       if (pin) {
         show(pin, e.lngLat);
         return;

@@ -166,8 +166,8 @@ async function placePin(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.down();
   await page.mouse.up();
   await expect(page.getByTestId("atlas-tool-overlay")).toBeHidden();
-  // The new pin asks for its words; Escape keeps it bare.
-  await page.keyboard.press("Escape");
+  // The new pin asks for its words; Enter keeps it without any.
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("pin-details-dialog")).toBeHidden();
 }
 

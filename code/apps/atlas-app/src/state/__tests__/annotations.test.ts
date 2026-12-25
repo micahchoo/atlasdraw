@@ -122,6 +122,25 @@ describe("annotationRows", () => {
     ]);
   });
 
+  it("names a pin by its title, or Pin: never by its shape or its place", () => {
+    const pin = (id: string, customData: Record<string, unknown>) => ({
+      ...worldRect(id),
+      type: "ellipse",
+      customData: { tool: "pin", ...customData },
+    });
+    const labels = annotationRows(
+      [
+        pin("a", { pin: { title: "Lunch" } }),
+        pin("b", {}),
+        // A name from the panel of an older version, before the title.
+        pin("c", { atlas: { label: "Gate" } }),
+        pin("d", { atlas: { label: "Gate" }, pin: { title: "Parking" } }),
+      ],
+      frame,
+    ).map((r) => r.label);
+    expect(labels).toEqual(["Lunch", "Pin", "Gate", "Parking"]);
+  });
+
   it("leaves out text bound to a container: it belongs to its container's row", () => {
     const rows = annotationRows(
       [
@@ -161,6 +180,22 @@ describe("annotation commands write the element", () => {
     expect(el.customData?.atlas).toEqual({ label: "Ward 3" });
     expect(el.customData?._data).toEqual(worldRect("a").customData?._data);
     expect(el.version).toBe(4);
+  });
+
+  it("rename of a pin changes its title, which the map shows", () => {
+    const fx = makeFakeExcalidraw([
+      {
+        ...worldRect("p"),
+        type: "ellipse",
+        customData: { tool: "pin", pin: { title: "Lunch", description: "x" } },
+      },
+    ]);
+    renameAnnotation(fx.api, "p", "Late lunch");
+    expect(fx.all()[0].customData).toEqual({
+      tool: "pin",
+      pin: { title: "Late lunch", description: "x" },
+    });
+    expect(annotationRows(fx.all(), frame)[0].label).toBe("Late lunch");
   });
 
   it("hide sets the flag and leaves opacity alone; show removes the flag", () => {

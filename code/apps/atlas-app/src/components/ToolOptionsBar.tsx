@@ -24,6 +24,8 @@ import { Button } from "./Button";
 interface ToolOptionsBarProps {
   /** Display label for the active tool ("Pin", "Rectangle", …). */
   label: string;
+  /** What to do next with the tool. */
+  hint?: string;
   /** Leaves the tool, as Escape does. Without it the bar has no button. */
   onExit?: () => void;
   /** The button's word: "Cancel" unless the tool leaves something behind. */
@@ -38,6 +40,7 @@ interface ToolOptionsBarProps {
 
 export function ToolOptionsBar({
   label,
+  hint,
   onExit,
   exitLabel = "Cancel",
   children,
@@ -53,6 +56,7 @@ export function ToolOptionsBar({
       {/* Tool identity */}
       <span className={styles.toolLabel}>{label}</span>
 
+      {hint && <span className={styles.hint}>{hint}</span>}
       {children}
       {onExit && (
         <Button

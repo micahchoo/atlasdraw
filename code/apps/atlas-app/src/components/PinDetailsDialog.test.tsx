@@ -14,7 +14,7 @@ import { PinDetailsDialog } from "./PinDetailsDialog";
 
 afterEach(cleanup);
 
-function setup(details: Record<string, unknown> = {}) {
+function setup(details: Record<string, unknown> = {}, dropped = false) {
   const fx = makeFakeExcalidraw([
     {
       id: "p",
@@ -33,6 +33,7 @@ function setup(details: Record<string, unknown> = {}) {
     <PinDetailsDialog
       api={fx.api}
       pinId="p"
+      dropped={dropped}
       onClose={() => {
         closed += 1;
       }}
@@ -42,7 +43,7 @@ function setup(details: Record<string, unknown> = {}) {
     readPinDetails(
       (fx.all()[0] as unknown as { customData: unknown }).customData,
     );
-  return { saved, closed: () => closed };
+  return { saved, closed: () => closed, pins: () => fx.all().length };
 }
 
 describe("PinDetailsDialog", () => {
@@ -96,5 +97,30 @@ describe("PinDetailsDialog", () => {
     fireEvent.click(screen.getByTestId("pin-details-cancel"));
     expect(saved()).toEqual({ title: "Well" });
     expect(closed()).toBe(1);
+  });
+
+  it("Cancel and Escape take a pin that was just dropped off the map", () => {
+    const { pins, closed } = setup({}, true);
+    fireEvent.click(screen.getByTestId("pin-details-cancel"));
+    expect([pins(), closed()]).toEqual([0, 1]);
+    cleanup();
+
+    const second = setup({}, true);
+    fireEvent.keyDown(screen.getByTestId("pin-details-title"), {
+      key: "Escape",
+    });
+    expect([second.pins(), second.closed()]).toEqual([0, 1]);
+  });
+
+  it("Save with no title keeps a dropped pin, and Cancel keeps an old one", () => {
+    const { pins } = setup({}, true);
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+    expect(pins()).toBe(1);
+    cleanup();
+
+    const old = setup({ title: "Well" });
+    fireEvent.click(screen.getByTestId("pin-details-cancel"));
+    expect(old.pins()).toBe(1);
+    expect(old.saved()).toEqual({ title: "Well" });
   });
 });

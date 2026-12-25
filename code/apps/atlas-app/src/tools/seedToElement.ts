@@ -22,6 +22,7 @@
 import { sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
 
 import {
+  isPin,
   newElement,
   newFreeDrawElement,
   newLinearElement,
@@ -39,6 +40,9 @@ import type { WorldFrame } from "@atlasdraw/geo";
 
 // Screen-pixel sizes at the zoom the seed was made at.
 const PIN_DIAMETER_PX = 16;
+/** A new pin copies the last one, but is never a speck or a blot. */
+const PIN_MIN_PX = 14;
+const PIN_MAX_PX = 32;
 const PIN_STROKE_COLOR = "#1971c2";
 const PIN_FILL_COLOR = "#74c0fc";
 const CIRCLE_DEFAULT_DIAMETER_PX = 40;
@@ -101,15 +105,35 @@ function wrongKind(seed: AtlasdrawElementSeed, want: string): Error {
 }
 
 /**
- * Convert a tool-emitted seed into an Excalidraw element in `frame`.
+ * The pixel unit of a new pin, from the last pin of the drawing: a pin placed
+ * from farther out must not look more important than its neighbours.
+ */
+function pinUnit(drawing: readonly ExcalidrawElement[], unit: number): number {
+  const last = drawing.filter((el) => !el.isDeleted && isPin(el)).pop();
+  if (!last) {
+    return unit;
+  }
+  const diameter = Math.min(
+    Math.max(last.width, last.height, PIN_MIN_PX * unit),
+    PIN_MAX_PX * unit,
+  );
+  return diameter / PIN_DIAMETER_PX;
+}
+
+/**
+ * Convert a tool-emitted seed into an Excalidraw element in `frame`. A new
+ * pin gets the size of the last pin in `drawing`.
  *
  * @throws When the (type, customType, geo.kind) tuple is not supported.
  */
 export function seedToElement(
   seed: AtlasdrawElementSeed,
   frame: WorldFrame,
+  drawing: readonly ExcalidrawElement[] = [],
 ): ExcalidrawElement {
-  const unit = sceneUnitsPerPixel(frame, seed.geo.zRef);
+  const pin = seed.type === "custom" && seed.customType === "pin";
+  const screenUnit = sceneUnitsPerPixel(frame, seed.geo.zRef);
+  const unit = pin ? pinUnit(drawing, screenUnit) : screenUnit;
   const strokeWidth =
     (seed.style?.strokeWidth ?? DEFAULT_STROKE_WIDTH_PX) * unit;
   const customData = customDataOf(seed, unit);
@@ -119,14 +143,10 @@ export function seedToElement(
   });
 
   // A pin, or a circle placed by its centre.
-  if (
-    (seed.type === "custom" && seed.customType === "pin") ||
-    seed.type === "ellipse"
-  ) {
+  if (pin || seed.type === "ellipse") {
     if (seed.geo.kind !== "point") {
       throw wrongKind(seed, "point");
     }
-    const pin = seed.type === "custom";
     const diameter =
       (pin ? PIN_DIAMETER_PX : CIRCLE_DEFAULT_DIAMETER_PX) * unit;
     const c = toScene(frame, seed.geo.lng, seed.geo.lat);

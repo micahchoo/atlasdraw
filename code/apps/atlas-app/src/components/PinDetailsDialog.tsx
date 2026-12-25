@@ -9,6 +9,9 @@
 // (commands.ts#tools.pin-details), which shows only while one pin is
 // selected. The viewer and the embed show the details; they do not edit them.
 //
+// Cancel, Escape and a press beside the dialog change nothing; for a pin that
+// was just dropped, that means no pin.
+//
 // Save writes all fields as one step of the drawing's history
 // (state/pinDetails.ts#setPinDetails), so Ctrl+Z takes the edit back.
 // A link must be http or https; the dialog refuses another and says why.
@@ -23,6 +26,8 @@ import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw/types";
 
 import {
   PIN_LIMITS,
+  discardPin,
+  keepPin,
   photoUrlOf,
   readPinDetails,
   safeLink,
@@ -38,6 +43,8 @@ import { Modal } from "./Modal";
 export interface PinDetailsDialogProps {
   api: ExcalidrawImperativeAPI;
   pinId: string;
+  /** The pin was just placed: Cancel takes it away, Save keeps it. */
+  dropped?: boolean;
   onClose: () => void;
 }
 
@@ -61,6 +68,7 @@ function readPhoto(file: File): Promise<PinPhoto | string> {
 export function PinDetailsDialog({
   api,
   pinId,
+  dropped = false,
   onClose,
 }: PinDetailsDialogProps) {
   const id = useId();
@@ -76,12 +84,22 @@ export function PinDetailsDialog({
   const shownPhoto =
     photo?.dataURL ?? (keepPhoto ? photoUrlOf(initial, api.getFiles()) : null);
 
+  const cancel = () => {
+    if (dropped) {
+      discardPin(api, pinId);
+    }
+    onClose();
+  };
+
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const href = link.trim() === "" ? undefined : safeLink(link);
     if (href === null) {
       setError("The link must be a web address that starts with https://.");
       return;
+    }
+    if (dropped) {
+      keepPin(api, pinId);
     }
     setPinDetails(
       api,
@@ -100,7 +118,7 @@ export function PinDetailsDialog({
   return (
     <Modal
       labelledBy={`${id}-heading`}
-      onClose={onClose}
+      onClose={cancel}
       scrimClassName={styles.scrim}
       scrimTestId="pin-details-dialog"
       className={styles.dialog}
@@ -221,7 +239,7 @@ export function PinDetailsDialog({
         )}
 
         <div className={styles.actions}>
-          <Button data-testid="pin-details-cancel" onClick={onClose}>
+          <Button data-testid="pin-details-cancel" onClick={cancel}>
             Cancel
           </Button>
           <Button

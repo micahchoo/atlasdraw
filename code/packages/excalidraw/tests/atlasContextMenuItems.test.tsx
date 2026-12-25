@@ -113,6 +113,21 @@ describe("registered context-menu items", () => {
     expect(listed("convert")).not.toBe(null);
   });
 
+  it("an item marked first is the first line of the element menu", async () => {
+    const api = await editor();
+    api.registerContextMenuItem(item("convert"));
+    api.registerContextMenuItem(item("editPin", { first: true }));
+
+    rightClickElement();
+    const names = Array.from(
+      UI.queryContextMenu()!.querySelectorAll("li"),
+      (li) => li.getAttribute("data-testid"),
+    );
+    expect(names[0]).toBe("editPin");
+    expect(names[names.length - 1]).toBe("convert");
+    expect(names.filter((n) => n === "editPin")).toHaveLength(1);
+  });
+
   it("an item with both contexts is in both menus", async () => {
     const api = await editor();
     api.registerContextMenuItem(

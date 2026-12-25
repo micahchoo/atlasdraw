@@ -56,6 +56,7 @@ export const isNonDeletedElement = <T extends ExcalidrawElement>(
 
 export * from "./align";
 export * from "./atlasHidden";
+export * from "./atlasPin";
 export * from "./atlasStyleUnit";
 export * from "./atlasStamp";
 export * from "./binding";

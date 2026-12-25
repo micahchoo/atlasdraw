@@ -36,6 +36,13 @@ import type { ElementOrToolType } from "@atlasdraw/excalidraw/types";
 import type { LocalPoint } from "@atlasdraw/math";
 
 import { useDocument } from "./document";
+import {
+  PIN_LIMITS,
+  isPin,
+  pinName,
+  readPinDetails,
+  withPinDetails,
+} from "./pinDetails";
 import { useSceneStore } from "./scene";
 
 /** What the atlas stores on an element, under `customData.atlas`. */
@@ -142,16 +149,23 @@ function formatLatLng(lat: number, lng: number): string {
   )}°${lngDir}`;
 }
 
+const isPinSource = (el: AnnotationSource): boolean =>
+  isPin({ type: el.type ?? "", customData: el.customData });
+
 /**
  * The label an element gets when the user has not named it:
  * "Rectangle near 40.7°N, 74.0°W", from the element's centre in the world
  * frame. It changes whenever the element moves. Without a position:
- * "Rectangle". An unknown type without a position: the element id.
+ * "Rectangle". An unknown type without a position: the element id. A pin has
+ * a name of its own, its title.
  */
 export function generateLayerLabel(
   el: AnnotationSource,
   frame: WorldFrame,
 ): string {
+  if (isPinSource(el)) {
+    return pinName(el.customData);
+  }
   const typeName = el.type ? TOOL_NAMES[el.type] ?? el.type : null;
   const center = placeOf(el, frame);
   if (typeName && center) {
@@ -209,7 +223,10 @@ export function annotationRows(
       continue;
     }
     const atlas = atlasData(el);
-    const userLabel = typeof atlas.label === "string" ? atlas.label : null;
+    // A pin's name is its title, not a second name in the panel only.
+    const userLabel =
+      (isPinSource(el) ? readPinDetails(el.customData).title : undefined) ??
+      (typeof atlas.label === "string" ? atlas.label : null);
     rows.push({
       kind: "annotation",
       id: el.id,
@@ -243,11 +260,11 @@ function commit(scene: SceneWriter, elements: readonly Element[]): void {
   });
 }
 
-/** Write a new `customData.atlas` on one element. */
-function writeAtlas(
+/** Write a new `customData` on one element. */
+function writeCustomData(
   scene: SceneWriter,
   id: string,
-  update: (atlas: AtlasElementData) => AtlasElementData,
+  update: (el: Element) => Record<string, unknown>,
 ): void {
   let changed = false;
   const next = scene.getSceneElementsIncludingDeleted().map((el) => {
@@ -255,9 +272,7 @@ function writeAtlas(
       return el;
     }
     changed = true;
-    return newElementWith(el, {
-      customData: { ...el.customData, atlas: update(atlasData(el)) },
-    });
+    return newElementWith(el, { customData: update(el) });
   });
   if (changed) {
     commit(scene, next);
@@ -267,14 +282,21 @@ function writeAtlas(
 /**
  * Give an element the user's name. There is no "back to generated": a name
  * someone typed is a decision, and a name that reverts on its own is worse
- * than no rename.
+ * than no rename. The name of a pin is its title, which the map shows.
  */
 export function renameAnnotation(
   scene: SceneWriter,
   id: string,
   label: string,
 ): void {
-  writeAtlas(scene, id, (atlas) => ({ ...atlas, label }));
+  writeCustomData(scene, id, (el) =>
+    isPin(el)
+      ? withPinDetails(el.customData, {
+          ...readPinDetails(el.customData),
+          title: label.slice(0, PIN_LIMITS.title),
+        })
+      : { ...el.customData, atlas: { ...atlasData(el), label } },
+  );
 }
 
 export function setAnnotationVisible(
@@ -282,9 +304,13 @@ export function setAnnotationVisible(
   id: string,
   visible: boolean,
 ): void {
-  writeAtlas(scene, id, ({ hidden: _hidden, ...rest }) =>
-    visible ? rest : { ...rest, hidden: true },
-  );
+  writeCustomData(scene, id, (el) => {
+    const { hidden: _hidden, ...rest } = atlasData(el);
+    return {
+      ...el.customData,
+      atlas: visible ? rest : { ...rest, hidden: true },
+    };
+  });
 }
 
 /** The element and the text bound to it, those not deleted: what a delete takes. */

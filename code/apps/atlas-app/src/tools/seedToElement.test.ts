@@ -71,6 +71,28 @@ describe("seedToElement: pin", () => {
     expect(el.strokeWidth).toBeCloseTo(2 * UNIT, 9);
   });
 
+  it("has the size of the last pin on the map, whatever the zoom", () => {
+    const at = (zRef: number) => ({
+      ...seed,
+      geo: { ...seed.geo, zRef } as AtlasdrawElementSeed["geo"],
+    });
+    const first = seedToElement(seed, frame);
+    const closer = seedToElement(at(Z_REF + 0.5), frame, [first]);
+    expect(closer.width).toBeCloseTo(first.width, 9);
+    expect(closer.strokeWidth).toBeCloseTo(first.strokeWidth, 9);
+    // Far from that zoom it stays between 14 and 32 px on the screen.
+    const px = (z: number) =>
+      seedToElement(at(z), frame, [first]).width / sceneUnitsPerPixel(frame, z);
+    expect(px(Z_REF - 4)).toBeCloseTo(14, 6);
+    expect(px(Z_REF + 4)).toBeCloseTo(32, 6);
+    // A deleted pin and another shape say nothing about the size.
+    const gone = { ...first, isDeleted: true };
+    expect(seedToElement(at(Z_REF + 0.5), frame, [gone]).width).toBeCloseTo(
+      16 * sceneUnitsPerPixel(frame, Z_REF + 0.5),
+      9,
+    );
+  });
+
   it("keeps the tool data and marks the pin", () => {
     const el = seedToElement(seed, frame);
     expect(el.customData).toEqual({

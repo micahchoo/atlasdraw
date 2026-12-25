@@ -2860,7 +2860,7 @@ class App extends React.Component<AppProps, AppState> {
         this.lassoTrail.endPath();
         this.deselectElements();
 
-        this.handleCanvasDoubleClick({
+        const opened = this.handleCanvasDoubleClick({
           clientX: touch.clientX,
           clientY: touch.clientY,
           type: "touch",
@@ -2869,6 +2869,10 @@ class App extends React.Component<AppProps, AppState> {
           metaKey: false,
           shiftKey: false,
         });
+        if (opened) {
+          // The mouse events of this tap would press what the host opened.
+          event.preventDefault();
+        }
       }
       didTapTwice = false;
       clearTimeout(tappedTwiceTimer);
@@ -4419,6 +4423,10 @@ class App extends React.Component<AppProps, AppState> {
         const selectedElements = this.scene.getSelectedElements(this.state);
         if (selectedElements.length === 1) {
           const selectedElement = selectedElements[0];
+          if (this.props.onOpen?.({ element: selectedElement })) {
+            event.preventDefault();
+            return;
+          }
           if (event[KEYS.CTRL_OR_CMD] || isLineElement(selectedElement)) {
             if (isLinearElement(selectedElement)) {
               if (
@@ -5638,6 +5646,9 @@ class App extends React.Component<AppProps, AppState> {
     // we should only be able to double click when mode is selection
     if (this.state.activeTool.type !== this.state.preferredSelectionTool.type) {
       return;
+    }
+    if (this.props.onOpen?.({ at: event })) {
+      return true;
     }
 
     const selectedElements = this.scene.getSelectedElements(this.state);
@@ -11705,9 +11716,14 @@ class App extends React.Component<AppProps, AppState> {
   private getProjectContextMenuActions = (
     type: ProjectContextMenuContext,
     at: ContextMenuPoint,
+    first = false,
   ): ContextMenuItems => {
     return this.projectContextMenuItems
-      .filter((item) => (item.contexts ?? ["element"]).includes(type))
+      .filter(
+        (item) =>
+          (item.contexts ?? ["element"]).includes(type) &&
+          Boolean(item.first) === first,
+      )
       .map((item) => {
         const action: Action = {
           name: item.name as Action["name"],
@@ -11810,6 +11826,7 @@ class App extends React.Component<AppProps, AppState> {
         : [];
 
     return [
+      ...this.getProjectContextMenuActions("element", at, true),
       CONTEXT_MENU_SEPARATOR,
       actionCut,
       actionCopy,

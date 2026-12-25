@@ -345,6 +345,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               onScrollChange={bridge?.onScrollChange}
               onZoomAction={onZoomAction}
               onEmptyCanvasPress={onEmptyCanvasPress}
+              onOpen={popup.openPin}
               // A dropped .excalidraw file (or an image that carries one)
               // opens as Open does, never into the open map.
               onSceneFileDrop={onSceneFileDrop}
@@ -400,7 +401,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             }
           />
 
-          {drawingBlocked && toolWantsToDraw && (
+          {drawingBlocked && toolWantsToDraw && !activeAtlasTool && (
             <div
               className={styles.drawBlockedHint}
               role="status"
@@ -457,6 +458,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               <ToolOptionsBar
                 label={activeAtlasTool.label}
                 onExit={() => setActiveAtlasTool(null)}
+                hint={`${
+                  window.matchMedia?.("(pointer: coarse)").matches
+                    ? "Tap"
+                    : "Click"
+                } the map to place a pin`}
               />
             </>
           )}

@@ -80,3 +80,95 @@ test("one finger moves a shared map", async ({ page, browserName }) => {
     .toBeGreaterThan(50);
   await phone.close();
 });
+
+/** The middle of the pin farthest east, in page pixels. */
+async function eastDot(page: Page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".excalidraw canvas.static",
+    )!;
+    const { width, height } = canvas;
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height);
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / width;
+    const column = (x: number) => {
+      const ys = [];
+      for (let y = 0; y < height; y++) {
+        if (data[(y * width + x) * 4 + 3] > 0) {
+          ys.push(y);
+        }
+      }
+      return ys;
+    };
+    let right = width - 1;
+    while (right >= 0 && column(right).length === 0) {
+      right--;
+    }
+    if (right < 0) {
+      return null;
+    }
+    let left = right;
+    while (left > 0 && column(left - 1).length > 0) {
+      left--;
+    }
+    const middle = Math.round((left + right) / 2);
+    const ys = column(middle);
+    return {
+      x: rect.left + middle * scale,
+      y: rect.top + ((ys[0] + ys[ys.length - 1]) / 2) * scale,
+    };
+  });
+}
+
+/** Drop a pin with a title in the editor. */
+async function dropPin(page: Page, x: number, y: number, title: string) {
+  await page.getByTestId("pin-tool-button").click();
+  await page.mouse.click(x, y);
+  await page.getByTestId("pin-details-title").fill(title);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+}
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`${size.width}x${size.height}: every pin's title is on the screen, and a tap on it opens the pin`, async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await dropPin(page, 420, 420, "Meet here 10:00");
+    await dropPin(page, 700, 500, "Lunch");
+    await dropPin(page, 900, 380, "Parking");
+    const url = await shareLink(page);
+    const phone = await page
+      .context()
+      .browser()!
+      .newContext({ viewport: size, hasTouch: true, isMobile: true });
+    const view = await phone.newPage();
+    await view.goto(url);
+    await view
+      .locator(".excalidraw canvas.static")
+      .waitFor({ timeout: 60_000 });
+    const parking = view.getByTestId("feature-popup").getByText("Parking");
+    // The title is drawn when its font has come: tap until it answers.
+    await expect(async () => {
+      const dot = (await eastDot(view))!;
+      // "Parking" is 58 px wide and starts 11 px from the middle of its dot.
+      expect(dot.x + 11 + 58).toBeLessThan(size.width);
+      await view.touchscreen.tap(dot.x + 40, dot.y);
+      await expect(parking).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 60_000 });
+    await view.getByTestId("feature-popup-close").tap();
+    await expect(parking).toHaveCount(0);
+    await view.screenshot({
+      path: test.info().outputPath(`titles-${size.width}.png`),
+    });
+
+    // A finger that lands 18 px below the dot means the dot.
+    const dot = (await eastDot(view))!;
+    await view.touchscreen.tap(dot.x, dot.y + 18);
+    await expect(parking).toBeVisible();
+    await phone.close();
+  });
+}
