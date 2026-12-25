@@ -74,9 +74,7 @@ const renderEditor = async (props: {
     />,
   );
 
-  // A host-registered tab so the undocked case doesn't have to go through the
-  // stock `library` tab, whose async item load fires state updates outside
-  // act(). Same reasoning as LayerUI.collarLegend.test.tsx.
+  // A host tab, as atlas-app's Layers is.
   await act(async () => {
     api!.registerSidebarTab({
       name: HOST_TAB,

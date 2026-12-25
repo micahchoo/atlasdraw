@@ -294,10 +294,17 @@ describe("where focus goes back to", () => {
     return b;
   }
 
-  it("the element that had focus when the dialog opened", () => {
+  /** Focus as the Tab key gives it. jsdom never matches :focus-visible. */
+  function tabTo(el: HTMLElement) {
+    el.focus();
+    const matches = el.matches.bind(el);
+    el.matches = (s: string) => s === ":focus-visible" || matches(s);
+  }
+
+  it("the element that had focus when a key opened the dialog", () => {
     const view = createViewStore();
     const opener = button("Pin");
-    opener.focus();
+    tabTo(opener);
     view.getState().openDialog({ kind: "about" });
     expect(view.getState().returnFocus).toBe(opener);
   });
@@ -311,7 +318,7 @@ describe("where focus goes back to", () => {
     menu.setAttribute("aria-labelledby", "menu-trigger");
     document.body.appendChild(menu);
     const item = button("About", menu);
-    item.focus();
+    tabTo(item);
     view.getState().openDialog({ kind: "about" });
     expect(view.getState().returnFocus).toBe(trigger);
   });
@@ -319,7 +326,7 @@ describe("where focus goes back to", () => {
   it("the first opener, when a dialog opens from inside another (the palette)", () => {
     const view = createViewStore();
     const opener = button("Pin");
-    opener.focus();
+    tabTo(opener);
     view.getState().openDialog({ kind: "palette" });
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
@@ -328,6 +335,14 @@ describe("where focus goes back to", () => {
     view.getState().closeDialog();
     view.getState().openDialog({ kind: "about" });
     expect(view.getState().returnFocus).toBe(opener);
+  });
+
+  it("nothing, when a pointer pressed the opener: the drawing takes the keys back", () => {
+    const view = createViewStore();
+    const opener = button("Share");
+    opener.focus();
+    view.getState().openDialog({ kind: "share" });
+    expect(view.getState().returnFocus).toBeNull();
   });
 
   it("nothing, when nothing had focus", () => {

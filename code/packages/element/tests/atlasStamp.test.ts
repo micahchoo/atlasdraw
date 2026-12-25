@@ -86,35 +86,19 @@ describe("atlasStampNewElements", () => {
     expect(unitOf(out)).toBe(64);
   });
 
-  it.each(["import", "library"] as const)(
-    "%s: content made for scene = screen comes in at its screen size",
-    (how) => {
-      const el = rect({ x: 10, y: 20, width: 100, height: 50 });
-      const other = rect({ x: 210, y: 20, width: 100, height: 50 });
-      const [a, b] = atlasStampNewElements([el, other], how, VIEW);
-      expect([a.width, a.height, a.strokeWidth]).toEqual([
-        100 * 1024,
-        50 * 1024,
-        2 * 1024,
-      ]);
-      // The gap between them scales too.
-      expect(b.x - a.x).toBe(200 * 1024);
-      expect(unitOf(a)).toBe(1024);
-      expect(unitOf(b)).toBe(1024);
-    },
-  );
-
-  it("library: an item made in the atlas at another zoom comes in at the screen size it had", () => {
-    // Drawn at unit 64 (100 px wide there); inserted at unit 1024.
-    const el = rect({
-      width: 6400,
-      strokeWidth: 128,
-      customData: { atlas: { unit: 64 } },
-    });
-    const [out] = atlasStampNewElements([el], "library", VIEW);
-    expect(out.width).toBe(100 * 1024);
-    expect(out.strokeWidth).toBe(2 * 1024);
-    expect(unitOf(out)).toBe(1024);
+  it("import: content made for scene = screen comes in at its screen size", () => {
+    const el = rect({ x: 10, y: 20, width: 100, height: 50 });
+    const other = rect({ x: 210, y: 20, width: 100, height: 50 });
+    const [a, b] = atlasStampNewElements([el, other], "import", VIEW);
+    expect([a.width, a.height, a.strokeWidth]).toEqual([
+      100 * 1024,
+      50 * 1024,
+      2 * 1024,
+    ]);
+    // The gap between them scales too.
+    expect(b.x - a.x).toBe(200 * 1024);
+    expect(unitOf(a)).toBe(1024);
+    expect(unitOf(b)).toBe(1024);
   });
 
   it("import: scales points, font size and elbow segments", () => {

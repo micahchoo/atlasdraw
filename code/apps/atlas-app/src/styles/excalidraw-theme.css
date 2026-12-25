@@ -8,10 +8,9 @@
  * Target: .excalidraw scoped — only affects Excalidraw's chrome surfaces.
  * Atlas-side overlays use --ad-* tokens directly from :root.
  *
- * Every value here is a token or derived from one, so the dark tokens
- * (tokens.css) reach Excalidraw too. A shade Excalidraw names "-darker" means
- * "stronger": it mixes toward --ad-ink, which is dark on light paper and light
- * on dark. styles/__tests__/tokens.test.ts refuses a literal colour here.
+ * Every value here is a token or derived from one, so the high-contrast
+ * colours reach Excalidraw too. A shade Excalidraw names "-darker" mixes
+ * toward --ad-ink. styles/__tests__/tokens.test.ts refuses a literal colour here.
  * ------------------------------------------------------------------------- */
 
 .excalidraw {

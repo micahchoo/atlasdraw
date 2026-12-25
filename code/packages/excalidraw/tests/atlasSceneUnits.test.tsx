@@ -402,7 +402,7 @@ describe("every creation path makes the same thing in screen pixels", () => {
     expect(atlas).toEqual(up);
   });
 
-  it("a library item goes in at its screen size", async () => {
+  it("content made for the screen goes in at its screen size", async () => {
     const [up, atlas] = await both((unit) => {
       const item = API.createElement({
         type: "rectangle",
@@ -411,7 +411,7 @@ describe("every creation path makes the same thing in screen pixels", () => {
         strokeWidth: 2,
       });
       act(() => {
-        h.app.onInsertElements([item], "library");
+        h.app.onInsertElements([item]);
       });
       const r = live()[0];
       expectStamped(r, unit);

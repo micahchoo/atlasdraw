@@ -47,7 +47,6 @@ import { useCameraBridge } from "../hooks/useCameraBridge";
 import { useCameraRotation } from "../hooks/useCameraRotation";
 import { useDevHandles } from "../hooks/useDevHandles";
 import { useEditorHistory } from "../hooks/useEditorHistory";
-import { useThemeAttribute } from "../hooks/useThemeAttribute";
 import { useExcalidrawChangeHandler } from "../hooks/useExcalidrawChangeHandler";
 import { useMapOverlays } from "../hooks/useMapOverlays";
 import { useMapRef } from "../hooks/useMapRef";
@@ -107,7 +106,8 @@ const EXCALIDRAW_INITIAL_DATA = {
 // with their keys and palette entries. Tested in the fork:
 // packages/excalidraw/tests/closedExportDoors.test.tsx and
 // closedHelpDoor.test.tsx. `clearCanvas` is closed because the editor's
-// "Clear the drawing" keeps the layers and the canvas colour.
+// "Clear the drawing" keeps the layers and the canvas colour. `toggleTheme` is
+// closed because the dark theme repaints the drawing, and the map stays light.
 const EXCALIDRAW_UI_OPTIONS = {
   canvasActions: {
     loadScene: false,
@@ -116,6 +116,7 @@ const EXCALIDRAW_UI_OPTIONS = {
     saveAsImage: false,
     toggleShortcuts: false,
     clearCanvas: false,
+    toggleTheme: false,
   },
 } as const;
 
@@ -194,7 +195,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   useBasemapStyle(map, basemap, getAppConfig().allowRemoteBasemaps);
   useDevHandles(session, map, api, bridge);
   useEditorHistory(session, api);
-  useThemeAttribute(api);
   // Stable: <Excalidraw> is memoized on a shallow prop compare.
   const drawingHistoryHost = useMemo(
     () => historyHost(session.history),

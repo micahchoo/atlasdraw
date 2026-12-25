@@ -735,7 +735,12 @@ export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
           }),
         true,
       ),
-      appState: { ...appState, currentItemOpacity: value },
+      // Atlasdraw: a selected shape made see-through is about that shape. The
+      // next shape must not come out pale; with nothing selected, the slider
+      // sets the tool.
+      appState: isSomeElementSelected(getNonDeletedElements(elements), appState)
+        ? appState
+        : { ...appState, currentItemOpacity: value },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },

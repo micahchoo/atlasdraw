@@ -53,7 +53,6 @@ import type { Action } from "./actions/types";
 import type { Spreadsheet } from "./charts";
 import type { ClipboardData } from "./clipboard";
 import type App from "./components/App";
-import type Library from "./data/library";
 import type { ContextMenuItems } from "./components/ContextMenu";
 import type { HistoryChange } from "./history";
 import type { SnapLine } from "./snapping";
@@ -562,39 +561,7 @@ export declare class GestureEvent extends UIEvent {
   readonly scale: number;
 }
 
-// libraries
-// -----------------------------------------------------------------------------
-/** @deprecated legacy: do not use outside of migration paths */
-export type LibraryItem_v1 = readonly NonDeleted<ExcalidrawElement>[];
-/** @deprecated legacy: do not use outside of migration paths */
-type LibraryItems_v1 = readonly LibraryItem_v1[];
-
-/** v2 library item */
-export type LibraryItem = {
-  id: string;
-  status: "published" | "unpublished";
-  elements: readonly NonDeleted<ExcalidrawElement>[];
-  /** timestamp in epoch (ms) */
-  created: number;
-  name?: string;
-  error?: string;
-};
-export type LibraryItems = readonly LibraryItem[];
-export type LibraryItems_anyVersion = LibraryItems | LibraryItems_v1;
-
-export type LibraryItemsSource =
-  | ((
-      currentLibraryItems: LibraryItems,
-    ) => MaybePromise<LibraryItems_anyVersion | Blob>)
-  | MaybePromise<LibraryItems_anyVersion | Blob>;
-// -----------------------------------------------------------------------------
-
-export type ExcalidrawInitialDataState = Merge<
-  ImportedDataState,
-  {
-    libraryItems?: MaybePromise<Required<ImportedDataState>["libraryItems"]>;
-  }
->;
+export type ExcalidrawInitialDataState = ImportedDataState;
 
 export type OnUserFollowedPayload = {
   userToFollow: UserToFollow;
@@ -662,7 +629,7 @@ export interface ExcalidrawProps {
    * Called when element(s) are duplicated so you can listen or modify as
    * needed.
    *
-   * Called when duplicating via mouse-drag, keyboard, paste, library insert
+   * Called when duplicating via mouse-drag, keyboard, paste
    * etc.
    *
    * Returned elements will be used in place of the next elements
@@ -830,7 +797,7 @@ export interface ExcalidrawProps {
    * Atlasdraw addition (docs/architecture/adr/0015-world-coordinates-gate.md).
    * The one creation seam. Every path that puts a new element in the scene
    * calls it with how the element came in (`NewElementHow`: draw, text,
-   * insert-image, duplicate, paste, library, import) and the zoom, and puts
+   * insert-image, duplicate, paste, import) and the zoom, and puts
    * in what it returns. Without it the elements go in as they are, as
    * upstream's do. The atlas app passes `atlasStampNewElements`
    * (element/src/atlasStamp.ts): the scene unit, and foreign content at its
@@ -883,7 +850,6 @@ export interface ExcalidrawProps {
   zenModeEnabled?: boolean;
   gridModeEnabled?: boolean;
   objectsSnapModeEnabled?: boolean;
-  libraryReturnUrl?: string;
   theme?: Theme;
   // @TODO come with better API before v0.18.0
   name?: string;
@@ -894,7 +860,6 @@ export interface ExcalidrawProps {
   UIOptions?: Partial<UIOptions>;
   detectScroll?: boolean;
   handleKeyboardGlobally?: boolean;
-  onLibraryChange?: (libraryItems: LibraryItems) => void | Promise<any>;
   autoFocus?: boolean;
   generateIdForFile?: (file: File) => string | Promise<string>;
   generateLinkForSelection?: (id: string, type: "element" | "group") => string;
@@ -1052,7 +1017,6 @@ export type AppClassProperties = {
   /** static canvas */
   canvas: HTMLCanvasElement;
   focusContainer(): void;
-  library: Library;
   imageCache: Map<
     FileId,
     {
@@ -1073,7 +1037,7 @@ export type AppClassProperties = {
   lastViewportPosition: App["lastViewportPosition"];
   scrollToContent: App["scrollToContent"];
   addFiles: App["addFiles"];
-  addElementsFromPasteOrLibrary: App["addElementsFromPasteOrLibrary"];
+  addForeignElements: App["addForeignElements"];
   togglePenMode: App["togglePenMode"];
   toggleLock: App["toggleLock"];
   setActiveTool: App["setActiveTool"];
@@ -1245,9 +1209,8 @@ export type ProjectContextMenuItem = {
 
 /**
  * Atlasdraw fork extension — host-app-defined tab spliced into
- * Excalidraw's `DefaultSidebar` (the sidebar that hosts the Library
- * and canvas Search tabs). Lets host apps share the existing
- * SidebarTrigger button + dockable shell instead of mounting a
+ * Excalidraw's `DefaultSidebar` (the sidebar that hosts the canvas
+ * Search tab). Lets host apps share the dockable shell instead of mounting a
  * parallel sidebar that competes for the same screen space.
  *
  * Tabs are addressable by `name` for `excalidrawAPI.toggleSidebar(
@@ -1277,7 +1240,7 @@ export type ProjectSidebarTab = {
  * `DefaultSidebar`, as surfaced to the host app by
  * {@link ExcalidrawImperativeAPI.getSidebarTabs}.
  *
- * Covers Excalidraw's own tabs (`search`, `library`) as well as tabs the
+ * Covers Excalidraw's own tab (`search`) as well as tabs the
  * host registered via `registerSidebarTab`, in the same order
  * `DefaultSidebar` renders its triggers. This exists so a host-app trigger
  * rail rendered *outside* the editor's React tree (where the
@@ -1305,7 +1268,6 @@ export interface ExcalidrawImperativeAPI {
   updateScene: InstanceType<typeof App>["updateScene"];
   applyDeltas: InstanceType<typeof App>["applyDeltas"];
   mutateElement: InstanceType<typeof App>["mutateElement"];
-  updateLibrary: InstanceType<typeof Library>["updateLibrary"];
   resetScene: InstanceType<typeof App>["resetScene"];
   getSceneElementsIncludingDeleted: InstanceType<
     typeof App
@@ -1350,9 +1312,8 @@ export interface ExcalidrawImperativeAPI {
   registerContextMenuItem: (item: ProjectContextMenuItem) => () => void;
   /**
    * Atlasdraw fork extension — register a project-defined tab inside
-   * Excalidraw's `DefaultSidebar` (the sidebar hosting Library and
-   * canvas Search). The tab shares DefaultSidebar's trigger button and
-   * dockable shell, so host apps avoid mounting a parallel sidebar
+   * Excalidraw's `DefaultSidebar` (the sidebar hosting canvas
+   * Search). The tab shares DefaultSidebar's dockable shell, so host apps avoid mounting a parallel sidebar
    * that competes for the same screen surface. Returns an unregister
    * function.
    *
@@ -1363,7 +1324,7 @@ export interface ExcalidrawImperativeAPI {
    * deduped by `name` (last-write wins) so a re-running effect
    * doesn't multiply tabs.
    *
-   * Names reserved by `DefaultSidebar`'s own tabs (`search`, `library`) are
+   * The name of `DefaultSidebar`'s own tab (`search`) is
    * rejected with a console warning and a no-op unregister — registering one
    * would render a second trigger and a second panel for the same Radix tab
    * value (duplicate React keys, ambiguous panel) rather than override it.
@@ -1371,7 +1332,7 @@ export interface ExcalidrawImperativeAPI {
   registerSidebarTab: (tab: ProjectSidebarTab) => () => void;
   /**
    * Atlasdraw fork extension — the full `DefaultSidebar` tab list (stock
-   * `search` + `library` first, then host registrations in registration
+   * `search` first, then host registrations in registration
    * order), in the same order the sidebar renders its triggers.
    *
    * The returned array reference is stable until the registration list

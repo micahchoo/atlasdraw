@@ -451,14 +451,6 @@ export const COMMANDS: readonly Command[] = [
     run: (s) => openTab(s, CANVAS_SEARCH_TAB),
   },
   {
-    id: "view.asset-library",
-    label: "Asset library",
-    group: "View",
-    keywords: ["stamps", "symbols", "wildfire", "transit"],
-    available: hasDrawing,
-    run: (s) => s.view.getState().openDialog({ kind: "asset-library" }),
-  },
-  {
     id: "view.zoom-in",
     label: "Zoom in",
     group: "View",
@@ -527,24 +519,6 @@ export const COMMANDS: readonly Command[] = [
       });
     },
   },
-  {
-    id: "view.theme",
-    label: "Dark or light theme",
-    group: "View",
-    keywords: ["dark", "light", "night", "colour", "color"],
-    available: hasDrawing,
-    run: (s) => {
-      const api = s.view.getState().api;
-      if (api) {
-        api.updateScene({
-          appState: {
-            theme: api.getAppState().theme === "dark" ? "light" : "dark",
-          },
-          captureUpdate: CaptureUpdateAction.NEVER,
-        });
-      }
-    },
-  },
 
   // --- Help and the shell ---
   {
@@ -595,7 +569,6 @@ export const MAIN_MENU: readonly string[] = [
   "---",
   "help.shortcuts",
   "help.about",
-  "view.theme",
 ];
 
 /** The palette's key as this platform shows it: "Ctrl+K", or "⌘K" on macOS. */

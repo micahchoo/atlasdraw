@@ -27,8 +27,6 @@ export type NewElementHow =
   | "duplicate"
   /** Elements from a clipboard that an editor with world units wrote. */
   | "paste"
-  /** A library item. Library items are kept at a screen size. */
-  | "library"
   /**
    * Content from outside, made for scene = screen: a clipboard from another
    * Excalidraw, a .excalidraw file, a chart.
@@ -130,7 +128,7 @@ const scaleElement = <T extends StampableElement>(
  *   records the unit `1 / zoom`.
  * - paste, duplicate: atlas content. Geometry is kept. An element without a
  *   unit takes its batch's, or `1 / zoom` when no element has one.
- * - import, library: the batch is scaled so that one unit of its own (its
+ * - import: the batch is scaled so that one unit of its own (its
  *   batch unit, or 1 when it records none) becomes one screen pixel, about
  *   its top-left element corner; the caller places it.
  */
@@ -152,8 +150,7 @@ export const atlasStampNewElements = <T extends StampableElement>(
         unitOf(el) === undefined ? withUnit(el, fallback) : el,
       );
     }
-    case "import":
-    case "library": {
+    case "import": {
       const own = batchUnit(elements) ?? 1;
       const f = pixel / own;
       let ox = Infinity;

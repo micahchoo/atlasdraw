@@ -6,7 +6,6 @@ import {
   CLASSES,
   DEFAULT_SIDEBAR,
   arrayToMap,
-  capitalizeString,
   isShallowEqual,
 } from "@atlasdraw/common";
 
@@ -48,7 +47,6 @@ import MainMenu from "./main-menu/MainMenu";
 import { ActiveConfirmDialog } from "./ActiveConfirmDialog";
 import { useEditorInterface, useStylesPanelMode } from "./App";
 import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
-import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
@@ -447,16 +445,6 @@ const LayerUI = ({
               editorInterface.formFactor === "phone",
               appState,
             )}
-            {/* collar mode: the sidebar opens via the app's icon rail
-              in the collar frame — no floating trigger button. */}
-            {!collarMode &&
-              !appState.viewModeEnabled &&
-              appState.openDialog?.name !== "elementLinkSelector" &&
-              // hide button when sidebar docked
-              (!isSidebarDocked ||
-                appState.openSidebar?.name !== DEFAULT_SIDEBAR.name) && (
-                <tunnels.DefaultSidebarTriggerTunnel.Out />
-              )}
             {shouldShowStats && (
               <Stats
                 app={app}
@@ -632,23 +620,6 @@ const LayerUI = ({
         have defaults when host do not render anything. */}
       {/* A read-only host gets no default menu: its items are for editing. */}
       {!appState.viewModeEnabled && <DefaultMainMenu UIOptions={UIOptions} />}
-      <DefaultSidebar.Trigger
-        __fallback
-        icon={sidebarRightIcon}
-        title={capitalizeString(t("toolBar.library"))}
-        onToggle={(open) => {
-          if (open) {
-            trackEvent(
-              "sidebar",
-              `${DEFAULT_SIDEBAR.name} (open)`,
-              `button (${
-                editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-              })`,
-            );
-          }
-        }}
-        tab={DEFAULT_SIDEBAR.defaultTab}
-      />
       <DefaultOverwriteConfirmDialog />
       {/* ------------------------------------------------------------------ */}
 

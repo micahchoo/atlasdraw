@@ -1,51 +1,35 @@
-@use "../css/variables.module" as *;
-
-// this is loosely based on the longest hint text
-$wide-viewport-width: 1000px;
-
 .excalidraw {
   .HintViewer {
     pointer-events: none;
     box-sizing: border-box;
     position: absolute;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
     left: 0;
     top: 100%;
-    max-width: 100%;
     width: 100%;
     margin-top: 0.5rem;
     text-align: center;
-    color: var(--color-gray-40);
+    color: var(--ad-ink, var(--text-primary-color));
     font-size: 0.75rem;
 
-    @include isMobile {
-      position: static;
-      padding-right: 2rem;
-    }
-
+    // The plate of the host's floating bars: the hint lies on the map, and
+    // the map's own words are behind it.
     > span {
-      padding: 0.25rem;
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      background: var(--ad-surface-raised, var(--island-bg-color));
+      border: 1px solid var(--ad-rule, var(--default-border-color));
+      border-radius: var(--ad-radius-md, 6px);
+      box-shadow: var(--ad-shadow-tracing, var(--shadow-island));
     }
 
     kbd {
       display: inline-block;
       margin: 0 1px;
       font-family: monospace;
-      border: 1px solid var(--color-gray-40);
+      border: 1px solid currentColor;
       border-radius: 4px;
       padding: 1px 3px;
       font-size: 10px;
-    }
-  }
-
-  &.theme--dark {
-    .HintViewer {
-      color: var(--color-gray-60);
-      kbd {
-        border-color: var(--color-gray-60);
-      }
     }
   }
 }

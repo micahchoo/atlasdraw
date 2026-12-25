@@ -96,6 +96,13 @@
     }
   }
 
+  // A finger needs 40 px.
+  @media (pointer: coarse) {
+    .context-menu-item {
+      min-height: 40px;
+    }
+  }
+
   .context-menu-item-separator {
     border: none;
     border-top: 1px solid $color-gray-5;

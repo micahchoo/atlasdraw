@@ -134,7 +134,7 @@ describe("screenSizedStyles", () => {
 });
 
 describe("elements from outside the atlas", () => {
-  it("a library item goes in at screen size, with its pixel unit", async () => {
+  it("it goes in at screen size, with its pixel unit", async () => {
     await render(
       <Excalidraw screenSizedStyles stampNewElements={atlasStampNewElements} />,
     );
@@ -146,11 +146,11 @@ describe("elements from outside the atlas", () => {
       strokeWidth: 2,
     });
     act(() => {
-      h.app.addElementsFromPasteOrLibrary({
+      h.app.addForeignElements({
         elements: [item],
         files: null,
         position: "center",
-        how: "library",
+        how: "import",
       });
     });
     const added = h.elements[h.elements.length - 1];
@@ -160,15 +160,15 @@ describe("elements from outside the atlas", () => {
     expect(added.customData).toEqual({ atlas: { unit: 1 / ZOOM } });
   });
 
-  it("without the prop, a library item keeps its size", async () => {
+  it("without the prop, it keeps its size", async () => {
     await render(<Excalidraw />);
     setZoom();
     act(() => {
-      h.app.addElementsFromPasteOrLibrary({
+      h.app.addForeignElements({
         elements: [API.createElement({ type: "rectangle", width: 100 })],
         files: null,
         position: "center",
-        how: "library",
+        how: "import",
       });
     });
     expect(h.elements[h.elements.length - 1].width).toBe(100);
@@ -343,8 +343,8 @@ describe("SVG text above the browser's font clamp", () => {
   // Chromium clamps an SVG text's font-size to 10000px, as it does a canvas
   // font: measured 2026-10-01, a 20480px <text> drew at 10000px. A
   // font-size of at most MAX_CANVAS_FONT_SIZE in a scaled <text> draws at
-  // the full size. Library previews, copy-as-SVG in the embed and the
-  // publish dialog all export atlas text this way.
+  // the full size. Copy-as-SVG in the embed exports atlas text this
+  // way.
   const textLines = async (fontSize: number) => {
     const text = API.createElement({
       type: "text",

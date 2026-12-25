@@ -6,7 +6,7 @@
 //   1. Drag and drop: capture-phase listeners on the root take data files
 //      (.geojson, .json, .csv, .zip, .kml, .kmz, .gpx, GeoTIFF) before
 //      Excalidraw's handler sees them. Other files pass through, for
-//      Excalidraw's own image and library drops. Every data file of a drop
+//      Excalidraw's own image drops. Every data file of a drop
 //      is imported, one after another.
 //   2. The "Import…" menu: MapEditor calls `importFile(file)`. A picked file
 //      in a format the app cannot read gets a message; a dragged one passes

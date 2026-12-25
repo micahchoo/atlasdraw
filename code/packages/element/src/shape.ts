@@ -1212,8 +1212,11 @@ export const getFreedrawOutlinePoints = (
 
   return getStroke(inputPoints as number[][], {
     simulatePressure: element.simulatePressure,
-    size: element.strokeWidth * 4.25,
-    thinning: 0.6,
+    // Atlasdraw: the line is as thick as an arrow of the same width. Upstream
+    // draws 4.25 times that, and thicker for a slow hand; on a map it hides
+    // the street under it. The pressure of a real pen still counts.
+    size: element.strokeWidth,
+    thinning: element.simulatePressure ? 0 : 0.6,
     smoothing: 0.5,
     streamline: 0.5,
     easing: (t) => Math.sin((t * Math.PI) / 2), // https://easings.net/#easeOutSine

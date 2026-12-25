@@ -91,14 +91,12 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     viewModeEnabled,
     zenModeEnabled,
     gridModeEnabled,
-    libraryReturnUrl,
     theme,
     name,
     renderCustomStats,
     onPaste,
     detectScroll = true,
     handleKeyboardGlobally = false,
-    onLibraryChange,
     autoFocus = false,
     generateIdForFile,
     onLinkOpen,
@@ -214,7 +212,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           viewModeEnabled={viewModeEnabled}
           zenModeEnabled={zenModeEnabled}
           gridModeEnabled={gridModeEnabled}
-          libraryReturnUrl={libraryReturnUrl}
           theme={theme}
           name={name}
           renderCustomStats={renderCustomStats}
@@ -222,7 +219,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onPaste={onPaste}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
-          onLibraryChange={onLibraryChange}
           autoFocus={autoFocus}
           generateIdForFile={generateIdForFile}
           onLinkOpen={onLinkOpen}
@@ -324,7 +320,6 @@ export {
   restoreAppState,
   restoreElement,
   restoreElements,
-  restoreLibraryItems,
 } from "./data/restore";
 
 export { reconcileElements } from "./data/reconcile";
@@ -336,13 +331,8 @@ export {
   exportToClipboard,
 } from "@atlasdraw/utils/export";
 
-export { serializeAsJSON, serializeLibraryAsJSON } from "./data/json";
-export {
-  loadFromBlob,
-  loadSceneOrLibraryFromBlob,
-  loadLibraryFromBlob,
-} from "./data/blob";
-export { mergeLibraryItems, getLibraryItemsHash } from "./data/library";
+export { serializeAsJSON } from "./data/json";
+export { loadFromBlob } from "./data/blob";
 export { isLinearElement } from "@atlasdraw/element";
 
 export {
@@ -362,8 +352,6 @@ export {
 export { mutateElement, newElementWith, bumpVersion } from "@atlasdraw/element";
 
 export { CaptureUpdateAction } from "@atlasdraw/element";
-
-export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";

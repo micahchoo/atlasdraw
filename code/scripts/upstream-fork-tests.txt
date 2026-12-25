@@ -50,7 +50,6 @@ packages/excalidraw/components/TTDDialog/utils/mermaidValidation.test.ts
 packages/excalidraw/components/Trans.test.tsx
 packages/excalidraw/components/dropdownMenu/DropdownMenu.test.tsx
 packages/excalidraw/components/hoc/withInternalFallback.test.tsx
-packages/excalidraw/data/library.test.ts
 packages/excalidraw/mermaid.test.ts
 packages/excalidraw/tests/App.test.tsx
 packages/excalidraw/tests/MermaidToExcalidraw.test.tsx
@@ -75,7 +74,6 @@ packages/excalidraw/tests/history.test.tsx
 packages/excalidraw/tests/image.test.tsx
 packages/excalidraw/tests/laser.test.tsx
 packages/excalidraw/tests/lasso.test.tsx
-packages/excalidraw/tests/library.test.tsx
 packages/excalidraw/tests/move.test.tsx
 packages/excalidraw/tests/multiPointCreate.test.tsx
 packages/excalidraw/tests/packages/events.test.tsx

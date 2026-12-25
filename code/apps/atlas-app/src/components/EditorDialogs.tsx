@@ -31,7 +31,6 @@ import { useSession, useView } from "../session/SessionContext";
 import { annotationRows } from "../state/annotations";
 import { liveCamera, toFile } from "../state/documentIO";
 
-import { AssetLibraryPanel } from "./AssetLibraryPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { ReturnFocusContext } from "./Modal";
@@ -216,8 +215,6 @@ export function EditorDialogs() {
         return api ? (
           <PinDetailsDialog api={api} pinId={dialog.pinId} onClose={close} />
         ) : null;
-      case "asset-library":
-        return <AssetLibraryPanel excalidrawAPI={api} onCloseRequest={close} />;
       case "my-maps":
         return api ? (
           <MyMapsDialog

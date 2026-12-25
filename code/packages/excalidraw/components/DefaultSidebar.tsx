@@ -4,7 +4,6 @@ import {
   CANVAS_SEARCH_TAB,
   DEFAULT_SIDEBAR,
   DEFAULT_SIDEBAR_DOM_ID,
-  LIBRARY_SIDEBAR_TAB,
   composeEventHandlers,
 } from "@atlasdraw/common";
 
@@ -20,33 +19,12 @@ import {
   useExcalidrawSetAppState,
   useProjectSidebarTabs,
 } from "./App";
-import { LibraryMenu } from "./LibraryMenu";
 import { SearchMenu } from "./SearchMenu";
 import { Sidebar } from "./Sidebar/Sidebar";
 import { DEFAULT_SIDEBAR_STOCK_TABS } from "./Sidebar/defaultSidebarStockTabs";
 import { withInternalFallback } from "./hoc/withInternalFallback";
 
-import type { SidebarProps, SidebarTriggerProps } from "./Sidebar/common";
-
-const DefaultSidebarTrigger = withInternalFallback(
-  "DefaultSidebarTrigger",
-  (
-    props: Omit<SidebarTriggerProps, "name"> &
-      React.HTMLAttributes<HTMLDivElement>,
-  ) => {
-    const { DefaultSidebarTriggerTunnel } = useTunnels();
-    return (
-      <DefaultSidebarTriggerTunnel.In>
-        <Sidebar.Trigger
-          {...props}
-          className="default-sidebar-trigger"
-          name={DEFAULT_SIDEBAR.name}
-        />
-      </DefaultSidebarTriggerTunnel.In>
-    );
-  },
-);
-DefaultSidebarTrigger.displayName = "DefaultSidebarTrigger";
+import type { SidebarProps } from "./Sidebar/common";
 
 const DefaultTabTriggers = ({ children }: { children: React.ReactNode }) => {
   const { DefaultSidebarTabTriggersTunnel } = useTunnels();
@@ -169,12 +147,6 @@ export const DefaultSidebar = Object.assign(
               )}
             </Sidebar.Header>
             <Sidebar.Tab
-              tab={LIBRARY_SIDEBAR_TAB}
-              {...panelLabel(stockLabel(LIBRARY_SIDEBAR_TAB))}
-            >
-              <LibraryMenu />
-            </Sidebar.Tab>
-            <Sidebar.Tab
               tab={CANVAS_SEARCH_TAB}
               {...panelLabel(stockLabel(CANVAS_SEARCH_TAB))}
             >
@@ -197,7 +169,6 @@ export const DefaultSidebar = Object.assign(
     },
   ),
   {
-    Trigger: DefaultSidebarTrigger,
     TabTriggers: DefaultTabTriggers,
   },
 );

@@ -82,11 +82,8 @@ export const ContextMenu = React.memo(
           }}
           top={top}
           left={left}
-          fitInViewport={true}
-          offsetLeft={appState.offsetLeft}
-          offsetTop={appState.offsetTop}
-          viewportWidth={appState.width}
-          viewportHeight={appState.height}
+          containerWidth={appState.width}
+          containerHeight={appState.height}
           className="context-menu-popover"
         >
           <ul

@@ -1,7 +1,7 @@
-import { CANVAS_SEARCH_TAB, LIBRARY_SIDEBAR_TAB } from "@atlasdraw/common";
+import { CANVAS_SEARCH_TAB } from "@atlasdraw/common";
 
 import { t } from "../../i18n";
-import { LibraryIcon, searchIcon } from "../icons";
+import { searchIcon } from "../icons";
 
 import type { SidebarTabName } from "../../types";
 
@@ -39,11 +39,6 @@ export const DEFAULT_SIDEBAR_STOCK_TABS: readonly DefaultSidebarStockTab[] = [
     name: CANVAS_SEARCH_TAB,
     getLabel: () => t("search.title"),
     icon: searchIcon,
-  },
-  {
-    name: LIBRARY_SIDEBAR_TAB,
-    getLabel: () => t("toolBar.library"),
-    icon: LibraryIcon,
   },
 ];
 

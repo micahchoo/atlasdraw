@@ -54,7 +54,7 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   unit: draw, text and insert-image record `1 / zoom`; paste (a clipboard
   marked `worldUnits`) and duplicate keep their size; import (another
   Excalidraw's clipboard, a .excalidraw file through `placeDrawing`, a
-  chart) and library come in at their screen size. A new creation path calls
+  chart) comes in at its screen size. A new creation path calls
   the seam and gets a case in `excalidraw/tests/atlasSceneUnits.test.tsx`.
   App-side creators (pins, seeds, tools) write the unit themselves.
 - **Every upstream distance in scene units takes a unit** (W4b, ADR-0015

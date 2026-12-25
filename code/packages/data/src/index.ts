@@ -136,9 +136,3 @@ export type { DecodedRaster, RasterCorners } from "./geotiff";
 
 // base64url for bytes in URLs (share links).
 export { uint8ArrayToBase64Url, base64UrlToUint8Array } from "./base64url";
-
-// `.excalidrawlib` reader + built-in atlas library index. The atlas-app
-// AssetLibraryPanel pushes the bundled libraries into Excalidraw's own
-// library with `excalidrawAPI.updateLibrary({ libraryItems, merge: true })`.
-export { parseLibraryFile, getBuiltInLibraries } from "./asset-library";
-export type { ExcalidrawLibrary, LibraryParseError } from "./asset-library";

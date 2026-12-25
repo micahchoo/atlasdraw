@@ -1,4 +1,4 @@
-import { queryByTestId } from "@testing-library/react";
+import { fireEvent, queryByTestId, screen } from "@testing-library/react";
 
 import {
   COLOR_PALETTE,
@@ -169,5 +169,32 @@ describe("element locking", () => {
         "active",
       );
     });
+  });
+});
+
+// Atlasdraw: a warning circle made half see-through, then an arrow. The arrow
+// came out pale, and its maker saw it only in the friend's view.
+describe("opacity", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  const setOpacity = (value: string) =>
+    fireEvent.change(screen.getByTestId("opacity"), { target: { value } });
+
+  it("of a selected shape is not the next shape's", () => {
+    const circle = UI.createElement("ellipse", { width: 50, height: 50 });
+    API.setSelectedElements([circle.get()]);
+    setOpacity("50");
+    expect(circle.get().opacity).toBe(50);
+    const arrow = UI.createElement("arrow", { x: 100, width: 50, height: 50 });
+    expect(arrow.get().opacity).toBe(100);
+  });
+
+  it("set while a tool waits is the next shape's", () => {
+    UI.clickTool("rectangle");
+    setOpacity("50");
+    const box = UI.createElement("rectangle", { width: 50, height: 50 });
+    expect(box.get().opacity).toBe(50);
   });
 });

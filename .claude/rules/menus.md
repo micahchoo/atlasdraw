@@ -34,8 +34,11 @@ right-click menu only. Now one list holds both.
 - Give a command a menu form only if it can act at the click honestly.
   Measure cannot: its path lives in `MeasureLayer`. So the menu arms it.
 - The fork's own items stay: Paste and Select all on the canvas; cut, copy,
-  z-order, group, lock and delete on a shape. They act on the one thing
-  clicked and are not commands.
+  styles, to front, to back, group, lock, link and delete on a shape. They
+  act on the one thing clicked and are not commands. Upstream's frame lines,
+  flip, one step forward or backward, "Copy link to object" and "Add to
+  library" are gone: a map maker has no use for them, and the menu must fit a
+  short window. Flip and the steps keep their keys.
 
 ## The upstream canvas toggles, measured over a map (2026-10-01)
 
@@ -73,6 +76,17 @@ cannot show this; `e2e/context-menus.spec.ts` does.
 The fork appends host items behind one separator, after its own items, and
 not in view mode. `ContextMenu.tsx` draws no separator at either end, because
 the predicates can hide every host item.
+
+## The menu fits, and a finger that moves opens none
+
+`Popover.tsx` keeps the menu inside its container, and a menu taller than the
+container scrolls. A menu that ran past the edge took the focus there, and the
+browser scrolled the whole drawing off the map to show it.
+
+`App.tsx#invalidateContextMenuOnTouchDrag` ends the long press from
+`pointermove`. Do not move it to `touchmove`: Chromium holds that event back
+for the first 15 px of a finger's move, so a slow drag opened the menu.
+`e2e/drawing-surface.spec.ts` shows both.
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/commands
 packages/excalidraw/tests/atlasContextMenuItems.test.tsx`, then in

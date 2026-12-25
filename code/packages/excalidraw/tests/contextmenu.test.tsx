@@ -122,20 +122,13 @@ describe("contextMenu element", () => {
       "cut",
       "copy",
       "paste",
-      "wrapSelectionInFrame",
       "copyStyles",
       "pasteStyles",
       "deleteSelectedElements",
-      "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
       "sendToBack",
       "bringToFront",
       "duplicateSelection",
       "hyperlink",
-      "copyElementLink",
       "toggleElementLock",
     ];
 
@@ -216,16 +209,10 @@ describe("contextMenu element", () => {
       "cut",
       "copy",
       "paste",
-      "wrapSelectionInFrame",
       "copyStyles",
       "pasteStyles",
       "deleteSelectedElements",
       "group",
-      "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
       "sendToBack",
       "bringToFront",
       "duplicateSelection",
@@ -273,17 +260,10 @@ describe("contextMenu element", () => {
       "cut",
       "copy",
       "paste",
-      "wrapSelectionInFrame",
       "copyStyles",
       "pasteStyles",
       "deleteSelectedElements",
-      "copyElementLink",
       "ungroup",
-      "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
       "sendToBack",
       "bringToFront",
       "duplicateSelection",
@@ -400,25 +380,6 @@ describe("contextMenu element", () => {
     expect(h.elements[0].isDeleted).toBe(true);
   });
 
-  it("selecting 'Add to library' in context menu adds element to library", async () => {
-    UI.clickTool("rectangle");
-    mouse.down(0, 0);
-    mouse.up(10, 10);
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-    const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Add to library")!);
-
-    await waitFor(async () => {
-      const libraryItems = await h.app.library.getLatestLibrary();
-      expect(libraryItems[0].elements[0]).toEqual(h.elements[0]);
-    });
-  });
-
   it("selecting 'Duplicate' in context menu duplicates element", () => {
     UI.clickTool("rectangle");
     mouse.down(0, 0);
@@ -453,50 +414,6 @@ describe("contextMenu element", () => {
       ...rect2
     } = h.elements[1];
     expect(rect1).toEqual(rect2);
-  });
-
-  it("selecting 'Send backward' in context menu sends element backward", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 40,
-      clientY: 40,
-    });
-    const contextMenu = UI.queryContextMenu();
-    const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Send backward")!);
-    expect(elementsBefore[0].id).toEqual(h.elements[1].id);
-    expect(elementsBefore[1].id).toEqual(h.elements[0].id);
-  });
-
-  it("selecting 'Bring forward' in context menu brings element forward", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 10,
-      clientY: 10,
-    });
-    const contextMenu = UI.queryContextMenu();
-    const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Bring forward")!);
-    expect(elementsBefore[0].id).toEqual(h.elements[1].id);
-    expect(elementsBefore[1].id).toEqual(h.elements[0].id);
   });
 
   it("selecting 'Send to back' in context menu sends element to back", () => {

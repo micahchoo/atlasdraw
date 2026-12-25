@@ -89,17 +89,6 @@ export const PlusPromoIcon = createIcon(
 );
 
 // tabler-icons: book
-export const LibraryIcon = createIcon(
-  <g strokeWidth="1.25">
-    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-    <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
-    <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
-    <line x1="3" y1="6" x2="3" y2="19" />
-    <line x1="12" y1="6" x2="12" y2="19" />
-    <line x1="21" y1="6" x2="21" y2="19" />
-  </g>,
-  tablerIconProps,
-);
 
 // tabler-icons: plus
 export const PlusIcon = createIcon(
@@ -2326,15 +2315,6 @@ export const chevronLeftIcon = createIcon(
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
     <path d="M11 7l-5 5l5 5" />
     <path d="M17 7l-5 5l5 5" />
-  </g>,
-  tablerIconProps,
-);
-
-export const sidebarRightIcon = createIcon(
-  <g strokeWidth="1.75">
-    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-    <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
-    <path d="M15 4l0 16" />
   </g>,
   tablerIconProps,
 );

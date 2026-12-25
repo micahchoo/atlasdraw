@@ -13,7 +13,7 @@ Workspace-internal package (not published). Consumed by `apps/atlas-app`.
 - **Export** — `toGeoJSONText`, `toCSV` (a cell never starts a spreadsheet formula), `toWKT`, `toKML`, `toGPX`. Each writer has a round-trip test through this package's reader.
 - **Coordinates** — `prepareForMap` runs on every vector import: data in a declared Web Mercator CRS is converted, other metres are refused, and features without coordinates are dropped and counted. `parseWKT` reads a CSV's WKT column.
 - **Geocoding** — `geocode.ts`: fetch-based Photon client with an LRU cache, wired into the CSV reader's address-column path. Makes no requests unless the caller supplies an endpoint.
-- **Misc** — map thumbnail generation (`thumbnail.ts`), `.excalidrawlib` asset-library reader (`asset-library.ts`).
+- **Misc** — map thumbnail generation (`thumbnail.ts`).
 
 ## Usage
 

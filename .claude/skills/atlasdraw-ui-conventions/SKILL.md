@@ -111,8 +111,8 @@ import styles from "../styles/ComponentName.module.css";
 spacing and radius scales, fonts). `high-contrast.css` redefines them, so a
 literal hex skips the high-contrast theme.
 
-Some CSS Modules and the older inline-styled dialogs (About, Share, the
-asset library) still carry the literals below. Replace one with its token
+Some CSS Modules and the older inline-styled dialogs (About, Share)
+still carry the literals below. Replace one with its token
 when you touch the file for another reason.
 
 ### Legacy literals and their tokens

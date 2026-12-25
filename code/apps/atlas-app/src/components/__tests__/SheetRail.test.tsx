@@ -45,7 +45,6 @@ import {
   CANVAS_SEARCH_TAB,
   DEFAULT_SIDEBAR,
   DEFAULT_SIDEBAR_DOM_ID,
-  LIBRARY_SIDEBAR_TAB,
 } from "@atlasdraw/common";
 import { Excalidraw } from "@atlasdraw/excalidraw";
 
@@ -116,10 +115,10 @@ const DEFAULT_FAKE_TABS: readonly SidebarTabDescriptor[] = [
     stock: true,
   },
   {
-    name: LIBRARY_SIDEBAR_TAB,
-    label: "Library",
-    icon: <svg data-testid="icon-library" />,
-    stock: true,
+    name: "notes",
+    label: "Notes",
+    icon: <svg data-testid="icon-notes" />,
+    stock: false,
   },
   {
     name: "layers",
@@ -127,12 +126,8 @@ const DEFAULT_FAKE_TABS: readonly SidebarTabDescriptor[] = [
     icon: <svg data-testid="icon-layers" />,
     stock: false,
   },
-  // No `comments` entry: MapEditor registers no "comments" tab — comments
-  // are a mode. The fixture's job is to model what the fork's
-  // `getSidebarTabs()` actually returns for this app; a tab in it that
-  // nothing registers would make every assertion below pin a fiction. Three
-  // tabs exercise stock-before-registered ordering, roving focus with wrap,
-  // and one-expanded-at-a-time.
+  // The app registers Layers only. The rail takes any list, and it needs two
+  // buttons here to show roving focus and one open tab at a time.
 ];
 
 /**
@@ -210,7 +205,7 @@ describe("SheetRail — driven by the API tab list", () => {
     // hardcodes them first. The drawing's text search is left out: its icon
     // is the place search's magnifier. The command "Find on the drawing"
     // opens it.
-    expect(railNames(container)).toEqual(["Library", "Layers"]);
+    expect(railNames(container)).toEqual(["Notes", "Layers"]);
     expect(screen.queryByTestId(`sheet-rail-${CANVAS_SEARCH_TAB}`)).toBe(null);
   });
 
@@ -239,8 +234,7 @@ describe("SheetRail — driven by the API tab list", () => {
 
     fireEvent.click(screen.getByTestId("sheet-rail-layers"));
 
-    // the correct addressing form. The gotcha documented in
-    // `AssetLibraryPanel.tsx`'s header is that `{name: "layers"}` would open a
+    // the correct addressing form: `{name: "layers"}` would open a
     // sidebar that does not exist — see the fork-side suite, which pins that
     // it silently returns `true` and renders nothing.
     expect(toggleSidebar).toHaveBeenCalledWith({
@@ -262,7 +256,7 @@ describe("SheetRail — driven by the API tab list", () => {
 
     await emit({ name: DEFAULT_SIDEBAR.name, tab: "layers" });
     expect(expanded("layers")).toBe("true");
-    expect(expanded(LIBRARY_SIDEBAR_TAB)).toBe("false");
+    expect(expanded("notes")).toBe("false");
 
     // a different sidebar *name* clears the highlight even if the tab matches
     await emit({ name: "layers" } as unknown as AppState["openSidebar"]);
@@ -272,10 +266,10 @@ describe("SheetRail — driven by the API tab list", () => {
     // tab at all (`toggleSidebar({ name })`), and then no rail trigger is
     // expanded even though the sidebar is visibly open. That is a fork-side
     // gap (`SidebarTabs` passes `value={undefined}` to Radix rather than
-    // falling back to `DEFAULT_SIDEBAR.defaultTab`) and out of this step's
+    // falling back to a tab) and out of this step's
     // scope — see the fork-side suite, section 3.
     await emit({ name: DEFAULT_SIDEBAR.name });
-    for (const tab of [LIBRARY_SIDEBAR_TAB, "layers"]) {
+    for (const tab of ["notes", "layers"]) {
       expect(expanded(tab)).toBe("false");
     }
   });
@@ -296,7 +290,7 @@ describe("SheetRail — driven by the API tab list", () => {
     // the editor tree. So the rail subscribes to the same listener set
     // `DefaultSidebar` does, and sees a tab registered through the API.
     await waitFor(() => {
-      expect(railNames(container)).toEqual(["Library", "Layers", "Sheet"]);
+      expect(railNames(container)).toEqual(["Notes", "Layers", "Sheet"]);
     });
     expect(screen.getByTestId("sheet-rail-sheet")).toBeTruthy();
   });
@@ -435,7 +429,7 @@ describe("SheetRail — keyboard + ARIA", () => {
     fireEvent.click(first);
     expect(toggleSidebar).toHaveBeenCalledWith({
       name: DEFAULT_SIDEBAR.name,
-      tab: LIBRARY_SIDEBAR_TAB,
+      tab: "notes",
     });
   });
 });
@@ -593,38 +587,6 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
     }
   });
 
-  it("shows the stock search + library tabs alongside registered ones", async () => {
-    const restore = withDesktopDimensions();
-    try {
-      const { container } = await renderCrossSeam([
-        {
-          name: "layers",
-          label: "Layers",
-          icon: <svg />,
-          content: <div data-testid="real-layers-body">layers</div>,
-        },
-      ]);
-
-      // The rail is the tab list less the text search, which has a command
-      // and Ctrl+F. The stock labels come from the fork's own i18n, not from
-      // atlas-side literals.
-      expect(railNames(container)).toEqual(["Library", "Layers"]);
-
-      fireEvent.click(screen.getByTestId(`sheet-rail-${LIBRARY_SIDEBAR_TAB}`));
-      await waitFor(() => {
-        expect(container.querySelector(".default-sidebar")).not.toBe(null);
-        // the stock LibraryMenu body
-        expect(
-          container.querySelector(
-            `[role=tabpanel][data-testid="${LIBRARY_SIDEBAR_TAB}"]:not([hidden])`,
-          ),
-        ).not.toBe(null);
-      });
-    } finally {
-      restore();
-    }
-  });
-
   it("a tab registered after mount appears in the rail", async () => {
     const restore = withDesktopDimensions();
     try {
@@ -656,7 +618,7 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
       await waitFor(() => {
         expect(screen.getByTestId("sheet-rail-sheet")).toBeTruthy();
       });
-      expect(railNames(container)).toEqual(["Library", "Layers", "Sheet"]);
+      expect(railNames(container)).toEqual(["Layers", "Sheet"]);
 
       fireEvent.click(screen.getByTestId("sheet-rail-sheet"));
       await waitFor(() => {
@@ -677,7 +639,7 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
       // No trigger for an unregistered tab: a trigger with nothing behind it
       // opens a blank sidebar.
       expect(screen.queryByTestId("sheet-rail-layers")).toBe(null);
-      expect(railNames(container)).toEqual(["Library"]);
+      expect(railNames(container)).toEqual([]);
     } finally {
       restore();
     }

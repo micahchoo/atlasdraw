@@ -152,7 +152,7 @@ type ExportInput = Parameters<typeof exportToCanvas>[0];
 export interface DrawingScene {
   elements: ExportInput["elements"];
   files: ExportInput["files"];
-  /** The editor's app state, for the theme. The background is never drawn. */
+  /** The editor's app state. The background is never drawn. */
   appState?: ExportInput["appState"];
 }
 

@@ -26,7 +26,6 @@ import { Island } from "../Island";
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarTabTrigger } from "./SidebarTabTrigger";
 import { SidebarTabTriggers } from "./SidebarTabTriggers";
-import { SidebarTrigger } from "./SidebarTrigger";
 import { SidebarPropsContext } from "./common";
 import { SidebarTabs } from "./SidebarTabs";
 import { SidebarTab } from "./SidebarTab";
@@ -98,7 +97,7 @@ export const SidebarInner = forwardRef(
 
     const editorInterface = useEditorInterface();
 
-    const closeLibrary = useCallback(() => {
+    const closeSidebar = useCallback(() => {
       const isDialogOpen = !!document.querySelector(".Dialog");
 
       // Prevent closing if any dialog is open
@@ -110,19 +109,11 @@ export const SidebarInner = forwardRef(
 
     useOutsideClick(
       islandRef,
-      useCallback(
-        (event) => {
-          // If click on the library icon, do nothing so that LibraryButton
-          // can toggle library menu
-          if ((event.target as Element).closest(".sidebar-trigger")) {
-            return;
-          }
-          if (!docked || !editorInterface.canFitSidebar) {
-            closeLibrary();
-          }
-        },
-        [closeLibrary, docked, editorInterface.canFitSidebar],
-      ),
+      useCallback(() => {
+        if (!docked || !editorInterface.canFitSidebar) {
+          closeSidebar();
+        }
+      }, [closeSidebar, docked, editorInterface.canFitSidebar]),
     );
 
     useEffect(() => {
@@ -131,14 +122,14 @@ export const SidebarInner = forwardRef(
           event.key === KEYS.ESCAPE &&
           (!docked || !editorInterface.canFitSidebar)
         ) {
-          closeLibrary();
+          closeSidebar();
         }
       };
       document.addEventListener(EVENT.KEYDOWN, handleKeyDown);
       return () => {
         document.removeEventListener(EVENT.KEYDOWN, handleKeyDown);
       };
-    }, [closeLibrary, docked, editorInterface.canFitSidebar]);
+    }, [closeSidebar, docked, editorInterface.canFitSidebar]);
 
     return (
       <Island
@@ -219,7 +210,6 @@ export const Sidebar = Object.assign(
     TabTrigger: SidebarTabTrigger,
     Tabs: SidebarTabs,
     Tab: SidebarTab,
-    Trigger: SidebarTrigger,
   },
 );
 Sidebar.displayName = "Sidebar";

@@ -8,15 +8,13 @@ import clsx from "clsx";
 import "./Popover.scss";
 
 type Props = {
-  top?: number;
-  left?: number;
+  /** From the corner of the box it is in, as the size of that box is. */
+  top: number;
+  left: number;
+  containerWidth: number;
+  containerHeight: number;
   children?: React.ReactNode;
   onCloseRequest?(event: PointerEvent): void;
-  fitInViewport?: boolean;
-  offsetLeft?: number;
-  offsetTop?: number;
-  viewportWidth?: number;
-  viewportHeight?: number;
   className?: string;
 };
 
@@ -25,11 +23,8 @@ export const Popover = ({
   left,
   top,
   onCloseRequest,
-  fitInViewport = false,
-  offsetLeft = 0,
-  offsetTop = 0,
-  viewportWidth = window.innerWidth,
-  viewportHeight = window.innerHeight,
+  containerWidth,
+  containerHeight,
   className,
 }: Props) => {
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -85,57 +80,17 @@ export const Popover = ({
     return () => container.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const lastInitializedPosRef = useRef<{ top: number; left: number } | null>(
-    null,
-  );
-
-  // ensure the popover doesn't overflow the viewport
+  // Keep the whole popover in its container; one that is larger scrolls.
   useLayoutEffect(() => {
-    if (fitInViewport && popoverRef.current && top != null && left != null) {
-      const container = popoverRef.current;
-      const { width, height } = container.getBoundingClientRect();
-
-      // hack for StrictMode so this effect only runs once for
-      // the same top/left position, otherwise
-      // we'd potentically reposition twice (once for viewport overflow)
-      // and once for top/left position afterwards
-      if (
-        lastInitializedPosRef.current?.top === top &&
-        lastInitializedPosRef.current?.left === left
-      ) {
-        return;
-      }
-      lastInitializedPosRef.current = { top, left };
-
-      if (width >= viewportWidth) {
-        container.style.width = `${viewportWidth}px`;
-        container.style.left = "0px";
-        container.style.overflowX = "scroll";
-      } else if (left + width - offsetLeft > viewportWidth) {
-        container.style.left = `${viewportWidth - width - 10}px`;
-      } else {
-        container.style.left = `${left}px`;
-      }
-
-      if (height >= viewportHeight) {
-        container.style.height = `${viewportHeight - 20}px`;
-        container.style.top = "10px";
-        container.style.overflowY = "scroll";
-      } else if (top + height - offsetTop > viewportHeight) {
-        container.style.top = `${viewportHeight - height}px`;
-      } else {
-        container.style.top = `${top}px`;
-      }
+    const popover = popoverRef.current;
+    if (popover) {
+      const { offsetWidth, offsetHeight } = popover;
+      const fit = (at: number, size: number, room: number) =>
+        `${Math.max(0, Math.min(at, room - size))}px`;
+      popover.style.left = fit(left, offsetWidth, containerWidth);
+      popover.style.top = fit(top, offsetHeight, containerHeight);
     }
-  }, [
-    top,
-    left,
-    fitInViewport,
-    viewportWidth,
-    viewportHeight,
-    offsetLeft,
-    offsetTop,
-  ]);
+  }, [top, left, containerWidth, containerHeight]);
 
   useEffect(() => {
     if (onCloseRequest) {

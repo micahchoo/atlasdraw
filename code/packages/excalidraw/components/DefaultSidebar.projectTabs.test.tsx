@@ -29,7 +29,6 @@ import {
   CANVAS_SEARCH_TAB,
   DEFAULT_SIDEBAR,
   DEFAULT_SIDEBAR_DOM_ID,
-  LIBRARY_SIDEBAR_TAB,
 } from "@atlasdraw/common";
 
 import { Excalidraw } from "../index";
@@ -223,8 +222,8 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       await withExcalidrawDimensions(
         { width: 1920, height: 1080 },
         async () => {
-          // all four panel wrappers exist (search, library, layers, comments)
-          expect(container.querySelectorAll("[role=tabpanel]")).toHaveLength(4);
+          // all three panel wrappers exist (search, layers, comments)
+          expect(container.querySelectorAll("[role=tabpanel]")).toHaveLength(3);
           // ...but the inactive ones are `hidden` and empty
           const commentsPanel = container.querySelector<HTMLElement>(
             '[role=tabpanel][data-testid="comments"]',
@@ -265,7 +264,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
   });
 
   describe("2. trigger order, and whether stock tabs can be hidden/reordered", () => {
-    it("appends project tabs after the stock search + library triggers, in registration order", async () => {
+    it("appends project tabs after the stock search trigger, in registration order", async () => {
       const { container } = await renderWithProjectTabs([
         layersTab,
         commentsTab,
@@ -276,21 +275,15 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
         async () => {
           expect(triggerTabValues(container)).toEqual([
             CANVAS_SEARCH_TAB,
-            "library",
             "layers",
             "comments",
           ]);
 
-          // CHARACTERIZATION: the *panel* order does not match the *trigger*
-          // order — `DefaultSidebar` renders `<Sidebar.Tab library>` before
-          // `<Sidebar.Tab search>` while the triggers are search-then-library.
-          // Harmless while Radix keeps only one panel visible, but it means
-          // DOM order is not a usable proxy for tab order.
           expect(
             Array.from(
               container.querySelectorAll<HTMLElement>("[role=tabpanel]"),
             ).map((el) => el.getAttribute("data-testid")),
-          ).toEqual(["library", CANVAS_SEARCH_TAB, "layers", "comments"]);
+          ).toEqual([CANVAS_SEARCH_TAB, "layers", "comments"]);
         },
       );
     });
@@ -306,7 +299,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
         async () => {
           expect(triggerTabValues(container)).toEqual([
             CANVAS_SEARCH_TAB,
-            "library",
             "comments",
             "layers",
           ]);
@@ -314,55 +306,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       );
     });
 
-    it("cannot hide or reorder the stock search/library tabs, and rejects a registration that collides with a stock name", async () => {
-      // Registering a tab named "library" is the only lever a host app has to
-      // aim at a stock tab. It does not replace it — and, since the fix for
-      // the Step-2 review, it no longer duplicates it either.
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      try {
-        const { container } = await renderWithProjectTabs([
-          {
-            name: "library",
-            label: "My Library",
-            content: <div data-testid="hijacked-library">hijacked</div>,
-          },
-        ]);
-
-        await withExcalidrawDimensions(
-          { width: 1920, height: 1080 },
-          async () => {
-            // CHARACTERIZATION: search + library have no `hidden`/`order`
-            // prop, so there is still no supported way to hide or reorder
-            // them. What changed: registering "library" used to yield TWO
-            // triggers and TWO panels with the same Radix value (duplicate
-            // React keys, duplicate `aria-controls` targets, and a host rail
-            // keyed by name collapsing them into one ref slot). It is now
-            // rejected outright, with a warning.
-            expect(triggerTabValues(container)).toEqual([
-              CANVAS_SEARCH_TAB,
-              "library",
-            ]);
-            expect(
-              container.querySelectorAll(
-                '[role=tabpanel][data-testid="library"]',
-              ).length,
-            ).toBe(1);
-            expect(
-              container.querySelector('[data-testid="hijacked-library"]'),
-            ).toBe(null);
-            expect(warn).toHaveBeenCalledWith(
-              expect.stringContaining(
-                'registerSidebarTab: "library" is a built-in DefaultSidebar tab name',
-              ),
-            );
-          },
-        );
-      } finally {
-        warn.mockRestore();
-      }
-    });
-
-    it("rejects a `search`-named registration too, and keeps getSidebarTabs() free of duplicates", async () => {
+    it("rejects a registration named as a stock tab, and keeps getSidebarTabs() free of duplicates", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
         const { getApi } = await renderWithProjectTabs([
@@ -380,8 +324,13 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
             const names = getApi()
               .getSidebarTabs()
               .map((tab) => tab.name);
-            expect(names).toEqual([CANVAS_SEARCH_TAB, "library", "layers"]);
+            expect(names).toEqual([CANVAS_SEARCH_TAB, "layers"]);
             expect(new Set(names).size).toBe(names.length);
+            expect(warn).toHaveBeenCalledWith(
+              expect.stringContaining(
+                'registerSidebarTab: "search" is a built-in DefaultSidebar tab name',
+              ),
+            );
           },
         );
       } finally {
@@ -450,54 +399,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
     });
   });
 
-  describe("3. which tab is open by default", () => {
-    it("opens `library` when the sidebar trigger button is used, and the tab is not configurable", async () => {
-      const { container } = await renderWithProjectTabs([layersTab], {
-        openSidebar: null,
-      });
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          // closed to begin with
-          expect(h.state.openSidebar).toBe(null);
-
-          // the only affordance for opening the sidebar is LayerUI's fallback
-          // `<DefaultSidebar.Trigger>` — a checkbox whose accessible name is
-          // hardcoded to "Library" (`t("toolBar.library")`), even though the
-          // sidebar now hosts Search + project tabs too.
-          const trigger = container.querySelector<HTMLInputElement>(
-            'input[type=checkbox][aria-label="Library"]',
-          );
-          expect(trigger).not.toBe(null);
-          expect(
-            trigger!.parentElement!.querySelector(".default-sidebar-trigger"),
-          ).not.toBe(null);
-
-          fireEvent.click(trigger!);
-
-          await waitFor(() => {
-            // CHARACTERIZATION: `LayerUI` hardcodes
-            // `tab={DEFAULT_SIDEBAR.defaultTab}` (= "library") on the
-            // fallback trigger, and `DEFAULT_SIDEBAR` is a frozen constant in
-            // `packages/common/src/constants.ts`. There is no prop, appState
-            // field or API to make a project tab the default landing tab —
-            // a host app that registers "layers" still gets "library" when
-            // the user clicks the sidebar button.
-            // Expected: the default tab should be host-configurable (e.g. an
-            // `<Excalidraw defaultSidebarTab>` prop or a registration flag).
-            expect(h.state.openSidebar).toEqual({
-              name: DEFAULT_SIDEBAR.name,
-              tab: "library",
-            });
-          });
-          expect(container.querySelector('[data-testid="layers-body"]')).toBe(
-            null,
-          );
-        },
-      );
-    });
-
+  describe("3. a sidebar opened without a tab", () => {
     it("renders NO tab body when the sidebar is opened without a tab", async () => {
       const { container } = await renderWithProjectTabs([layersTab], {
         openSidebar: { name: DEFAULT_SIDEBAR.name },
@@ -510,7 +412,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           expect(container.querySelector(".default-sidebar")).not.toBe(null);
           expect(triggerTabValues(container)).toEqual([
             CANVAS_SEARCH_TAB,
-            "library",
             "layers",
           ]);
           // CHARACTERIZATION: `SidebarTabs` passes
@@ -518,8 +419,8 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           // With `tab === undefined` no tab is selected, so the sidebar opens
           // visibly blank: every panel is `hidden` and every trigger reads
           // `aria-selected="false"`.
-          // Expected: fall back to `DEFAULT_SIDEBAR.defaultTab` so the
-          // sidebar is never open-but-blank.
+          // Expected: fall back to a tab, so the sidebar is never
+          // open-but-blank.
           expect(container.querySelector("[role=tabpanel]:not([hidden])")).toBe(
             null,
           );
@@ -582,8 +483,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
 
           // ... but no sidebar named "layers" is mounted anywhere, and the
           // DefaultSidebar is closed, so the user sees nothing at all.
-          // CHARACTERIZATION: this is the documented gotcha in
-          // `AssetLibraryPanel.tsx`'s header — a registered tab is addressable
+          // CHARACTERIZATION: a registered tab is addressable
           // only as a *tab* of DEFAULT_SIDEBAR, never as a sidebar `name`.
           // The API silently accepts the wrong shape and reports success.
           // Expected: `toggleSidebar` should reject / warn on an unknown
@@ -616,10 +516,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           await unmountTabs();
 
           await waitFor(() => {
-            expect(triggerTabValues(container)).toEqual([
-              CANVAS_SEARCH_TAB,
-              "library",
-            ]);
+            expect(triggerTabValues(container)).toEqual([CANVAS_SEARCH_TAB]);
           });
           expect(container.querySelector('[data-testid="layers-body"]')).toBe(
             null,
@@ -662,7 +559,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
             // deduped by name — still exactly one "layers" trigger, in place
             expect(triggerTabValues(container)).toEqual([
               CANVAS_SEARCH_TAB,
-              "library",
               "layers",
             ]);
             expect(
@@ -684,10 +580,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           });
 
           await waitFor(() => {
-            expect(triggerTabValues(container)).toEqual([
-              CANVAS_SEARCH_TAB,
-              "library",
-            ]);
+            expect(triggerTabValues(container)).toEqual([CANVAS_SEARCH_TAB]);
           });
         },
       );
@@ -712,7 +605,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           const tabs = Array.from(
             tablist.querySelectorAll<HTMLElement>("[role=tab]"),
           );
-          expect(tabs).toHaveLength(4);
+          expect(tabs).toHaveLength(3);
           expect(tablist).toHaveAttribute("aria-orientation", "horizontal");
 
           const active = container.querySelector<HTMLElement>(
@@ -853,7 +746,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           for (const [tab, name] of [
             ["layers", "Layers"],
             ["comments", "Comments"],
-            [LIBRARY_SIDEBAR_TAB, DEFAULT_SIDEBAR_STOCK_TABS[1].getLabel()],
             [CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR_STOCK_TABS[0].getLabel()],
           ] as const) {
             await toggleSidebar({
@@ -904,7 +796,7 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
             appState: {
               openSidebar: {
                 name: DEFAULT_SIDEBAR.name,
-                tab: LIBRARY_SIDEBAR_TAB,
+                tab: CANVAS_SEARCH_TAB,
               },
             },
           }}
@@ -942,7 +834,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
         async () => {
           expect(triggerTabValues(container)).toEqual([
             CANVAS_SEARCH_TAB,
-            "library",
             "layers",
           ]);
         },
@@ -968,14 +859,12 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       const api = getApi();
       expect(api.getSidebarTabs().map((tab) => tab.name)).toEqual([
         CANVAS_SEARCH_TAB,
-        LIBRARY_SIDEBAR_TAB,
         "layers",
         "comments",
       ]);
       // stock tabs are flagged and carry their own icons, so a host rail can
-      // render all four without hardcoding anything
+      // render them all without hardcoding anything
       expect(api.getSidebarTabs().map((tab) => tab.stock)).toEqual([
-        true,
         true,
         false,
         false,
@@ -1024,7 +913,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       expect(api.getSidebarTabs()).not.toBe(before);
       expect(api.getSidebarTabs().map((tab) => tab.name)).toEqual([
         CANVAS_SEARCH_TAB,
-        LIBRARY_SIDEBAR_TAB,
         "layers",
         "comments",
       ]);
@@ -1035,7 +923,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       expect(calls).toBe(2);
       expect(api.getSidebarTabs().map((tab) => tab.name)).toEqual([
         CANVAS_SEARCH_TAB,
-        LIBRARY_SIDEBAR_TAB,
         "layers",
       ]);
 

@@ -1,11 +1,9 @@
 // @vitest-environment node
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Every colour on the app's own surfaces comes from a --ad-* token, and every
-// colour token has a dark value. Until 2026-10-02 neither held: the tokens had
-// no dark values at all, and 87 literals in 18 modules painted white inputs and
-// light badges whatever the theme. "Dark or light theme" changed nothing the
-// owner could see (e2e/dark-theme.spec.ts).
+// Every colour on the app's own surfaces comes from a --ad-* token, so that
+// high-contrast.css reaches all of them. Until 2026-10-02 87 literals in 18
+// modules did not hear it.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -34,17 +32,10 @@ function properties(block: string): Map<string, string> {
   return out;
 }
 
-/** The body of the first rule whose selector is exactly `selector`. */
-function block(css: string, selector: string): string {
-  const start = css.indexOf(`${selector} {`);
-  expect(start, `${selector} block`).toBeGreaterThanOrEqual(0);
-  return css.slice(start, css.indexOf("\n}", start));
-}
-
 describe("design tokens", () => {
   it("no CSS module paints a colour that is not a token", () => {
     // excalidraw-theme.css too: it maps Excalidraw's variables onto these
-    // tokens, and a literal there is light in both themes.
+    // tokens, and a literal there ignores high contrast.
     const literals = readdirSync(STYLES)
       .filter((f) => f.endsWith(".module.css") || f === "excalidraw-theme.css")
       .flatMap((f) =>
@@ -101,16 +92,5 @@ describe("design tokens", () => {
           .map((name) => `${f}: ${name}`),
       );
     expect(undefinedTokens).toEqual([]);
-  });
-
-  it("every colour token has a dark value", () => {
-    const css = readFileSync(path.join(STYLES, "tokens.css"), "utf8");
-    const light = properties(block(css, ":root"));
-    const dark = properties(block(css, ':root[data-ad-theme="dark"]'));
-    const colours = [...light]
-      .filter(([, value]) => COLOUR.test(value))
-      .map(([name]) => name);
-    expect(colours.length).toBeGreaterThan(10);
-    expect(colours.filter((name) => !dark.has(name))).toEqual([]);
   });
 });

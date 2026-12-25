@@ -197,7 +197,7 @@ export const PasteChartDialog = ({
 
   const handleChartClick = (chartType: ChartType, elements: ChartElements) => {
     // Atlasdraw: a chart is made for scene = screen.
-    onInsertElements(elements, "import");
+    onInsertElements(elements);
     trackEvent("paste", "chart", chartType);
     onClose();
     focusContainer();
@@ -209,7 +209,7 @@ export const PasteChartDialog = ({
       x: 0,
       y: 0,
     });
-    onInsertElements([textElement], "import");
+    onInsertElements([textElement]);
     trackEvent("paste", "chart", "plaintext");
     onClose();
     focusContainer();

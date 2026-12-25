@@ -64,11 +64,7 @@ export const MobileMenu = ({
   app,
   onPenModeToggle,
 }: MobileMenuProps) => {
-  const {
-    WelcomeScreenCenterTunnel,
-    MainMenuTunnel,
-    DefaultSidebarTriggerTunnel,
-  } = useTunnels();
+  const { WelcomeScreenCenterTunnel, MainMenuTunnel } = useTunnels();
   const renderAppTopBar = () => {
     if (appState.openDialog?.name === "elementLinkSelector") {
       return null;
@@ -78,16 +74,13 @@ export const MobileMenu = ({
       <div className="excalidraw-ui-top-right">
         {renderTopRightUI?.(true, appState) ??
           (!appState.viewModeEnabled && (
-            <>
-              <PenModeButton
-                checked={appState.penMode}
-                onChange={() => onPenModeToggle(null)}
-                title={t("toolBar.penMode")}
-                isMobile
-                penDetected={appState.penDetected}
-              />
-              <DefaultSidebarTriggerTunnel.Out />
-            </>
+            <PenModeButton
+              checked={appState.penMode}
+              onChange={() => onPenModeToggle(null)}
+              title={t("toolBar.penMode")}
+              isMobile
+              penDetected={appState.penDetected}
+            />
           ))}
       </div>
     );

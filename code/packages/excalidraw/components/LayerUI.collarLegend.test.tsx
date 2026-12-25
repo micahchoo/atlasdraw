@@ -82,10 +82,7 @@ const renderCollarWithSelection = async () => {
     />,
   );
 
-  // A host-registered tab, so the undocked case does not have to go through
-  // the stock `library` tab (whose async item load fires state updates outside
-  // act() and buries the assertion in warnings). This is also the real repro:
-  // atlas-app's Layers tab.
+  // The real repro: atlas-app's Layers tab.
   await act(async () => {
     api!.registerSidebarTab({
       name: UNDOCKED_TAB,

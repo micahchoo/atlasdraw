@@ -48,8 +48,7 @@ export type SimpleDialog =
   | "shortcuts"
   | "about"
   | "share"
-  | "my-maps"
-  | "asset-library";
+  | "my-maps";
 
 /**
  * The editor's dialogs. Only one is open at a time. A question that loses

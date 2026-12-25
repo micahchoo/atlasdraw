@@ -67,10 +67,6 @@ type InteractiveCanvasProps = {
     DOMAttributes<HTMLCanvasElement>["onPointerCancel"],
     undefined
   >;
-  onTouchMove: Exclude<
-    DOMAttributes<HTMLCanvasElement>["onTouchMove"],
-    undefined
-  >;
   onPointerDown: Exclude<
     DOMAttributes<HTMLCanvasElement>["onPointerDown"],
     undefined
@@ -218,7 +214,6 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       onPointerMove={props.onPointerMove}
       onPointerUp={props.onPointerUp}
       onPointerCancel={props.onPointerCancel}
-      onTouchMove={props.onTouchMove}
       onPointerDown={props.onPointerDown}
       onDoubleClick={
         props.appState.viewModeEnabled ? undefined : props.onDoubleClick

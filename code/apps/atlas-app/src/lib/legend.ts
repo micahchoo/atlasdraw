@@ -19,7 +19,6 @@
 // test would miss.
 
 import { compilePaint } from "@atlasdraw/basemap";
-import { applyDarkModeFilter } from "@atlasdraw/common";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
@@ -263,14 +262,7 @@ export function exportLegendEntries(
   const canvas = map.getCanvas();
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  // The drawing is drawn, and exported, in the dark theme's own colours.
-  const dark = excalidrawAPI.getAppState().theme === "dark";
-  const drawn = entries.map((e) =>
-    dark && e.kind === "annotation" && e.color
-      ? { ...e, color: applyDarkModeFilter(e.color) }
-      : e,
-  );
-  return buildLegendEntries(drawn, {
+  return buildLegendEntries(entries, {
     renderedDataLayerIds: renderedDataLayerIds(
       map,
       entries.filter((e) => e.kind === "data").map((e) => e.id),

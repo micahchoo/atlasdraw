@@ -1,18 +1,6 @@
 import React from "react";
 
-import type { AppState, SidebarName, SidebarTabName } from "../../types";
-import type { JSX } from "react";
-
-export type SidebarTriggerProps = {
-  name: SidebarName;
-  tab?: SidebarTabName;
-  icon?: JSX.Element;
-  children?: React.ReactNode;
-  title?: string;
-  className?: string;
-  onToggle?: (open: boolean) => void;
-  style?: React.CSSProperties;
-};
+import type { AppState, SidebarName } from "../../types";
 
 export type SidebarProps<P = {}> = {
   name: SidebarName;

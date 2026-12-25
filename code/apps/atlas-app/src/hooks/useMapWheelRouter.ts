@@ -48,8 +48,7 @@ const LINE_HEIGHT_PX = 25; // when deltaMode === DOM_DELTA_LINE
  * ancestor of the sidebar, the ⌘K palette and every other bit of chrome. It
  * preventDefaults unconditionally, so without this guard a wheel anywhere in
  * the app zooms the map and nothing in the app can scroll — the layer panel
- * at 25 layers and the stock library tab's own `overflow-y: auto` are both
- * unreachable by mouse.
+ * at 25 layers is unreachable by mouse.
  *
  * The rule is "a scroll port claims the wheel", not an allowlist of chrome:
  * chrome gets added, allowlists rot, and a scroll port is exactly the thing

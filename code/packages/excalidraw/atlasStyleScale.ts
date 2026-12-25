@@ -31,6 +31,6 @@ export const pickerStyleValue = (
   return shown;
 };
 
-// Foreign content (a library item, a paste from another Excalidraw, a file)
+// Foreign content (a paste from another Excalidraw, a file)
 // is scaled by the creation seam, `stampNewElements`; the atlas adapter is
 // element/src/atlasStamp.ts.

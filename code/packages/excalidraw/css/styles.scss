@@ -41,7 +41,9 @@ body.excalidraw-cursor-resize * {
   font-family: var(--ui-font);
 
   position: relative;
-  overflow: hidden;
+  // Not hidden: the browser scrolls a hidden box to show the field that takes
+  // the focus, and the drawing slides off the host's map.
+  overflow: clip;
   color: var(--text-primary-color);
   display: flex;
   top: 0;
@@ -673,10 +675,6 @@ body.excalidraw-cursor-resize * {
       width: 2rem;
       height: 2rem;
       border-radius: 0;
-    }
-
-    .default-sidebar-trigger {
-      border: 0;
     }
   }
 

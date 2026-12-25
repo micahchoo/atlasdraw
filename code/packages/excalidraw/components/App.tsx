@@ -48,6 +48,7 @@ import {
   TEXT_TO_CENTER_SNAP_THRESHOLD,
   THEME,
   TOUCH_CTX_MENU_TIMEOUT,
+  TOUCH_CTX_MENU_TOLERANCE,
   VERTICAL_ALIGN,
   ZOOM_STEP,
   POINTER_EVENTS,
@@ -273,8 +274,6 @@ import type {
 import type { Mutable } from "@atlasdraw/common/utility-types";
 
 import {
-  actionAddToLibrary,
-  actionBringForward,
   actionBringToFront,
   actionCopy,
   actionCopyAsPng,
@@ -285,12 +284,9 @@ import {
   actionDeleteSelected,
   actionDuplicateSelection,
   actionFinalize,
-  actionFlipHorizontal,
-  actionFlipVertical,
   actionGroup,
   actionPasteStyles,
   actionSelectAll,
-  actionSendBackward,
   actionSendToBack,
   actionToggleGridMode,
   actionToggleStats,
@@ -309,13 +305,7 @@ import {
 import { actionWrapTextInContainer } from "../actions/actionBoundText";
 import { actionToggleHandTool, zoomToFit } from "../actions/actionCanvas";
 import { actionPaste } from "../actions/actionClipboard";
-import { actionCopyElementLink } from "../actions/actionElementLink";
 import { actionUnlockAllElements } from "../actions/actionElementLock";
-import {
-  actionRemoveAllElementsFromFrame,
-  actionSelectAllElementsInFrame,
-  actionWrapSelectionInFrame,
-} from "../actions/actionFrame";
 import {
   createRedoAction,
   createUndoAction,
@@ -342,7 +332,6 @@ import {
 } from "../clipboard";
 
 import { exportCanvas, loadFromBlob } from "../data";
-import Library, { distributeLibraryItemsOnSquareGrid } from "../data/library";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import { History } from "../history";
@@ -365,9 +354,7 @@ import {
   ImageURLToFile,
   isImageFileHandle,
   isSupportedImageFile,
-  loadSceneOrLibraryFromBlob,
   normalizeFile,
-  parseLibraryJSON,
   resizeImageFile,
   SVGStringToFile,
 } from "../data/blob";
@@ -444,8 +431,6 @@ import { findShapeByKey } from "./shapes";
 
 import UnlockPopup from "./UnlockPopup";
 
-import type { ExcalidrawLibraryIds } from "../data/types";
-
 import type {
   RenderInteractiveSceneCallback,
   ScrollBars,
@@ -464,7 +449,6 @@ import type {
   BinaryFiles,
   Gesture,
   GestureEvent,
-  LibraryItems,
   PointerDownState,
   SceneData,
   FrameNameBoundsCache,
@@ -650,8 +634,6 @@ class App extends React.Component<AppProps, AppState> {
   public renderer: Renderer;
   public visibleElements: readonly NonDeletedExcalidrawElement[];
   private resizeObserver: ResizeObserver | undefined;
-  public library: AppClassProperties["library"];
-  public libraryItemsFromStorage: LibraryItems | undefined;
   public id: string;
   private store: Store;
   private history: History;
@@ -860,7 +842,6 @@ class App extends React.Component<AppProps, AppState> {
       updateScene: this.updateScene,
       applyDeltas: this.applyDeltas,
       mutateElement: this.mutateElement,
-      updateLibrary: this.library.updateLibrary,
       addFiles: this.addFiles,
       resetScene: this.resetScene,
       getSceneElementsIncludingDeleted: this.getSceneElementsIncludingDeleted,
@@ -950,7 +931,6 @@ class App extends React.Component<AppProps, AppState> {
     this.stylesPanelMode = deriveStylesPanelMode(this.editorInterface);
 
     this.id = nanoid();
-    this.library = new Library(this);
     this.actionManager = new ActionManager(
       this.syncActionResult,
       () => this.state,
@@ -1850,7 +1830,6 @@ class App extends React.Component<AppProps, AppState> {
                               onPointerMove={this.handleCanvasPointerMove}
                               onPointerUp={this.handleCanvasPointerUp}
                               onPointerCancel={this.removePointer}
-                              onTouchMove={this.handleTouchMove}
                               onPointerDown={this.handleCanvasPointerDown}
                               onDoubleClick={this.handleCanvasDoubleClick}
                             />
@@ -1902,16 +1881,13 @@ class App extends React.Component<AppProps, AppState> {
     return this.scene.getNonDeletedElements();
   };
 
-  public onInsertElements = (
-    elements: readonly ExcalidrawElement[],
-    /** Atlasdraw: a library item, or content made here for scene = screen. */
-    how: "library" | "import",
-  ) => {
-    this.addElementsFromPasteOrLibrary({
+  public onInsertElements = (elements: readonly ExcalidrawElement[]) => {
+    this.addForeignElements({
       elements,
       position: "center",
       files: null,
-      how,
+      // Atlasdraw: content made here for scene = screen.
+      how: "import",
     });
   };
 
@@ -2177,16 +2153,6 @@ class App extends React.Component<AppProps, AppState> {
       } else {
         initialData = (await this.props.initialData) || null;
       }
-      if (initialData?.libraryItems) {
-        this.library
-          .updateLibrary({
-            libraryItems: initialData.libraryItems,
-            merge: true,
-          })
-          .catch((error) => {
-            console.error(error);
-          });
-      }
     } catch (error: any) {
       console.error(error);
       initialData = {
@@ -2219,10 +2185,7 @@ class App extends React.Component<AppProps, AppState> {
     restoredAppState = {
       ...restoredAppState,
       theme: this.props.theme || restoredAppState.theme,
-      // we're falling back to current (pre-init) state when deciding
-      // whether to open the library, to handle a case where we
-      // update the state outside of initialData (e.g. when loading the app
-      // with a library install link, which should auto-open the library)
+      // a sidebar opened before the initial data arrived stays open
       openSidebar: restoredAppState?.openSidebar || this.state.openSidebar,
       activeTool:
         activeTool.type === "image" ||
@@ -2477,7 +2440,6 @@ class App extends React.Component<AppProps, AppState> {
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.removeEventListeners();
-    this.library.destroy();
     this.laserTrails.stop();
     this.eraserTrail.stop();
     this.onChangeEmitter.clear();
@@ -3012,7 +2974,7 @@ class App extends React.Component<AppProps, AppState> {
           : data.elements
       ) as readonly ExcalidrawElement[];
       // TODO: remove formatting from elements if isPlainPaste
-      this.addElementsFromPasteOrLibrary({
+      this.addForeignElements({
         elements,
         files: data.files || null,
         position:
@@ -3096,14 +3058,14 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
-  addElementsFromPasteOrLibrary = (opts: {
+  addForeignElements = (opts: {
     elements: readonly ExcalidrawElement[];
     files: BinaryFiles | null;
     position: { clientX: number; clientY: number } | "cursor" | "center";
     retainSeed?: boolean;
     fitToContent?: boolean;
     /** Atlasdraw: how the elements came in (`stampNewElements`). */
-    how: Extract<NewElementHow, "paste" | "library" | "import">;
+    how: Extract<NewElementHow, "paste" | "import">;
   }) => {
     const restored = restoreElements(opts.elements, null, {
       deleteInvisibleElements: true,
@@ -3207,11 +3169,7 @@ class App extends React.Component<AppProps, AppState> {
     this.setState(
       {
         ...this.state,
-        // keep sidebar (presumably the library) open if it's docked and
-        // can fit.
-        //
-        // Note, we should close the sidebar only if we're dropping items
-        // from library, not when pasting from clipboard. Alas.
+        // keep the sidebar open if it's docked and can fit
         openSidebar:
           this.state.openSidebar &&
           this.editorInterface.canFitSidebar &&
@@ -5988,6 +5946,7 @@ class App extends React.Component<AppProps, AppState> {
   ) => {
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
+    this.invalidateContextMenuOnTouchDrag(event);
     const scenePointer = viewportCoordsToSceneCoords(event, this.state);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
     this.lastPointerMoveCoords = {
@@ -6629,9 +6588,29 @@ class App extends React.Component<AppProps, AppState> {
     this.triggerRender();
   };
 
-  // set touch moving for mobile context menu
-  private handleTouchMove = (event: React.TouchEvent<HTMLCanvasElement>) => {
-    invalidateContextMenu = true;
+  /**
+   * A finger that has moved drags: it opens no menu, and it closes the menu
+   * that opened while it rested. Read from pointer moves, because Chrome
+   * holds back the touchmove events of a finger's first 15 px.
+   */
+  private invalidateContextMenuOnTouchDrag = (
+    event: React.PointerEvent<HTMLCanvasElement>,
+  ) => {
+    const press = this.lastPointerDownEvent;
+    if (
+      event.pointerType === "touch" &&
+      !invalidateContextMenu &&
+      press &&
+      Math.hypot(
+        event.clientX - press.clientX,
+        event.clientY - press.clientY,
+      ) >= TOUCH_CTX_MENU_TOLERANCE
+    ) {
+      invalidateContextMenu = true;
+      if (this.state.contextMenu) {
+        this.setState({ contextMenu: null });
+      }
+    }
   };
 
   handleHoverSelectedLinearElement(
@@ -11157,55 +11136,10 @@ class App extends React.Component<AppProps, AppState> {
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
       return this.insertImages(imageFiles, sceneX, sceneY);
     }
-    const excalidrawLibrary_ids = dataTransferList.getData(
-      MIME_TYPES.excalidrawlibIds,
-    );
-    const excalidrawLibrary_data = dataTransferList.getData(
-      MIME_TYPES.excalidrawlib,
-    );
-    if (excalidrawLibrary_ids || excalidrawLibrary_data) {
-      try {
-        let libraryItems: LibraryItems | null = null;
-        if (excalidrawLibrary_ids) {
-          const { itemIds } = JSON.parse(
-            excalidrawLibrary_ids,
-          ) as ExcalidrawLibraryIds;
-          const allLibraryItems = await this.library.getLatestLibrary();
-          libraryItems = allLibraryItems.filter((item) =>
-            itemIds.includes(item.id),
-          );
-          // legacy library dataTransfer format
-        } else if (excalidrawLibrary_data) {
-          libraryItems = parseLibraryJSON(excalidrawLibrary_data);
-        }
-        if (libraryItems?.length) {
-          libraryItems = libraryItems.map((item) => ({
-            ...item,
-            // #6465
-            elements: duplicateElements({
-              type: "everything",
-              elements: item.elements,
-              randomizeSeed: true,
-            }).duplicatedElements,
-          }));
-
-          this.addElementsFromPasteOrLibrary({
-            elements: distributeLibraryItemsOnSquareGrid(libraryItems),
-            position: event,
-            files: null,
-            how: "library",
-          });
-        }
-      } catch (error: any) {
-        this.setState({ errorMessage: error.message });
-      }
-      return;
-    }
-
     if (fileItems.length > 0) {
       const { file, fileHandle } = fileItems[0];
       if (file) {
-        // Attempt to parse an excalidraw/excalidrawlib file
+        // Attempt to parse an excalidraw file
         await this.openDroppedFile(file, fileHandle);
       }
     }
@@ -11215,8 +11149,7 @@ class App extends React.Component<AppProps, AppState> {
    * Atlasdraw: a file dropped on, or launched into, the editor.
    * A scene (.excalidraw) goes to the host's `onSceneFileDrop`, and nothing
    * changes when there is none: upstream replaced the open drawing and its
-   * camera here, outside the host's own open path. A library file still goes
-   * to the library.
+   * camera here, outside the host's own open path.
    */
   openDroppedFile = async (
     file: File,
@@ -11224,9 +11157,8 @@ class App extends React.Component<AppProps, AppState> {
   ) => {
     file = await normalizeFile(file);
     try {
-      let ret;
       try {
-        ret = await loadSceneOrLibraryFromBlob(file, null, null, fileHandle);
+        await loadFromBlob(file, null, null, fileHandle);
       } catch (error: any) {
         const imageSceneDataError = error instanceof ImageSceneDataError;
         if (
@@ -11247,25 +11179,10 @@ class App extends React.Component<AppProps, AppState> {
           isLoading: false,
           errorMessage,
         });
-      }
-      if (!ret) {
         return;
       }
 
-      if (ret.type === MIME_TYPES.excalidraw) {
-        this.props.onSceneFileDrop?.(file);
-      } else if (ret.type === MIME_TYPES.excalidrawlib) {
-        await this.library
-          .updateLibrary({
-            libraryItems: file,
-            merge: true,
-            openLibraryMenu: true,
-          })
-          .catch((error) => {
-            console.error(error);
-            this.setState({ errorMessage: t("errors.importLibraryError") });
-          });
-      }
+      this.props.onSceneFileDrop?.(file);
     } catch (error: any) {
       this.setState({ isLoading: false, errorMessage: error.message });
     }
@@ -11275,6 +11192,15 @@ class App extends React.Component<AppProps, AppState> {
     event: React.MouseEvent<HTMLElement | HTMLCanvasElement>,
   ) => {
     event.preventDefault();
+
+    // Android sends its own `contextmenu` for a finger that moved a little.
+    if (
+      "pointerType" in event.nativeEvent &&
+      event.nativeEvent.pointerType === "touch" &&
+      invalidateContextMenu
+    ) {
+      return;
+    }
 
     if (
       (("pointerType" in event.nativeEvent &&
@@ -11733,8 +11659,8 @@ class App extends React.Component<AppProps, AppState> {
   private registerProjectSidebarTab = (
     tab: ProjectSidebarTab,
   ): (() => void) => {
-    // Atlasdraw fork — a registration named after a stock tab (`search`,
-    // `library`) is not an override, it is a collision: `DefaultSidebar` would
+    // Atlasdraw fork — a registration named after a stock tab (`search`)
+    // is not an override, it is a collision: `DefaultSidebar` would
     // render a *second* trigger and a *second* panel for the same Radix tab
     // value (duplicate React keys, two panels answering one `value`), and a
     // host rail keyed by tab name would collapse the two into one ref slot.
@@ -11880,13 +11806,7 @@ class App extends React.Component<AppProps, AppState> {
 
     const zIndexActions: ContextMenuItems =
       this.editorInterface.formFactor === "desktop"
-        ? [
-            CONTEXT_MENU_SEPARATOR,
-            actionSendBackward,
-            actionBringForward,
-            actionSendToBack,
-            actionBringToFront,
-          ]
+        ? [CONTEXT_MENU_SEPARATOR, actionSendToBack, actionBringToFront]
         : [];
 
     return [
@@ -11894,10 +11814,6 @@ class App extends React.Component<AppProps, AppState> {
       actionCut,
       actionCopy,
       actionPaste,
-      CONTEXT_MENU_SEPARATOR,
-      actionSelectAllElementsInFrame,
-      actionRemoveAllElementsFromFrame,
-      actionWrapSelectionInFrame,
       CONTEXT_MENU_SEPARATOR,
       actionToggleCropEditor,
       CONTEXT_MENU_SEPARATOR,
@@ -11913,16 +11829,11 @@ class App extends React.Component<AppProps, AppState> {
       actionWrapTextInContainer,
       actionUngroup,
       CONTEXT_MENU_SEPARATOR,
-      actionAddToLibrary,
       ...zIndexActions,
-      CONTEXT_MENU_SEPARATOR,
-      actionFlipHorizontal,
-      actionFlipVertical,
       CONTEXT_MENU_SEPARATOR,
       actionToggleLinearEditor,
       CONTEXT_MENU_SEPARATOR,
       actionLink,
-      actionCopyElementLink,
       CONTEXT_MENU_SEPARATOR,
       actionDuplicateSelection,
       actionToggleElementLock,
