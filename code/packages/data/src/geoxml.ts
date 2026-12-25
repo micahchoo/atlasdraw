@@ -12,16 +12,15 @@
 //     KML GroundOverlay, which is an image);
 //   - KMZ extraction with JSZip.
 //
+// The libraries load with import() when a parser runs, so an import of
+// another format does not download them.
+//
 // The output can mix geometry kinds. Use `splitByGeometryKind` from
 // ./geojson to make one layer per kind.
 
-import { gpx, kmlWithFolders } from "@tmcw/togeojson";
-import JSZip from "jszip";
-
-import { DOMParser as XmlDomParser } from "@xmldom/xmldom";
-
 import type { F, Folder } from "@tmcw/togeojson";
 import type { Feature, FeatureCollection } from "geojson";
+import type JSZip from "jszip";
 
 /** The file format that a `GeoXmlParseError` is about. */
 export type GeoXmlFormat = "KML" | "KMZ" | "GPX";
@@ -74,7 +73,11 @@ const FOLDER_SEPARATOR = " / ";
  * one segment. Names, descriptions and times stay as properties.
  */
 export async function parseGPX(blob: Blob): Promise<GeoXmlImport> {
-  const doc = parseXml(await blob.text(), "GPX");
+  const text = await blob.text();
+  const [{ gpx }, doc] = await Promise.all([
+    import("@tmcw/togeojson"),
+    parseXml(text, "GPX"),
+  ]);
   requireRoot(doc, "GPX");
   return keepDrawable(gpx(doc).features, "GPX");
 }
@@ -94,9 +97,16 @@ export async function parseKML(blob: Blob): Promise<GeoXmlImport> {
  * the first `.kml` file in the archive. Images and other files are ignored.
  */
 export async function parseKMZ(blob: Blob): Promise<GeoXmlImport> {
+  // Outside the try: a failed download is not a bad zip. The XML libraries
+  // are for parseKmlText; ask for them now, not one round trip later.
+  const [{ default: JSZipLib }] = await Promise.all([
+    import("jszip"),
+    import("@tmcw/togeojson"),
+    typeof DOMParser === "undefined" ? import("@xmldom/xmldom") : undefined,
+  ]);
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    zip = await JSZipLib.loadAsync(await blob.arrayBuffer());
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new GeoXmlParseError(
@@ -125,8 +135,14 @@ export async function parseKMZ(blob: Blob): Promise<GeoXmlImport> {
 // ---------------------------------------------------------------------------
 // internal
 
-function parseKmlText(text: string, format: "KML" | "KMZ"): GeoXmlImport {
-  const doc = parseXml(text, format);
+async function parseKmlText(
+  text: string,
+  format: "KML" | "KMZ",
+): Promise<GeoXmlImport> {
+  const [{ kmlWithFolders }, doc] = await Promise.all([
+    import("@tmcw/togeojson"),
+    parseXml(text, format),
+  ]);
   requireRoot(doc, "KML", format);
   readBoolFieldsAsKml(doc);
   const features: F[] = [];
@@ -226,7 +242,7 @@ function keepDrawable(
   };
 }
 
-function parseXml(text: string, format: GeoXmlFormat): Document {
+async function parseXml(text: string, format: GeoXmlFormat): Promise<Document> {
   const malformed = (detail: string) =>
     new GeoXmlParseError(
       format,
@@ -244,6 +260,7 @@ function parseXml(text: string, format: GeoXmlFormat): Document {
     }
     return doc;
   }
+  const { DOMParser: XmlDomParser } = await import("@xmldom/xmldom");
   // xmldom reports an unclosed tag only as a warning; a browser refuses the
   // file. Refuse it here too, so both paths agree.
   let problem: string | null = null;

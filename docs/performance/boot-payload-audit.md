@@ -23,6 +23,9 @@ worker, each with every chunk it imports statically
   togeojson) now load only in the import worker. `packages/data` is
   `sideEffects: false`, and the editor asks format questions of
   `lib/importFormat.ts`, never of `lib/importPipeline.ts`.
+- Since 2026-12-25 the worker fetches togeojson, xmldom, jszip, shpjs and
+  geotiff only when a file needs them. The `boot-size` job also holds the
+  worker to 25 KB.
 - The `boot-size` CI job fails a route over its budget
   (`scripts/check-boot-size.ts`: editor 1,020 KB, viewer 950 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is

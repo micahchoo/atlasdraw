@@ -9,6 +9,9 @@ paths:
   - code/apps/atlas-app/scripts/check-boot-size.ts
   - code/apps/atlas-app/vite.config.ts
   - code/packages/data/package.json
+  - code/packages/data/src/geoxml.ts
+  - code/packages/data/src/shapefile.ts
+  - code/packages/data/src/geotiff.ts
 tags: [bundle, boot-size, maplibre, import]
 priority: high
 source: hand-written
@@ -17,14 +20,20 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Four things hold the number down or the map
-up. Each failed silently before it was found.
+(`scripts/check-boot-size.ts`). Five things hold the numbers down or the map
+up. Each fails silently.
 
 - **Never import a value from `lib/importPipeline.ts` outside the import
-  worker.** It imports every parser (proj4, shpjs, xmldom, geotiff,
-  papaparse, wkt-parser, togeojson). Rollup puts a whole module in one
+  worker.** It reaches every parser, and proj4, papaparse and wkt-parser
+  statically. Rollup puts a whole module in one
   chunk, so one function from it put ~100 KB gzip in the editor's boot.
   Format and size questions go to `lib/importFormat.ts`. Types are free.
+- **togeojson, xmldom, shpjs and geotiff load with `import()` inside their
+  adapter in `packages/data`**, and so does jszip in `geoxml.ts`. One static
+  import puts the library back in the import worker, which every import
+  downloads. The worker has its own budget in the same script. Keep the
+  `import()` outside the adapter's `try`, or a failed download is reported
+  as a bad file.
 - **`packages/data` is `sideEffects: false`.** Without it a consumer of one
   adapter keeps them all (the viewer kept the parsers). A new module there
   must stay free of top-level effects.
