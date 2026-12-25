@@ -10,6 +10,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useMapSelect.ts
   - code/apps/atlas-app/src/hooks/useAtlasdrawTool.ts
   - code/apps/atlas-app/src/state/pinPoints.ts
+  - code/apps/atlas-app/src/lib/pinPhoto.ts
   - code/apps/atlas-app/src/lib/pinPlaces.ts
   - code/apps/atlas-app/src/lib/mapOverlays.ts
   - code/apps/atlas-app/src/hooks/useMapOverlays.ts
@@ -38,6 +39,12 @@ not write.
   `fileId` drops every pin photo as unused, with no error.
 - **The popup shows only a `data:image/` photo** (`photoUrlOf`), never a
   URL of another host.
+- **A photo is shrunk when it is picked** (`lib/pinPhoto.ts`), and the map
+  keeps only the small copy. Save waits for it: a save that does not wait
+  loses the photo with no error. The canvas drops a JPEG's EXIF and GPS;
+  the fork's `resizeImageFile` puts them back, so do not use it here. A PNG
+  or WebP whose copy is not smaller, every GIF and every animated WebP stay
+  as picked, metadata included. Never shrink a photo that is already in a map.
 - **An edit is one step of the drawing's history**: `setPinDetails` uses
   `newElementWith` and `CaptureUpdateAction.IMMEDIATELY`. With `NEVER`, the
   e2e shows that Ctrl+Z skips the edit and removes the pin.
@@ -74,4 +81,5 @@ Verify with `cd code && npx vitest run apps/atlas-app/src/state
 apps/atlas-app/src/components`, then in `apps/atlas-app`:
 `E2E_PORT=5360 npx playwright test e2e/pin-details.spec.ts
 e2e/pins-and-notes.spec.ts --project=chromium`. The fork's gestures:
-`npx vitest run packages/excalidraw/tests/atlasMapMarks.test.tsx`.
+`npx vitest run packages/excalidraw/tests/atlasMapMarks.test.tsx`. Real
+photos: `npx playwright test --config=playwright.build.config.ts -g "a pin's"`.

@@ -50,6 +50,10 @@ Atlasdraw is now a static app. The link is the map
   to 83 percent shorter than before (`#v3:`), and older links still open.
 - A drag on empty map moves the map. Shift and drag selects.
 - A new pin asks for its words. Cancel takes the pin away.
+- A photo you pick for a pin is made smaller, 1024 px at most, and the map
+  keeps only that copy: keep the original yourself. The file you pick may be up
+  to 50 MB; the limit was 4 MB. A JPEG loses its camera data and the place where
+  it was taken. A GIF and an animated WebP stay as they are.
 - Colors for a data layer come from its values at once, with no Apply button.
 - A pencil line is as thick as an arrow of the same width. Lines in older maps
   get thinner too.
@@ -81,6 +85,7 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.

@@ -15,15 +15,18 @@
 // Save writes all fields as one step of the drawing's history
 // (state/pinDetails.ts#setPinDetails), so Ctrl+Z takes the edit back.
 // A link must be http or https; the dialog refuses another and says why.
-// A photo is an image file under Excalidraw's file cap. It becomes a file of
-// the drawing, so it travels with the map and loads from no other host.
+// A photo is shrunk when it is picked (lib/pinPhoto.ts); the map keeps only
+// the small copy, under Excalidraw's file cap. It becomes a file of the
+// drawing, so it travels with the map and loads from no other host.
+// Shrinking takes a moment, so a save waits for the photo.
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { LIMITS } from "@atlasdraw/data";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw/types";
 
+import { shrinkPhoto } from "../lib/pinPhoto";
 import {
   PIN_LIMITS,
   discardPin,
@@ -48,21 +51,32 @@ export interface PinDetailsDialogProps {
   onClose: () => void;
 }
 
-/** A picked file as a data URL, or the reason it is refused. */
-function readPhoto(file: File): Promise<PinPhoto | string> {
+const tooLarge = (cap: number) =>
+  `The photo is too large. The limit is ${cap / (1 << 20)} MB.`;
+
+/** A picked file as a small photo, or the reason it is refused. */
+async function readPhoto(file: File): Promise<PinPhoto | string> {
   if (!file.type.startsWith("image/")) {
-    return Promise.resolve("Pick an image file (PNG, JPEG, WebP or GIF).");
+    return "Pick an image file (PNG, JPEG, WebP or GIF).";
   }
-  if (file.size > LIMITS.image) {
-    return Promise.resolve("The photo is too large. The limit is 4 MB.");
+  if (file.size > LIMITS.import) {
+    return tooLarge(LIMITS.import);
   }
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve({ mimeType: file.type, dataURL: String(reader.result) });
-    reader.onerror = () => resolve("The photo could not be read.");
-    reader.readAsDataURL(file);
-  });
+  try {
+    const small = await shrinkPhoto(file);
+    if (small.size > LIMITS.image) {
+      return tooLarge(LIMITS.image);
+    }
+    const dataURL = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(small);
+    });
+    return { mimeType: small.type, dataURL };
+  } catch {
+    return "The photo could not be read.";
+  }
 }
 
 export function PinDetailsDialog({
@@ -79,6 +93,10 @@ export function PinDetailsDialog({
   const [link, setLink] = useState(initial.link ?? "");
   const [keepPhoto, setKeepPhoto] = useState(Boolean(initial.photo));
   const [photo, setPhoto] = useState<PinPhoto | null>(null);
+  /** The picked file while it is read and shrunk; `photo` is the result. */
+  const [picked, setPicked] = useState<File | null>(null);
+  /** The user saved while `picked` was read: save when it is done. */
+  const [saveWaits, setSaveWaits] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const shownPhoto =
@@ -88,7 +106,32 @@ export function PinDetailsDialog({
     title !== (initial.title ?? "") ||
     description !== (initial.description ?? "") ||
     link !== (initial.link ?? "") ||
-    photo !== null;
+    photo !== null ||
+    picked !== null;
+
+  // A second pick, Remove or Cancel ends the read before it: its result is
+  // for a photo the user no longer wants.
+  useEffect(() => {
+    if (!picked) {
+      return;
+    }
+    let stale = false;
+    void readPhoto(picked).then((result) => {
+      if (stale) {
+        return;
+      }
+      setPicked(null);
+      if (typeof result === "string") {
+        setError(result);
+        setSaveWaits(false);
+      } else {
+        setPhoto(result);
+      }
+    });
+    return () => {
+      stale = true;
+    };
+  }, [picked]);
 
   const cancel = () => {
     if (dropped) {
@@ -101,6 +144,11 @@ export function PinDetailsDialog({
     const href = link.trim() === "" ? undefined : safeLink(link);
     if (href === null) {
       setError("The link must be a web address that starts with https://.");
+      setSaveWaits(false);
+      return;
+    }
+    if (picked) {
+      setSaveWaits(true);
       return;
     }
     if (dropped) {
@@ -119,6 +167,14 @@ export function PinDetailsDialog({
     );
     onClose();
   };
+
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    if (saveWaits && !picked) {
+      saveNow.current();
+    }
+  }, [saveWaits, picked]);
 
   return (
     <Modal
@@ -215,23 +271,17 @@ export function PinDetailsDialog({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (!file) {
-                return;
+              if (file) {
+                setPicked(file);
+                setError(null);
               }
-              void readPhoto(file).then((result) => {
-                if (typeof result === "string") {
-                  setError(result);
-                } else {
-                  setPhoto(result);
-                  setError(null);
-                }
-              });
             }}
           />
           {shownPhoto && (
             <Button
               data-testid="pin-details-photo-remove"
               onClick={() => {
+                setPicked(null);
                 setPhoto(null);
                 setKeepPhoto(false);
               }}
@@ -261,7 +311,7 @@ export function PinDetailsDialog({
             type="submit"
             data-testid="pin-details-save"
           >
-            Save
+            {saveWaits ? "Saving…" : "Save"}
           </Button>
         </div>
       </form>
