@@ -21,8 +21,6 @@
 // A rotated, sheared or south-up file is refused with the command that fixes
 // it, because a north-up envelope of a rotated grid draws in the wrong place.
 
-import { fromArrayBuffer } from "geotiff";
-
 /**
  * Longest edge of the decoded image, in pixels.
  *
@@ -194,6 +192,9 @@ export function fitWithin(
 export async function decodeGeoTiff(
   bytes: ArrayBuffer,
 ): Promise<DecodedRaster> {
+  // On demand, so an import of another format does not download geotiff.
+  // Outside the try: a failed download is not a bad file.
+  const { fromArrayBuffer } = await import("geotiff");
   let image;
   try {
     const tiff = await fromArrayBuffer(bytes);

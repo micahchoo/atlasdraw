@@ -8,12 +8,15 @@
 // a route is over its budget. src/lib/bootPayload.ts decides which files
 // count.
 //
+// The import worker has a budget too: every import downloads it, and one
+// static import of a parser library puts that library back in it.
+//
 // BUDGETS is the measured size plus a margin, not the product target. The
 // targets are from the first PRD: the editor under 800 KB gzip, the embed about
 // 120 KB. Lower a budget when a split lands; never raise one to make a red
 // build green without saying why in the commit.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -36,6 +39,8 @@ const KB = 1024;
 const BUDGETS: Record<string, number> = {
   editor: 1000 * KB,
   viewer: 930 * KB,
+  // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
+  "import worker": 25 * KB,
 };
 
 const dist = resolve(process.argv[2] ?? "dist");
@@ -56,18 +61,29 @@ for (const [route, key] of Object.entries(ROUTES)) {
   }
 }
 
+// The manifest does not list workers, so find the file by its name.
+const workers = readdirSync(join(dist, "assets")).filter((f) =>
+  /^import\.worker-.*\.js$/.test(f),
+);
+if (workers.length !== 1) {
+  throw new Error(
+    `The build has ${workers.length} import workers; expected 1.`,
+  );
+}
+sizes["import worker"] = gzipped(join("assets", workers[0]));
+
 const rows = checkBudgets(sizes, BUDGETS);
 console.log("");
 for (const r of rows) {
   const budget =
     r.budget === undefined ? "none" : `${(r.budget / KB).toFixed(0)} KB`;
   console.log(
-    `${r.pass ? "PASS" : "FAIL"}  ${r.route.padEnd(8)} ${(r.bytes / KB).toFixed(
-      1,
-    )} KB gzip  (budget ${budget})`,
+    `${r.pass ? "PASS" : "FAIL"}  ${r.route.padEnd(13)} ${(
+      r.bytes / KB
+    ).toFixed(1)} KB gzip  (budget ${budget})`,
   );
 }
 if (rows.some((r) => !r.pass)) {
-  console.error("\nA route is over its boot-size budget.");
+  console.error("\nA size is over its budget.");
   process.exit(1);
 }

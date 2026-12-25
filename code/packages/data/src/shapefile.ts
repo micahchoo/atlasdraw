@@ -13,8 +13,6 @@
 // to `parseZip` and resolves to either a single FeatureCollection (one .shp
 // in the zip) or an array of FeatureCollections (multiple .shp siblings).
 
-import shp from "shpjs";
-
 import type { Feature, FeatureCollection } from "geojson";
 
 /** Machine-readable failure modes for `parseShapefile`. */
@@ -48,6 +46,9 @@ export class ShapefileParseError extends Error {
  * `.features` arrays are appended.
  */
 export async function parseShapefile(blob: Blob): Promise<FeatureCollection> {
+  // On demand, so an import of another format does not download shpjs. Outside
+  // the try: a failed download is not a bad zip.
+  const { default: shp } = await import("shpjs");
   const buffer = await blob.arrayBuffer();
 
   let result: FeatureCollection | FeatureCollection[];
