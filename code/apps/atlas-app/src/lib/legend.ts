@@ -18,6 +18,9 @@
 // and it already honours layer visibility and zoom-range filters that a bbox
 // test would miss.
 
+import { compilePaint } from "@atlasdraw/basemap";
+import { applyDarkModeFilter } from "@atlasdraw/common";
+
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
 import type { LayerLegendEntry } from "./print-pdf";
@@ -29,9 +32,6 @@ import type * as maplibregl from "maplibre-gl";
 
 /** A layer the legend can describe: a map layer or an annotation row. */
 export type LegendSource = OverlayEntry | AnnotationRow;
-
-/** Fallback swatch: annotation layers carry no colour of their own. */
-const NEUTRAL_SWATCH = "#868e96";
 
 /** Minimal shape of an Excalidraw element needed for the frame test. */
 export interface ElementBounds {
@@ -167,13 +167,42 @@ export function visibleRasterIds(
   return visible;
 }
 
-/** The colour a data layer draws in: a line has no fill, only a stroke. */
-function swatchOf(entry: Extract<LegendSource, { kind: "data" }>): string {
-  const color =
-    entry.geometryKind === "line"
-      ? entry.style.strokeColor
-      : entry.style.fillColor;
-  return color ?? NEUTRAL_SWATCH;
+/**
+ * What the map draws a data layer in, from the compiler that draws it. A
+ * layer coloured by a property is one entry for each class. The class is
+ * named before the layer: a narrow legend cuts the end of a name.
+ */
+function dataEntries(
+  entry: Extract<LegendSource, { kind: "data" }>,
+): LayerLegendEntry[] {
+  const { id, label, geometryKind, style } = entry;
+  // A heatmap's colours say how dense the points are, not which layer it is.
+  if (style.points === "heatmap") {
+    return [{ id, name: label, color: null }];
+  }
+  const { expression } = style;
+  if (expression && expression.stops.length > 0) {
+    const classes =
+      expression.kind === "categorical"
+        ? [
+            ...expression.stops.map((s) => ({
+              name: String(s.value),
+              color: s.color,
+            })),
+            { name: "Other", color: expression.fallback },
+          ]
+        : expression.stops.map((s) => ({
+            name: `${expression.property} ${s.stop.toLocaleString("en-US")}`,
+            color: s.color,
+          }));
+    return classes.map(({ name, color }, i) => ({
+      id: `${id}::class-${i}`,
+      name: `${name} (${label})`,
+      color,
+    }));
+  }
+  const color = compilePaint(style, geometryKind)[`${geometryKind}-color`];
+  return [{ id, name: label, color: typeof color === "string" ? color : null }];
 }
 
 export interface LegendContext {
@@ -202,11 +231,17 @@ export function buildLegendEntries(
         ? ctx.visibleRasterIds.has(e.id)
         : ctx.visibleAnnotationIds.has(e.id),
     )
-    .map<LayerLegendEntry>((e) => ({
-      id: e.id,
-      name: e.label,
-      color: e.kind === "data" ? swatchOf(e) : NEUTRAL_SWATCH,
-    }));
+    .flatMap<LayerLegendEntry>((e) =>
+      e.kind === "data"
+        ? dataEntries(e)
+        : [
+            {
+              id: e.id,
+              name: e.label,
+              color: e.kind === "annotation" ? e.color : null,
+            },
+          ],
+    );
 }
 
 /**
@@ -228,7 +263,14 @@ export function exportLegendEntries(
   const canvas = map.getCanvas();
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  return buildLegendEntries(entries, {
+  // The drawing is drawn, and exported, in the dark theme's own colours.
+  const dark = excalidrawAPI.getAppState().theme === "dark";
+  const drawn = entries.map((e) =>
+    dark && e.kind === "annotation" && e.color
+      ? { ...e, color: applyDarkModeFilter(e.color) }
+      : e,
+  );
+  return buildLegendEntries(drawn, {
     renderedDataLayerIds: renderedDataLayerIds(
       map,
       entries.filter((e) => e.kind === "data").map((e) => e.id),

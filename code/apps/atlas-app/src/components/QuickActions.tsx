@@ -1,6 +1,7 @@
 /**
  * QuickActions — the command palette (⌘K or Ctrl+K). Type to filter the
- * commands; the arrow keys move the active one; Enter runs it; Escape closes.
+ * commands, and to find a place in the bundled index (useGeocoderSearch);
+ * the arrow keys move the active one; Enter runs it; Escape closes.
  *
  * Screen readers read it as a combobox that controls a listbox: the input
  * keeps focus, and `aria-activedescendant` names the active option, which
@@ -14,9 +15,13 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { useGeocoderSearch } from "../hooks/useGeocoderSearch";
+
 import styles from "../styles/QuickActions.module.css";
 
 import { Modal } from "./Modal";
+
+import type * as maplibregl from "maplibre-gl";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -39,12 +44,17 @@ export interface QuickAction {
 
 interface QuickActionsProps {
   actions: QuickAction[];
+  /** The map a picked place flies. */
+  map: maplibregl.Map | null;
   onClose: () => void;
 }
 
 // ---------------------------------------------------------------------------
 
-const CATEGORY_ORDER = ["File", "Edit", "Tools", "View", "Help"];
+const CATEGORY_ORDER = ["File", "Edit", "Tools", "View", "Help", "Places"];
+
+/** Few, so that they do not bury the commands above them. */
+const PLACE_LIMIT = 3;
 
 /** The palette's own key, which closes it. */
 const PALETTE_COMMANDS = ["app.palette"] as const;
@@ -61,8 +71,14 @@ function groupByCategory(actions: QuickAction[]): Map<string, QuickAction[]> {
 
 // ---------------------------------------------------------------------------
 
-export function QuickActions({ actions, onClose }: QuickActionsProps) {
-  const [query, setQuery] = useState("");
+export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
+  const {
+    query,
+    setQuery,
+    results,
+    status: placeStatus,
+    flyTo,
+  } = useGeocoderSearch(map);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -87,7 +103,25 @@ export function QuickActions({ actions, onClose }: QuickActionsProps) {
     setSelectedIndex(0);
   }, [filtered]);
 
-  const grouped = useMemo(() => groupByCategory(filtered), [filtered]);
+  // While a search runs, `results` still answer the words before these: Enter
+  // must not fly there.
+  const places = useMemo<QuickAction[]>(
+    () =>
+      placeStatus === "success"
+        ? results.slice(0, PLACE_LIMIT).map((hit, i) => ({
+            id: `place-${i}`,
+            label: `Go to ${hit.label}`,
+            category: "Places",
+            onSelect: () => flyTo(hit),
+          }))
+        : [],
+    [placeStatus, results, flyTo],
+  );
+
+  const grouped = useMemo(
+    () => groupByCategory([...filtered, ...places]),
+    [filtered, places],
+  );
 
   const flattened = useMemo(() => {
     const result: QuickAction[] = [];
@@ -163,7 +197,7 @@ export function QuickActions({ actions, onClose }: QuickActionsProps) {
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
           aria-activedescendant={active ? optionId(selectedIndex) : undefined}
-          placeholder="Search actions..."
+          placeholder="Search actions and places…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -181,7 +215,9 @@ export function QuickActions({ actions, onClose }: QuickActionsProps) {
       >
         {flattened.length === 0 ? (
           <div className={styles.empty} role="presentation">
-            No actions match "{query}"
+            {placeStatus === "loading"
+              ? "Searching…"
+              : `No action or place matches “${query}”`}
           </div>
         ) : (
           CATEGORY_ORDER.filter((c) => grouped.has(c)).map((category) => (

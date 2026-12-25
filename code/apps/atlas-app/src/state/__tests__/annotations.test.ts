@@ -72,6 +72,26 @@ describe("annotationRows", () => {
     expect(rows[0]).toMatchObject({ visible: true, renamedByUser: false });
   });
 
+  it("carries the shape's fill, or its line when it has none; an image has neither", () => {
+    const rows = annotationRows(
+      [
+        {
+          ...plain("filled", "a0"),
+          strokeColor: "#1e1e1e",
+          backgroundColor: "#ffc9c9",
+        },
+        {
+          ...plain("open", "a1"),
+          strokeColor: "#e03131",
+          backgroundColor: "transparent",
+        },
+        { ...plain("photo", "a2"), type: "image", strokeColor: "transparent" },
+      ],
+      frame,
+    );
+    expect(rows.map((r) => r.color)).toEqual(["#ffc9c9", "#e03131", null]);
+  });
+
   it("leaves out text bound to a container: it belongs to its container's row", () => {
     const rows = annotationRows(
       [

@@ -147,7 +147,7 @@ describe("the registry", () => {
     expect(row(false, "Undo")).toBe("Ctrl Z");
     expect(row(true, "Undo")).toBe("⌘ Z");
     expect(row(true, "Redo")).toBe("⌘ Shift Z");
-    expect(row(true, "Command palette")).toBe("⌘ K");
+    expect(row(true, "Search actions")).toBe("⌘ K");
     for (const r of shortcutRows(true)) {
       expect(r.keys, r.label).not.toContain("Ctrl");
     }

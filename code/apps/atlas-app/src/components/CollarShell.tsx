@@ -11,8 +11,6 @@
 
 import React from "react";
 
-import { paletteKeyText } from "../commands/commands";
-
 import styles from "../styles/CollarShell.module.css";
 
 import { GraticuleTicks } from "./GraticuleTicks";
@@ -30,6 +28,8 @@ interface CollarShellProps {
   sheetName: React.ReactNode;
   /** Head-bar slot, right-aligned (search, menu trigger). */
   headExtras?: React.ReactNode;
+  /** Tool-strip slot, after the tools at the right edge. */
+  toolExtras?: React.ReactNode;
   /**
    * Callback ref for the tool-strip host element. Excalidraw's toolbar
    * portals here in collar mode (see the `collarToolbarTarget` prop on the
@@ -64,6 +64,7 @@ export function CollarShell({
   map,
   sheetName,
   headExtras,
+  toolExtras,
   toolStripHostRef,
   menuHostRef,
   tabs,
@@ -93,9 +94,7 @@ export function CollarShell({
 
       <div className={styles.tools} data-testid="collar-tools">
         <div className={styles.toolStripHost} ref={toolStripHostRef} />
-        <span className={styles.toolHint} aria-hidden="true">
-          <kbd>{paletteKeyText()}</kbd> anything
-        </span>
+        {toolExtras}
       </div>
 
       <div className={styles.lonCell}>

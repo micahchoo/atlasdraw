@@ -66,6 +66,13 @@ describe("LayerPanel", () => {
     expect(screen.getByLabelText("Annotations")).toBeTruthy();
   });
 
+  it("says what to do in plain words when it is empty", () => {
+    render(withSession(<LayerPanel />));
+    const words = screen.getByTestId("layer-panel-body").textContent;
+    expect(words).toContain("draw on the map");
+    expect(words).not.toMatch(/excalidraw|geojson|local|remote/i);
+  });
+
   it("renders a DataLayerRow with the 'Data layer' badge", () => {
     currentDocument().dispatch({
       type: "add-data-layer",

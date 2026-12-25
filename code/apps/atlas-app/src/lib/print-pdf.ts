@@ -29,7 +29,12 @@ import {
   type PDFPage,
 } from "pdf-lib";
 
+import { colorToHex } from "@atlasdraw/common";
+
+import type { UnitSystem } from "@atlasdraw/tools";
+
 import { creditText, groundResolution, type MapView } from "./mapView";
+import { scaleBar, type ScaleBar } from "./scaleBar";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -38,17 +43,11 @@ import { creditText, groundResolution, type MapView } from "./mapView";
 export type PageSize = "letter" | "a4" | "tabloid";
 export type Orientation = "portrait" | "landscape";
 
-/**
- * Which scale bars the page prints. Metric always; feet and miles are added
- * where they are the everyday unit (`scaleUnitsForLocale`).
- */
-export type ScaleUnits = "metric" | "metric+imperial";
-
 export interface LayerLegendEntry {
   id: string;
   name: string;
-  /** Hex color (#rrggbb or #rgb); used for the legend swatch. */
-  color: string;
+  /** The swatch's CSS colour; null when no one colour stands for the entry. */
+  color: string | null;
 }
 
 /** The exported view: its CSS-pixel size and its ground resolution. */
@@ -84,8 +83,8 @@ export interface PrintOptions extends PageSpec {
   layers: LayerLegendEntry[];
   /** The active basemap's credit line. Omitted only for a blank basemap. */
   attribution?: string;
-  /** Default "metric". */
-  units?: ScaleUnits;
+  /** The units of the scale bar. Default "metric". */
+  units?: UnitSystem;
   /**
    * Screen rotation of the exported view: the direction geographic east ran
    * on screen, in degrees, y-down (`-map.getBearing()`, the angle the drawing
@@ -165,8 +164,6 @@ const LEGEND_MAX_SHARE = 0.3;
 const INK = rgb(0.13, 0.13, 0.13);
 const MUTED = rgb(0.3, 0.3, 0.3);
 
-const METERS_PER_FOOT = 0.3048;
-const METERS_PER_MILE = 1609.344;
 /** One point of paper, in metres. */
 const METERS_PER_POINT_OF_PAPER = 0.0254 / 72;
 
@@ -239,7 +236,7 @@ export function printLayout(
   const count = Math.min(legendCount, firstCapacity);
   const rows = count === 0 ? 0 : Math.min(maxRows, Math.ceil(count / cols));
   const legendH = count === 0 ? 0 : LEGEND_HEADER_H + rows * LEGEND_ROW_H;
-  const scaleH = SCALE_ROW_H * 3;
+  const scaleH = SCALE_ROW_H * 2;
   const bandH = Math.max(legendH, scaleH);
 
   const areaTop = page.height - MARGIN - TITLE_BLOCK_H;
@@ -306,61 +303,6 @@ export function printPixelRatio(
 // Scale
 // ---------------------------------------------------------------------------
 
-/** The largest 1, 2 or 5 × 10^n that is not more than `x`. */
-function niceFloor(x: number): number {
-  let power = 10 ** Math.floor(Math.log10(x));
-  // log10 of an exact power of ten can land a hair under the integer.
-  if (x / power >= 10) {
-    power *= 10;
-  }
-  const mantissa = x / power;
-  const step = mantissa >= 5 ? 5 : mantissa >= 2 ? 2 : 1;
-  return step * power;
-}
-
-/** `2000` → "2,000"; `0.5` → "0.5". */
-function formatAmount(n: number): string {
-  return n >= 1
-    ? Math.round(n).toLocaleString("en-US")
-    : String(Number(n.toPrecision(1)));
-}
-
-export interface ScaleBar {
-  /** Ground distance the bar stands for. */
-  meters: number;
-  /** Length of the bar on the page. */
-  lengthPt: number;
-  label: string;
-}
-
-/**
- * The longest round-number bar (1, 2 or 5 × 10^n of one unit) that fits in
- * `maxLengthPt`, for a page where one point is `metersPerPoint` of ground.
- * Metric uses m below a kilometre and km from there; imperial uses ft below a
- * mile and mi from there.
- */
-export function scaleBar(
-  metersPerPoint: number,
-  maxLengthPt: number,
-  system: "metric" | "imperial",
-): ScaleBar {
-  const maxMeters = maxLengthPt * metersPerPoint;
-  let unitMeters: number;
-  let name: (amount: number) => string;
-  if (system === "metric") {
-    const km = maxMeters >= 1000;
-    unitMeters = km ? 1000 : 1;
-    name = (a) => `${formatAmount(a)} ${km ? "km" : "m"}`;
-  } else {
-    const mi = maxMeters >= METERS_PER_MILE;
-    unitMeters = mi ? METERS_PER_MILE : METERS_PER_FOOT;
-    name = (a) => `${formatAmount(a)} ${mi ? "mi" : "ft"}`;
-  }
-  const amount = niceFloor(maxMeters / unitMeters);
-  const meters = amount * unitMeters;
-  return { meters, lengthPt: meters / metersPerPoint, label: name(amount) };
-}
-
 /**
  * The representative fraction ("1:39,400") of a page where one point is
  * `metersPerPoint` of ground, to three significant figures. True only when
@@ -373,38 +315,18 @@ export function scaleRatioLabel(metersPerPoint: number): string {
   return `1:${denominator.toLocaleString("en-US")}`;
 }
 
-/** Feet and miles are added for the United States. */
-export function scaleUnitsForLocale(locale: string): ScaleUnits {
-  let region: string | undefined;
-  try {
-    region = new Intl.Locale(locale).region;
-  } catch {
-    region = undefined;
-  }
-  return region === "US" ? "metric+imperial" : "metric";
-}
-
 // ---------------------------------------------------------------------------
 // Drawing helpers
 // ---------------------------------------------------------------------------
 
-/** Parse `#rgb` or `#rrggbb` into pdf-lib rgb(). Defaults to a mid-grey on bad input. */
-function parseHexColor(hex: string): ReturnType<typeof rgb> {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) {
+/** A CSS colour as pdf-lib rgb(), without its alpha. Mid-grey when unreadable. */
+function pageColor(color: string): ReturnType<typeof rgb> {
+  const hex = colorToHex(color);
+  if (!hex) {
     return rgb(0.5, 0.5, 0.5);
   }
-  let body = m[1];
-  if (body.length === 3) {
-    body = body
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  }
-  const r = parseInt(body.slice(0, 2), 16) / 255;
-  const g = parseInt(body.slice(2, 4), 16) / 255;
-  const b = parseInt(body.slice(4, 6), 16) / 255;
-  return rgb(r, g, b);
+  const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
+  return rgb(channel(1), channel(3), channel(5));
 }
 
 /**
@@ -580,7 +502,7 @@ function drawScaleBar(
   bar: ScaleBar,
 ): void {
   const h = 4;
-  const half = bar.lengthPt / 2;
+  const half = bar.length / 2;
   page.drawRectangle({ x, y, width: half, height: h, color: INK });
   page.drawRectangle({
     x: x + half,
@@ -591,7 +513,7 @@ function drawScaleBar(
     borderWidth: 0.75,
   });
   page.drawText(bar.label, {
-    x: x + bar.lengthPt + 4,
+    x: x + bar.length + 4,
     y: y - 1,
     size: 7,
     font,
@@ -599,13 +521,13 @@ function drawScaleBar(
   });
 }
 
-/** Scale bars and the 1:n fraction, top-down in the scale block. */
+/** The scale bar and the 1:n fraction, top-down in the scale block. */
 function drawScaleBlock(
   page: PDFPage,
   font: PDFFont,
   layout: PrintLayout,
   view: PrintView,
-  units: ScaleUnits,
+  units: UnitSystem,
 ): void {
   const metersPerPoint =
     (view.metersPerPixel * view.width) / layout.frame.width;
@@ -619,18 +541,8 @@ function drawScaleBlock(
     font,
     x,
     row,
-    scaleBar(metersPerPoint, SCALE_BAR_MAX_PT, "metric"),
+    scaleBar(metersPerPoint, SCALE_BAR_MAX_PT, units),
   );
-  if (units === "metric+imperial") {
-    row -= SCALE_ROW_H;
-    drawScaleBar(
-      page,
-      font,
-      x,
-      row,
-      scaleBar(metersPerPoint, SCALE_BAR_MAX_PT, "imperial"),
-    );
-  }
   row -= SCALE_ROW_H;
   page.drawText(`${scaleRatioLabel(metersPerPoint)} at 100% print size`, {
     x,
@@ -654,15 +566,17 @@ function drawLegendGrid(
     const row = i % grid.rows;
     const x = grid.x + col * LEGEND_COL_W;
     const y = grid.top - (row + 1) * LEGEND_ROW_H;
-    page.drawRectangle({
-      x,
-      y: y - 1,
-      width: LEGEND_SWATCH,
-      height: LEGEND_SWATCH,
-      color: parseHexColor(entry.color),
-      borderColor: MUTED,
-      borderWidth: 0.5,
-    });
+    if (entry.color) {
+      page.drawRectangle({
+        x,
+        y: y - 1,
+        width: LEGEND_SWATCH,
+        height: LEGEND_SWATCH,
+        color: pageColor(entry.color),
+        borderColor: MUTED,
+        borderWidth: 0.5,
+      });
+    }
     page.drawText(
       fitText(font, printable(font, entry.name), LEGEND_TEXT_SIZE, textW),
       {

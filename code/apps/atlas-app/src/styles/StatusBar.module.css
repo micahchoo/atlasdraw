@@ -48,6 +48,14 @@
   text-align: right;
 }
 
+/* Wide enough for either word, so the footer does not shift on a save. */
+.saved {
+  composes: label;
+  min-width: 5em;
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* --- segmented scale bar (printed quad style) --------------------------- */
 
 .scalebar {
@@ -87,29 +95,7 @@
   white-space: nowrap;
 }
 
-/* --- state dots ---------------------------------------------------------- */
-
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dotOk {
-  background: var(--ad-confirm);
-}
-
-.dotWarn {
-  background: var(--ad-caution);
-}
-
-.dotOff {
-  background: var(--ad-ink-tertiary);
-}
-
-/* A phone has room for the scale and the map credit. The credit is a licence
+/* A phone has room for the scale, the map credit and the saved state. The credit is a licence
  * term of every basemap, so it is never the part that is cut off. */
 @media (max-width: 599px) {
   .bar {
@@ -121,8 +107,7 @@
   }
 
   .coord,
-  .zoom,
-  .zoom + .value {
+  .zoom {
     display: none;
   }
 

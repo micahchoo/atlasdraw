@@ -66,7 +66,7 @@ test("a command's key works from the drawing, and the shortcuts panel lists it",
   await expect(
     panel.getByTestId("shortcut-row-Measure distance"),
   ).toContainText("M");
-  await expect(panel.getByTestId("shortcut-row-Command palette")).toContainText(
+  await expect(panel.getByTestId("shortcut-row-Search actions")).toContainText(
     "K",
   );
   // One help surface: the drawing's own help dialog stays closed.

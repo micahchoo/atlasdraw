@@ -549,7 +549,7 @@ export const COMMANDS: readonly Command[] = [
   // --- Help and the shell ---
   {
     id: "app.palette",
-    label: "Command palette",
+    label: "Search actions",
     group: "Help",
     keys: [{ key: "k", mod: true, whileTyping: true }],
     available: always,

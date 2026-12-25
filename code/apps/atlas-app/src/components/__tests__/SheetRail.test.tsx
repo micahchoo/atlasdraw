@@ -201,21 +201,17 @@ const railNames = (root: HTMLElement): string[] =>
   );
 
 describe("SheetRail — driven by the API tab list", () => {
-  it("renders one trigger per API tab, in API order, search included", () => {
+  it("renders one trigger per API tab, in API order, but for the text search", () => {
     const { api } = makeFakeAPI();
     const { container } = render(<SheetRail excalidrawAPI={api} />);
 
-    // In collar mode LayerUI hides the floating sidebar trigger, so a tab
-    // missing from the rail (canvas Search, for one) has no affordance at
-    // all. The rail is derived from `getSidebarTabs()`, the same list
-    // `DefaultSidebar` renders, so every tab is reachable, and stock tabs
-    // come first because the fork hardcodes them first.
-    expect(railNames(container)).toEqual([
-      "Find on canvas",
-      "Library",
-      "Layers",
-    ]);
-    expect(screen.getByTestId(`sheet-rail-${CANVAS_SEARCH_TAB}`)).toBeTruthy();
+    // The rail is derived from `getSidebarTabs()`, the same list
+    // `DefaultSidebar` renders, and stock tabs come first because the fork
+    // hardcodes them first. The drawing's text search is left out: its icon
+    // is the place search's magnifier. The command "Find on the drawing"
+    // opens it.
+    expect(railNames(container)).toEqual(["Library", "Layers"]);
+    expect(screen.queryByTestId(`sheet-rail-${CANVAS_SEARCH_TAB}`)).toBe(null);
   });
 
   // The rail is DERIVED from the registered tabs, so a tab nothing registers
@@ -279,7 +275,7 @@ describe("SheetRail — driven by the API tab list", () => {
     // falling back to `DEFAULT_SIDEBAR.defaultTab`) and out of this step's
     // scope — see the fork-side suite, section 3.
     await emit({ name: DEFAULT_SIDEBAR.name });
-    for (const tab of [CANVAS_SEARCH_TAB, LIBRARY_SIDEBAR_TAB, "layers"]) {
+    for (const tab of [LIBRARY_SIDEBAR_TAB, "layers"]) {
       expect(expanded(tab)).toBe("false");
     }
   });
@@ -300,12 +296,7 @@ describe("SheetRail — driven by the API tab list", () => {
     // the editor tree. So the rail subscribes to the same listener set
     // `DefaultSidebar` does, and sees a tab registered through the API.
     await waitFor(() => {
-      expect(railNames(container)).toEqual([
-        "Find on canvas",
-        "Library",
-        "Layers",
-        "Sheet",
-      ]);
+      expect(railNames(container)).toEqual(["Library", "Layers", "Sheet"]);
     });
     expect(screen.getByTestId("sheet-rail-sheet")).toBeTruthy();
   });
@@ -337,7 +328,7 @@ describe("SheetRail — keyboard + ARIA", () => {
     const buttons = Array.from(
       container.querySelectorAll<HTMLElement>("[data-rail-item=tab]"),
     );
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(2);
     for (const btn of buttons) {
       expect(btn.tagName).toBe("BUTTON");
       expect(btn.getAttribute("type")).toBe("button");
@@ -444,7 +435,7 @@ describe("SheetRail — keyboard + ARIA", () => {
     fireEvent.click(first);
     expect(toggleSidebar).toHaveBeenCalledWith({
       name: DEFAULT_SIDEBAR.name,
-      tab: CANVAS_SEARCH_TAB,
+      tab: LIBRARY_SIDEBAR_TAB,
     });
   });
 });
@@ -614,15 +605,10 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
         },
       ]);
 
-      // With the floating trigger hidden in collar mode, a rail without
-      // `search` leaves canvas Search reachable only by ⌘F or the ⌘K palette.
-      // The rail is the full tab list — the stock labels come from the fork's
-      // own i18n, not from atlas-side literals.
-      expect(railNames(container)).toEqual([
-        "Find on canvas",
-        "Library",
-        "Layers",
-      ]);
+      // The rail is the tab list less the text search, which has a command
+      // and Ctrl+F. The stock labels come from the fork's own i18n, not from
+      // atlas-side literals.
+      expect(railNames(container)).toEqual(["Library", "Layers"]);
 
       fireEvent.click(screen.getByTestId(`sheet-rail-${LIBRARY_SIDEBAR_TAB}`));
       await waitFor(() => {
@@ -670,12 +656,7 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
       await waitFor(() => {
         expect(screen.getByTestId("sheet-rail-sheet")).toBeTruthy();
       });
-      expect(railNames(container)).toEqual([
-        "Find on canvas",
-        "Library",
-        "Layers",
-        "Sheet",
-      ]);
+      expect(railNames(container)).toEqual(["Library", "Layers", "Sheet"]);
 
       fireEvent.click(screen.getByTestId("sheet-rail-sheet"));
       await waitFor(() => {
@@ -696,7 +677,7 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
       // No trigger for an unregistered tab: a trigger with nothing behind it
       // opens a blank sidebar.
       expect(screen.queryByTestId("sheet-rail-layers")).toBe(null);
-      expect(railNames(container)).toEqual(["Find on canvas", "Library"]);
+      expect(railNames(container)).toEqual(["Library"]);
     } finally {
       restore();
     }

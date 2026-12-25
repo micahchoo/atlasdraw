@@ -36,7 +36,7 @@ import { Excalidraw } from "@atlasdraw/excalidraw";
 import type { MapCanvasInitialView } from "@atlasdraw/basemap";
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
-import { commandById } from "../commands/commands";
+import { commandById, paletteKeyText } from "../commands/commands";
 import { useCommandMenus } from "../commands/contextMenus";
 import { useCommandKeys } from "../commands/useCommandKeys";
 import { getAppConfig } from "../config/app-config";
@@ -243,6 +243,8 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
     view,
   });
   const mapBackground = useStore(view, (s) => s.mapBackground);
+  const units = useStore(view, (s) => s.units);
+  const palette = commandById("app.palette")!;
 
   // The Layers panel is a tab of Excalidraw's sidebar. It renders inside
   // <Excalidraw>, so it reads the session from the provider below.
@@ -274,11 +276,19 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             </Button>
           </>
         }
+        toolExtras={
+          <Button size="sm" onClick={() => palette.run(session)}>
+            {palette.label}
+            <kbd className={styles.paletteKey} aria-hidden="true">
+              {paletteKeyText()}
+            </kbd>
+          </Button>
+        }
         toolStripHostRef={setToolStripHost}
         menuHostRef={setMenuHost}
         tabs={<SheetRail excalidrawAPI={api} />}
         panelInset={panel.shrunk ? sheetPanelWidth : 0}
-        foot={<StatusBar map={map} dirty={isDirty} />}
+        foot={<StatusBar map={map} dirty={isDirty} units={units} />}
       >
         <div
           ref={rootRef}

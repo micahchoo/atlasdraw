@@ -15,7 +15,10 @@
 // Why it is driven by `excalidrawAPI.getSidebarTabs()`: a hardcoded tab list
 // drifts from what the sidebar shows and cannot see a new
 // `registerSidebarTab` call. `getSidebarTabs` is the same list DefaultSidebar
-// renders from, stock tabs included, so the two cannot disagree.
+// renders from, so the two cannot disagree. One stock tab is left out: the
+// drawing's text search. Its icon is the place search's magnifier, and a
+// reader who looks for a town must meet one. The command "Find on the
+// drawing" and Ctrl+F open its panel.
 //
 // Accessibility: the rail lives in a different React tree from the sidebar's
 // Radix tablist, so it cannot honestly be `role="tab"` — a tab must be owned
@@ -43,7 +46,11 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { DEFAULT_SIDEBAR, DEFAULT_SIDEBAR_DOM_ID } from "@atlasdraw/common";
+import {
+  CANVAS_SEARCH_TAB,
+  DEFAULT_SIDEBAR,
+  DEFAULT_SIDEBAR_DOM_ID,
+} from "@atlasdraw/common";
 
 import type {
   ExcalidrawImperativeAPI,
@@ -71,7 +78,11 @@ export function SheetRail({ excalidrawAPI }: SheetRailProps) {
     }),
     [excalidrawAPI],
   );
-  const tabs = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const allTabs = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const tabs = useMemo(
+    () => allTabs.filter((tab) => tab.name !== CANVAS_SEARCH_TAB),
+    [allTabs],
+  );
 
   // Open state mirrors appState.openSidebar. `onChange` fires on every
   // appState commit — cheap derive + set (React bails out when unchanged).

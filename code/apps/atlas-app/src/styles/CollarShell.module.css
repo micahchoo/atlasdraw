@@ -111,27 +111,11 @@
 }
 
 /* Host for the portaled Excalidraw toolbar (collar mode). Fills the strip;
- * the ⌘K hint sits after it at the right edge. */
+ * the action search sits after it at the right edge. */
 .toolStripHost {
   flex: 1;
   align-self: stretch;
   min-width: 0;
-}
-
-.toolHint {
-  flex: none;
-  color: var(--ad-ink-tertiary);
-  font-size: var(--ad-text-xs);
-  user-select: none;
-}
-
-.toolHint kbd {
-  font-family: var(--ad-font-mono);
-  font-size: var(--ad-text-2xs);
-  padding: 1px 4px;
-  border: 1px solid var(--ad-rule);
-  border-radius: var(--ad-radius-xs);
-  background: var(--ad-surface-raised);
 }
 
 /* Host for the portaled main-menu trigger (collar mode). */

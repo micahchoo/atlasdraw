@@ -24,7 +24,6 @@ import {
   exportPDF,
   printPixelRatio,
   printViewOf,
-  scaleUnitsForLocale,
   type LayerLegendEntry,
   type Orientation,
   type PageSize,
@@ -41,6 +40,7 @@ import { Modal } from "./Modal";
 
 import { exportSize, type MapView } from "../lib/mapView";
 
+import type { UnitSystem } from "@atlasdraw/tools";
 import type { GeoJsonExportOptions } from "../lib/dataLayerExport";
 
 // ---------------------------------------------------------------------------
@@ -118,8 +118,8 @@ interface ExportDialogProps {
    * was still animating.
    */
   getLegendEntries: () => LayerLegendEntry[];
-  /** Decides the PDF's scale-bar units. Default `navigator.language`. */
-  locale?: string;
+  /** The units of the PDF's scale bar: the ones the editor shows. */
+  units: UnitSystem;
   /** Preselected format card (e.g. quick-actions "Export PDF"). */
   initialFormat?: ExportFormat;
   /**
@@ -139,7 +139,7 @@ export function ExportDialog({
   captureView,
   renderImage,
   getLegendEntries,
-  locale = navigator.language,
+  units,
   initialFormat = "png",
   exportPDFImpl = exportPDF,
 }: ExportDialogProps) {
@@ -197,7 +197,7 @@ export function ExportDialog({
         title: title.trim() || documentTitle,
         mapImageDataUrl,
         layers,
-        units: scaleUnitsForLocale(locale),
+        units,
       });
       const safeName = `${safeFileName(title.trim() || documentTitle)}.pdf`;
       const url = URL.createObjectURL(blob);

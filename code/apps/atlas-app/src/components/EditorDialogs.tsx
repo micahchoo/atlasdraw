@@ -61,6 +61,7 @@ export function EditorDialogs() {
   const map = useView((s) => s.map);
   const api = useView((s) => s.api);
   const background = useView((s) => s.mapBackground);
+  const units = useView((s) => s.units);
   const close = useView((s) => s.closeDialog);
   const returnFocus = useView((s) => s.returnFocus);
 
@@ -151,7 +152,9 @@ export function EditorDialogs() {
     }
     switch (dialog.kind) {
       case "palette":
-        return <QuickActions actions={paletteActions()} onClose={close} />;
+        return (
+          <QuickActions actions={paletteActions()} map={map} onClose={close} />
+        );
       case "shortcuts":
         return <KeyboardShortcuts rows={shortcutRows()} onClose={close} />;
       case "confirm":
@@ -184,6 +187,7 @@ export function EditorDialogs() {
               captureView={capture}
               renderImage={mapImage}
               getLegendEntries={legend}
+              units={units}
             />
           </Suspense>
         );

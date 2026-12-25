@@ -35,6 +35,9 @@ Atlasdraw is now a static app. The link is the map
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
 - Autosave waits 1 second. It waited 5.
+- The scale bar, the measurements and the PDF use one choice of units.
+- A legend shows the colour of each shape and of each class of a layer.
+- Ctrl+K finds cities too. The drawing's text search is now a command only.
 
 ## [1.0.0] — 2026-05-15
 

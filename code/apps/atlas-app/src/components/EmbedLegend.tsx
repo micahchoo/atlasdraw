@@ -69,12 +69,14 @@ export function EmbedLegend({
       <ul className={styles.legendList}>
         {entries.map((e) => (
           <li key={e.id} className={styles.legendRow}>
-            <span
-              className={styles.legendSwatch}
-              // The layer's own colour: a runtime value.
-              style={{ background: e.color }}
-              aria-hidden="true"
-            />
+            {e.color && (
+              <span
+                className={styles.legendSwatch}
+                // The layer's own colour: a runtime value.
+                style={{ background: e.color }}
+                aria-hidden="true"
+              />
+            )}
             {e.name}
           </li>
         ))}

@@ -141,3 +141,18 @@
   transform-origin: var(--world-origin, 50% 50%);
   transform: rotate(var(--world-rotate, 0deg));
 }
+
+/* The key beside "Search actions". A device whose pointer is a finger has
+ * no such key to press. */
+.paletteKey {
+  font-family: var(--ad-font-mono);
+  font-size: var(--ad-text-2xs);
+  font-weight: 400;
+  color: var(--ad-ink-tertiary);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .paletteKey {
+    display: none;
+  }
+}

@@ -557,20 +557,6 @@
   white-space: nowrap;
 }
 
-/* Source badges — same colors as the kind badges: Local = blue (like data
- * layers, self-contained), Remote = amber (like annotations, external). */
-.sourceBadgeLocal {
-  composes: kindBadge;
-  background: var(--ad-info-subtle);
-  color: var(--ad-info-ink);
-}
-
-.sourceBadgeRemote {
-  composes: kindBadge;
-  background: var(--ad-caution-subtle);
-  color: var(--ad-caution-ink);
-}
-
 .basemapOptions {
   display: flex;
   flex-direction: column;

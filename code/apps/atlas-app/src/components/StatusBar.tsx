@@ -2,8 +2,9 @@
  * StatusBar — the Collar's bottom marginalia (map-sheet margin readouts).
  *
  * Printed in the collar foot row: segmented scale bar, live center
- * coordinates, basemap attribution, live zoom and the
- * 1:ratio representative fraction. Subscribes to map move events.
+ * coordinates, basemap attribution, live zoom and the saved state in words.
+ * Subscribes to map move events. It names the connection only when there is
+ * none, because that is when it is news.
  *
  * Design: printed marginalia, not chrome — mono for data, quiet labels,
  * nothing floats over the plate.
@@ -12,9 +13,11 @@
 import { useEffect, useState } from "react";
 
 import { creditText, documentCredits, metersPerPixel } from "../lib/mapView";
+import { scaleBar } from "../lib/scaleBar";
 import { useDocument } from "../state/document";
 import styles from "../styles/StatusBar.module.css";
 
+import type { UnitSystem } from "@atlasdraw/tools";
 import type * as maplibregl from "maplibre-gl";
 
 // ---------------------------------------------------------------------------
@@ -38,26 +41,6 @@ function fmtZoom(zoom: number): string {
 /** The longest bar, in px, that the footer has room for. */
 const SCALE_BAR_MAX_PX = 150;
 
-/** The largest of 1, 2 or 5 times a power of ten whose bar fits. */
-function niceScale(mpp: number): { meters: number; px: number } {
-  const longest = SCALE_BAR_MAX_PX * mpp;
-  const decade = 10 ** Math.floor(Math.log10(longest));
-  const meters = [5, 2, 1].find((n) => n * decade <= longest)! * decade;
-  return { meters, px: meters / mpp };
-}
-
-function fmtScaleLabel(meters: number): string {
-  return meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
-}
-
-/** 1:n representative fraction, assuming 96 dpi (3779.5 px/m). */
-function fmtRatio(mpp: number): string {
-  const ratio = Math.round(mpp * 3779.5);
-  return ratio >= 1000
-    ? `1:${(Math.round(ratio / 100) / 10).toLocaleString("en-US")}k`
-    : `1:${ratio}`;
-}
-
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -66,19 +49,23 @@ interface StatusBarProps {
   map: maplibregl.Map | null;
   /** Persistence dirty flag — true when there are unsaved changes. */
   dirty?: boolean;
+  /** The units of the scale bar. */
+  units?: UnitSystem;
 }
 
 interface Readout {
   center: { lng: number; lat: number };
   zoom: number;
-  scalePx: number;
-  scaleLabel: string;
-  ratio: string;
+  metersPerPixel: number;
 }
 
 // ---------------------------------------------------------------------------
 
-export function StatusBar({ map, dirty = false }: StatusBarProps) {
+export function StatusBar({
+  map,
+  dirty = false,
+  units = "metric",
+}: StatusBarProps) {
   // The credits of the open document: its basemap's, then each visible tile
   // layer's (lib/mapView#documentCredits, one rule for every surface).
   const basemap = useDocument((s) => s.basemap);
@@ -96,14 +83,10 @@ export function StatusBar({ map, dirty = false }: StatusBarProps) {
     const update = () => {
       const c = map.getCenter();
       const zoom = map.getZoom();
-      const mpp = metersPerPixel(c.lat, zoom);
-      const { meters, px } = niceScale(mpp);
       setReadout({
         center: { lng: c.lng, lat: c.lat },
         zoom,
-        scalePx: px,
-        scaleLabel: fmtScaleLabel(meters),
-        ratio: fmtRatio(mpp),
+        metersPerPixel: metersPerPixel(c.lat, zoom),
       });
     };
 
@@ -126,23 +109,17 @@ export function StatusBar({ map, dirty = false }: StatusBarProps) {
     };
   }, []);
 
+  const scale =
+    readout && scaleBar(readout.metersPerPixel, SCALE_BAR_MAX_PX, units);
+
   return (
     <div className={styles.bar} data-testid="status-bar">
-      <span
-        className={[styles.dot, online ? styles.dotOk : styles.dotOff].join(
-          " ",
-        )}
-        data-testid="status-bar-online-dot"
-        aria-label={online ? "Online" : "Offline"}
-        title={online ? "Online" : "Offline — working locally"}
-      />
-
-      {readout ? (
+      {readout && scale ? (
         <>
           <span className={styles.scalebar} data-testid="status-bar-scalebar">
             <span
               className={styles.scalebarBar}
-              style={{ width: readout.scalePx }}
+              style={{ width: scale.length }}
               aria-hidden="true"
             >
               <i />
@@ -150,7 +127,7 @@ export function StatusBar({ map, dirty = false }: StatusBarProps) {
               <i />
               <i />
             </span>
-            <span className={styles.value}>{readout.scaleLabel}</span>
+            <span className={styles.value}>{scale.label}</span>
           </span>
           <span className={styles.coord} data-testid="status-bar-coords">
             {fmtLat(readout.center.lat)}&ensp;{fmtLng(readout.center.lng)}
@@ -167,30 +144,28 @@ export function StatusBar({ map, dirty = false }: StatusBarProps) {
       </span>
 
       {readout && (
-        <>
-          <span className={styles.zoom} data-testid="status-bar-zoom">
-            z {fmtZoom(readout.zoom)}
-          </span>
-          <span className={styles.value} data-testid="status-bar-ratio">
-            {readout.ratio}
-          </span>
-        </>
+        <span className={styles.zoom} data-testid="status-bar-zoom">
+          z {fmtZoom(readout.zoom)}
+        </span>
       )}
 
-      {dirty && (
-        <span className={styles.label} data-testid="status-bar-unsaved">
-          unsaved
+      {!online && (
+        <span className={styles.label} data-testid="status-bar-offline">
+          Offline
         </span>
       )}
 
       <span
-        className={[styles.dot, dirty ? styles.dotWarn : styles.dotOk].join(
-          " ",
-        )}
-        data-testid="status-bar-save-dot"
-        aria-label={dirty ? "Unsaved changes" : "Saved"}
-        title={dirty ? "Unsaved changes" : "All changes saved"}
-      />
+        className={styles.saved}
+        data-testid="status-bar-saved"
+        title={
+          dirty
+            ? "The last changes are not saved yet"
+            : "All changes are saved in this browser"
+        }
+      >
+        {dirty ? "Not saved" : "Saved"}
+      </span>
     </div>
   );
 }

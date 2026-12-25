@@ -1509,14 +1509,6 @@ function BasemapSection() {
 
   const active = getBasemap(activeBasemapId);
 
-  const sourceBadge = (remote: boolean) => (
-    <span
-      className={remote ? styles.sourceBadgeRemote : styles.sourceBadgeLocal}
-    >
-      {remote ? "Remote" : "Local"}
-    </span>
-  );
-
   return (
     <section aria-label="Basemap" className={styles.section}>
       <h3 className={styles.heading}>Basemap</h3>
@@ -1532,7 +1524,6 @@ function BasemapSection() {
           <span className={styles.basemapName}>
             {active?.label ?? activeBasemapId}
           </span>
-          {sourceBadge(active?.requiresRemote ?? false)}
         </button>
       </div>
       {pickerOpen && (
@@ -1556,7 +1547,6 @@ function BasemapSection() {
                 data-testid={`basemap-option-${b.id}`}
               >
                 <span className={styles.basemapName}>{b.label}</span>
-                {sourceBadge(b.requiresRemote)}
               </button>
             );
           })}
@@ -1775,7 +1765,9 @@ export function LayerPanel() {
       <section aria-label="Annotations" className={styles.section}>
         <h3 className={styles.heading}>Annotations</h3>
         {annotations.length === 0 ? (
-          <p className={styles.empty}>(none — draw with Excalidraw tools)</p>
+          <p className={styles.empty}>
+            Nothing drawn yet. Choose a tool, then draw on the map.
+          </p>
         ) : (
           annotations.map((entry) => (
             <AnnotationLayerRow
@@ -1809,7 +1801,10 @@ export function LayerPanel() {
           </div>
         )}
         {dataLayers.length === 0 ? (
-          <p className={styles.empty}>(none — drop a GeoJSON file)</p>
+          <p className={styles.empty}>
+            No data yet. Import data… in the menu adds a file, such as a CSV of
+            places.
+          </p>
         ) : visibleDataLayers.length === 0 ? (
           <p className={styles.empty} data-testid="layer-filter-no-match">
             {`No layer matches “${filter.trim()}”`}

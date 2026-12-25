@@ -181,8 +181,9 @@ test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);
   await openEditor(page);
   await drawRectangle(page);
-  const dot = page.getByTestId("status-bar-save-dot");
-  await expect(dot).toHaveAttribute("aria-label", "Saved", { timeout: 20_000 });
+  await expect(page.getByTestId("status-bar-saved")).toHaveText("Saved", {
+    timeout: 20_000,
+  });
 
   await page.reload();
   await expect(page.locator(".excalidraw canvas").first()).toBeVisible();

@@ -20,6 +20,7 @@
 
 import { useMemo } from "react";
 
+import { isTransparent } from "@atlasdraw/common";
 import {
   CaptureUpdateAction,
   newElementWith,
@@ -54,6 +55,8 @@ export interface AnnotationSource {
   readonly width?: number;
   readonly height?: number;
   readonly points?: ReadonlyArray<readonly [number, number]>;
+  readonly strokeColor?: string;
+  readonly backgroundColor?: string;
   readonly isDeleted?: boolean;
   readonly containerId?: string | null;
   readonly customData?: Record<string, unknown>;
@@ -69,6 +72,8 @@ export interface AnnotationRow {
   readonly visible: boolean;
   /** Position among the annotation rows, bottom of the z-order first. */
   readonly order: number;
+  /** The colour a reader knows it by; null for an image. */
+  readonly color: string | null;
 }
 
 /** The part of the Excalidraw API the commands use. */
@@ -165,6 +170,14 @@ export function generateLayerLabel(
 const isRow = (el: AnnotationSource): boolean =>
   !el.isDeleted && !el.containerId;
 
+/** A filled shape's background, else its line. An image has neither. */
+function colorOf(el: AnnotationSource): string | null {
+  const opaque = (c?: string) => (c && !isTransparent(c) ? c : null);
+  return el.type === "image"
+    ? null
+    : opaque(el.backgroundColor) ?? opaque(el.strokeColor);
+}
+
 /**
  * The panel's annotation rows: one per live element, in scene order (the
  * bottom of the z-order first). Pure: the same elements give equal rows.
@@ -187,6 +200,7 @@ export function annotationRows(
       renamedByUser: userLabel !== null,
       visible: atlas.hidden !== true,
       order: rows.length,
+      color: colorOf(el),
     });
   }
   return rows;

@@ -3,6 +3,8 @@
 
 import { describe, it, expect, vi } from "vitest";
 
+import { compilePaint } from "@atlasdraw/basemap";
+
 import {
   buildLegendEntries,
   renderedDataLayerIds,
@@ -30,7 +32,7 @@ function dataLayer(
   } as OverlayEntry;
 }
 
-function annotation(id: string): LegendSource {
+function annotation(id: string, color: string | null = null): LegendSource {
   return {
     kind: "annotation",
     id,
@@ -38,6 +40,7 @@ function annotation(id: string): LegendSource {
     visible: true,
     renamedByUser: false,
     order: 0,
+    color,
   };
 }
 
@@ -303,25 +306,96 @@ describe("buildLegendEntries", () => {
     expect(entries.map((e) => e.id)).toEqual(["ann-in"]);
   });
 
-  it("carries the data layer's fill colour and greys annotations", () => {
+  it("carries the colour of the data layer and of the drawn shape", () => {
     const entries = buildLegendEntries(
       [
         dataLayer("dl:painted", { style: { fillColor: "#3a3" } }),
-        annotation("ann-in"),
+        annotation("ann-in", "#e03131"),
       ],
       ctx,
     );
     expect(entries).toEqual([
       { id: "dl:painted", name: "dl:painted", color: "#3a3" },
-      { id: "ann-in", name: "ann-in", color: "#868e96" },
+      { id: "ann-in", name: "ann-in", color: "#e03131" },
     ]);
   });
 
-  it("falls back to the neutral swatch when a data layer has no fill", () => {
-    const entries = buildLegendEntries(
+  it("gives a data layer with no fill the colour the map gives it", () => {
+    const [entry] = buildLegendEntries(
       [dataLayer("dl:painted", { style: {} })],
       ctx,
     );
-    expect(entries[0].color).toBe("#868e96");
+    expect(entry.color).toBe(compilePaint({}, "fill")["fill-color"]);
+  });
+
+  it("lists the classes of a layer coloured by a column, each with its colour", () => {
+    const entries = buildLegendEntries(
+      [
+        dataLayer("dl:painted", {
+          label: "Sites",
+          geometryKind: "circle",
+          style: {
+            fillColor: "#0aa",
+            expression: {
+              kind: "categorical",
+              property: "type",
+              stops: [
+                { value: "school", color: "#1971c2" },
+                { value: "clinic", color: "#e03131" },
+              ],
+              fallback: "#cccccc",
+            },
+          },
+        }),
+      ],
+      ctx,
+    );
+    expect(entries.map((e) => [e.name, e.color])).toEqual([
+      ["school (Sites)", "#1971c2"],
+      ["clinic (Sites)", "#e03131"],
+      ["Other (Sites)", "#cccccc"],
+    ]);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(3);
+  });
+
+  it("lists the steps of a layer coloured by a number", () => {
+    const entries = buildLegendEntries(
+      [
+        dataLayer("dl:painted", {
+          label: "Wards",
+          style: {
+            expression: {
+              kind: "graduated",
+              property: "people",
+              method: "linear",
+              stops: [
+                { stop: 0, color: "#fff" },
+                { stop: 12000, color: "#08306b" },
+              ],
+              fallback: "#cccccc",
+            },
+          },
+        }),
+      ],
+      ctx,
+    );
+    expect(entries.map((e) => [e.name, e.color])).toEqual([
+      ["people 0 (Wards)", "#fff"],
+      ["people 12,000 (Wards)", "#08306b"],
+    ]);
+  });
+
+  it("gives no swatch to an image or a heatmap: no one colour is theirs", () => {
+    const entries = buildLegendEntries(
+      [
+        raster("rl:in"),
+        dataLayer("dl:painted", {
+          geometryKind: "circle",
+          style: { fillColor: "#0aa", points: "heatmap" },
+        }),
+      ],
+      ctx,
+    );
+    expect(entries.map((e) => e.color)).toEqual([null, null]);
   });
 });

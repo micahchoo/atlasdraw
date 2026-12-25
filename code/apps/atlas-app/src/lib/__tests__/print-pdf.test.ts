@@ -15,15 +15,14 @@ import {
   pageDimensions,
   printPixelRatio,
   printViewOf,
-  scaleBar,
   scaleRatioLabel,
-  scaleUnitsForLocale,
   type LayerLegendEntry,
   type Orientation,
   type PageSize,
   type PrintOptions,
   type PrintView,
 } from "../print-pdf";
+import { scaleBar } from "../scaleBar";
 
 import { jpegOfSize, readPdf, type ReadPdf } from "./fixtures/print";
 
@@ -205,11 +204,11 @@ describe("scaleBar", () => {
     for (const metersPerPoint of [0.07, 1, 3.3, 13.9, 250, 4800, 61000]) {
       const bar = scaleBar(metersPerPoint, 100, "metric");
       expect(isNice(bar.meters), `${metersPerPoint} m/pt`).toBe(true);
-      expect(bar.lengthPt * metersPerPoint).toBeCloseTo(bar.meters, 6);
+      expect(bar.length * metersPerPoint).toBeCloseTo(bar.meters, 6);
       // Largest nice step that fits: within the limit, and the next step up
       // (at most 2.5× larger) would not fit.
-      expect(bar.lengthPt).toBeLessThanOrEqual(100);
-      expect(bar.lengthPt).toBeGreaterThan(100 / 2.5);
+      expect(bar.length).toBeLessThanOrEqual(100);
+      expect(bar.length).toBeGreaterThan(100 / 2.5);
     }
   });
 
@@ -223,11 +222,11 @@ describe("scaleBar", () => {
     // 100 pt × 13.9 m/pt = 1390 m = 4560 ft: under a mile, so feet.
     const feet = scaleBar(13.9, 100, "imperial");
     expect(feet.label).toBe("2,000 ft");
-    expect(feet.lengthPt * 13.9).toBeCloseTo(2000 * 0.3048, 6);
+    expect(feet.length * 13.9).toBeCloseTo(2000 * 0.3048, 6);
     // 100 pt × 250 m/pt = 25 km = 15.5 mi.
     const miles = scaleBar(250, 100, "imperial");
     expect(miles.label).toBe("10 mi");
-    expect(miles.lengthPt * 250).toBeCloseTo(10 * 1609.344, 6);
+    expect(miles.length * 250).toBeCloseTo(10 * 1609.344, 6);
   });
 });
 
@@ -235,15 +234,6 @@ describe("scaleRatioLabel", () => {
   it("states the representative fraction at 100% print size, to 3 figures", () => {
     // 1 pt is 0.0254 / 72 m of paper; 13.888… m of ground per pt is 1:39,370.
     expect(scaleRatioLabel(10_000 / 720)).toBe("1:39,400");
-  });
-});
-
-describe("scaleUnitsForLocale", () => {
-  it("adds feet and miles for the United States only", () => {
-    expect(scaleUnitsForLocale("en-US")).toBe("metric+imperial");
-    expect(scaleUnitsForLocale("es-US")).toBe("metric+imperial");
-    expect(scaleUnitsForLocale("en-GB")).toBe("metric");
-    expect(scaleUnitsForLocale("fr")).toBe("metric");
   });
 });
 
@@ -260,12 +250,13 @@ describe("exportPDF — scale", () => {
     expect(texts.join(" ")).not.toMatch(/ ft|mi\b/);
   });
 
-  it("adds a feet-and-miles bar when asked", async () => {
+  it("prints feet and miles instead of metres when asked", async () => {
     const pdf = await readPdf(
-      await exportPDF(printOptions({ units: "metric+imperial" })),
+      await exportPDF(printOptions({ units: "imperial" })),
     );
     // 100 pt × 20 m = 2000 m = 6562 ft: over a mile, so miles; 1 mi fits.
     expect(pdf.pages[0].texts).toContain("1 mi");
+    expect(pdf.pages[0].texts).not.toContain("2 km");
   });
 });
 

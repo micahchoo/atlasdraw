@@ -96,7 +96,7 @@ function renderDialog(overrides: Overrides = {}) {
     captureView: (): MapView | null => VIEW,
     renderImage: compositeAt,
     getLegendEntries: () => LAYERS,
-    locale: "en-GB",
+    units: "metric" as const,
     ...overrides,
   };
   render(<ExportDialog {...props} />);
@@ -185,7 +185,7 @@ describe("ExportDialog — PDF", () => {
     expect(page.texts).toContain("© Protomaps © OpenStreetMap");
     const [image] = page.images;
     expect(image.pixelWidth / (image.width / 72)).toBeGreaterThan(299);
-    // en-GB: metric only.
+    // One unit system on the page.
     expect(page.texts.join(" ")).not.toMatch(/ mi\b| ft\b/);
   });
 
@@ -215,13 +215,14 @@ describe("ExportDialog — PDF", () => {
     );
   });
 
-  it("adds feet and miles to the scale for a US locale", async () => {
+  it("prints the scale in the editor's units, and only in those", async () => {
     const downloads = captureDownloads();
-    const props = renderDialog({ initialFormat: "pdf", locale: "en-US" });
+    const props = renderDialog({ initialFormat: "pdf", units: "imperial" });
     fireEvent.click(screen.getByTestId("export-dialog-export"));
     await waitFor(() => expect(props.onCloseRequest).toHaveBeenCalled());
     const pdf = await readPdf(downloads.blobs[0]);
     expect(pdf.pages[0].texts.join(" ")).toMatch(/ (mi|ft)\b/);
+    expect(pdf.pages[0].texts.join(" ")).not.toMatch(/\d k?m\b/);
   });
 
   it("surfaces an error and stays open when the map is not ready", async () => {
