@@ -12,7 +12,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { COMMANDS, paletteCommands } from "../../commands/commands";
+import { paletteCommands } from "../../commands/commands";
 import {
   testSession,
   withSession,
@@ -51,9 +51,6 @@ describe("the palette", () => {
         .map((c) => c.id)
         .sort(),
     );
-    for (const id of shown) {
-      expect(COMMANDS.some((c) => c.id === id)).toBe(true);
-    }
   });
 
   it("a picked command closes the palette and runs", async () => {

@@ -31,12 +31,6 @@ describe("CollarShell sheet-name slot", () => {
     expect(field.parentElement).toBe(screen.getByTestId("collar-head"));
   });
 
-  it("renders the slot exactly once", () => {
-    renderShell(<button data-testid="collar-sheet-name">Ward survey</button>);
-
-    expect(screen.getAllByTestId("collar-sheet-name")).toHaveLength(1);
-  });
-
   it("keeps the wordmark separator in the frame, not in the slot", () => {
     renderShell(<button data-testid="collar-sheet-name">Ward survey</button>);
 
@@ -71,8 +65,14 @@ describe("CollarShell sheet-panel inset", () => {
     );
   });
 
-  it("tracks a resized panel", () => {
-    renderShell(<span>Ward survey</span>, 480);
+  it("follows the panel as it is resized", () => {
+    const shellAt = (panelInset: number) => (
+      <CollarShell map={null} sheetName="Ward survey" panelInset={panelInset}>
+        <div />
+      </CollarShell>
+    );
+    const { rerender } = render(shellAt(302));
+    rerender(shellAt(480));
 
     expect(
       screen

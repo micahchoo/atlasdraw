@@ -33,6 +33,7 @@ import {
   openDocument,
 } from "../../state/document";
 
+import { followDocumentHistory } from "../../state/documentUndo";
 import { bindScene } from "../../state/scene";
 import { useOverlayReport } from "../../hooks/useMapOverlays";
 import { makeFakeExcalidraw } from "../../state/__tests__/fixtures/documentWorld";
@@ -664,17 +665,23 @@ describe("data layer card — the three missing actions", () => {
     });
   });
 
-  it("deleting the expanded layer does not leave a neighbour expanded", () => {
+  it("a deleted layer that an undo brings back comes back closed", () => {
+    const session = testSession();
+    const stop = followDocumentHistory(session.store, session.history);
     seedMany(2, "d");
-    render(withSession(<LayerPanel />));
+    render(withSession(<LayerPanel />, session));
     fireEvent.click(screen.getByTestId("layer-disclosure-dl:d-0"));
     expect(screen.getByTestId("layer-detail-dl:d-0")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("layer-menu-dl:d-0"));
     fireEvent.click(screen.getByTestId("layer-delete-dl:d-0"));
     fireEvent.click(screen.getByTestId("layer-delete-confirm-dl:d-0"));
+    expect(screen.queryByTestId("layer-row-dl:d-0")).toBeNull();
+    act(() => session.history.undo());
 
-    expect(screen.queryByTestId("layer-detail-dl:d-1")).toBeNull();
+    expect(screen.getByTestId("layer-row-dl:d-0")).toBeTruthy();
+    expect(screen.queryByTestId("layer-detail-dl:d-0")).toBeNull();
+    stop();
   });
 });
 

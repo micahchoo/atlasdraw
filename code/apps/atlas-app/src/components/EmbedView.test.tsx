@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The read-only viewer: what it shows for each link, in each chrome. The map
-// layer (@atlasdraw/basemap) and Excalidraw are stubbed, so `map` stays null;
-// the e2e known-red.spec.ts checks the real map and the drawing on it.
+// The read-only viewer: what it shows for each link, in each chrome.
+// Excalidraw and the map canvas are stubbed. `map` stays null unless a test
+// puts a ReaderMap in `ready`; the e2e known-red.spec.ts checks the real map
+// and the drawing on it.
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { act, render, screen, cleanup } from "@testing-library/react";
 import LZString from "lz-string";
 
+import { FakeMapLibre } from "../lib/__tests__/fixtures/fakeMapLibre";
+import { createDocument, openDocument } from "../state/document";
 import { savedManifest } from "../state/__tests__/fixtures/documentWorld";
 import { buildRoute, type SharedMap } from "../routes";
 
@@ -16,25 +19,82 @@ vi.mock("@atlasdraw/excalidraw", () => ({
   Excalidraw: () => null,
 }));
 
-vi.mock("@atlasdraw/basemap", async () => ({
-  // The real basemap definitions: the credit is data on them.
-  getBasemap: (await import("@atlasdraw/basemap/src/BasemapRegistry"))
-    .getBasemap,
-  MapCanvas: () =>
-    React.createElement("div", { "data-testid": "map-canvas-stub" }),
+/** The map the canvas hands to the viewer, or null: it never loads. */
+const ready = vi.hoisted(() => ({ map: null as unknown }));
+
+vi.mock("@atlasdraw/basemap", async (importOriginal) => ({
+  // The real basemap definitions (the credit is data on them) and layer styles.
+  ...(await importOriginal<object>()),
+  MapCanvas: ({ onMapReady }: { onMapReady: (map: unknown) => void }) => {
+    React.useEffect(() => {
+      if (ready.map) {
+        onMapReady(ready.map);
+      }
+    }, [onMapReady]);
+    return React.createElement("div", { "data-testid": "map-canvas-stub" });
+  },
   registerPmtilesProtocol: vi.fn(),
   resolveStyle: vi.fn(() =>
     Promise.resolve({ version: 8, sources: {}, layers: [] }),
   ),
-  BasemapRemoteGatedError: class BasemapRemoteGatedError extends Error {},
-  CameraBridge: class {
-    attach() {}
-    detach() {}
-    push() {}
-  },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  ready.map = null;
+});
+
+function gesture(on = true) {
+  const g = {
+    on,
+    enable: () => {
+      g.on = true;
+    },
+    disable: () => {
+      g.on = false;
+    },
+  };
+  return g;
+}
+
+/** A map with the gestures a reader has, that can be clicked. */
+class ReaderMap extends FakeMapLibre {
+  dragPan = gesture();
+  scrollZoom = gesture();
+  boxZoom = gesture();
+  dragRotate = gesture();
+  keyboard = gesture();
+  doubleClickZoom = gesture();
+  touchZoomRotate = { ...gesture(), disableRotation: () => {} };
+  touchPitch = gesture();
+  cooperativeGestures = gesture(false);
+  private readonly clicks = new Set<(e: unknown) => void>();
+
+  override on(type: string, fn: never): this {
+    if (type === "click") {
+      this.clicks.add(fn);
+    }
+    return super.on(type, fn);
+  }
+
+  override off(type: string, fn: never): this {
+    if (type === "click") {
+      this.clicks.delete(fn);
+    }
+    return super.off(type, fn);
+  }
+
+  click(lng: number, lat: number): void {
+    const e = { point: this.project([lng, lat]), lngLat: { lng, lat } };
+    this.clicks.forEach((fn) => fn(e));
+  }
+
+  setStyle(): void {}
+  getContainer = () => document.createElement("div");
+  getCenter = () => ({ lng: 40, lat: -30 });
+  getZoom = () => 12;
+  getBearing = () => 0;
+}
 
 const hashMap = (doc: unknown): SharedMap =>
   `v1:${LZString.compressToBase64(JSON.stringify(doc))}`;
@@ -120,10 +180,47 @@ describe("EmbedView", () => {
     );
   });
 
-  it("dispatches with ?lock=1 without error", async () => {
-    render(
-      <EmbedView chrome="minimal" map={hashMap(mapDoc)} search="?lock=1" />,
-    );
-    expect(await screen.findByTestId("viewer-canvas")).toBeTruthy();
+  it("?lock=1 holds the map still, and a click on a feature opens nothing", async () => {
+    const open = async (search: string) => {
+      const doc = createDocument();
+      doc.dispatch({
+        type: "add-data-layer",
+        id: "dl:wells",
+        fc: {
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: { name: "Well 4" },
+              geometry: { type: "Point", coordinates: [40, -30] },
+            },
+          ],
+        },
+        label: "Wells",
+        style: { fillColor: "#0aa" },
+      });
+      openDocument(doc);
+      const map = new ReaderMap();
+      map.drawUnderPointer("dl:wells", [{ properties: { name: "Well 4" } }]);
+      ready.map = map;
+      render(
+        <EmbedView chrome="minimal" map={hashMap(mapDoc)} search={search} />,
+      );
+      await screen.findByTestId("scale-bar");
+      act(() => map.click(40, -30));
+      return {
+        drags: map.dragPan.on,
+        zooms: map.scrollZoom.on,
+        popup: screen.queryByTestId("feature-popup") !== null,
+      };
+    };
+
+    expect(await open("")).toEqual({ drags: true, zooms: true, popup: true });
+    cleanup();
+    expect(await open("?lock=1")).toEqual({
+      drags: false,
+      zooms: false,
+      popup: false,
+    });
   });
 });

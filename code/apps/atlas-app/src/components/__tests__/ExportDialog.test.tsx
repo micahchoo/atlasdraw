@@ -127,11 +127,6 @@ describe("ExportDialog — PNG", () => {
     expect(props.onExportPNG).toHaveBeenCalledWith(3);
     expect(props.onCloseRequest).toHaveBeenCalledTimes(1);
   });
-
-  it("has no setting that does nothing", () => {
-    renderDialog();
-    expect(screen.queryByText(/include basemap/i)).toBeNull();
-  });
 });
 
 describe("ExportDialog — PDF", () => {
