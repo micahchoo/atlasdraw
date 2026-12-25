@@ -7,10 +7,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import {
-  annotationToFeatureCollection,
-  UnsupportedConvertElementError,
-} from "@atlasdraw/tools";
+import { annotationToFeatureCollection } from "@atlasdraw/tools";
 import { defaultLayerStyle } from "@atlasdraw/basemap";
 import { CaptureUpdateAction } from "@atlasdraw/element";
 
@@ -159,22 +156,7 @@ describe("a conversion", () => {
 });
 
 describe("a failure", () => {
-  it("is a toast, not window.alert, on UnsupportedConvertElementError", () => {
-    const thrown = new UnsupportedConvertElementError("text");
-    vi.mocked(annotationToFeatureCollection).mockImplementation(() => {
-      throw thrown;
-    });
-    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
-    const { s, notify } = sessionWith(drawing([shape("a")], ["a"]).api);
-
-    convertSelection(s);
-
-    expect(alertSpy).not.toHaveBeenCalled();
-    expect(notify.error).toHaveBeenCalledWith(thrown.message);
-    alertSpy.mockRestore();
-  });
-
-  it("of another kind is logged and a toast, and adds nothing", () => {
+  it("is logged and a toast, and adds nothing", () => {
     vi.mocked(annotationToFeatureCollection).mockImplementation(() => {
       throw new Error("no geometry");
     });

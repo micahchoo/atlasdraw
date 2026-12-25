@@ -8,7 +8,8 @@
 // against the map. A `setBearing` spy can only show that the conversion
 // negates; this file measures the screen angle of geographic east on
 // `FakeMercatorMap`, whose bearing follows MapLibre's documented convention,
-// and asks whether negating is right.
+// and asks whether negating is right. `useCameraRotation.test.ts` checks that
+// the reader reports `-bearing`.
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
@@ -33,29 +34,12 @@ function measuredDeg(map: FakeMercatorMap): number {
   return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 }
 
-/** What useCameraRotation reports for a map. */
-function reportedDeg(map: FakeMercatorMap): number {
-  return -map.getBearing();
-}
-
 /** Wrap to (-180, 180], so 190 and -170 compare as the same camera. */
 function wrapDeg(deg: number): number {
   return deg - 360 * Math.round(deg / 360);
 }
 
 describe("setCameraRotation ↔ measured rotation round trip", () => {
-  it.each([-137, -33, 0, 45, 179])(
-    "useCameraRotation's -bearing is the measured angle at bearing %d",
-    (bearing) => {
-      const map = new FakeMercatorMap(6, { lng: 12, lat: 45 });
-      map.setBearing(bearing);
-      expect(wrapDeg(reportedDeg(map))).toBeCloseTo(
-        wrapDeg(measuredDeg(map)),
-        6,
-      );
-    },
-  );
-
   it.each([-170, -137, -90, -33, 15, 45, 90, 137, 179])(
     "asking for %d° of rotation measures back as %d°",
     (requested) => {

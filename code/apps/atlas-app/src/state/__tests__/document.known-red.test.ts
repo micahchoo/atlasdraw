@@ -19,7 +19,9 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 
 import { CameraBridge } from "@atlasdraw/basemap";
+import { isAtlasHidden } from "@atlasdraw/element";
 
+import type { ExcalidrawElement } from "@atlasdraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
@@ -480,19 +482,8 @@ describe("dirty tracking", () => {
 // Findings 4 and 5 — the annotation rows in the layer panel
 // ---------------------------------------------------------------------------
 
-/**
- * Whether the canvas shows an element. A hidden annotation carries
- * customData.atlas.hidden, which the fork's renderer does not draw
- * (packages/element/src/atlasHidden.ts).
- */
-function shownOnCanvas(el: {
-  isDeleted?: boolean;
-  opacity?: number;
-  customData?: Record<string, unknown>;
-}): boolean {
-  const atlas = el.customData?.atlas as { hidden?: boolean } | undefined;
-  return !el.isDeleted && (el.opacity ?? 100) > 0 && atlas?.hidden !== true;
-}
+/** Whether the canvas shows an element, by the fork renderer's own check. */
+const shownOnCanvas = (el: unknown) => !isAtlasHidden(el as ExcalidrawElement);
 
 /** The annotation rows the layer panel shows. */
 function panelRows() {

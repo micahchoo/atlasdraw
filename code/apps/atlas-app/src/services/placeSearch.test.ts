@@ -38,13 +38,19 @@ describe("searchPlaces — matching + ranking", () => {
     expect(hits[1].lng).toBe(-95.5555); // rank-6 Paris (Texas)
   });
 
-  it("orders exact > prefix > substring", () => {
-    // 'par' prefixes all three localities; ordered by rank within the tier.
-    const hits = searchPlaces(PLACES, "par", 8);
-    expect(hits.map((h) => `${h.label}@${h.lng}`)).toEqual([
-      "Paris@2.3522",
-      "Paradise@-115.14",
-      "Paris@-95.5555",
+  it("orders exact > prefix > substring, by population within a tier", () => {
+    // By population alone the order is the reverse of the tiers.
+    const places = [
+      { n: "New York", x: -74, y: 40.7, k: "locality", r: 14 },
+      { n: "Yorkshire", x: -1.5, y: 54, k: "region", r: 10 },
+      { n: "Yorkton", x: -102.5, y: 51.2, k: "locality", r: 6 },
+      { n: "York", x: -1.1, y: 54, k: "locality", r: 5 },
+    ];
+    expect(searchPlaces(places, "york", 8).map((h) => h.label)).toEqual([
+      "York",
+      "Yorkshire",
+      "Yorkton",
+      "New York",
     ]);
   });
 
@@ -163,7 +169,13 @@ describe("LocalPlaceIndex — fetch, cache, retry", () => {
   it("falls back to the global fetch when none is injected", async () => {
     // Guards the "Illegal invocation" regression: the default fetchImpl must be
     // the (bound) global fetch, not left unset/unbound.
-    const spy = vi.fn(async () => okResponse({ v: 1, places: PLACES }));
+    // Like the browser's fetch, the stub refuses a `this` that is not the window.
+    const spy = vi.fn(async function (this: unknown, _url: string) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation");
+      }
+      return okResponse({ v: 1, places: PLACES });
+    });
     vi.stubGlobal("fetch", spy);
     try {
       const idx = new LocalPlaceIndex("/data/places-index.json"); // no injection

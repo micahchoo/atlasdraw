@@ -91,6 +91,13 @@ const codeOf = (file: string) =>
     .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
     .join("\n");
 
+/** The source files whose code matches, in order. */
+const filesWith = (read: RegExp) =>
+  sourceFiles(SRC)
+    .map((full) => path.relative(SRC, full))
+    .filter((rel) => read.test(codeOf(rel)))
+    .sort();
+
 describe("credit surfaces", () => {
   for (const s of SURFACES) {
     it(`${s.name} prints the credits from the one function`, () => {
@@ -100,23 +107,27 @@ describe("credit surfaces", () => {
     });
   }
 
-  it("no other code reads a basemap's credit or a tile layer's credit", () => {
-    const readers: string[] = [];
-    for (const full of sourceFiles(SRC)) {
-      const rel = path.relative(SRC, full);
-      if (rel === "lib/mapView.ts") {
-        continue;
-      }
-      // A basemap's credit, or a tile layer's, read to be printed.
-      if (
-        /getBasemap\([^)]*\)\??\.attribution|\.attribution\b.*join\(/.test(
-          codeOf(rel),
-        )
-      ) {
-        readers.push(rel);
-      }
-    }
-    expect(readers).toEqual([]);
+  // Both lists hold their known readers, so an empty scan fails too.
+  it("only lib/mapView.ts reads a basemap's credit", () => {
+    expect(filesWith(/getBasemap\([^)]*\)\s*\??\.attribution\b/)).toEqual([
+      "lib/mapView.ts",
+    ]);
+  });
+
+  it("no other code reads a tile layer's credit to print it", () => {
+    expect(filesWith(/\.attribution\b/)).toEqual([
+      // Fills the form from the suggested layer.
+      "components/AddTileLayerForm.tsx",
+      // Carries the credit into the map's overlay. It prints nothing.
+      "lib/mapOverlays.ts",
+      // The one function that decides the credits.
+      "lib/mapView.ts",
+      // Reads its own print option, which `printViewOf` fills from the view.
+      "lib/print-pdf.ts",
+      // Keep the credit in the document and in its file.
+      "state/document.ts",
+      "state/documentIO.ts",
+    ]);
   });
 
   it("the viewer and the embed hide MapLibre's own credit control", () => {

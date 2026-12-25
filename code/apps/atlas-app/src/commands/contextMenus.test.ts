@@ -160,7 +160,9 @@ describe("what each menu shows", () => {
       { ...rect, id: "p", type: "ellipse", customData: { tool: "pin" } },
     ]);
     api.updateScene({ appState: { selectedElementIds: { p: true } } });
-    expect(shown(items, "element")).toContain("Edit pin details…");
+    expect(
+      shown(items, "element").filter((l) => l === "Edit pin details…"),
+    ).toHaveLength(1);
     // The first line of the menu, and the only item that is.
     expect(items.filter((i) => i.first).map((i) => i.label)).toEqual([
       "Edit pin details…",

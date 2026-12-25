@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Tests for useMapRef.
 //
-// Small hook, but the ref-vs-state split is exactly the kind of thing that's
-// easy to get subtly wrong (e.g. reading `map` in an event handler and
-// stale-closing over null) — worth pinning down explicitly.
+// The map reaches the editor and the viewer as state, so they render again
+// when it is ready. MapCanvas takes `onMapReady`, which must not change
+// between renders.
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
@@ -23,13 +23,12 @@ afterEach(() => {
 });
 
 describe("useMapRef", () => {
-  it("starts with a null map and a null mapRef.current", () => {
+  it("starts with a null map", () => {
     const { result } = renderHook(() => useMapRef());
     expect(result.current.map).toBeNull();
-    expect(result.current.mapRef.current).toBeNull();
   });
 
-  it("onMapReady sets both mapRef.current and the reactive map state", () => {
+  it("onMapReady puts the map in state", () => {
     const map = makeMockMap();
     const { result } = renderHook(() => useMapRef());
 
@@ -38,7 +37,6 @@ describe("useMapRef", () => {
     });
 
     expect(result.current.map).toBe(map);
-    expect(result.current.mapRef.current).toBe(map);
   });
 
   it("onMapReady keeps a stable function identity across renders", () => {
@@ -46,15 +44,5 @@ describe("useMapRef", () => {
     const first = result.current.onMapReady;
     rerender();
     expect(result.current.onMapReady).toBe(first);
-  });
-
-  it("mapRef keeps the same object identity across renders (stable for imperative reads)", () => {
-    const { result, rerender } = renderHook(() => useMapRef());
-    const firstRef = result.current.mapRef;
-    act(() => {
-      result.current.onMapReady(makeMockMap());
-    });
-    rerender();
-    expect(result.current.mapRef).toBe(firstRef);
   });
 });

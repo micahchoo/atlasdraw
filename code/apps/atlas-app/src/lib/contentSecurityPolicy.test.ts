@@ -13,7 +13,6 @@ import { describe, expect, it } from "vitest";
 import {
   contentSecurityPolicy,
   inlineScripts,
-  styleOrigins,
   withPolicyMeta,
 } from "./contentSecurityPolicy";
 
@@ -54,16 +53,19 @@ describe("contentSecurityPolicy", () => {
     expect(directive(policy, "script-src")).toContain(`'sha256-${hash}'`);
   });
 
-  it("connects to every host a built-in basemap style names, and no other", () => {
+  it("connects to the hosts of the built-in basemaps, the street search and the suggested tiles, and no other", () => {
     const connect = directive(contentSecurityPolicy(BASE), "connect-src");
-    for (const origin of styleOrigins(STYLES)) {
-      expect(connect).toContain(origin);
-    }
-    expect(connect).toContain("https://tile.openstreetmap.org");
-    // The offline basemaps' glyphs and sprites are the app's own files.
-    expect(connect).not.toContain("https://protomaps.github.io");
-    expect(connect).not.toContain("https:");
-    expect(connect).not.toContain("*");
+    // The offline basemaps add no host: their glyphs and sprites are the
+    // app's own files.
+    expect([...connect].sort()).toEqual([
+      "'self'",
+      "blob:",
+      "data:",
+      "https://basemap.nationalmap.gov", // the suggested tile layer
+      "https://photon.komoot.io", // the default street search
+      "https://tile.openstreetmap.org", // osm-standard
+      "https://tiles.openfreemap.org", // openfreemap-bright
+    ]);
   });
 
   it("adds the configured geocoder and tile hosts", () => {
