@@ -160,9 +160,11 @@ describe("what each menu shows", () => {
       { ...rect, id: "p", type: "ellipse", customData: { tool: "pin" } },
     ]);
     api.updateScene({ appState: { selectedElementIds: { p: true } } });
+    expect(shown(items, "element")).toContain("Edit pin details…");
+    // In no other menu: a right-click on empty map keeps the pin selected.
     expect(
-      shown(items, "element").filter((l) => l === "Edit pin details…"),
-    ).toHaveLength(1);
+      items.filter((i) => i.label === "Edit pin details…").map((i) => i.name),
+    ).toEqual(["pin:tools.pin-details"]);
     // The first line of the menu, and the only item that is.
     expect(items.filter((i) => i.first).map((i) => i.label)).toEqual([
       "Edit pin details…",

@@ -105,9 +105,10 @@ describe("which selection converts", () => {
     expect(convertibleSelection(sessionWith(api).s)?.id).toBe("a");
   });
 
-  it("not text, not two shapes, not nothing", () => {
+  it("not text, not a type with no geometry, not two shapes, not nothing", () => {
     for (const { api } of [
       drawing([shape("t", "text")], ["t"]),
+      drawing([shape("s", "selection")], ["s"]),
       drawing([shape("a"), shape("b")], ["a", "b"]),
       drawing([shape("a")], []),
     ]) {
