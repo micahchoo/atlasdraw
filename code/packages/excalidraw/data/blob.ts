@@ -12,7 +12,7 @@ import type { ExcalidrawElement, FileId } from "@atlasdraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
 
-import { CanvasError, ImageSceneDataError } from "../errors";
+import { CanvasError, CodeLoadError, ImageSceneDataError } from "../errors";
 import { calculateScrollCenter } from "../scene";
 import { decodeSvgBase64Payload } from "../scene/export";
 
@@ -30,6 +30,9 @@ const parseFileContents = async (blob: Blob | File): Promise<string> => {
     try {
       return await (await import("./image")).decodePngMetadata(blob);
     } catch (error: any) {
+      if (error instanceof CodeLoadError) {
+        throw error;
+      }
       if (error.message === "INVALID") {
         throw new ImageSceneDataError(
           "Image doesn't contain scene",
@@ -55,10 +58,13 @@ const parseFileContents = async (blob: Blob | File): Promise<string> => {
     }
     if (blob.type === MIME_TYPES.svg) {
       try {
-        return decodeSvgBase64Payload({
+        return await decodeSvgBase64Payload({
           svg: contents,
         });
       } catch (error: any) {
+        if (error instanceof CodeLoadError) {
+          throw error;
+        }
         if (error.message === "INVALID") {
           throw new ImageSceneDataError(
             "Image doesn't contain scene",

@@ -68,13 +68,13 @@ describe("export", () => {
   it("test encoding/decoding scene for SVG export", async () => {
     const metadataElement = document.createElementNS(SVG_NS, "metadata");
 
-    encodeSvgBase64Payload({
+    await encodeSvgBase64Payload({
       metadataElement,
       payload: serializeAsJSON(testElements, h.state, {}, "local"),
     });
 
     const decoded = JSON.parse(
-      decodeSvgBase64Payload({ svg: metadataElement.innerHTML }),
+      await decodeSvgBase64Payload({ svg: metadataElement.innerHTML }),
     );
     expect(decoded.elements).toEqual([
       expect.objectContaining({ type: "text", text: "😀" }),
@@ -118,6 +118,13 @@ describe("export", () => {
     expect((await loadFromBlob(file, null, null)).elements).toEqual([
       expect.objectContaining({ type: "text", text: "😀" }),
     ]);
+  });
+
+  it("an svg without a scene says so", async () => {
+    const file = new File(["<svg></svg>"], "a.svg", { type: "image/svg+xml" });
+    await expect(loadFromBlob(file, null, null)).rejects.toMatchObject({
+      code: "IMAGE_NOT_CONTAINS_SCENE_DATA",
+    });
   });
 
   it("exporting svg containing transformed images", async () => {
