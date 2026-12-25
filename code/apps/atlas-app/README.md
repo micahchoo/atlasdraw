@@ -11,9 +11,9 @@ The Atlasdraw web app: the editor, the read-only viewer and the embed. It stacks
 | URL | Opens |
 | --- | --- |
 | `/` | The editor, with the map saved last in this browser |
-| `/#open:v2:<bytes>` | The editor, with an own copy of the map in the link |
-| `/m#v2:<bytes>` | The read-only viewer, with the map in the link |
-| `/embed#v2:<bytes>` | The same viewer without its title bar, for an `<iframe>` |
+| `/#open:v3:<bytes>` | The editor, with an own copy of the map in the link |
+| `/m#v3:<bytes>` | The read-only viewer, with the map in the link |
+| `/embed#v3:<bytes>` | The same viewer without its title bar, for an `<iframe>` |
 
 Options on a viewer URL, in the query string before the hash (`src/lib/embed.ts`):
 

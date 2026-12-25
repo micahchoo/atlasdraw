@@ -19,7 +19,7 @@ test("Share has the link at once, and Copy puts it on the clipboard", async ({
   await setTool(page, "selection");
 
   const url = await shareLink(page);
-  expect(url).toContain("/m#v2:");
+  expect(url).toContain("/m#v3:");
 
   // The one thing the dialog is for has the focus: Enter copies.
   await expect(page.getByRole("button", { name: "Copy link" })).toBeFocused();

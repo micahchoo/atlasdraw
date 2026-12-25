@@ -7,8 +7,13 @@ const KiB = 1 << 10;
 const MiB = 1 << 20;
 
 export const LIMITS = {
-  /** The largest map a link may hold, zipped. */
+  /** The largest map a link may hold, compressed. */
   link: 4 * MiB,
+  /**
+   * What a link's JSON text may unpack to. Less than an archive entry: its
+   * elements are short, and each one becomes a whole element in memory.
+   */
+  linkText: 64 * MiB,
   /** The largest data file the editor imports as a layer. */
   import: 50 * MiB,
   /** The largest GeoTIFF; its image is resampled to at most 2048 px. */

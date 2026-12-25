@@ -134,5 +134,8 @@ export {
 } from "./geotiff";
 export type { DecodedRaster, RasterCorners } from "./geotiff";
 
+// The short form of a document in a share link.
+export { packLink, unpackLink } from "./link";
+
 // base64url for bytes in URLs (share links).
 export { uint8ArrayToBase64Url, base64UrlToUint8Array } from "./base64url";

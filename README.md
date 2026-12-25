@@ -18,7 +18,7 @@ You draw with the [Excalidraw](https://github.com/excalidraw/excalidraw) tools o
 
 - Two people cannot edit one map at the same time.
 - A link is a copy. Your later changes do not reach the person who has it.
-- A map over about 700 KB zipped does not fit in a link. Send the file.
+- A map over about 700 KB compressed does not fit in a link. Send the file.
 - Your maps are in one browser. If you clear its data, they are gone, unless you made a backup in **My maps**.
 
 ## Run it

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Read a shared map out of its link. The link holds the whole map:
-//   - `v2:<base64url>`  the document's `.atlasdraw` bytes (lib/shareLink.ts).
+//   - `v3:<base64url>`  the short form (@atlasdraw/data link.ts), which
+//                       lib/shareLink.ts writes.
+//   - `v2:<base64url>`  links from before 2026-12-26: the document's
+//                       `.atlasdraw` bytes.
 //   - `v1:<lz-string>`  older links: `JSON.stringify(doc)`. JSON has no Map,
 //                       so these carry the manifest and the drawing only.
 //                       They are still read, through the format migrations.
 //
-// Both shapes go through the document gate (documentGate.ts#admit), so a
+// Every form goes through the document gate (documentGate.ts#admit), so a
 // viewer meets the same checks as a file the user opens.
 
 import LZString from "lz-string";
-import { base64UrlToUint8Array } from "@atlasdraw/data";
+import { base64UrlToUint8Array, unpackLink } from "@atlasdraw/data";
 
 import { admit, type Admitted } from "./documentGate";
 
@@ -21,10 +24,13 @@ export type ShareLoadResult =
 
 const DAMAGED = "This link is damaged or was cut short. Ask for it again.";
 
-/** The bytes or the JSON a link holds; null when they cannot be read. */
-function payloadOf(link: SharedMap): unknown {
+/** What a link holds, for the gate; null when it cannot be read. */
+async function payloadOf(link: SharedMap): Promise<unknown> {
   try {
-    const body = link.slice("v2:".length);
+    const body = link.slice("v3:".length);
+    if (link.startsWith("v3:")) {
+      return await unpackLink(base64UrlToUint8Array(body));
+    }
     if (link.startsWith("v2:")) {
       return base64UrlToUint8Array(body);
     }
@@ -39,7 +45,7 @@ function payloadOf(link: SharedMap): unknown {
 export async function loadShareDocument(
   map: SharedMap | null,
 ): Promise<ShareLoadResult> {
-  const payload = map === null ? null : payloadOf(map);
+  const payload = map === null ? null : await payloadOf(map);
   if (payload === null) {
     return { kind: "error", message: DAMAGED };
   }

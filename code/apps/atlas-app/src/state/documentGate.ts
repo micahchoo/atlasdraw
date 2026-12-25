@@ -273,7 +273,7 @@ const RASTER_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 /**
  * Check a document from outside this tab. `input` is the bytes of a
- * `.atlasdraw` file, or a document already read (an old share link's JSON,
+ * `.atlasdraw` file, or a document already read (a v3 or v1 share link's,
  * a document made from an `.excalidraw` file, one admitted before).
  * Never throws.
  */

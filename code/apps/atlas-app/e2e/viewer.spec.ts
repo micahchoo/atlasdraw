@@ -1,7 +1,7 @@
 /**
  * The read-only viewer on a share link (/m): the map, the drawing in place,
  * the map's title, and "Open in Atlasdraw", which opens a copy in the editor.
- * A small map takes hash mode (`/m#v2:<base64url>`), which needs no storage
+ * A small map takes hash mode (`/m#v3:<base64url>`), which needs no storage
  * server.
  */
 

@@ -59,7 +59,7 @@ describe("ShareDialog", () => {
     openDialog();
 
     expect((await linkField()).value).toMatch(
-      /^https:\/\/test\.example\/m#v2:[\w-]+$/,
+      /^https:\/\/test\.example\/m#v3:[\w-]+$/,
     );
     expect(screen.queryByTestId("share-dialog-long")).toBeNull();
   });
@@ -115,14 +115,14 @@ describe("ShareDialog", () => {
       screen.getByTestId<HTMLTextAreaElement>("embed-snippet").value;
 
     // Full width, a 16:10 box, fitted to the content.
-    expect(snippet()).toMatch(/src="https:\/\/test\.example\/embed#v2:/);
+    expect(snippet()).toMatch(/src="https:\/\/test\.example\/embed#v3:/);
     expect(snippet()).toContain("width:100%;aspect-ratio:16 / 10");
 
     fireEvent.click(screen.getByLabelText("Show a legend"));
     fireEvent.change(screen.getByLabelText("Start at"), {
       target: { value: "saved" },
     });
-    expect(snippet()).toMatch(/\/embed\?legend=1&amp;view=saved#v2:/);
+    expect(snippet()).toMatch(/\/embed\?legend=1&amp;view=saved#v3:/);
 
     fireEvent.change(screen.getByLabelText("Height (px)"), {
       target: { value: "420" },

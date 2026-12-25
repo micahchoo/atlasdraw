@@ -13,6 +13,7 @@ paths:
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/packages/data/src/atlasdraw.ts
   - code/packages/data/src/limits.ts
+  - code/packages/data/src/link.ts
 tags: [document, validation, security, limits]
 priority: high
 source: hand-written
@@ -41,6 +42,12 @@ change identity (`copyOfSharedMap`).
 - **Every size cap is `@atlasdraw/data` `LIMITS`.** `read()` counts
   inflated bytes as they arrive (declared zip sizes lie) and reads the entry
   count before JSZip allocates. `limits.test.ts` holds the order.
+
+- **A v3 link is a second byte form, not a second loader.** `link.ts#unpackLink`
+  counts the bytes as they unpack (`LIMITS.linkText`) and gives a plain
+  document to `admit`. Its usual values are frozen: a link made today must
+  look the same in every later build. A new element field needs no change
+  there; it travels as it is.
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/state
 packages/data`.

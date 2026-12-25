@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The read-only viewer's document loader.
+import { deflateRawSync } from "node:zlib";
+
 import { describe, it, expect } from "vitest";
 import LZString from "lz-string";
 
@@ -11,6 +13,7 @@ import {
   savedDocument,
   savedManifest,
 } from "./__tests__/fixtures/documentWorld";
+import { V2_WALK } from "./__tests__/fixtures/oldLinks";
 import { PNG_BYTES } from "./__tests__/fixtures/admitted";
 
 /** A Blob's bytes; jsdom's Blob has no arrayBuffer(). */
@@ -87,11 +90,77 @@ describe("loadShareDocument", () => {
     expect(doc.files.has("img-1")).toBe(true);
   });
 
+  it("opens a v2 link that was sent before v3", async () => {
+    const doc = await opened(V2_WALK);
+
+    expect(
+      doc.scene.flatMap((el) => {
+        const data = el.customData as { pin?: { title: string } };
+        return data.pin ? [data.pin.title] : [];
+      }),
+    ).toEqual([
+      "Meet here 10:00",
+      "Arthur's Seat - the top!",
+      "Lunch 13:00 at the pub",
+    ]);
+    expect(doc.scene).toHaveLength(8);
+    expect(doc.manifest.layers.map((l) => l.label)).toEqual(["sites.csv"]);
+  });
+
+  it("refuses a small link that unpacks to a huge map", async () => {
+    // 65 MiB of spaces is about 65 KB in the link.
+    const bomb = `v3:${deflateRawSync(
+      `{"camera":[0,0,2],"elements":[]${" ".repeat(65 << 20)}}`,
+    ).toString("base64url")}`;
+    expect(bomb.length).toBeLessThan(100_000);
+
+    expect((await loadShareDocument(bomb)).kind).toBe("error");
+  });
+
+  it("puts a v3 link through the gate: a web page and a script link stay out", async () => {
+    const link = `v3:${deflateRawSync(
+      JSON.stringify({
+        camera: [0, 0, 2],
+        elements: [
+          { kind: "iframe", x: 0, y: 0, width: 9, height: 9 },
+          {
+            kind: "pin",
+            unit: 64,
+            x: 0,
+            y: 0,
+            customData: { pin: { title: "Here", link: "javascript:alert(1)" } },
+          },
+        ],
+      }),
+    ).toString("base64url")}`;
+
+    const result = await loadShareDocument(link);
+
+    expect(result).toMatchObject({
+      kind: "ready",
+      admitted: {
+        dropped: { elements: 1 },
+        doc: { scene: [{ type: "ellipse" }] },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("javascript");
+  });
+
   it.each([
     ["no map at all", null],
     ["a v1 link that is not JSON", `v1:${LZString.compressToBase64("not{{")}`],
     ["a v1 link that is not a map", linkOf({ manifest: { id: "x" } })],
     ["a v2 link that was cut short", "v2:UEsDBBQAAAAI"],
+    [
+      "a v3 link that is not a map",
+      `v3:${deflateRawSync("[]").toString("base64url")}`,
+    ],
+    [
+      "a v3 link that was cut short",
+      `v3:${deflateRawSync('{"camera":[0,0,2]}')
+        .toString("base64url")
+        .slice(0, -4)}`,
+    ],
   ])("says the link is damaged: %s", async (_, link) => {
     expect(await loadShareDocument(link)).toEqual({
       kind: "error",

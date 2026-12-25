@@ -6,12 +6,12 @@
 //
 //   <base>                    the editor
 //   <base>#open:<shared>      the editor, with a copy of a shared map
-//   <base>m#v2:<bytes>        the read-only viewer, map in the link
-//   <base>embed#v2:<bytes>    the same, without the viewer's chrome
+//   <base>m#v3:<bytes>        the read-only viewer, map in the link
+//   <base>embed#v3:<bytes>    the same, without the viewer's chrome
 //
 // Any other path opens the editor.
 
-/** A shared map: its bytes as the link holds them (`v1:…` or `v2:…`). */
+/** A shared map: its bytes as the link holds them (`v3:…`, or an older form). */
 export type SharedMap = string;
 
 export type Route =
@@ -35,7 +35,7 @@ export function appBase(): string {
 }
 
 function sharedMap(fragment: string): SharedMap | null {
-  return /^v[12]:/.test(fragment) ? fragment : null;
+  return /^v[123]:/.test(fragment) ? fragment : null;
 }
 
 /** What a location opens. `base` is the build's base path. */

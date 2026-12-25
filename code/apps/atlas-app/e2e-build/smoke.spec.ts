@@ -197,7 +197,7 @@ test("a share link opens the drawing in the viewer, under the base path", async 
   const seen = await watch(page);
   const url = await shareLink(page);
   const base = test.info().project.use.baseURL ?? "";
-  expect(url.startsWith(`${base}m#v2:`), url).toBe(true);
+  expect(url.startsWith(`${base}m#v3:`), url).toBe(true);
 
   const viewer = await page.context().newPage();
   const viewerSeen = await watch(viewer);

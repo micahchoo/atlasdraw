@@ -201,7 +201,7 @@ const precompressPlugin = {
 };
 
 // GitHub Pages serves 404.html for a path with no file, such as a share link
-// `/atlasdraw/m#v2:…`. A copy of index.html there boots the app on every
+// `/atlasdraw/m#v3:…`. A copy of index.html there boots the app on every
 // route; routes.ts then reads the path.
 const fallbackPagePlugin = {
   name: "atlasdraw-fallback-page",

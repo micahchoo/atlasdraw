@@ -22,7 +22,7 @@ describe("makeShareLink", () => {
   it("puts the whole map in the link, after the #", async () => {
     const link = await makeShareLink(docOf(0));
 
-    expect(link?.url).toMatch(/\/m#v2:[\w-]+$/);
+    expect(link?.url).toMatch(/\/m#v3:[\w-]+$/);
     expect(link?.long).toBe(false);
   });
 

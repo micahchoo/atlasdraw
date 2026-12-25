@@ -155,7 +155,7 @@ export class AtlasdrawWriteCache {
  * A Blob's bytes. `Blob.prototype.arrayBuffer` is in every browser and in
  * Node; jsdom's Blob lacks it, and there FileReader gives the same bytes.
  */
-function blobBytes(blob: Blob): Promise<ArrayBuffer> {
+export function blobBytes(blob: Blob): Promise<ArrayBuffer> {
   if (typeof blob.arrayBuffer === "function") {
     return blob.arrayBuffer();
   }
