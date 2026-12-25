@@ -9,8 +9,6 @@ import { documentFrame } from "@atlasdraw/geo";
 
 import { groundResolution, type MapView } from "../mapView";
 import {
-  PRINT_DPI,
-  defaultPageSize,
   exportPDF,
   northArrowGeometry,
   pageDimensions,
@@ -18,10 +16,10 @@ import {
   scaleRatioLabel,
   type LayerLegendEntry,
   type Orientation,
-  type PageSize,
   type PrintOptions,
   type PrintView,
 } from "../print-pdf";
+import { PRINT_DPI, defaultPageSize, type PageSize } from "../printSettings";
 import { scaleBar } from "../scaleBar";
 
 import { jpegOfSize, readPdf, type ReadPdf } from "./fixtures/print";
