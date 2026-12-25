@@ -12,7 +12,7 @@
 
 import { readFile } from "node:fs/promises";
 
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Response } from "@playwright/test";
 
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
@@ -290,24 +290,30 @@ test("a PNG export does not download the PDF writer; a PDF export does", async (
   const seen = await watch(page);
   await openEditor(page);
   await drawRectangle(page);
-  let scriptBytes = 0;
+  const scripts: Response[] = [];
   page.on("response", (r) => {
     if (r.request().resourceType() === "script") {
-      scriptBytes += Number(r.headers()["content-length"]);
+      scripts.push(r);
     }
   });
+  // The decoded size: the same whether or not the server compresses.
+  const scriptBytes = async () => {
+    const bodies = await Promise.all(scripts.map((r) => r.body()));
+    return bodies.reduce((sum, body) => sum + body.length, 0);
+  };
 
   await openExport(page, "png");
   const png = await exportFile(page);
   expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
   // The dialog is about 8 KB of script; the PDF writer is over 500 KB.
-  expect(scriptBytes).toBeGreaterThan(0);
-  expect(scriptBytes).toBeLessThan(50_000);
+  const beforePdf = await scriptBytes();
+  expect(beforePdf).toBeGreaterThan(0);
+  expect(beforePdf).toBeLessThan(50_000);
 
   await openExport(page, "pdf");
   const pdf = await exportFile(page);
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  expect(scriptBytes).toBeGreaterThan(400_000);
+  expect(await scriptBytes()).toBeGreaterThan(400_000);
   await expectClean(page, seen);
 });
 

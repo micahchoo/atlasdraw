@@ -251,6 +251,16 @@ describe("ExportDialog — PDF", () => {
     expect(pdf.pages[0].texts.join(" ")).not.toMatch(/\d k?m\b/);
   });
 
+  it("makes no PDF when the dialog closes while the PDF code loads", async () => {
+    const downloads = captureDownloads();
+    const props = renderDialog({ initialFormat: "pdf" });
+    fireEvent.click(screen.getByTestId("export-dialog-export"));
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(downloads.names).toEqual([]);
+    expect(props.onCloseRequest).not.toHaveBeenCalled();
+  });
+
   it("surfaces an error and stays open when the map is not ready", async () => {
     const props = renderDialog({
       initialFormat: "pdf",

@@ -16,7 +16,7 @@
  * the file contradicts ("vector" over a JPEG) or a row that cannot change.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PNG_PIXEL_RATIOS, type PngPixelRatio } from "../lib/export";
 import {
@@ -169,6 +169,13 @@ export function ExportDialog({
   const hasDataLayers = overlays.some((e) => e.kind === "data");
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   const handleExportPDF = async () => {
     if (exporting) {
@@ -178,6 +185,10 @@ export function ExportDialog({
     setError(null);
     try {
       const writer = await import("../lib/print-pdf").catch(() => null);
+      if (!openRef.current) {
+        // Closed during the wait: the map may have moved since the press.
+        return;
+      }
       if (!writer) {
         // Chromium keeps a failed import, so only a reload tries it again.
         setError(
