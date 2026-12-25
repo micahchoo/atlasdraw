@@ -5,6 +5,7 @@ paths:
   - code/packages/tools/src/convert.ts
   - code/packages/element/src/atlasStyleUnit.ts
   - code/packages/element/src/atlasStamp.ts
+  - code/packages/element/src/shape.ts
   - code/packages/element/src/renderElement.ts
   - code/packages/excalidraw/atlasStyleScale.ts
   - code/packages/excalidraw/components/App.tsx
@@ -46,7 +47,9 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   `sceneUnitsPerPixel(frame, zoom)` at creation, and the element records that
   number as `customData.atlas.unit`. The fork draws arrowheads, dashes, rough
   jitter, the adaptive corner radius and cache padding in it
-  (`element/src/atlasStyleUnit.ts`). A creation path that skips the unit
+  (`element/src/atlasStyleUnit.ts`), and makes a pattern fill at that size
+  and scales it up (`element/src/shape.ts`): roughjs scans one scene unit at
+  a time, which took seconds at a low zoom. A creation path that skips the unit
   gives arrows without heads and invisible dashes.
 - **One creation seam.** Every fork path that puts a new element in the
   scene calls `App.stampNewElements(elements, how)`, which calls the

@@ -33,6 +33,7 @@ import { colorToHex } from "@atlasdraw/common";
 import type { UnitSystem } from "@atlasdraw/tools";
 
 import { creditText, groundResolution, type MapView } from "./mapView";
+import { PRINT_DPI, type PageSize } from "./printSettings";
 import { scaleBar, type ScaleBar } from "./scaleBar";
 
 import type { PinNote } from "./pinNotes";
@@ -41,7 +42,6 @@ import type { PinNote } from "./pinNotes";
 // Public types
 // ---------------------------------------------------------------------------
 
-export type PageSize = "letter" | "a4" | "tabloid";
 export type Orientation = "portrait" | "landscape";
 
 export interface LayerLegendEntry {
@@ -133,12 +133,6 @@ export function printViewOf(
 // ---------------------------------------------------------------------------
 
 /**
- * Resolution of the map image on paper. 300 dpi is the usual print target;
- * the image is rendered for it, not upscaled to it.
- */
-export const PRINT_DPI = 300;
-
-/**
  * Page sizes in points (PDF user-space units). 1pt = 1/72 inch.
  * - A4: 210×297 mm  → 595.28×841.89 pt
  * - Letter: 8.5×11 in → 612×792 pt
@@ -199,23 +193,6 @@ const METERS_PER_POINT_OF_PAPER = 0.0254 / 72;
 // ---------------------------------------------------------------------------
 // Layout
 // ---------------------------------------------------------------------------
-
-/** The regions that print on Letter (Unicode CLDR, paper size "US-Letter"). */
-const LETTER_REGIONS = new Set(
-  "BZ CA CL CO CR GT MX NI PA PH PR SV US VE".split(" "),
-);
-
-/** The paper of the reader's region: Letter where it is sold, else A4. */
-export function defaultPageSize(
-  locale: string = typeof navigator === "undefined" ? "en" : navigator.language,
-): PageSize {
-  try {
-    const { region } = new Intl.Locale(locale);
-    return region && LETTER_REGIONS.has(region) ? "letter" : "a4";
-  } catch {
-    return "a4";
-  }
-}
 
 export function pageDimensions(
   size: PageSize,

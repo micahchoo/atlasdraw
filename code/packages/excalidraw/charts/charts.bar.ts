@@ -75,16 +75,17 @@ export const renderBarChart = (
     }),
   );
 
+  const xLabels = chartXLabels(spreadsheet, x, y, backgroundColor, layout);
   const baseElements = chartBaseElements(
     spreadsheet,
     x,
     y,
     backgroundColor,
     layout,
+    xLabels,
     max,
     isDevEnv(),
   );
-  const xLabels = chartXLabels(spreadsheet, x, y, backgroundColor, layout);
   const xLabelsBottomY = Math.max(
     y + layout.gap / 2,
     ...xLabels.map((label) => getRotatedTextElementBottom(label)),
