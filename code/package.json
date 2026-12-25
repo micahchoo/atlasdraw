@@ -50,12 +50,7 @@
   "homepage": ".",
   "prettier": "@excalidraw/prettier-config",
   "scripts": {
-    "build:common": "yarn --cwd ./packages/common build:esm",
-    "build:element": "yarn --cwd ./packages/element build:esm",
-    "build:excalidraw": "yarn --cwd ./packages/excalidraw build:esm",
-    "build:math": "yarn --cwd ./packages/math build:esm",
-    "build:packages": "yarn build:common && yarn build:math && yarn build:element && yarn build:excalidraw",
-    "build:types": "yarn build:packages && yarn --cwd ./packages/utils gen:types",
+    "build:types": "yarn --cwd ./packages/excalidraw gen:types",
     "build": "yarn workspace @atlasdraw/atlas-app build",
     "start": "yarn workspace @atlasdraw/atlas-app dev",
     "test:all": "yarn test:typecheck && yarn test:code && yarn test:other && yarn test:falsifiable && yarn test:app --watch=false",
