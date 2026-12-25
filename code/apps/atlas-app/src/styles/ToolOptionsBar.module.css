@@ -10,7 +10,11 @@
   z-index: var(--ad-z-overlay);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--ad-space-2);
+  width: max-content;
+  max-width: calc(100% - 16px);
   padding: 6px var(--ad-space-3);
   background: var(--ad-surface-raised);
   border: 1px solid var(--ad-rule);
@@ -19,62 +23,10 @@
   pointer-events: auto;
 }
 
-.group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.separator {
-  width: 1px;
-  height: 20px;
-  background: var(--ad-hairline);
-}
-
 .toolLabel {
   font-family: var(--ad-font-sans);
   font-size: var(--ad-text-sm);
   font-weight: 600;
   color: var(--ad-ink);
   white-space: nowrap;
-}
-
-/* Hint — keyboard shortcut or status */
-.hint {
-  font-family: var(--ad-font-sans);
-  font-size: var(--ad-text-xs);
-  font-weight: 400;
-  color: var(--ad-ink-tertiary);
-}
-
-/* A phone has no Escape key; a second tap on the tool cancels it. */
-@media (pointer: coarse) {
-  .hint,
-  .separator:has(+ .hint) {
-    display: none;
-  }
-}
-
-/* Style controls — stubbed for future stroke/fill */
-.styleButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--ad-rule);
-  border-radius: var(--ad-radius-sm);
-  background: var(--ad-surface-raised);
-  color: var(--ad-ink-secondary);
-  cursor: pointer;
-}
-
-.styleButton:hover {
-  border-color: var(--ad-emphasis);
-  color: var(--ad-ink);
-}
-
-.styleButtonActive {
-  border-color: var(--ad-accent);
-  color: var(--ad-accent);
 }

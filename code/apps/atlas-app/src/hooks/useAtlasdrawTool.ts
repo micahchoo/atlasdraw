@@ -19,7 +19,7 @@
 // multiple pins, click the button between each placement. This matches stock
 // Excalidraw's "one shape, then back to selection" behaviour.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useStore } from "zustand";
 
 import { CaptureUpdateAction, syncInvalidIndices } from "@atlasdraw/element";
@@ -149,6 +149,23 @@ export function useAtlasdrawTool(
 ): UseAtlasdrawToolResult {
   const activeAtlasTool = useStore(view, (s) => s.atlasTool);
   const setActiveAtlasTool = useStore(view, (s) => s.setAtlasTool);
+
+  // Taking a tool of the drawing leaves the Pin or Measure. Each choice makes
+  // a new activeTool object, also when the tool is the one already on.
+  const measuring = useStore(view, (s) => s.measuring);
+  const armed = activeAtlasTool !== null || measuring;
+  useEffect(() => {
+    if (!armed || !excalidrawAPI) {
+      return;
+    }
+    const before = excalidrawAPI.getAppState()?.activeTool;
+    return excalidrawAPI.onChange((_elements, appState) => {
+      if (appState.activeTool !== before) {
+        view.getState().setAtlasTool(null);
+        view.getState().setMeasuring(false);
+      }
+    });
+  }, [armed, excalidrawAPI, view]);
 
   // ToolContext factory — re-built when (map, api) changes. The context is a
   // thin façade around the live deps; tools call its methods, never the deps

@@ -242,6 +242,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
     ),
     view,
   });
+  const measuring = useStore(view, (s) => s.measuring);
   const mapBackground = useStore(view, (s) => s.mapBackground);
   const units = useStore(view, (s) => s.units);
   const palette = commandById("app.palette")!;
@@ -298,7 +299,12 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
           // The drawing gate as state a test can read.
           data-drawing-blocked={drawingBlocked ? "true" : undefined}
         >
-          <div className={styles.mapLayer}>
+          <div
+            className={styles.mapLayer}
+            // A press on the map must not leave the keys with it: undo and
+            // the tool keys are the drawing's.
+            onMouseUp={focusDrawing}
+          >
             <MapCanvas
               initialView={initialView}
               onMapReady={onMapReady}
@@ -317,7 +323,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               styles.excalidrawLayer,
               // An atlas tool's overlay is under the drawing, so that a
               // phone's toolbar, drawn over the map, still answers.
-              isDrawingMode && !activeAtlasTool
+              isDrawingMode && !activeAtlasTool && !measuring
                 ? styles.excalidrawLayerActive
                 : "",
             ]
@@ -448,7 +454,10 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
                 }}
                 style={{ cursor: activeAtlasTool.cursor }}
               />
-              <ToolOptionsBar label={activeAtlasTool.label} showEscapeHint />
+              <ToolOptionsBar
+                label={activeAtlasTool.label}
+                onExit={() => setActiveAtlasTool(null)}
+              />
             </>
           )}
 

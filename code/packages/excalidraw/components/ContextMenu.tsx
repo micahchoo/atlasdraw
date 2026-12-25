@@ -34,6 +34,10 @@ export const ContextMenu = React.memo(
   ({ actionManager, items, top, left, onClose }: ContextMenuProps) => {
     const appState = useExcalidrawAppState();
     const elements = useExcalidrawElements();
+    // Atlasdraw: a long press opens this menu under the finger, and lifting
+    // the finger clicks the item there (it cut the pin). A click counts only
+    // after a press that began in the menu; detail 0 is the keyboard's.
+    const pressed = React.useRef(false);
 
     const filteredItems = items.reduce((acc: ContextMenuItem[], item) => {
       if (
@@ -88,6 +92,9 @@ export const ContextMenu = React.memo(
           <ul
             className="context-menu"
             onContextMenu={(event) => event.preventDefault()}
+            onPointerDownCapture={() => {
+              pressed.current = true;
+            }}
           >
             {filteredItems.map((item, idx) => {
               if (item === CONTEXT_MENU_SEPARATOR) {
@@ -119,7 +126,10 @@ export const ContextMenu = React.memo(
                 <li
                   key={idx}
                   data-testid={actionName}
-                  onClick={() => {
+                  onClick={(event) => {
+                    if (event.detail !== 0 && !pressed.current) {
+                      return;
+                    }
                     // we need update state before executing the action in case
                     // the action uses the appState it's being passed (that still
                     // contains a defined contextMenu) to return the next state.

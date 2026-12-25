@@ -3,9 +3,8 @@
  * Bottom-left is the one corner nothing else claims, and it is where a
  * printed sheet puts its compass rose anyway.
  *
- * --ad-z-overlay. It has to sit above .atlasToolOverlay
- * (--ad-z-tool-overlay), which covers the whole plate whenever an atlas tool
- * is active; below that the compass would be visible and unclickable. */
+ * --ad-z-overlay: above the drawing and above the capture layer of an armed
+ * Pin or Measure; below those it would be visible and unclickable. */
 
 .compass {
   position: absolute;

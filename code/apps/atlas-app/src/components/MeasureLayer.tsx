@@ -2,8 +2,8 @@
 //
 // MeasureLayer — everything that measures, in one mount:
 //
-//   * the Measure tool. While it is on, an overlay above the drawing (the
-//     atlas-tool band, z 5) takes the clicks: each click adds a point, a
+//   * the Measure tool. While it is on, an overlay under the drawing takes
+//     the clicks (the drawing lets them through, see MapEditor): each click adds a point, a
 //     double-click or Enter ends the path, Backspace removes the last point,
 //     Escape exits. A drag pans the map. The path is kept in lng/lat
 //     (`measureStep`) and drawn by projecting it, so it stays on the ground
@@ -414,7 +414,12 @@ function MeasureTool({
           })}
         </svg>
       </div>
-      <ToolOptionsBar label="Measure" testId="measure-tool-bar">
+      <ToolOptionsBar
+        label="Measure"
+        testId="measure-tool-bar"
+        onExit={onExit}
+        exitLabel="Done"
+      >
         <span className={styles.value} data-testid="measure-distance">
           {distance}
         </span>
@@ -429,13 +434,14 @@ function MeasureTool({
             Keep as line
           </Button>
         )}
+        {state.points.length > 0 && (
+          <span className={styles.hint}>
+            {state.phase === "done"
+              ? "Click to start again"
+              : "Double-click to end the line"}
+          </span>
+        )}
         <UnitsButton units={units} onToggle={onToggleUnits} />
-        <span className={styles.separator} />
-        <span className={styles.hint}>
-          {state.phase === "done"
-            ? "Click to start again · Esc to exit"
-            : "Double-click or Enter to end · Esc to exit"}
-        </span>
       </ToolOptionsBar>
     </>
   );

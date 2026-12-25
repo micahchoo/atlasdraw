@@ -6,9 +6,8 @@ and then deploys <https://micahchoo.github.io/atlasdraw/>.
 
 ## Next
 
-1. Drag on the empty map moves it; Shift and drag selects.
-2. A new pin opens its text box at once. Pin and line in the phone toolbar.
-3. Then the freeze in `PRD.md`: five real people before any new feature.
+The freeze in `PRD.md`: five real people make and send a map before any new
+feature. Ask them the three questions there.
 
 ## Known and not fixed
 
@@ -16,4 +15,7 @@ and then deploys <https://micahchoo.github.io/atlasdraw/>.
 - `yarn build:types` can keep a stale `tsbuildinfo` after `dist` is deleted.
   Delete `*.tsbuildinfo` too.
 - A local e2e run uses any server that is already on port 5174. Set `E2E_PORT`.
+- A real iPhone or Android phone has not been tried; touch is emulated.
+- Two cities with one name look the same in the search ("London", three times):
+  the place index has no country.
 - Raster layers have no reprojection, no band choice and no colour ramp.

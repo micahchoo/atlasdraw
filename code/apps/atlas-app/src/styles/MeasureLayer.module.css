@@ -1,12 +1,12 @@
-/* MeasureLayer — the Measure tool's overlay and path, and the values it puts
- * in the tool-options bar. The overlay is in the atlas-tool band
- * (--ad-z-tool-overlay); the bar is ToolOptionsBar's
- * (--ad-z-overlay). No new band. */
+/* MeasureLayer — the Measure tool's capture layer and path, and the values it
+ * puts in the tool-options bar. The capture layer lies on the map and under
+ * the drawing, as .atlasToolOverlay does, so a phone's toolbar still answers.
+ */
 
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: var(--ad-z-tool-overlay);
+  z-index: var(--ad-z-map);
   pointer-events: auto;
   cursor: crosshair;
   touch-action: none;
@@ -52,12 +52,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--ad-ink);
   white-space: nowrap;
-}
-
-.separator {
-  width: 1px;
-  height: 20px;
-  background: var(--ad-hairline);
 }
 
 .hint {

@@ -2,7 +2,8 @@
  * ToolOptionsBar — the options bar for the active atlas drawing tool.
  *
  * Appears centered below Excalidraw's toolbar while an atlas tool (pin, …)
- * is active. Shows the tool label and an optional "Escape to cancel" hint.
+ * is active. Shows the tool label and a button that leaves the tool: a phone
+ * has no Escape key.
  * The Measure tool and the selection readout (MeasureLayer) put their values
  * and controls in it as children.
  *
@@ -14,6 +15,8 @@ import React from "react";
 
 import styles from "../styles/ToolOptionsBar.module.css";
 
+import { Button } from "./Button";
+
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -21,8 +24,10 @@ import styles from "../styles/ToolOptionsBar.module.css";
 interface ToolOptionsBarProps {
   /** Display label for the active tool ("Pin", "Rectangle", …). */
   label: string;
-  /** Atlas tools cancel on Escape; native tools have their own lifecycle. */
-  showEscapeHint?: boolean;
+  /** Leaves the tool, as Escape does. Without it the bar has no button. */
+  onExit?: () => void;
+  /** The button's word: "Cancel" unless the tool leaves something behind. */
+  exitLabel?: string;
   /** Values and controls after the label. */
   children?: React.ReactNode;
   /** Test id; the atlas tool bar keeps the default. */
@@ -33,7 +38,8 @@ interface ToolOptionsBarProps {
 
 export function ToolOptionsBar({
   label,
-  showEscapeHint = false,
+  onExit,
+  exitLabel = "Cancel",
   children,
   testId = "tool-options-bar",
 }: ToolOptionsBarProps) {
@@ -48,11 +54,15 @@ export function ToolOptionsBar({
       <span className={styles.toolLabel}>{label}</span>
 
       {children}
-      {showEscapeHint && (
-        <>
-          <span className={styles.separator} />
-          <span className={styles.hint}>Escape to cancel</span>
-        </>
+      {onExit && (
+        <Button
+          size="sm"
+          onClick={onExit}
+          title={`${exitLabel} — Esc`}
+          data-testid="tool-exit"
+        >
+          {exitLabel}
+        </Button>
       )}
     </div>
   );
