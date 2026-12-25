@@ -36,6 +36,14 @@ const MANIFEST: Manifest = {
     imports: ["_pdf.js"],
   },
   "_pdf.js": { file: "assets/pdf.js" },
+  // MapLibre's worker is a chunk of its own that nothing imports: the page
+  // starts it by URL.
+  "maplibre-gl-worker.mjs": {
+    file: "assets/worker.js",
+    name: "maplibre-gl-worker",
+    isEntry: true,
+    imports: ["_fork.js"],
+  },
 };
 
 describe("routePayload", () => {
@@ -47,6 +55,7 @@ describe("routePayload", () => {
       "assets/MapEditor.js",
       "assets/MapEditor.css",
       "assets/fork.js",
+      "assets/worker.js",
     ]);
   });
 
@@ -62,6 +71,22 @@ describe("routePayload", () => {
 
   it("names a route root the build does not have", () => {
     expect(() => routePayload(MANIFEST, "Gone")).toThrow(/Gone/);
+  });
+
+  it("fails a build whose map worker is not a chunk, so its bytes go uncounted", () => {
+    const { "maplibre-gl-worker.mjs": _worker, ...rest } = MANIFEST;
+    expect(() => routePayload(rest, "MapEditor")).toThrow(/worker/);
+  });
+
+  it("fails a build whose map worker shares no chunk with the page", () => {
+    const manifest: Manifest = {
+      ...MANIFEST,
+      "maplibre-gl-worker.mjs": {
+        ...MANIFEST["maplibre-gl-worker.mjs"],
+        imports: ["_pdf.js"],
+      },
+    };
+    expect(() => routePayload(manifest, "MapEditor")).toThrow(/worker/);
   });
 });
 

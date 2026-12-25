@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// What a route downloads before it paints, read from the build's manifest.
+// What a route downloads before its map paints, read from the build's manifest.
 //
-// A route's boot payload is the page entry (index.html's script and styles)
-// plus the route root's chunk, each with every chunk it imports STATICALLY.
+// A route's boot payload is the page entry (index.html's script and styles),
+// the route root's chunk and MapLibre's worker, each with every chunk it
+// imports STATICALLY.
 // A dynamic import is a separate download that happens later, on demand, so
 // it is not in the payload. scripts/check-boot-size.ts sums these files and
 // holds each route to a budget; this module is the pure half, tested.
@@ -22,6 +23,9 @@ export type Manifest = Record<string, ManifestChunk>;
 
 const PAGE_ENTRY = "index.html";
 
+/** The chunk name vite.config.ts gives MapLibre's worker. */
+const WORKER = "maplibre-gl-worker";
+
 /**
  * The manifest key of the route root whose chunk is named `name`. The name,
  * not the key: Vite files a dynamic entry that another chunk also imports
@@ -40,10 +44,25 @@ function rootKey(manifest: Manifest, name: string): string {
 }
 
 /**
- * The files (JS and CSS, relative to dist/) that the page entry and the
- * route root named `route` (the chunk name, such as "MapEditor") load before
- * the route can render. Each file is listed once, in the order the walk
- * meets it.
+ * The manifest key of MapLibre's worker. A build that bundles the worker on
+ * its own leaves it out of the manifest.
+ */
+function workerKey(manifest: Manifest): string {
+  const key = Object.keys(manifest).find((k) => manifest[k].name === WORKER);
+  if (key === undefined) {
+    throw new Error(
+      `The build has no ${WORKER} chunk, so the worker's bytes are not counted.`,
+    );
+  }
+  return key;
+}
+
+/**
+ * The files (JS and CSS, relative to dist/) that the page entry, the route
+ * root named `route` (the chunk name, such as "MapEditor") and the map's
+ * worker load before the map can paint. Each file is listed once, in the
+ * order the walk meets it. Throws when the worker shares no chunk with the
+ * page: then it carries its own copy of MapLibre's shared module.
  */
 export function routePayload(manifest: Manifest, route: string): string[] {
   const files: string[] = [];
@@ -72,6 +91,16 @@ export function routePayload(manifest: Manifest, route: string): string[] {
   };
   walk(PAGE_ENTRY);
   walk(rootKey(manifest, route));
+  const worker = workerKey(manifest);
+  const shared = (manifest[worker].imports ?? []).some((key) =>
+    seen.has(manifest[key]?.file),
+  );
+  if (!shared) {
+    throw new Error(
+      `The ${WORKER} chunk shares no chunk with ${route}, so MapLibre's shared module ships twice.`,
+    );
+  }
+  walk(worker);
   return files;
 }
 

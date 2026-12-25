@@ -14,11 +14,11 @@ priority: high
 source: hand-written
 ---
 
-# What the editor and the viewer download before they paint
+# What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Three things hold the number down or the map
-up. Each failed silently before it was found (2026-10-01).
+(`scripts/check-boot-size.ts`). Four things hold the number down or the map
+up. Each failed silently before it was found.
 
 - **Never import a value from `lib/importPipeline.ts` outside the import
   worker.** It imports every parser (proj4, shpjs, xmldom, geotiff,
@@ -33,6 +33,15 @@ up. Each failed silently before it was found (2026-10-01).
   404s and the map paints no tiles. The only symptom is "Worker failed to
   load" in the console. Keep the import in `useBasemapStyle.ts` (or wherever
   the first map is made). The production e2e boot test catches its loss.
+- **`maplibreWorkerPlugin` in `vite.config.ts` makes that worker a chunk of
+  the page's build.** Vite's own `?worker&url` is a separate build, so
+  MapLibre's shared module shipped twice (123 KB gzip) and the gate did not
+  see the worker. The plugin matches the import's exact text; a MapLibre
+  upgrade that renames the worker file ends the match. The gate then fails
+  with "no maplibre-gl-worker chunk" or "ships twice". Do not remove that
+  check. The dev server still uses Vite's `?worker&url`, so only the
+  production e2e runs the worker that ships. A chunk the worker imports runs
+  without a `document`: put no page code in `maplibre-gl-shared`.
 
 The size gate does not see when a file starts. Most of both routes is one
 shared chunk, and the browser would find it only after the entry has loaded

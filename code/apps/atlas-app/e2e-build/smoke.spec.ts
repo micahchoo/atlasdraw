@@ -10,7 +10,9 @@
  * the policy does not name, such as a font fallback, fails it.
  */
 
-import { test, expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+import { test, expect, type Page, type Response } from "@playwright/test";
 
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
@@ -287,4 +289,67 @@ test("place search finds a city in the shipped build", async ({ page }) => {
   await expect(page.getByTestId("geo-search-result").first()).toContainText(
     /Bengaluru/i,
   );
+});
+
+/** Open the Export dialog from the menu, at one of its formats. */
+async function openExport(page: Page, format: "png" | "pdf"): Promise<void> {
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("main-menu-export").click();
+  await page.getByTestId(`export-format-${format}`).click();
+}
+
+/** Press Export and return the bytes of the file that downloads. */
+async function exportFile(page: Page): Promise<Buffer> {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("export-dialog-export").click(),
+  ]);
+  return readFile(await download.path());
+}
+
+test("a PNG export does not download the PDF writer; a PDF export does", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  await drawRectangle(page);
+  const scripts: Response[] = [];
+  page.on("response", (r) => {
+    if (r.request().resourceType() === "script") {
+      scripts.push(r);
+    }
+  });
+  // The decoded size: the same whether or not the server compresses.
+  const scriptBytes = async () => {
+    const bodies = await Promise.all(scripts.map((r) => r.body()));
+    return bodies.reduce((sum, body) => sum + body.length, 0);
+  };
+
+  await openExport(page, "png");
+  const png = await exportFile(page);
+  expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+  // The dialog is about 8 KB of script; the PDF writer is over 500 KB.
+  const beforePdf = await scriptBytes();
+  expect(beforePdf).toBeGreaterThan(0);
+  expect(beforePdf).toBeLessThan(50_000);
+
+  await openExport(page, "pdf");
+  const pdf = await exportFile(page);
+  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(await scriptBytes()).toBeGreaterThan(400_000);
+  await expectClean(page, seen);
+});
+
+test("a PDF export says in plain words that its code did not load", async ({
+  page,
+}) => {
+  await watch(page);
+  await openEditor(page);
+  await openExport(page, "pdf");
+  await page.route("**/*.js", (route) => route.abort());
+  await page.getByTestId("export-dialog-export").click();
+  await expect(page.getByTestId("export-pdf-error")).toHaveText(
+    "The PDF writer did not load. Check your connection, save the map, then reload the page.",
+  );
+  await expect(page.getByTestId("export-dialog-export")).toBeEnabled();
 });
