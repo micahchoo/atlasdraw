@@ -95,7 +95,7 @@
     "nanoid": "^3.3.8",
     "pako": "2.0.3",
     "perfect-freehand": "1.2.0",
-    "pica": "7.1.1",
+    "pica": "patch:pica@npm%3A7.1.1#~/.yarn/patches/pica-npm-7.1.1-c701f37d3a.patch",
     "png-chunk-text": "1.0.0",
     "png-chunks-encode": "1.0.0",
     "png-chunks-extract": "1.0.0",

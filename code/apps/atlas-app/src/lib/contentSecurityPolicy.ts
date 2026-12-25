@@ -118,7 +118,8 @@ export function contentSecurityPolicy({
     // (packages/excalidraw/fonts/ExcalidrawFontFace.ts#createUrls).
     ["font-src", ["'self'", "data:"]],
     ["connect-src", ["'self'", "data:", "blob:", ...remote]],
-    // MapLibre starts its worker from a blob URL.
+    // MapLibre starts its worker from a blob URL. So does pica, which resizes
+    // inserted photos (packages/excalidraw/data/blob.ts).
     ["worker-src", ["'self'", "blob:"]],
     ["child-src", ["'self'", "blob:"]],
     ["object-src", ["'none'"]],
