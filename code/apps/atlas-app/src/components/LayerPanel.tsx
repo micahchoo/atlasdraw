@@ -21,7 +21,7 @@
 //     before. QGIS force-collapses at >= 10 nodes and ArcGIS Online reveals
 //     layer search at >= 10 — two products picked the same number
 //     independently, which is about as strong as UI precedent gets.
-//   * Symbology is StylePanel, inline in the card, in normal flow (see
+//   * The style is StylePanel, inline in the card, in normal flow (see
 //     StylePanel.tsx's header): a floating dialog is clipped by this
 //     panel's own overflow.
 //
@@ -69,6 +69,7 @@ import {
 } from "../lib/dataLayerExport";
 
 import { downloadBlob } from "../lib/download";
+import { shownFeatures } from "../lib/layerStyle";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -76,6 +77,7 @@ import {
   DotsIcon,
   EyeClosedIcon,
   EyeIcon,
+  FilterIcon,
   GripIcon,
 } from "../lib/icons";
 
@@ -86,14 +88,12 @@ import { AddTileLayerForm } from "./AddTileLayerForm";
 
 import type {
   DataLayerEntry,
-  DispatchResult,
-  LayerStyle,
   OverlayEntry,
   RasterLayerEntry,
   TileLayerEntry,
 } from "../state/document";
 import type { AnnotationRow } from "../state/annotations";
-import type { FeatureCollection } from "geojson";
+import type { Feature, FeatureCollection } from "geojson";
 
 /**
  * Data-layer count at which the filter field appears. QGIS force-collapses its
@@ -114,20 +114,6 @@ function joinClass(...names: Array<string | false | null | undefined>): string {
 // ---------------------------------------------------------------------------
 // Provenance + attribute helpers (pure — no store, no DOM)
 // ---------------------------------------------------------------------------
-
-/**
- * GeoJSON geometry type of the layer, as the user would name it ("Polygon").
- *
- * Deliberately the raw GeoJSON name and not the layer's MapLibre kind
- * ("fill"): provenance answers "what did I import?", and nobody imports a
- * fill. Reads the first feature that actually has geometry — a leading
- * `geometry: null` feature is legal and would otherwise report "unknown" for a
- * layer full of polygons.
- */
-function geometryTypeOf(fc: FeatureCollection | undefined): string {
-  const withGeometry = fc?.features.find((f) => f.geometry);
-  return withGeometry?.geometry?.type ?? "unknown";
-}
 
 /**
  * Property keys to show in the attribute preview, capped at ATTR_PREVIEW_COLS.
@@ -166,7 +152,6 @@ type Mutators = {
   setVisibility: (id: string, visible: boolean) => void;
   /** `newOrder` is the target index within the row's own section (= its kind). */
   reorder: (id: string, newOrder: number) => void;
-  updateStyle: (id: string, patch: Partial<LayerStyle>) => DispatchResult;
 };
 
 /** The per-layer actions of the ⋯ menu and the expanded card. */
@@ -841,158 +826,58 @@ function OverflowMenu({
 // ---------------------------------------------------------------------------
 
 /**
- * Provenance — always visible while the card is expanded.
- *
- * Reproducibility: a user must be able to tell which file a layer came from
- * and how many records the import dropped. A toast is gone in seconds, and
- * `label` stops answering "which file?" the first time anyone renames a
- * layer.
+ * Which file the layer came from, and how many of its rows are not on the
+ * map. A toast is gone in seconds, and `label` stops answering "which file?"
+ * the first time anyone renames a layer. A layer that no file made says
+ * nothing.
  */
-function ProvenanceSection({
-  entry,
-  fc,
-}: {
-  entry: DataLayerEntry;
-  fc: FeatureCollection | undefined;
-}) {
+function ProvenanceSection({ entry }: { entry: DataLayerEntry }) {
   const { provenance } = entry;
+  if (!provenance) {
+    return null;
+  }
+  const { sourceFile, droppedCount } = provenance;
   return (
-    <dl
+    <div
       className={styles.provenance}
       data-testid={`layer-provenance-${entry.id}`}
     >
-      <dt className={styles.metaLabel}>Geometry</dt>
-      <dd className={styles.metaValue}>{geometryTypeOf(fc)}</dd>
-      <dt className={styles.metaLabel}>Source</dt>
-      <dd className={styles.metaValue}>
-        {provenance?.sourceFile ?? "unknown"}
-      </dd>
-      {/* "N dropped", not "N of M": `droppedCount` mixes two kinds of loss —
-          CSV rows that never became features (outside featureCount) and
-          features with null geometry (inside it) — so no single M is honest.
-          The design doc's own line is "Polygon · parcels.geojson · 2 dropped". */}
-      <dt className={styles.metaLabel}>Dropped</dt>
-      <dd className={styles.metaValue}>
-        {provenance
-          ? provenance.droppedCount === 0
-            ? "none"
-            : `${provenance.droppedCount}`
-          : "unknown"}
-      </dd>
-    </dl>
-  );
-}
-
-/**
- * Fill / stroke / width / opacity, applied live, plus StylePanel's ramps. A
- * value the map cannot draw is refused by the document, and the reason
- * shows under the boxes.
- */
-function SymbologySection({
-  entry,
-  updateStyle: dispatchStyle,
-}: {
-  entry: DataLayerEntry;
-  updateStyle: (id: string, patch: Partial<LayerStyle>) => DispatchResult;
-}) {
-  const { id, style } = entry;
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const updateStyle = (layerId: string, patch: Partial<LayerStyle>) => {
-    const result = dispatchStyle(layerId, patch);
-    setRefusal(result.ok ? null : result.reason);
-  };
-  return (
-    <div data-testid={`layer-symbology-${id}`}>
-      <div className={styles.styleGrid}>
-        <label htmlFor={`fill-${id}`} className={styles.styleGridLabel}>
-          Fill
-        </label>
-        <input
-          id={`fill-${id}`}
-          type="color"
-          value={style.fillColor ?? "#000000"}
-          data-testid={`layer-fill-${id}`}
-          onChange={(e) => updateStyle(id, { fillColor: e.target.value })}
-        />
-        <label htmlFor={`stroke-${id}`} className={styles.styleGridLabel}>
-          Stroke
-        </label>
-        <input
-          id={`stroke-${id}`}
-          type="color"
-          value={style.strokeColor ?? "#000000"}
-          data-testid={`layer-stroke-${id}`}
-          onChange={(e) => updateStyle(id, { strokeColor: e.target.value })}
-        />
-        <label htmlFor={`stroke-width-${id}`} className={styles.styleGridLabel}>
-          Width
-        </label>
-        <input
-          id={`stroke-width-${id}`}
-          type="number"
-          min={0}
-          step={1}
-          value={style.strokeWidth ?? 1}
-          data-testid={`layer-width-${id}`}
-          onChange={(e) =>
-            updateStyle(id, { strokeWidth: Number(e.target.value) })
-          }
-        />
-        <label htmlFor={`opacity-${id}`} className={styles.styleGridLabel}>
-          Opacity
-        </label>
-        <input
-          id={`opacity-${id}`}
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={style.opacity ?? 1}
-          data-testid={`layer-opacity-${id}`}
-          onChange={(e) => updateStyle(id, { opacity: Number(e.target.value) })}
-        />
-      </div>
-      {refusal && (
-        <p
-          role="alert"
-          className={styles.styleRefused}
-          data-testid={`layer-style-refused-${id}`}
-        >
-          {`Not applied: ${refusal}`}
+      <p>{`From ${sourceFile}`}</p>
+      {droppedCount > 0 && (
+        <p>
+          {`${droppedCount} ${
+            droppedCount === 1 ? "row" : "rows"
+          } had no place`}
         </p>
       )}
-      {/* In normal flow, the rest of this section: a floating dialog is
-          clipped by this panel's own overflow. See StylePanel.tsx's header. */}
-      <StylePanel layerId={id} />
     </div>
   );
 }
 
-/** First few features' properties — "is this the data I meant to import?" */
+/**
+ * The first few rows on the map — "is this the data I meant to import?", and
+ * with a filter, "are these the rows I asked for?"
+ */
 function AttributePreview({
   entry,
-  fc,
+  features,
 }: {
   entry: DataLayerEntry;
-  fc: FeatureCollection | undefined;
+  /** What the layer's filter shows. */
+  features: readonly Feature[];
 }) {
-  const rows = useMemo(
-    () => (fc?.features ?? []).slice(0, ATTR_PREVIEW_ROWS),
-    [fc],
-  );
+  const rows = useMemo(() => features.slice(0, ATTR_PREVIEW_ROWS), [features]);
   const columns = useMemo(() => previewColumns(rows), [rows]);
+  const hidden = entry.featureCount - features.length;
 
-  if (rows.length === 0) {
+  if (rows.length === 0 || columns.length === 0) {
     return (
       <p className={styles.attrHint} data-testid={`layer-attrs-${entry.id}`}>
-        No features to preview.
-      </p>
-    );
-  }
-  if (columns.length === 0) {
-    return (
-      <p className={styles.attrHint} data-testid={`layer-attrs-${entry.id}`}>
-        {`Showing ${rows.length} of ${entry.featureCount} — these features carry no properties.`}
+        {rows.length > 0
+          ? "This layer has no columns."
+          : hidden > 0
+          ? `The filter hides all ${hidden} features.`
+          : "This layer is empty."}
       </p>
     );
   }
@@ -1025,7 +910,9 @@ function AttributePreview({
         </tbody>
       </table>
       <p className={styles.attrHint}>
-        {`Showing ${rows.length} of ${entry.featureCount}`}
+        {`Showing ${rows.length} of ${features.length}${
+          hidden > 0 ? `. The filter hides ${hidden}.` : ""
+        }`}
       </p>
     </div>
   );
@@ -1054,9 +941,14 @@ function DataLayerCard({
   selected?: boolean;
   onSelect?: () => void;
 }) {
-  const { setVisibility, updateStyle } = mutators;
+  const { setVisibility } = mutators;
   const { id, label, visible, featureCount } = entry;
   const fc = useDocument((s) => s.featureCollections[id]);
+  const { filter } = entry.style;
+  const shown = useMemo(
+    () => shownFeatures(fc?.features ?? [], filter),
+    [fc, filter],
+  );
   const [renaming, setRenaming] = useState(false);
   const bodyId = `layer-card-body-${id}`;
 
@@ -1073,13 +965,15 @@ function DataLayerCard({
             id={bodyId}
             data-testid={`layer-detail-${id}`}
           >
-            <ProvenanceSection entry={entry} fc={fc} />
+            <ProvenanceSection entry={entry} />
 
-            <h4 className={styles.detailHeading}>Symbology</h4>
-            <SymbologySection entry={entry} updateStyle={updateStyle} />
+            <h4 className={styles.detailHeading}>Style</h4>
+            {/* In normal flow: a floating dialog is clipped by this panel's
+                own overflow. See StylePanel.tsx's header. */}
+            <StylePanel layerId={id} />
 
-            <h4 className={styles.detailHeading}>Attributes</h4>
-            <AttributePreview entry={entry} fc={fc} />
+            <h4 className={styles.detailHeading}>Table</h4>
+            <AttributePreview entry={entry} features={shown} />
 
             <div className={styles.detailActions}>
               <Button
@@ -1135,19 +1029,29 @@ function DataLayerCard({
           D
         </span>
         <RejectedBadge id={id} />
-        <LayerNameField
-          id={id}
-          label={label}
-          editing={renaming}
-          onEditingChange={setRenaming}
-          onCommit={(next) => actions.rename(id, next)}
-        />
-        <span
-          className={styles.featureCount}
-          title={`${featureCount} features`}
+        <div
+          className={joinClass(styles.nameAndCount, filter && styles.filtered)}
         >
-          {featureCount}
-        </span>
+          <LayerNameField
+            id={id}
+            label={label}
+            editing={renaming}
+            onEditingChange={setRenaming}
+            onCommit={(next) => actions.rename(id, next)}
+          />
+          <span
+            className={styles.featureCount}
+            title={
+              filter
+                ? `The filter shows ${shown.length} of ${featureCount} features`
+                : `${featureCount} features`
+            }
+            data-testid={`layer-count-${id}`}
+          >
+            {filter && <FilterIcon className={styles.icon} />}
+            {filter ? `${shown.length} of ${featureCount}` : featureCount}
+          </span>
+        </div>
         <Button
           variant="ghost-icon"
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
@@ -1271,8 +1175,8 @@ function AnnotationLayerRow({
  * A raster row.
  *
  * A row, not a card, for the same reason an annotation gets one: a card's four
- * sections are provenance, symbology, attributes and actions, and a raster has
- * exactly one of those. Symbology for a picture is an opacity slider, and the
+ * sections are provenance, style, table and actions, and a raster has
+ * exactly one of those. The style of a picture is an opacity slider, and the
  * raster row has none yet (`opacity` is stored).
  *
  * Delete lives in the ⋯ overflow menu with the same two-step confirm every
@@ -1575,8 +1479,6 @@ export function LayerPanel() {
     const count = entries.filter((e) => e.kind === kind).length;
     dispatch({ type: "reorder", id, order: count - 1 - index });
   };
-  const updateStyle = (id: string, patch: Partial<LayerStyle>) =>
-    dispatch({ type: "restyle", id, patch });
   const remove = (id: string) => dispatch({ type: "remove-layer", id });
   const renameLayer = (id: string, label: string) =>
     dispatch({ type: "rename-layer", id, label });
@@ -1613,7 +1515,6 @@ export function LayerPanel() {
   const mutators: Mutators = {
     setVisibility: announcingSetVisibility,
     reorder,
-    updateStyle,
   };
 
   // An annotation row writes its scene element. The element's version rises
@@ -1632,7 +1533,6 @@ export function LayerPanel() {
         moveAnnotation(api, id, newOrder);
       }
     },
-    updateStyle: () => ({ ok: true }),
   };
 
   const actions: LayerActions = {

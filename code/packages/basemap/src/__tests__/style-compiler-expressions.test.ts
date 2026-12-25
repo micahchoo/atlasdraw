@@ -9,8 +9,11 @@ import {
   compileLayer,
   compileLayers,
   compilePaint,
+  defaultLayerStyle,
   outlineLayerId,
 } from "../style-compiler";
+
+import type { FeatureCollection } from "geojson";
 
 import type { LayerStyle } from "../style";
 
@@ -46,6 +49,28 @@ describe("compileLayer — expressions (A6)", () => {
       "#cccccc",
     ]);
     expect(paint["fill-opacity"]).toBe(0.7);
+  });
+
+  it("compares as text when the style asks for it", () => {
+    const paint = compilePaint(
+      {
+        expression: {
+          kind: "categorical",
+          property: "depth",
+          asText: true,
+          stops: [{ value: "1.5", color: "#2ca02c" }],
+          fallback: "#cccccc",
+        },
+      },
+      "circle",
+    );
+    expect(paint["circle-color"]).toEqual([
+      "match",
+      ["to-string", ["get", "depth"]],
+      "1.5",
+      "#2ca02c",
+      "#cccccc",
+    ]);
   });
 
   it("emits the fallback color (no match wrapper) when categorical stops are empty", () => {
@@ -259,5 +284,26 @@ describe("compileLayers — every layer of one data layer", () => {
     expect(compileLayers("dl:c", STYLE, "circle").map((l) => l.type)).toEqual([
       "circle",
     ]);
+  });
+});
+
+describe("defaultLayerStyle", () => {
+  const layer = (type: string) =>
+    ({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: {}, geometry: null },
+        {
+          type: "Feature",
+          properties: {},
+          geometry: { type, coordinates: [] },
+        },
+      ],
+    } as unknown as FeatureCollection);
+
+  it("starts points solid, and lets the map show through an area", () => {
+    expect(defaultLayerStyle(layer("Point")).opacity).toBe(1);
+    expect(defaultLayerStyle(layer("MultiPoint")).opacity).toBe(1);
+    expect(defaultLayerStyle(layer("Polygon")).opacity).toBe(0.5);
   });
 });

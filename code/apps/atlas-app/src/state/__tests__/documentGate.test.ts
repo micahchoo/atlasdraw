@@ -373,6 +373,26 @@ describe("admit: what is dropped and counted", () => {
     );
     expect(droppedMessage(result)).toMatch(/1 layer style/);
   });
+
+  it("takes the internal address column out of a map saved with it", async () => {
+    const wells: FeatureCollection = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { address: "1 Main St", _addressColumn_v1: "address" },
+          geometry: { type: "Point", coordinates: [0, 0] },
+        },
+      ],
+    };
+    const result = admitted(
+      await admit(document({ layers: new Map([["dl:wells", wells]]) }), "file"),
+    );
+    expect(result.doc.layers.get("dl:wells")?.features[0].properties).toEqual({
+      address: "1 Main St",
+    });
+    expect(droppedMessage(result)).toBeNull();
+  });
 });
 
 describe("admit: what is refused", () => {

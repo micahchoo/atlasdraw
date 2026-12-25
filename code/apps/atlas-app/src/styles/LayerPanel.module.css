@@ -164,6 +164,22 @@
   gap: 4px;
 }
 
+.nameAndCount {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ad-space-1);
+}
+
+/* "26 of 50" goes under the name: beside it, a phone's row has no room for
+ * the name. */
+.filtered {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
 .label {
   flex: 1;
   min-width: 0;
@@ -297,6 +313,9 @@
 }
 
 .featureCount {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
   font-family: var(--ad-font-mono);
   font-size: var(--ad-text-xs);
@@ -404,34 +423,14 @@
   letter-spacing: 0.05em;
 }
 
-/* Provenance as a definition list: label/value pairs, two columns, so the
- * source filename gets the room to wrap that a flex row would deny it. */
 .provenance {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px var(--ad-space-2);
-  margin: 0 0 var(--ad-space-2);
-}
-
-.provenance dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.metaLabel {
-  font-size: var(--ad-text-2xs);
-  font-weight: 600;
-  color: var(--ad-ink-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.metaValue {
-  font-family: var(--ad-font-mono);
   font-size: var(--ad-text-xs);
-  font-weight: 400;
   color: var(--ad-ink-secondary);
+}
+
+.provenance p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .detailActions {
@@ -484,27 +483,6 @@
   width: var(--default-icon-size, 1rem);
   height: var(--default-icon-size, 1rem);
   flex-shrink: 0;
-}
-
-.styleRefused {
-  margin: 6px 0 0;
-  font-size: var(--ad-text-xs);
-  line-height: 1.4;
-  color: var(--ad-danger);
-  overflow-wrap: anywhere;
-}
-
-.styleGrid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px;
-  align-items: center;
-}
-
-.styleGridLabel {
-  font-size: var(--ad-text-xs);
-  font-weight: 400;
-  color: var(--text-primary-color, var(--ad-ink));
 }
 
 .srOnly {

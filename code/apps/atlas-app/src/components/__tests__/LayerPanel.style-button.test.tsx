@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // LayerPanel ↔ StylePanel wiring.
 //
-// Symbology is a section of the expanded card. The invariant: exactly one
-// layer's symbology is on screen, and it is the one the user opened.
+// The style is a section of the expanded card. The invariant: exactly one
+// layer's style is on screen, and it is the one the user opened.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -37,7 +37,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("LayerPanel — symbology inside the card", () => {
+describe("LayerPanel — the style inside the card", () => {
   it("expanding a card mounts StylePanel for that layer and no other", () => {
     currentDocument().dispatch({
       type: "add-data-layer",
@@ -56,17 +56,21 @@ describe("LayerPanel — symbology inside the card", () => {
 
     render(withSession(<LayerPanel />));
 
-    // Collapsed: no symbology anywhere.
+    // Collapsed: no style anywhere.
     expect(screen.queryByTestId("style-panel")).toBeNull();
 
     fireEvent.click(screen.getByTestId("layer-disclosure-dl:row-b"));
 
     expect(screen.getAllByTestId("style-panel")).toHaveLength(1);
-    expect(screen.getByTestId("layer-symbology-dl:row-b")).toBeTruthy();
-    expect(screen.queryByTestId("layer-symbology-dl:row-a")).toBeNull();
+    expect(
+      screen
+        .getByTestId("layer-detail-dl:row-b")
+        .contains(screen.getByTestId("style-panel")),
+    ).toBe(true);
+    expect(screen.queryByTestId("layer-detail-dl:row-a")).toBeNull();
   });
 
-  it("collapsing the card unmounts the symbology section", () => {
+  it("collapsing the card unmounts the style section", () => {
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:row-c",
@@ -83,7 +87,7 @@ describe("LayerPanel — symbology inside the card", () => {
     expect(screen.queryByTestId("style-panel")).toBeNull();
   });
 
-  it("StylePanel's own tabs still work from inside the card", () => {
+  it("StylePanel's color choice still works from inside the card", () => {
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:row-d",
@@ -97,9 +101,9 @@ describe("LayerPanel — symbology inside the card", () => {
 
     fireEvent.click(screen.getByTestId("style-tab-categorical"));
     expect(
-      screen.getByTestId("style-tab-categorical").getAttribute("aria-selected"),
+      screen.getByTestId("style-tab-categorical").getAttribute("aria-pressed"),
     ).toBe("true");
-    // The categorical tab introspects the FC — proof the fold-in kept the
+    // By category introspects the FC — proof the fold-in kept the
     // component's data wiring, not just its markup.
     expect(
       (screen.getByTestId("cat-property") as HTMLSelectElement).value,

@@ -66,6 +66,7 @@ export interface AnnotationSource {
   readonly width?: number;
   readonly height?: number;
   readonly points?: ReadonlyArray<readonly [number, number]>;
+  readonly text?: string;
   readonly strokeColor?: string;
   readonly backgroundColor?: string;
   readonly isDeleted?: boolean;
@@ -152,8 +153,22 @@ function formatLatLng(lat: number, lng: number): string {
 const isPinSource = (el: AnnotationSource): boolean =>
   isPin({ type: el.type ?? "", customData: el.customData });
 
+/** The longest name taken from a note, in characters. */
+const NOTE_NAME_MAX = 40;
+
+/** A note's own first words, on one line; "" for an empty note. */
+function firstWords(text: string): string {
+  const line = text.trim().replace(/\s+/g, " ");
+  if (line.length <= NOTE_NAME_MAX) {
+    return line;
+  }
+  const space = line.lastIndexOf(" ", NOTE_NAME_MAX);
+  return `${line.slice(0, space > 0 ? space : NOTE_NAME_MAX)}…`;
+}
+
 /**
- * The label an element gets when the user has not named it:
+ * The label an element gets when the user has not named it. A text note is
+ * called by its own first words. Any other element is
  * "Rectangle near 40.7°N, 74.0°W", from the element's centre in the world
  * frame. It changes whenever the element moves. Without a position:
  * "Rectangle". An unknown type without a position: the element id. A pin has
@@ -165,6 +180,10 @@ export function generateLayerLabel(
 ): string {
   if (isPinSource(el)) {
     return pinName(el.customData);
+  }
+  const words = el.type === "text" ? firstWords(el.text ?? "") : "";
+  if (words) {
+    return words;
   }
   const typeName = el.type ? TOOL_NAMES[el.type] ?? el.type : null;
   const center = placeOf(el, frame);

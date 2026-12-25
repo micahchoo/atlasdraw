@@ -68,7 +68,9 @@
 }
 
 .formatIcon {
-  font-size: var(--ad-text-2xl);
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--ad-ink-secondary);
 }
 
 .formatLabel {
@@ -96,6 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--ad-space-3);
   padding: var(--ad-space-1) 0;
 }
 

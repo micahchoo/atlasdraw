@@ -29,6 +29,13 @@ import {
   type PageSize,
   type PrintOptions,
 } from "../lib/print-pdf";
+import {
+  MapIcon,
+  PageIcon,
+  PictureIcon,
+  ShapesIcon,
+  type IconProps,
+} from "../lib/icons";
 import { safeFileName } from "../lib/safeFileName";
 
 import { useDocument } from "../state/document";
@@ -40,6 +47,7 @@ import { Modal } from "./Modal";
 
 import { exportSize, type MapView } from "../lib/mapView";
 
+import type { ComponentType } from "react";
 import type { UnitSystem } from "@atlasdraw/tools";
 import type { GeoJsonExportOptions } from "../lib/dataLayerExport";
 
@@ -52,7 +60,7 @@ export type ExportFormat = "png" | "pdf" | "geojson" | "atlasdraw";
 interface FormatDef {
   id: ExportFormat;
   label: string;
-  icon: string;
+  Icon: ComponentType<IconProps>;
   hint: string;
 }
 
@@ -60,26 +68,26 @@ const FORMATS: FormatDef[] = [
   {
     id: "png",
     label: "PNG",
-    icon: "@",
+    Icon: PictureIcon,
     hint: "Image of the map and drawings",
   },
   {
     id: "pdf",
     label: "PDF",
-    icon: "#",
+    Icon: PageIcon,
     hint: "Page with a map image, legend and scale",
   },
   {
     id: "geojson",
     label: "GeoJSON",
-    icon: "&",
+    Icon: ShapesIcon,
     hint: "Drawn shapes, and data layers if you choose",
   },
   {
     id: "atlasdraw",
     label: ".atlasdraw",
-    icon: "%",
-    hint: "Full project — JSON + data layers",
+    Icon: MapIcon,
+    hint: "The whole map, to open here again",
   },
 ];
 
@@ -278,7 +286,7 @@ export function ExportDialog({
             onClick={() => setFormat(f.id)}
             data-testid={`export-format-${f.id}`}
           >
-            <span className={styles.formatIcon}>{f.icon}</span>
+            <f.Icon className={styles.formatIcon} />
             <span className={styles.formatLabel}>{f.label}</span>
             <span className={styles.formatHint}>{f.hint}</span>
           </div>
@@ -440,10 +448,10 @@ export function ExportDialog({
         {format === "atlasdraw" && (
           <>
             <div className={styles.settingRow}>
-              <span className={styles.settingLabel}>Bundle</span>
+              <span className={styles.settingLabel}>Content</span>
               <span className={styles.settingHint}>
-                Complete map document — drawing, data layers, and basemap style
-                in one portable file
+                The whole map in one file: the drawing, the data layers and the
+                basemap
               </span>
             </div>
           </>

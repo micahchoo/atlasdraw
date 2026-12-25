@@ -58,7 +58,7 @@ describe("filterProblem", () => {
 
   it("names what is missing or wrong", () => {
     expect(filterProblem({ property: "", op: "==", value: "x" })).toBe(
-      "Choose a property to filter by.",
+      "Choose a column to filter by.",
     );
     expect(filterProblem({ property: "n", op: ">", value: "ten" })).toBe(
       "Type a number to compare with < or >.",
@@ -70,7 +70,7 @@ describe("labelProblem", () => {
   it("names a missing property and a size out of range", () => {
     expect(labelProblem({ property: "name", size: 12, halo: true })).toBeNull();
     expect(labelProblem({ property: "", size: 12, halo: true })).toBe(
-      "Choose a property for the labels.",
+      "Choose a column for the labels.",
     );
     expect(labelProblem({ property: "name", size: 2, halo: true })).toBe(
       "Use a label size from 6 to 48.",

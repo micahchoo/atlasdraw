@@ -48,9 +48,13 @@ function compileExpression(expr: StyleExpression): PaintValue {
       return expr.fallback;
     }
     // ["match", ["get", property], v1, c1, v2, c2, ..., fallback]
-    const out: unknown[] = ["match", ["get", expr.property]];
-    for (const { value, color } of expr.stops) {
-      out.push(value, color);
+    const value = ["get", expr.property];
+    const out: unknown[] = [
+      "match",
+      expr.asText ? ["to-string", value] : value,
+    ];
+    for (const stop of expr.stops) {
+      out.push(stop.value, stop.color);
     }
     out.push(expr.fallback);
     return out;
@@ -197,7 +201,7 @@ export const POINT_RADIUS_MAX = 50;
 
 function sizeProblem(size: SizeStyle): string | null {
   if (typeof size !== "object" || size === null || !size.property) {
-    return "Choose a number property to size the points by.";
+    return "Choose a number column to size the points by.";
   }
   const { min, max, minRadius, maxRadius } = size;
   if (
@@ -207,7 +211,7 @@ function sizeProblem(size: SizeStyle): string | null {
     !Number.isFinite(max) ||
     min >= max
   ) {
-    return "The size range needs a smallest value below its largest.";
+    return "The numbers in this column are all the same, so they give one size.";
   }
   const radius = (r: unknown) =>
     typeof r === "number" && r >= POINT_RADIUS_MIN && r <= POINT_RADIUS_MAX;
@@ -373,7 +377,7 @@ export function compileFilter(filter: FilterStyle): unknown[] {
 /** Why the map cannot apply this filter, or null. */
 export function filterProblem(filter: FilterStyle): string | null {
   if (!filter.property) {
-    return "Choose a property to filter by.";
+    return "Choose a column to filter by.";
   }
   if (
     (filter.op === "<" || filter.op === ">") &&
@@ -390,7 +394,7 @@ export const LABEL_SIZE_MAX = 48;
 /** Why the map cannot draw these labels, or null. */
 export function labelProblem(label: LabelStyle): string | null {
   if (!label.property) {
-    return "Choose a property for the labels.";
+    return "Choose a column for the labels.";
   }
   if (
     !Number.isFinite(label.size) ||
@@ -564,15 +568,16 @@ export function compileLayer(
 }
 
 /**
- * Pick a sensible default LayerStyle for an inbound FeatureCollection.
- * v1: returns a fixed teal/dark-teal palette regardless of geometry.
- * Tighten in a later wave when LayerStyle gains geometry-specific fields.
+ * The style a new data layer starts with. An area lets the map show through;
+ * a point is too small for that, and a pale dot is lost among the roads.
  */
-export function defaultLayerStyle(_fc: FeatureCollection): LayerStyle {
+export function defaultLayerStyle(fc: FeatureCollection): LayerStyle {
+  const first = fc.features.find((f) => f.geometry)?.geometry.type;
+  const isPoint = first === "Point" || first === "MultiPoint";
   return {
     fillColor: "#0aa",
     strokeColor: "#077",
     strokeWidth: 1,
-    opacity: 0.5,
+    opacity: isPoint ? 1 : 0.5,
   };
 }

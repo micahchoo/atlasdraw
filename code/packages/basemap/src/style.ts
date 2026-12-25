@@ -15,6 +15,12 @@ export type StyleExpression =
   | {
       kind: "categorical";
       property: string;
+      /**
+       * Compare the property as text, as a filter does, so a decimal or a
+       * yes/no value matches. Absent in styles saved before 2026-12-25,
+       * which keep their exact comparison and so their look.
+       */
+      asText?: true;
       stops: Array<{ value: string | number; color: string }>;
       fallback: string;
     }

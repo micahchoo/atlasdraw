@@ -141,11 +141,9 @@ test.describe("map data", () => {
     await page.getByTestId("filter-property").selectOption("kind");
     await page.getByTestId("filter-op").selectOption("==");
     await page.getByTestId("filter-value").fill("school");
-    await page.getByTestId("filter-apply").click();
     await expect.poll(rendered).toBe(2);
 
     await page.getByTestId("label-property").selectOption("name");
-    await page.getByTestId("label-apply").click();
     await expect
       .poll(() =>
         page.evaluate(
@@ -174,7 +172,7 @@ test.describe("map data", () => {
     ).toBe(true);
     await expect(page.getByTestId("style-rejected")).toHaveCount(0);
 
-    await page.getByTestId("filter-remove").click();
+    await page.getByTestId("filter-property").selectOption("");
     await expect.poll(rendered).toBe(3);
   });
 });

@@ -122,6 +122,55 @@ export const WhereIAmIcon = drawn(
   </>,
 );
 
+/** tabler-icons: filter — a layer shows only the rows its filter lets through. */
+export const FilterIcon = drawn(
+  <path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345z" />,
+);
+
+/** tabler-icons: photo — a picture file. */
+export const PictureIcon = drawn(
+  <>
+    <path d="M15 8h.01" />
+    <path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z" />
+    <path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5" />
+    <path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3" />
+  </>,
+);
+
+/** tabler-icons: file-text — a page to print. */
+export const PageIcon = drawn(
+  <>
+    <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+    <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+    <path d="M9 9h1" />
+    <path d="M9 13h6" />
+    <path d="M9 17h6" />
+  </>,
+);
+
+/** tabler-icons: polygon — shapes for a map program. */
+export const ShapesIcon = drawn(
+  <>
+    <path d="M10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M3 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M13 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M6.5 9.5l3.5 -3" />
+    <path d="M14 5.5l3 1.5" />
+    <path d="M18.5 10l-2.5 7" />
+    <path d="M13.5 17.5l-7 -5" />
+  </>,
+);
+
+/** tabler-icons: map — the whole map in one file. */
+export const MapIcon = drawn(
+  <>
+    <path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" />
+    <path d="M9 4v13" />
+    <path d="M15 7v13" />
+  </>,
+);
+
 /** tabler-icons: grip-vertical — a layer row's drag handle. */
 export const GripIcon = drawn(
   <>

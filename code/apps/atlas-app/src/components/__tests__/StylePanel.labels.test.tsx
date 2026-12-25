@@ -66,22 +66,17 @@ describe("StylePanel — labels", () => {
       target: { value: "16" },
     });
     fireEvent.click(screen.getByTestId("label-halo"));
-    fireEvent.click(screen.getByTestId("label-apply"));
 
     expect(style()?.label).toEqual({ property: "name", size: 16, halo: false });
   });
 
-  it("refuses a size the map cannot use, and says why", () => {
+  it("draws them as soon as a column is chosen, and asks nothing before", () => {
     render(<StylePanel layerId="dl:w" />);
-    fireEvent.change(screen.getByTestId("label-size"), {
-      target: { value: "100" },
+    expect(screen.queryByTestId("label-size")).toBeNull();
+    fireEvent.change(screen.getByTestId("label-property"), {
+      target: { value: "name" },
     });
-    fireEvent.click(screen.getByTestId("label-apply"));
-
-    expect(style()?.label).toBeUndefined();
-    expect(screen.getByTestId("style-rejected").textContent).toContain(
-      "Use a label size from 6 to 48.",
-    );
+    expect(style()?.label).toEqual({ property: "name", size: 12, halo: true });
   });
 
   it("removes the labels", () => {
@@ -91,7 +86,9 @@ describe("StylePanel — labels", () => {
       patch: { label: { property: "name", size: 12, halo: true } },
     });
     render(<StylePanel layerId="dl:w" />);
-    fireEvent.click(screen.getByTestId("label-remove"));
+    fireEvent.change(screen.getByTestId("label-property"), {
+      target: { value: "" },
+    });
     expect(style()?.label).toBeUndefined();
   });
 
@@ -118,7 +115,6 @@ describe("StylePanel — filter", () => {
     fireEvent.change(screen.getByTestId("filter-value"), {
       target: { value: "10" },
     });
-    fireEvent.click(screen.getByTestId("filter-apply"));
 
     expect(style()?.filter).toEqual({
       property: "depth",
@@ -127,8 +123,28 @@ describe("StylePanel — filter", () => {
     });
   });
 
+  it("is off, and records no step, until it has a value", () => {
+    render(<StylePanel layerId="dl:w" />);
+    const steps: string[] = [];
+    const stop = currentDocument().onCommand(({ command }) =>
+      steps.push(command.type),
+    );
+    fireEvent.change(screen.getByTestId("filter-property"), {
+      target: { value: "depth" },
+    });
+    fireEvent.change(screen.getByTestId("filter-op"), {
+      target: { value: ">" },
+    });
+    expect(steps).toEqual([]);
+    expect(screen.queryByTestId("style-rejected")).toBeNull();
+    stop();
+  });
+
   it("offers =, ≠, <, > and contains", () => {
     render(<StylePanel layerId="dl:w" />);
+    fireEvent.change(screen.getByTestId("filter-property"), {
+      target: { value: "depth" },
+    });
     const op = screen.getByTestId("filter-op") as HTMLSelectElement;
     expect(Array.from(op.options).map((o) => o.textContent)).toEqual([
       "=",
@@ -139,17 +155,22 @@ describe("StylePanel — filter", () => {
     ]);
   });
 
-  it("refuses < with a value that is not a number, and says why", () => {
+  it("refuses < with a value that is not a number, keeps what was typed, and says why", () => {
     render(<StylePanel layerId="dl:w" />);
+    fireEvent.change(screen.getByTestId("filter-property"), {
+      target: { value: "depth" },
+    });
     fireEvent.change(screen.getByTestId("filter-op"), {
       target: { value: "<" },
     });
     fireEvent.change(screen.getByTestId("filter-value"), {
       target: { value: "deep" },
     });
-    fireEvent.click(screen.getByTestId("filter-apply"));
 
     expect(style()?.filter).toBeUndefined();
+    expect((screen.getByTestId("filter-value") as HTMLInputElement).value).toBe(
+      "deep",
+    );
     expect(screen.getByTestId("style-rejected").textContent).toContain(
       "Type a number to compare with < or >.",
     );
@@ -165,7 +186,9 @@ describe("StylePanel — filter", () => {
     expect((screen.getByTestId("filter-value") as HTMLInputElement).value).toBe(
       "well",
     );
-    fireEvent.click(screen.getByTestId("filter-remove"));
+    fireEvent.change(screen.getByTestId("filter-property"), {
+      target: { value: "" },
+    });
     expect(style()?.filter).toBeUndefined();
   });
 });

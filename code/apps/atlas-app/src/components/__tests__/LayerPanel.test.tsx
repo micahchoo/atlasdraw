@@ -120,7 +120,7 @@ describe("LayerPanel", () => {
     expect(entry?.visible).toBe(false);
   });
 
-  it("changing the fill color input calls updateStyle and the patch lands in entry.style", () => {
+  it("a new color lands in entry.style", () => {
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:test-3",
@@ -131,10 +131,10 @@ describe("LayerPanel", () => {
 
     render(withSession(<LayerPanel />));
 
-    // Symbology lives in the card body, so it has to be opened first.
+    // The style lives in the card body, so it has to be opened first.
     fireEvent.click(screen.getByTestId("layer-disclosure-dl:test-3"));
 
-    const fillInput = screen.getByLabelText("Fill") as HTMLInputElement;
+    const fillInput = screen.getByLabelText("Color") as HTMLInputElement;
     fireEvent.change(fillInput, { target: { value: "#ff8800" } });
 
     const entry = currentDocument()
@@ -772,8 +772,6 @@ describe("LayerPanel — a style the map cannot draw", () => {
       .snapshot()
       .overlays.find((e) => e.id === "dl:roads");
     expect(entry?.kind === "data" && entry.style.strokeWidth).toBe(2);
-    expect(
-      screen.getByTestId("layer-style-refused-dl:roads").textContent,
-    ).toMatch(/width/i);
+    expect(screen.getByTestId("style-rejected").textContent).toMatch(/width/i);
   });
 });

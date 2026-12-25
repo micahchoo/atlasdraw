@@ -59,8 +59,8 @@ test("a WKT CSV imports as lines; its KML export reads back; the attribute table
 
   await page.getByTestId(`layer-disclosure-${roads}`).click();
   const provenance = page.getByTestId(`layer-provenance-${roads}`);
-  await expect(provenance).toContainText("LineString");
-  await expect(provenance).toContainText("Dropped1");
+  await expect(provenance).toContainText("roads.csv");
+  await expect(provenance).toContainText("1 row had no place");
 
   // Save the layer as KML, then import the file that was saved.
   await page.getByTestId(`layer-menu-${roads}`).click();

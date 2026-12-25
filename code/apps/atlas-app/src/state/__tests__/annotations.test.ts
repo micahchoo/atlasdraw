@@ -288,6 +288,19 @@ describe("generateLayerLabel", () => {
     );
   });
 
+  it("calls a text note by its own first words", () => {
+    const note = (text: string) =>
+      generateLayerLabel({ id: "t", type: "text", x: 0, y: 0, text }, frame);
+    expect(note("Fires cluster\n  near the centre")).toBe(
+      "Fires cluster near the centre",
+    );
+    expect(
+      note("Meet at the north gate, not the main one, at ten o'clock"),
+    ).toBe("Meet at the north gate, not the main…");
+    expect(note("a".repeat(60))).toBe(`${"a".repeat(40)}…`);
+    expect(note(" ")).toMatch(/^Text near /);
+  });
+
   it("uses only the type name when the element has no position", () => {
     expect(generateLayerLabel({ id: "x", type: "freedraw" }, frame)).toBe(
       "Freehand",

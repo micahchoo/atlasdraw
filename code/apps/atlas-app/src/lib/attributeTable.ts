@@ -11,13 +11,13 @@
 
 import { attributeText } from "./featureHit";
 
-import type { FeatureCollection } from "geojson";
+import type { Feature } from "geojson";
 
 /** The most rows the dialog shows. A search narrows what is over it. */
 export const TABLE_ROW_CAP = 500;
 
 export interface TableRow {
-  /** The feature's index in the layer's FeatureCollection. */
+  /** The feature's index in the features the table was built from. */
   feature: number;
   /** One text per column, as the feature popup shows the value. */
   cells: string[];
@@ -39,7 +39,9 @@ export interface TableSort {
   direction: "ascending" | "descending";
 }
 
-export function buildTable(fc: FeatureCollection): AttributeTable {
+export function buildTable(fc: {
+  features: readonly Feature[];
+}): AttributeTable {
   const columns: string[] = [];
   const seen = new Set<string>();
   for (const f of fc.features) {

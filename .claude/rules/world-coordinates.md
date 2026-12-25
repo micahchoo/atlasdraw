@@ -89,9 +89,9 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   `renderDrawing` makes the same turn (`map-view.md`).
 
 Scene numbers reach 2^31. Upstream had 1e6 limits (elbow arrows,
-`newElement`); they are `MAX_SCENE_EXTENT` now. Chromium clamps canvas
-and SVG fonts to 10000px; text above `MAX_CANVAS_FONT_SIZE` is measured,
-drawn and exported scaled. Any new upstream code with a fixed scene-unit size or limit needs
+`newElement`); they are `MAX_SCENE_EXTENT` now. Chromium clamps canvas,
+CSS and SVG fonts to 10000px; text above `MAX_CANVAS_FONT_SIZE` is measured,
+drawn, typed (`textWysiwyg.tsx`) and exported scaled. Any new upstream code with a fixed scene-unit size or limit needs
 the same treatment.
 
 Verify with `cd code && npx vitest run packages/geo packages/basemap packages/data apps/atlas-app/src/hooks/__tests__/geo.known-red.test.tsx`,

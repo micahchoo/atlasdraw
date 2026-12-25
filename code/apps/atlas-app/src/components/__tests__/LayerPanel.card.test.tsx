@@ -181,87 +181,82 @@ describe("data layer card — disclosure", () => {
 });
 
 describe("data layer card — provenance", () => {
-  it("shows geometry type, source filename and dropped count when expanded", () => {
+  const provenanceOf = (droppedCount?: number) => {
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id: "dl:p",
+      fc: parcelsFc,
+      label: "Renamed",
+      style: {},
+      ...(droppedCount === undefined
+        ? {}
+        : { provenance: { sourceFile: "parcels.geojson", droppedCount } }),
+    });
+    render(withSession(<LayerPanel />));
+    fireEvent.click(screen.getByTestId("layer-disclosure-dl:p"));
+    return screen.queryByTestId("layer-provenance-dl:p")?.textContent;
+  };
+
+  it("names the file, and counts the rows that had no place", () => {
+    const text = provenanceOf(2);
+    expect(text).toContain("parcels.geojson");
+    expect(text).toContain("2 rows had no place");
+  });
+
+  it("counts one row as one", () => {
+    expect(provenanceOf(1)).toContain("1 row had no place");
+  });
+
+  it("says nothing about rows when every row is on the map", () => {
+    expect(provenanceOf(0)).toBe("From parcels.geojson");
+  });
+
+  it("says nothing for a layer that no file made", () => {
+    // A shape converted to a layer arrives without an import record.
+    expect(provenanceOf()).toBeUndefined();
+  });
+});
+
+describe("data layer card — a filter is on", () => {
+  const filterParcels = (value: string) => {
+    const id = seedParcels();
+    currentDocument().dispatch({
+      type: "restyle",
+      id,
+      patch: { filter: { property: "area", op: ">", value } },
+    });
+    render(withSession(<LayerPanel />));
+    return id;
+  };
+
+  it("the closed row counts what the map shows, and says why", () => {
+    const id = filterParcels("9000");
+    const count = screen.getByTestId(`layer-count-${id}`);
+    expect(count.textContent).toBe("2 of 3");
+    expect(count.title).toBe("The filter shows 2 of 3 features");
+  });
+
+  it("the small table lists only the rows the filter shows", () => {
+    const id = filterParcels("9000");
+    fireEvent.click(screen.getByTestId(`layer-disclosure-${id}`));
+    const table = screen.getByTestId(`layer-attrs-${id}`);
+    expect(within(table).queryByText("P-002")).toBeNull();
+    expect(within(table).getByText("P-003")).toBeTruthy();
+    expect(table.textContent).toContain("Showing 2 of 2. The filter hides 1.");
+  });
+
+  it("says so when the filter hides every row", () => {
+    const id = filterParcels("99999");
+    fireEvent.click(screen.getByTestId(`layer-disclosure-${id}`));
+    expect(screen.getByTestId(`layer-attrs-${id}`).textContent).toBe(
+      "The filter hides all 3 features.",
+    );
+  });
+
+  it("a layer with no filter shows one number", () => {
     const id = seedParcels();
     render(withSession(<LayerPanel />));
-    fireEvent.click(screen.getByTestId(`layer-disclosure-${id}`));
-
-    const prov = screen.getByTestId(`layer-provenance-${id}`);
-    expect(prov.textContent).toContain("Polygon");
-    expect(prov.textContent).toContain("parcels.geojson");
-    expect(prov.textContent).toContain("Dropped");
-    expect(prov.textContent).toContain("2");
-  });
-
-  it("says 'none' rather than '0' for a clean import", () => {
-    currentDocument().dispatch({
-      type: "add-data-layer",
-      id: "dl:clean",
-      fc: parcelsFc,
-      label: "clean.geojson",
-      style: {},
-      provenance: { sourceFile: "clean.geojson", droppedCount: 0 },
-    });
-    render(withSession(<LayerPanel />));
-    fireEvent.click(screen.getByTestId("layer-disclosure-dl:clean"));
-
-    expect(
-      screen.getByTestId("layer-provenance-dl:clean").textContent,
-    ).toContain("none");
-  });
-
-  it("says 'unknown' rather than guessing for a layer with no import record", () => {
-    // Converted annotations arrive without one.
-    currentDocument().dispatch({
-      type: "add-data-layer",
-      id: "dl:converted",
-      fc: parcelsFc,
-      label: "Converted shape",
-      style: {},
-    });
-    render(withSession(<LayerPanel />));
-    fireEvent.click(screen.getByTestId("layer-disclosure-dl:converted"));
-
-    const prov = screen.getByTestId("layer-provenance-dl:converted");
-    expect(prov.textContent).toContain("unknown");
-    // Geometry still comes from the FC, which is always present.
-    expect(prov.textContent).toContain("Polygon");
-  });
-
-  it("reports the geometry of the first feature that has one", () => {
-    currentDocument().dispatch({
-      type: "add-data-layer",
-      id: "dl:nullfirst",
-      // `@types/geojson`'s bare `FeatureCollection` narrows geometry to
-      // non-null, but RFC 7946 allows null and `parse()` lets it through — so
-      // this shape does reach the panel at runtime. Cast at the fixture rather
-      // than widening the store's type for a case only the reader handles.
-      fc: {
-        type: "FeatureCollection",
-        features: [
-          { type: "Feature", properties: {}, geometry: null },
-          {
-            type: "Feature",
-            properties: {},
-            geometry: {
-              type: "LineString",
-              coordinates: [
-                [0, 0],
-                [1, 1],
-              ],
-            },
-          },
-        ],
-      } as unknown as FeatureCollection,
-      label: "mixed",
-      style: {},
-    });
-    render(withSession(<LayerPanel />));
-    fireEvent.click(screen.getByTestId("layer-disclosure-dl:nullfirst"));
-
-    expect(
-      screen.getByTestId("layer-provenance-dl:nullfirst").textContent,
-    ).toContain("LineString");
+    expect(screen.getByTestId(`layer-count-${id}`).textContent).toBe("3");
   });
 });
 
@@ -286,7 +281,7 @@ describe("data layer card — attribute preview", () => {
     fireEvent.click(screen.getByTestId("layer-disclosure-dl:bare-0"));
 
     const attrs = screen.getByTestId("layer-attrs-dl:bare-0");
-    expect(attrs.textContent).toContain("no properties");
+    expect(attrs.textContent).toContain("no columns");
     expect(within(attrs).queryByRole("table")).toBeNull();
   });
 });

@@ -327,34 +327,26 @@ describe("a style MapLibre rejects is not committed", () => {
     return { draws: fresh.draws(id), errors: fresh.errors };
   }
 
-  function applyTwoBlankCategories(): void {
+  it("a column of blank, repeated and mixed values: the layer still renders after reload", () => {
+    setup(points([{ v: "" }, { v: null }, { v: "1" }, { v: 1 }, { v: 1.5 }]));
     fireEvent.click(screen.getByTestId("style-tab-categorical"));
-    fireEvent.click(screen.getByTestId("cat-add-stop"));
-    fireEvent.click(screen.getByTestId("cat-apply"));
-  }
-
-  it("two blank categorical rows: the layer still renders after reload", () => {
-    setup(points([{ kind: "a" }, { kind: "b" }]));
-    applyTwoBlankCategories();
     expect(reload("dl:wells")).toEqual({ draws: true, errors: [] });
   });
 
-  it("two blank categorical rows: the rejection is surfaced", () => {
-    setup(points([{ kind: "a" }, { kind: "b" }]));
-    applyTwoBlankCategories();
-    expect(document.body.textContent ?? "").toMatch(
-      /invalid|rejected|not valid|unique|could ?n[o']t|failed/i,
-    );
+  it("a column with no values: the layer still renders after reload", () => {
+    setup(points([{ v: "" }, { v: "" }]));
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
+    expect(reload("dl:wells")).toEqual({ draws: true, errors: [] });
   });
 
   it("duplicate quantile stops: the layer still renders after reload", () => {
-    setup(points([0, 0, 0, 0, 0, 0, 1, 2, 100].map((v) => ({ v }))));
+    setup(
+      points([0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 100].map((v) => ({ v }))),
+    );
     fireEvent.click(screen.getByTestId("style-tab-graduated"));
     fireEvent.change(screen.getByTestId("grad-method"), {
       target: { value: "quantile" },
     });
-    fireEvent.click(screen.getByTestId("grad-compute"));
-    fireEvent.click(screen.getByTestId("grad-apply"));
     expect(reload("dl:wells")).toEqual({ draws: true, errors: [] });
   });
 });

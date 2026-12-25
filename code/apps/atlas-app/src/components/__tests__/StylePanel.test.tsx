@@ -6,7 +6,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { Color, createExpression } from "@maplibre/maplibre-gl-style-spec";
+
+import { compilePaint } from "@atlasdraw/basemap";
 
 import { StylePanel } from "../StylePanel";
 
@@ -76,138 +85,242 @@ function panelRuleBody(): string {
   return blocks.join("\n");
 }
 
-beforeEach(() => {
+/** Open a new map with one point layer that holds `fc`. */
+function open(fc: FeatureCollection) {
   openDocument(createDocument());
   currentDocument().dispatch({
     type: "add-data-layer",
     id: "dl:t1",
-    fc: sampleFc,
+    fc,
     label: "Test layer",
     style: { fillColor: "#0aa", opacity: 1 },
   });
-});
+}
+
+/** The same, with one point for each row of columns. */
+const seed = (rows: Array<Record<string, unknown>>) =>
+  open({
+    type: "FeatureCollection",
+    features: rows.map((properties, i) => ({
+      type: "Feature",
+      properties,
+      geometry: { type: "Point", coordinates: [i, i] },
+    })),
+  });
+
+function style() {
+  const entry = currentDocument()
+    .snapshot()
+    .overlays.find((e) => e.id === "dl:t1");
+  if (entry?.kind !== "data") {
+    throw new Error("the layer is gone");
+  }
+  return entry.style;
+}
+
+function categorical() {
+  const { expression } = style();
+  if (expression?.kind !== "categorical") {
+    throw new Error("not colored by category");
+  }
+  return expression;
+}
+
+function graduated() {
+  const { expression } = style();
+  if (expression?.kind !== "graduated") {
+    throw new Error("not colored by number");
+  }
+  return expression;
+}
+
+beforeEach(() => open(sampleFc));
 
 afterEach(() => {
   cleanup();
 });
 
 describe("StylePanel", () => {
-  it("opens on the single-color tab by default and switches between tabs", () => {
+  it("opens on one color, and each way to color applies when it is chosen", () => {
     render(<StylePanel layerId="dl:t1" />);
-
-    const singleTab = screen.getByTestId("style-tab-single");
-    const catTab = screen.getByTestId("style-tab-categorical");
-    const gradTab = screen.getByTestId("style-tab-graduated");
-
-    expect(singleTab.getAttribute("aria-selected")).toBe("true");
-
-    fireEvent.click(catTab);
-    expect(catTab.getAttribute("aria-selected")).toBe("true");
-
-    fireEvent.click(gradTab);
-    expect(gradTab.getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("single-color tab Apply writes fillColor and clears expression", () => {
-    render(<StylePanel layerId="dl:t1" />);
-
-    const colorInput = screen.getByTestId(
-      "style-single-color",
-    ) as HTMLInputElement;
-    fireEvent.change(colorInput, { target: { value: "#ff8800" } });
-    fireEvent.click(screen.getByTestId("style-single-apply"));
-
-    const entry = currentDocument()
-      .snapshot()
-      .overlays.find((e) => e.id === "dl:t1");
-    expect(entry?.kind).toBe("data");
-    if (entry?.kind === "data") {
-      expect(entry.style.fillColor).toBe("#ff8800");
-      expect(entry.style.expression).toBeUndefined();
-    }
-  });
-
-  it("categorical tab: adding a stop and applying writes an expression of kind 'categorical'", () => {
-    render(<StylePanel layerId="dl:t1" />);
+    const selected = (tab: string) =>
+      screen.getByTestId(`style-tab-${tab}`).getAttribute("aria-pressed");
+    expect(selected("single")).toBe("true");
 
     fireEvent.click(screen.getByTestId("style-tab-categorical"));
-
-    // The tab seeds itself with one stop. Fill it.
-    const stopValue = screen.getByTestId(
-      "cat-stop-value-0",
-    ) as HTMLInputElement;
-    fireEvent.change(stopValue, { target: { value: "park" } });
-
-    // Add a second stop.
-    fireEvent.click(screen.getByTestId("cat-add-stop"));
-    const stopValue1 = screen.getByTestId(
-      "cat-stop-value-1",
-    ) as HTMLInputElement;
-    fireEvent.change(stopValue1, { target: { value: "water" } });
-
-    fireEvent.click(screen.getByTestId("cat-apply"));
-
-    // No `if (entry?.kind === "data")` around the assertions: such a guard
-    // reads as type narrowing, and it is — but it also SKIPS. If Apply wrote
-    // nothing, or wrote a graduated expression, the guard goes false, zero
-    // assertions run, and the test passes green. Narrow by asserting the
-    // narrowing condition and then projecting: a wrong shape lands as
-    // `undefined` in an expect that always executes.
-    const entry = currentDocument()
-      .snapshot()
-      .overlays.find((e) => e.id === "dl:t1");
-    expect(entry?.kind).toBe("data");
-
-    const expression =
-      entry?.kind === "data" ? entry.style.expression : undefined;
-    expect(expression?.kind).toBe("categorical");
-
-    const categorical =
-      expression?.kind === "categorical" ? expression : undefined;
-    expect(categorical?.property).toBe("kind");
-    expect(categorical?.stops).toHaveLength(2);
-    expect(categorical?.stops[0].value).toBe("park");
-  });
-
-  it("graduated tab: compute-stops with linear method produces evenly-spaced stops", () => {
-    render(<StylePanel layerId="dl:t1" />);
+    expect(selected("categorical")).toBe("true");
+    expect(style().expression?.kind).toBe("categorical");
 
     fireEvent.click(screen.getByTestId("style-tab-graduated"));
+    expect(selected("graduated")).toBe("true");
+    expect(style().expression?.kind).toBe("graduated");
 
-    // Property defaults to "population" (the only numeric one).
-    const methodSelect = screen.getByTestId("grad-method") as HTMLSelectElement;
-    fireEvent.change(methodSelect, { target: { value: "linear" } });
+    fireEvent.click(screen.getByTestId("style-tab-single"));
+    expect(selected("single")).toBe("true");
+    expect(style().expression).toBeUndefined();
+  });
 
-    const stopCount = screen.getByTestId("grad-stop-count") as HTMLInputElement;
-    fireEvent.change(stopCount, { target: { value: "5" } });
+  it("the color applies when it changes", () => {
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.change(screen.getByTestId("style-single-color"), {
+      target: { value: "#ff8800" },
+    });
+    expect(style().fillColor).toBe("#ff8800");
+  });
 
-    fireEvent.click(screen.getByTestId("grad-compute"));
+  it("by category fills in the values of the column, the most frequent first, each with its own color", () => {
+    seed(
+      ["fire", "noise", "fire", "burglary", "noise", "fire"].map((type, i) => ({
+        date: `2026-01-0${i + 1}`,
+        type,
+      })),
+    );
+    render(<StylePanel layerId="dl:t1" />);
+    // It starts with a column whose values repeat, not with 6 dates.
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
 
-    // After compute, the preview row should be visible with 5 swatches.
-    const preview = screen.getByTestId("grad-preview");
-    expect(preview.children.length).toBe(5);
+    const { stops, property } = categorical();
+    expect(property).toBe("type");
+    expect(stops.map((s) => s.value)).toEqual(["fire", "noise", "burglary"]);
+    expect(new Set(stops.map((s) => s.color)).size).toBe(3);
+    expect(screen.getByTestId("cat-stop-list").textContent).toContain("noise");
+    // Every row has a type, so nothing is "Other".
+    expect(screen.queryByTestId("cat-fallback")).toBeNull();
 
-    // Apply and verify the stops are evenly spaced from min..max.
-    fireEvent.click(screen.getByTestId("grad-apply"));
-    const entry = currentDocument()
-      .snapshot()
-      .overlays.find((e) => e.id === "dl:t1");
-    if (
-      entry?.kind === "data" &&
-      entry.style.expression?.kind === "graduated"
-    ) {
-      const stops = entry.style.expression.stops.map((s) => s.stop);
-      expect(stops).toHaveLength(5);
-      expect(stops[0]).toBe(100);
-      expect(stops[4]).toBe(900);
-      // Linear spacing: (900-100)/4 = 200 step.
-      expect(stops[1]).toBe(300);
-      expect(stops[2]).toBe(500);
-      expect(stops[3]).toBe(700);
-      expect(entry.style.expression.method).toBe("linear");
-    } else {
-      throw new Error("expected graduated expression");
-    }
+    fireEvent.change(screen.getByTestId("cat-property"), {
+      target: { value: "date" },
+    });
+    expect(categorical().stops).toHaveLength(6);
+
+    fireEvent.change(screen.getByTestId("cat-stop-color-1"), {
+      target: { value: "#123456" },
+    });
+    expect(categorical().stops[1].color).toBe("#123456");
+  });
+
+  it("names 12 values, and the rest and the empty ones are Other", () => {
+    seed([
+      ...Array.from({ length: 14 }, (_, i) => ({ ward: `W${i}` })),
+      { ward: "W13" },
+      { ward: "" },
+    ]);
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
+    const values = categorical().stops.map((s) => s.value);
+    expect(values).toHaveLength(12);
+    expect(values[0]).toBe("W13");
+    expect(values).not.toContain("");
+    expect(screen.getByTestId("cat-fallback")).toBeTruthy();
+  });
+
+  it("colors numbers, decimals and yes/no values by category too", () => {
+    const draws = (value: unknown) => {
+      const color = compilePaint(style(), "circle")["circle-color"];
+      const made = createExpression(color, "circle-color", {
+        type: "color",
+      } as never);
+      if (made.result === "error") {
+        throw new Error(made.value.map((e) => e.message).join());
+      }
+      const drawn = made.value.evaluate({ zoom: 5 }, {
+        type: 1,
+        properties: { v: value },
+      } as never);
+      return categorical().stops.findIndex(
+        (s) => String(Color.parse(s.color)) === String(drawn),
+      );
+    };
+    seed([{ v: 1.5 }, { v: 1.5 }, { v: true }, { v: "x" }]);
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
+    expect([1.5, true, "x"].map(draws).sort()).toEqual([0, 1, 2]);
+    expect(draws("not in the data")).toBe(-1);
+  });
+
+  it("by number fills in even steps over the layer's own range", () => {
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-graduated"));
+    // "population" is the only number column.
+    expect(graduated().property).toBe("population");
+    expect(graduated().stops.map((s) => s.stop)).toEqual([100, 500, 900]);
+    expect(screen.getByTestId("grad-preview").children.length).toBe(3);
+    expect(screen.queryByTestId("grad-fallback")).toBeNull();
+  });
+
+  it("steps are round numbers, or each hold the same number of rows", () => {
+    seed([1, 2, 3, 4, 6, 9, 987].map((n) => ({ n })));
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-graduated"));
+    expect(graduated().stops.map((s) => s.stop)).toEqual([
+      1, 250, 490, 740, 987,
+    ]);
+    const colors = graduated().stops.map((s) => s.color);
+
+    fireEvent.change(screen.getByTestId("grad-method"), {
+      target: { value: "quantile" },
+    });
+    expect(graduated().stops.map((s) => s.stop)).toEqual([1, 3, 4, 9, 987]);
+    expect(graduated().stops.map((s) => s.color)).toEqual(colors);
+
+    fireEvent.click(screen.getByTestId("ramp-Viridis"));
+    expect(graduated().stops.map((s) => s.color)).not.toEqual(colors);
+    expect(graduated().stops.map((s) => s.stop)).toEqual([1, 3, 4, 9, 987]);
+  });
+
+  it("a number column with an empty cell is still a number column, and the empty cell is Other", () => {
+    seed([{ depth: null }, { depth: 4 }, { depth: 9 }]);
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-graduated"));
+    expect(graduated().property).toBe("depth");
+    expect(screen.getByTestId("grad-fallback")).toBeTruthy();
+  });
+
+  it("a layer with no number column does not offer By number", () => {
+    seed([{ name: "a" }]);
+    render(<StylePanel layerId="dl:t1" />);
+    expect(
+      (screen.getByTestId("style-tab-graduated") as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("shows what an undo put back", () => {
+    render(<StylePanel layerId="dl:t1" />);
+    fireEvent.click(screen.getByTestId("style-tab-categorical"));
+    act(() => {
+      currentDocument().dispatch({
+        type: "restyle",
+        id: "dl:t1",
+        patch: { expression: undefined },
+      });
+    });
+    expect(
+      screen.getByTestId("style-tab-single").getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("a map saved with typed-in values keeps them", () => {
+    const saved = {
+      kind: "categorical" as const,
+      property: "kind",
+      stops: [{ value: "park", color: "#112233" }],
+      fallback: "#cccccc",
+    };
+    currentDocument().dispatch({
+      type: "restyle",
+      id: "dl:t1",
+      patch: { expression: saved },
+    });
+    render(<StylePanel layerId="dl:t1" />);
+    expect(style().expression).toEqual(saved);
+    // "water" and "built" have no color of their own.
+    expect(screen.getByTestId("cat-fallback")).toBeTruthy();
+    fireEvent.change(screen.getByTestId("cat-stop-color-0"), {
+      target: { value: "#445566" },
+    });
+    expect(style().expression).toEqual({
+      ...saved,
+      stops: [{ value: "park", color: "#445566" }],
+    });
   });
 
   // This component is a section of the layer card: there is no dialog to

@@ -5,6 +5,7 @@ import {
   POINTER_BUTTON,
   THEME,
   isWritableElement,
+  MAX_CANVAS_FONT_SIZE,
   getFontString,
   getFontFamilyString,
   isTestEnv,
@@ -80,21 +81,20 @@ const getTransform = (
   width: number,
   height: number,
   angle: number,
-  appState: AppState,
+  zoom: number,
   maxWidth: number,
   maxHeight: number,
 ) => {
-  const { zoom } = appState;
   const degree = (180 * angle) / Math.PI;
-  let translateX = (width * (zoom.value - 1)) / 2;
-  let translateY = (height * (zoom.value - 1)) / 2;
-  if (width > maxWidth && zoom.value !== 1) {
-    translateX = (maxWidth * (zoom.value - 1)) / 2;
+  let translateX = (width * (zoom - 1)) / 2;
+  let translateY = (height * (zoom - 1)) / 2;
+  if (width > maxWidth && zoom !== 1) {
+    translateX = (maxWidth * (zoom - 1)) / 2;
   }
-  if (height > maxHeight && zoom.value !== 1) {
-    translateY = (maxHeight * (zoom.value - 1)) / 2;
+  if (height > maxHeight && zoom !== 1) {
+    translateY = (maxHeight * (zoom - 1)) / 2;
   }
-  return `translate(${translateX}px, ${translateY}px) scale(${zoom.value}) rotate(${degree}deg)`;
+  return `translate(${translateX}px, ${translateY}px) scale(${zoom}) rotate(${degree}deg)`;
 };
 
 const getLineDirection = (text: string, offset: number) => {
@@ -228,6 +228,10 @@ export const textWysiwyg = ({
   let currentTextLayout: {
     angle: Radians;
     font: ReturnType<typeof getFontString>;
+    /** The font of the textarea: at most MAX_CANVAS_FONT_SIZE. */
+    editorFont: ReturnType<typeof getFontString>;
+    /** Scene units per CSS px of the textarea, before its transform. */
+    fontScale: number;
     height: number;
     lineHeightPx: number;
     textAlign: ExcalidrawTextElement["textAlign"];
@@ -235,26 +239,6 @@ export const textWysiwyg = ({
     x: number;
     y: number;
   } | null = null;
-
-  const textPropertiesUpdated = (
-    updatedTextElement: ExcalidrawTextElement,
-    editable: HTMLTextAreaElement,
-  ) => {
-    if (!editable.style.fontFamily || !editable.style.fontSize) {
-      return false;
-    }
-    const currentFont = editable.style.fontFamily.replace(/"/g, "");
-    if (
-      getFontFamilyString({ fontFamily: updatedTextElement.fontFamily }) !==
-      currentFont
-    ) {
-      return true;
-    }
-    if (`${updatedTextElement.fontSize}px` !== editable.style.fontSize) {
-      return true;
-    }
-    return false;
-  };
 
   let LAST_THEME = app.state.theme;
 
@@ -297,13 +281,11 @@ export const textWysiwyg = ({
           coordX = boundTextCoords.x;
           coordY = boundTextCoords.y;
         }
-        const propertiesUpdated = textPropertiesUpdated(
-          updatedTextElement,
-          editable,
-        );
-
         let originalContainerData;
-        if (propertiesUpdated) {
+        if (
+          currentTextLayout &&
+          currentTextLayout.font !== getFontString(updatedTextElement)
+        ) {
           originalContainerData = updateOriginalContainerCache(
             container.id,
             container.height,
@@ -372,26 +354,37 @@ export const textWysiwyg = ({
       height *= 1.05;
 
       const font = getFontString(updatedTextElement);
+      // Atlasdraw: a font above MAX_CANVAS_FONT_SIZE is laid out at that size,
+      // and the transform scales it up by the rest, because the browser clamps
+      // CSS fonts as it does canvas fonts.
+      const fontScale = Math.max(
+        1,
+        updatedTextElement.fontSize / MAX_CANVAS_FONT_SIZE,
+      );
+      const editorFont = getFontString({
+        fontSize: updatedTextElement.fontSize / fontScale,
+        fontFamily: updatedTextElement.fontFamily,
+      });
       const angle = getTextElementAngle(updatedTextElement, container);
 
       // Make sure text editor height doesn't go beyond viewport
       const editorMaxHeight =
         (appState.height - viewportY) / appState.zoom.value;
       Object.assign(editable.style, {
-        font,
+        font: editorFont,
         // must be defined *after* font ¯\_(ツ)_/¯
         lineHeight: updatedTextElement.lineHeight,
-        width: `${width}px`,
-        height: `${height}px`,
+        width: `${width / fontScale}px`,
+        height: `${height / fontScale}px`,
         left: `${viewportX}px`,
         top: `${viewportY}px`,
         transform: getTransform(
-          width,
-          height,
+          width / fontScale,
+          height / fontScale,
           angle,
-          appState,
-          maxWidth,
-          editorMaxHeight,
+          appState.zoom.value * fontScale,
+          maxWidth / fontScale,
+          editorMaxHeight / fontScale,
         ),
         textAlign,
         verticalAlign,
@@ -400,11 +393,13 @@ export const textWysiwyg = ({
             ? applyDarkModeFilter(updatedTextElement.strokeColor)
             : updatedTextElement.strokeColor,
         opacity: updatedTextElement.opacity / 100,
-        maxHeight: `${editorMaxHeight}px`,
+        maxHeight: `${editorMaxHeight / fontScale}px`,
       });
       currentTextLayout = {
         angle: angle as Radians,
         font,
+        editorFont,
+        fontScale,
         height: updatedTextElement.height,
         lineHeightPx: getLineHeightInPx(
           updatedTextElement.fontSize,
@@ -508,10 +503,10 @@ export const textWysiwyg = ({
 
     const lineCaretOffset = getLineCaretOffsetFromNativeLayout({
       text: line.text,
-      font: layout.font,
-      lineHeightPx: layout.lineHeightPx,
+      font: layout.editorFont,
+      lineHeightPx: layout.lineHeightPx / layout.fontScale,
       direction,
-      targetX: relativeX,
+      targetX: relativeX / layout.fontScale,
     });
 
     return line.start + (lineCaretOffset || 0);

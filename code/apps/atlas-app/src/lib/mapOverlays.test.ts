@@ -629,7 +629,7 @@ describe("labels and filter (W9d)", () => {
         { ...STYLE, filter: { property: "", op: "==", value: "" } },
         "fill",
       ),
-    ).toEqual(["Choose a property to filter by."]);
+    ).toEqual(["Choose a column to filter by."]);
   });
 });
 

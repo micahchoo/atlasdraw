@@ -7,7 +7,7 @@
 // the whole project — the one thing a printed legend exists to prevent.
 //
 // Small units so each is testable on its own:
-//   renderedDataLayerIds  — which MapLibre layers actually painted something
+//   renderedFeatures      — what each MapLibre data layer actually painted
 //   visibleAnnotationIds  — which Excalidraw elements fall inside the frame
 //   visibleRasterIds      — which rasters' corners overlap the frame
 //   buildLegendEntries    — the projection to LayerLegendEntry, given all three
@@ -21,6 +21,8 @@
 import { compilePaint } from "@atlasdraw/basemap";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
+
+import { categoryOf, isOther } from "./colorBy";
 
 import type { LayerLegendEntry } from "./print-pdf";
 
@@ -49,8 +51,12 @@ export interface ViewportState {
   zoom: { value: number };
 }
 
+/** A painted feature: MapLibre gives its properties back. */
+type Painted = { readonly properties: Record<string, unknown> | null };
+
 /**
- * MapLibre layer ids with at least one feature painted in the current view.
+ * The features each MapLibre layer painted in the current view. A layer that
+ * painted none has no entry.
  *
  * **One call per layer, deliberately.** Batching every id into a single
  * `queryRenderedFeatures({layers: [...]})` looks cheaper and is a trap: given
@@ -64,15 +70,16 @@ export interface ViewportState {
  * The try/catch is belt-and-braces for a future version that throws rather
  * than fires; today's path returns `[]` and needs no catch.
  */
-export function renderedDataLayerIds(
+export function renderedFeatures(
   map: Pick<maplibregl.Map, "queryRenderedFeatures">,
   layerIds: readonly string[],
-): Set<string> {
-  const rendered = new Set<string>();
+): Map<string, readonly Painted[]> {
+  const rendered = new Map<string, readonly Painted[]>();
   for (const id of layerIds) {
     try {
-      if (map.queryRenderedFeatures({ layers: [id] }).length > 0) {
-        rendered.add(id);
+      const features = map.queryRenderedFeatures({ layers: [id] });
+      if (features.length > 0) {
+        rendered.set(id, features);
       }
     } catch {
       // Layer absent from the current style — not painted, not in the legend.
@@ -166,15 +173,23 @@ export function visibleRasterIds(
   return visible;
 }
 
+type DataSource = Extract<LegendSource, { kind: "data" }>;
+
+/** The layer has a color for each class of a column, not one of its own. */
+const hasClasses = ({ style }: DataSource): boolean =>
+  style.points !== "heatmap" && (style.expression?.stops.length ?? 0) > 0;
+
 /**
  * What the map draws a data layer in, from the compiler that draws it. A
- * layer coloured by a property is one entry for each class. The class is
- * named before the layer: a narrow legend cuts the end of a name.
+ * layer coloured by a column is one entry for each class on the page: a
+ * category, or "Other", that no painted feature is in is left out. The steps
+ * of a number column are a scale, so all of them are listed.
  */
 function dataEntries(
-  entry: Extract<LegendSource, { kind: "data" }>,
+  { id, label, geometryKind, style }: DataSource,
+  painted: readonly Painted[],
+  nameLayer: boolean,
 ): LayerLegendEntry[] {
-  const { id, label, geometryKind, style } = entry;
   // A heatmap's colours say how dense the points are, not which layer it is.
   if (style.points === "heatmap") {
     return [{ id, name: label, color: null }];
@@ -183,20 +198,24 @@ function dataEntries(
   if (expression && expression.stops.length > 0) {
     const classes =
       expression.kind === "categorical"
-        ? [
-            ...expression.stops.map((s) => ({
-              name: String(s.value),
-              color: s.color,
-            })),
-            { name: "Other", color: expression.fallback },
-          ]
+        ? expression.stops
+            .filter((stop) =>
+              painted.some(
+                (f) => categoryOf(expression, f.properties) === stop,
+              ),
+            )
+            .map((s) => ({ name: String(s.value), color: s.color }))
         : expression.stops.map((s) => ({
             name: `${expression.property} ${s.stop.toLocaleString("en-US")}`,
             color: s.color,
           }));
+    if (painted.some((f) => isOther(expression, f.properties))) {
+      classes.push({ name: "Other", color: expression.fallback });
+    }
     return classes.map(({ name, color }, i) => ({
       id: `${id}::class-${i}`,
-      name: `${name} (${label})`,
+      // The class is named before the layer: a narrow legend cuts the end.
+      name: nameLayer ? `${name} (${label})` : name,
       color,
     }));
   }
@@ -205,7 +224,8 @@ function dataEntries(
 }
 
 export interface LegendContext {
-  renderedDataLayerIds: ReadonlySet<string>;
+  /** What each data layer painted (renderedFeatures). */
+  rendered: ReadonlyMap<string, readonly Painted[]>;
   visibleAnnotationIds: ReadonlySet<string>;
   visibleRasterIds: ReadonlySet<string>;
 }
@@ -221,26 +241,29 @@ export function buildLegendEntries(
   entries: readonly LegendSource[],
   ctx: LegendContext,
 ): LayerLegendEntry[] {
-  return entries
+  const listed = entries
     .filter((e) => e.visible && e.kind !== "tile")
     .filter((e) =>
       e.kind === "data"
-        ? ctx.renderedDataLayerIds.has(e.id)
+        ? ctx.rendered.has(e.id)
         : e.kind === "raster"
         ? ctx.visibleRasterIds.has(e.id)
         : ctx.visibleAnnotationIds.has(e.id),
-    )
-    .flatMap<LayerLegendEntry>((e) =>
-      e.kind === "data"
-        ? dataEntries(e)
-        : [
-            {
-              id: e.id,
-              name: e.label,
-              color: e.kind === "annotation" ? e.color : null,
-            },
-          ],
     );
+  // Two layers can have the same class; one layer's classes need no name.
+  const nameLayer =
+    listed.filter((e) => e.kind === "data" && hasClasses(e)).length > 1;
+  return listed.flatMap<LayerLegendEntry>((e) =>
+    e.kind === "data"
+      ? dataEntries(e, ctx.rendered.get(e.id) ?? [], nameLayer)
+      : [
+          {
+            id: e.id,
+            name: e.label,
+            color: e.kind === "annotation" ? e.color : null,
+          },
+        ],
+  );
 }
 
 /**
@@ -263,12 +286,13 @@ export function exportLegendEntries(
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   return buildLegendEntries(entries, {
-    renderedDataLayerIds: renderedDataLayerIds(
+    rendered: renderedFeatures(
       map,
       entries.filter((e) => e.kind === "data").map((e) => e.id),
     ),
     visibleAnnotationIds: visibleAnnotationIds(
-      excalidrawAPI.getSceneElements(),
+      // A text note says its own words on the map; a key to it says nothing.
+      excalidrawAPI.getSceneElements().filter((el) => el.type !== "text"),
       excalidrawAPI.getAppState(),
       width,
       height,

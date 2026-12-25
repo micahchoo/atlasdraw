@@ -179,30 +179,10 @@ describe("parseCSV — coordinate edge cases", () => {
   });
 });
 
-describe("parseCSV — properties + address column", () => {
-  it("captures address column name in _addressColumn_v1", async () => {
+describe("parseCSV — properties", () => {
+  it("adds no column that is not in the file", async () => {
     const fc = await parseCSV(csvBlob("address,lat,lng\n123 Main,40,-74"));
-    expect(fc.features).toHaveLength(1);
-    expect(fc.features[0]!.properties).toMatchObject({
-      address: "123 Main",
-      _addressColumn_v1: "address",
-    });
-  });
-
-  it("recognises location/street/addr as address columns", async () => {
-    for (const name of ["location", "street", "addr", "Address", "STREET"]) {
-      const fc = await parseCSV(csvBlob(`${name},lat,lng\nfoo,40,-74`));
-      expect(fc.features[0]!.properties).toMatchObject({
-        _addressColumn_v1: name,
-      });
-    }
-  });
-
-  it("omits _addressColumn_v1 when no address column", async () => {
-    const fc = await parseCSV(csvBlob("lat,lng,name\n40,-74,NYC"));
-    const props = fc.features[0]!.properties as Record<string, unknown>;
-    expect("_addressColumn_v1" in props).toBe(false);
-    expect(props.name).toBe("NYC");
+    expect(fc.features[0]!.properties).toEqual({ address: "123 Main" });
   });
 
   it("preserves all non-coord columns on properties", async () => {

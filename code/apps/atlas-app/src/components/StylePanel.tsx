@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // StylePanel.
 //
-// Per-layer style editor: three tabs (Single color / Categorical / Graduated)
-// that author either a flat `style.color`/`fillColor` or a data-driven
-// `style.expression` (compiled by @atlasdraw/basemap's compileLayer).
+// How a data layer looks: its color (one color, by category or by number),
+// outline, opacity, point size, labels and filter. Every control applies
+// when it changes, through a `restyle` command, and the history joins a run
+// of one control into one undo step. The panel shows the document's style and
+// keeps no copy of it, so an undo shows here too. The one exception is a
+// filter that is not finished (`FilterSection`).
 //
-// Reads the layer + first-feature properties via the existing
-// open document (`useDocument`). Writes through a `restyle` command — never
-// mutates `style` directly.
-//
-// It is the symbology section of LayerPanel's expanded layer card, in normal
+// It is the style section of LayerPanel's expanded layer card, in normal
 // flow. Do not make it a positioned dialog again: inside the ~294px
 // `overflow:hidden` sidebar body, under a stacking context above itself, a
 // floating box is clipped and occluded at once.
@@ -32,138 +31,69 @@ import {
 import type {
   FilterOp,
   FilterStyle,
-  LabelStyle,
   PointDisplay,
-  SizeStyle,
   StyleExpression,
 } from "@atlasdraw/basemap";
 
 import { dispatch, useDocument } from "../state/document";
 import { useOverlayReport } from "../hooks/useMapOverlays";
+import {
+  RAMPS,
+  byCategory,
+  byNumber,
+  categoryColumn,
+  columnsOf,
+  isOther,
+  pickEvenly,
+} from "../lib/colorBy";
 
 import styles from "../styles/StylePanel.module.css";
 
-import { Button } from "./Button";
 import { ColorRampPicker } from "./ColorRampPicker";
 
+import type { Feature } from "geojson";
+import type { ReactNode } from "react";
 import type { DataLayerEntry, LayerStyle } from "../state/document";
-
-// ---- stop-computation helpers (inline: no stats dependency) -----------------
-
-/**
- * Linear stops: N evenly-spaced breakpoints from min..max.
- */
-function linearStops(values: number[], count: number): number[] {
-  if (values.length === 0 || count < 2) {
-    return [];
-  }
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  if (min === max) {
-    return [min];
-  }
-  const step = (max - min) / (count - 1);
-  return Array.from({ length: count }, (_, i) => +(min + step * i).toFixed(6));
-}
-
-/**
- * Quantile stops: N breakpoints at i/(count-1) quantiles of the sorted data.
- * For count=5 this yields 0%, 25%, 50%, 75%, 100% — i.e. min, Q1, median, Q3, max.
- */
-function quantileStops(values: number[], count: number): number[] {
-  if (values.length === 0 || count < 2) {
-    return [];
-  }
-  const sorted = values.slice().sort((a, b) => a - b);
-  const out: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const t = i / (count - 1);
-    const idx = Math.min(
-      sorted.length - 1,
-      Math.round(t * (sorted.length - 1)),
-    );
-    out.push(+sorted[idx].toFixed(6));
-  }
-  // Skewed data repeats a value. An interpolation needs strictly ascending
-  // stops, so a repeat is dropped, and the ramp gets fewer stops.
-  return out.filter((v, i) => i === 0 || v !== out[i - 1]);
-}
-
-/**
- * Equal-interval stops: identical to linear; included as a named alias because
- * the plan's StylePanel exposes three method choices, and the caller may want
- * to record the *author's intent* in `style.expression.method` even when the
- * numeric breakpoints would be identical to linear.
- */
-function equalIntervalStops(values: number[], count: number): number[] {
-  return linearStops(values, count);
-}
-
-function computeStops(
-  method: "linear" | "quantile" | "equal-interval",
-  values: number[],
-  count: number,
-): number[] {
-  switch (method) {
-    case "quantile":
-      return quantileStops(values, count);
-    case "equal-interval":
-      return equalIntervalStops(values, count);
-    case "linear":
-    default:
-      return linearStops(values, count);
-  }
-}
-
-// ---- props ------------------------------------------------------------------
 
 export type StylePanelProps = {
   layerId: string;
 };
 
-type Tab = "single" | "categorical" | "graduated";
+/** Change some style fields; false when the document refused them. */
+type Restyle = (patch: Partial<LayerStyle>) => boolean;
 
-const DEFAULT_RAMP = ["#fef0d9", "#fdcc8a", "#fc8d59", "#e34a33", "#b30000"];
+interface SectionProps {
+  entry: DataLayerEntry;
+  features: readonly Feature[];
+  columns: ReturnType<typeof columnsOf>;
+  restyle: Restyle;
+}
 
-// ---- component --------------------------------------------------------------
+const NO_FEATURES: readonly Feature[] = [];
 
 export function StylePanel({ layerId }: StylePanelProps) {
-  const overlays = useDocument((s) => s.overlays);
-  const entry = overlays.find(
-    (e): e is DataLayerEntry => e.kind === "data" && e.id === layerId,
+  const entry = useDocument((s) =>
+    s.overlays.find(
+      (e): e is DataLayerEntry => e.kind === "data" && e.id === layerId,
+    ),
   );
-  const fc = useDocument((s) => s.featureCollections[layerId]);
-  // MapLibre's objection to the last style the user tried to apply.
-  const [rejection, setRejection] = useState<string | null>(null);
-  // A style MapLibre rejects is refused by the document, which keeps the
-  // style the map draws; the user sees why.
-  const restyle = (patch: Partial<LayerStyle>) => {
-    if (!entry) {
-      return;
+  const features = useDocument(
+    (s) => s.featureCollections[layerId]?.features ?? NO_FEATURES,
+  );
+  const columns = useMemo(() => columnsOf(features), [features]);
+  // Why the document refused the last change. It keeps the style that the
+  // map draws, and the user sees the reason.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const restyle: Restyle = (patch) => {
+    const fields = Object.keys(patch) as Array<keyof LayerStyle>;
+    if (fields.every((field) => patch[field] === entry?.style[field])) {
+      setRefusal(null);
+      return true; // Nothing to change, so no undo step.
     }
     const result = dispatch({ type: "restyle", id: layerId, patch });
-    setRejection(result.ok ? null : result.reason);
+    setRefusal(result.ok ? null : result.reason);
+    return result.ok;
   };
-
-  // Initial tab: derive from the existing style.expression (if any).
-  const initialTab: Tab = entry?.style.expression
-    ? entry.style.expression.kind === "categorical"
-      ? "categorical"
-      : "graduated"
-    : "single";
-  const [tab, setTab] = useState<Tab>(initialTab);
-
-  // Introspect feature properties from the first feature. Empty list when the
-  // FC is missing (e.g. a layer entry exists but has no FC — a
-  // converted annotation, perhaps). Categorical accepts string|number; graduated
-  // is filtered to numeric only.
-  const { allProps, numericProps } = useMemo(() => {
-    const first = fc?.features[0];
-    const props = first?.properties ?? {};
-    const all = Object.keys(props);
-    const numeric = all.filter((k) => typeof props[k] === "number");
-    return { allProps: all, numericProps: numeric };
-  }, [fc]);
 
   // A layer card only renders StylePanel for an entry it has in hand, so a
   // missing entry means the store changed between the card's render and this
@@ -172,98 +102,370 @@ export function StylePanel({ layerId }: StylePanelProps) {
   if (!entry) {
     return null;
   }
-
+  const section = { entry, features, columns, restyle };
   return (
     <div className={styles.panel} data-testid="style-panel">
-      <div
-        role="tablist"
-        aria-label="Symbology mode"
-        className={styles.tabStrip}
-      >
-        <TabButton
-          tab="single"
-          active={tab}
-          onClick={setTab}
-          label="Single color"
-        />
-        <TabButton
-          tab="categorical"
-          active={tab}
-          onClick={setTab}
-          label="Categorical"
-        />
-        <TabButton
-          tab="graduated"
-          active={tab}
-          onClick={setTab}
-          label="Graduated"
-        />
-      </div>
-
-      <div className={styles.body}>
-        {tab === "single" && (
-          <SingleColorTab
-            entry={entry}
-            onApply={(hex) =>
-              // A line has no fill: its colour is the stroke.
-              restyle({
-                ...(entry.geometryKind === "line"
-                  ? { strokeColor: hex }
-                  : { fillColor: hex }),
-                expression: undefined,
-              })
-            }
-          />
-        )}
-        {tab === "categorical" && (
-          <CategoricalTab
-            entry={entry}
-            allProps={allProps}
-            onApply={(expr) => restyle({ expression: expr })}
-          />
-        )}
-        {tab === "graduated" && (
-          <GraduatedTab
-            entry={entry}
-            numericProps={numericProps}
-            fcValues={(prop: string) =>
-              (fc?.features ?? [])
-                .map((f) => f.properties?.[prop])
-                .filter((v): v is number => typeof v === "number")
-            }
-            onApply={(expr) => restyle({ expression: expr })}
-          />
-        )}
-      </div>
-      {entry.geometryKind === "circle" && (
-        <PointsSection
-          entry={entry}
-          numericProps={numericProps}
-          valuesOf={(prop: string) =>
-            (fc?.features ?? [])
-              .map((f) => f.properties?.[prop])
-              .filter((v): v is number => typeof v === "number")
-          }
-          onDisplay={(points) => restyle({ points })}
-          onSize={(size) => restyle({ size })}
-        />
-      )}
-      <LabelSection
-        entry={entry}
-        allProps={allProps}
-        onApply={(label) => restyle({ label })}
-      />
-      <FilterSection
-        entry={entry}
-        allProps={allProps}
-        onApply={(filter) => restyle({ filter })}
-      />
-      {rejection && (
+      <ColorSection {...section} />
+      <LineSection {...section} />
+      {entry.geometryKind === "circle" && <PointsSection {...section} />}
+      <LabelSection {...section} />
+      <FilterSection {...section} />
+      {refusal && (
         <p role="alert" className={styles.error} data-testid="style-rejected">
-          {`Not applied: ${rejection}`}
+          {`Not applied: ${refusal}`}
         </p>
       )}
     </div>
+  );
+}
+
+// ---- fields -----------------------------------------------------------------
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.fieldLabel}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Choose a column, or `none` where the section can be off. */
+function ColumnField({
+  label,
+  columns,
+  value,
+  none,
+  testId,
+  onChange,
+}: {
+  label: string;
+  columns: readonly string[];
+  value: string;
+  none?: string;
+  testId: string;
+  onChange: (column: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <select
+        value={value}
+        data-testid={testId}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {none && <option value="">{none}</option>}
+        {/* A saved style can name a column the data does not have. */}
+        {(value === "" || columns.includes(value)
+          ? columns
+          : [value, ...columns]
+        ).map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+/** A slider and its number: it cannot hold a value the map refuses. */
+function SliderField({
+  label,
+  min,
+  max,
+  value,
+  testId,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  testId: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <Field label={label}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        data-testid={testId}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <span className={styles.fieldValue}>{value}</span>
+    </Field>
+  );
+}
+
+// ---- color ------------------------------------------------------------------
+
+type ColorMode = "single" | StyleExpression["kind"];
+
+/** The one place that sets the layer's color. */
+function ColorSection(props: SectionProps) {
+  const { entry, features, columns, restyle } = props;
+  const { expression } = entry.style;
+  const modes: ReadonlyArray<{
+    mode: ColorMode;
+    label: string;
+    /** Why the layer cannot be colored so. */
+    missing?: string | false;
+    choose: () => StyleExpression | undefined;
+  }> = [
+    { mode: "single", label: "One color", choose: () => undefined },
+    {
+      mode: "categorical",
+      label: "By category",
+      missing: columns.all.length === 0 && "This layer has no columns",
+      choose: () => byCategory(features, categoryColumn(features, columns.all)),
+    },
+    {
+      mode: "graduated",
+      label: "By number",
+      missing: columns.numeric.length === 0 && "This layer has no numbers",
+      choose: () =>
+        byNumber(features, columns.numeric[0], "linear", RAMPS.OrRd),
+    },
+  ];
+  const active = expression?.kind ?? "single";
+  return (
+    <>
+      <div role="group" aria-label="Color by" className={styles.modes}>
+        {modes.map(({ mode, label, missing, choose }) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={mode === active}
+            disabled={Boolean(missing)}
+            title={missing || undefined}
+            data-testid={`style-tab-${mode}`}
+            className={styles.mode}
+            onClick={() => {
+              if (mode !== active) {
+                restyle({ expression: choose() });
+              }
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className={styles.fields}>
+        {!expression ? (
+          <OneColor {...props} />
+        ) : expression.kind === "categorical" ? (
+          <CategoryColors {...props} expression={expression} />
+        ) : (
+          <NumberColors {...props} expression={expression} />
+        )}
+        {expression &&
+          features.some((f) => isOther(expression, f.properties)) && (
+            <Field label="Other">
+              <input
+                type="color"
+                value={expression.fallback}
+                data-testid={
+                  expression.kind === "categorical"
+                    ? "cat-fallback"
+                    : "grad-fallback"
+                }
+                onChange={(e) =>
+                  restyle({
+                    expression: { ...expression, fallback: e.target.value },
+                  })
+                }
+              />
+            </Field>
+          )}
+      </div>
+    </>
+  );
+}
+
+function OneColor({ entry, restyle }: SectionProps) {
+  // A line has no fill: its color is the stroke.
+  const field = entry.geometryKind === "line" ? "strokeColor" : "fillColor";
+  return (
+    <Field label="Color">
+      <input
+        type="color"
+        value={entry.style[field] ?? "#00aaaa"}
+        data-testid="style-single-color"
+        onChange={(e) => restyle({ [field]: e.target.value })}
+      />
+    </Field>
+  );
+}
+
+function CategoryColors({
+  expression,
+  features,
+  columns,
+  restyle,
+}: SectionProps & {
+  expression: Extract<StyleExpression, { kind: "categorical" }>;
+}) {
+  return (
+    <>
+      <ColumnField
+        label="Column"
+        columns={columns.all}
+        value={expression.property}
+        testId="cat-property"
+        onChange={(column) =>
+          restyle({ expression: byCategory(features, column) })
+        }
+      />
+      <div className={styles.stopList} data-testid="cat-stop-list">
+        {expression.stops.map((stop, i) => (
+          <Field key={i} label={String(stop.value)}>
+            <input
+              type="color"
+              value={stop.color}
+              data-testid={`cat-stop-color-${i}`}
+              onChange={(e) =>
+                restyle({
+                  expression: {
+                    ...expression,
+                    stops: expression.stops.map((s, at) =>
+                      at === i ? { ...s, color: e.target.value } : s,
+                    ),
+                  },
+                })
+              }
+            />
+          </Field>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The whole ramp these colors were picked from, or the first choice. */
+function rampOf(colors: readonly string[]): readonly string[] {
+  const key = colors.join();
+  return (
+    Object.values(RAMPS).find(
+      (ramp) => pickEvenly(ramp, colors.length).join() === key,
+    ) ?? RAMPS.OrRd
+  );
+}
+
+function NumberColors({
+  expression,
+  features,
+  columns,
+  restyle,
+}: SectionProps & {
+  expression: Extract<StyleExpression, { kind: "graduated" }>;
+}) {
+  const { property, method, stops } = expression;
+  const colors = stops.map((s) => s.color);
+  return (
+    <>
+      <ColumnField
+        label="Column"
+        columns={columns.numeric}
+        value={property}
+        testId="grad-property"
+        onChange={(column) =>
+          restyle({
+            expression: byNumber(features, column, method, rampOf(colors)),
+          })
+        }
+      />
+      <Field label="Split into">
+        <select
+          value={method === "quantile" ? "quantile" : "linear"}
+          data-testid="grad-method"
+          onChange={(e) =>
+            restyle({
+              expression: byNumber(
+                features,
+                property,
+                e.target.value as "linear" | "quantile",
+                rampOf(colors),
+              ),
+            })
+          }
+        >
+          <option value="linear">Even steps</option>
+          <option value="quantile">Equal groups</option>
+        </select>
+      </Field>
+      <ColorRampPicker
+        value={colors}
+        stops={stops.length}
+        onChange={(next) =>
+          restyle({
+            expression: {
+              ...expression,
+              stops: stops.map((s, i) => ({ ...s, color: next[i] })),
+            },
+          })
+        }
+      />
+      <div className={styles.stopPreview} data-testid="grad-preview">
+        {stops.map(({ stop, color }) => (
+          <div
+            key={stop}
+            className={styles.previewSwatch}
+            style={{ background: color }}
+            title={stop.toLocaleString("en-US")}
+          >
+            <span className={styles.previewLabel}>
+              {stop.toLocaleString("en-US", {
+                notation: "compact",
+                maximumSignificantDigits: 4,
+              })}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---- outline and opacity ----------------------------------------------------
+
+function LineSection({ entry, restyle }: SectionProps) {
+  const { id, style, geometryKind } = entry;
+  return (
+    <section className={styles.section} aria-label="Outline and opacity">
+      {geometryKind !== "line" && (
+        <Field label="Outline">
+          <input
+            type="color"
+            value={style.strokeColor ?? "#007777"}
+            data-testid={`layer-stroke-${id}`}
+            onChange={(e) => restyle({ strokeColor: e.target.value })}
+          />
+        </Field>
+      )}
+      <Field label={geometryKind === "line" ? "Width" : "Outline width"}>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={style.strokeWidth ?? 1}
+          data-testid={`layer-width-${id}`}
+          onChange={(e) => restyle({ strokeWidth: Number(e.target.value) })}
+        />
+      </Field>
+      <Field label="Opacity">
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={style.opacity ?? 1}
+          data-testid={`layer-opacity-${id}`}
+          onChange={(e) => restyle({ opacity: Number(e.target.value) })}
+        />
+      </Field>
+    </section>
   );
 }
 
@@ -280,47 +482,37 @@ const DEFAULT_MAX_RADIUS = 15;
 
 /**
  * A point layer only: show each point, clusters or a heatmap, and size the
- * points by a number property. The display applies when it changes, like a
- * choice in a menu. The size applies on Apply, with the smallest and
- * largest value of the property in the layer as its range.
+ * points by a number column, from its smallest value to its largest.
  */
-function PointsSection({
-  entry,
-  numericProps,
-  valuesOf,
-  onDisplay,
-  onSize,
-}: {
-  entry: DataLayerEntry;
-  numericProps: string[];
-  valuesOf: (prop: string) => number[];
-  onDisplay: (points: PointDisplay) => void;
-  onSize: (size: SizeStyle | undefined) => void;
-}) {
-  const existing = entry.style.size;
-  const [property, setProperty] = useState(
-    existing?.property ?? numericProps[0] ?? "",
-  );
-  const [minRadius, setMinRadius] = useState(
-    existing?.minRadius ?? DEFAULT_MIN_RADIUS,
-  );
-  const [maxRadius, setMaxRadius] = useState(
-    existing?.maxRadius ?? DEFAULT_MAX_RADIUS,
-  );
-
-  const apply = () => {
-    const values = valuesOf(property);
+function PointsSection({ entry, features, columns, restyle }: SectionProps) {
+  const { points, size } = entry.style;
+  const sizeBy = (property: string) => {
+    if (!property) {
+      restyle({ size: undefined });
+      return;
+    }
     // A loop, not Math.min(...values): a spread of 50k numbers can overflow
     // the call stack.
     let min = Infinity;
     let max = -Infinity;
-    for (const v of values) {
-      min = v < min ? v : min;
-      max = v > max ? v : max;
+    for (const { properties } of features) {
+      const value = properties?.[property];
+      if (typeof value === "number") {
+        min = value < min ? value : min;
+        max = value > max ? value : max;
+      }
     }
-    onSize({ property, min, max, minRadius, maxRadius });
+    restyle({
+      size: {
+        minRadius: DEFAULT_MIN_RADIUS,
+        maxRadius: DEFAULT_MAX_RADIUS,
+        ...size,
+        property,
+        min,
+        max,
+      },
+    });
   };
-
   return (
     <section
       className={styles.section}
@@ -328,12 +520,11 @@ function PointsSection({
       data-testid="style-points"
     >
       <h5 className={styles.sectionHeading}>Points</h5>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Show as</span>
+      <Field label="Show as">
         <select
-          value={entry.style.points ?? "points"}
+          value={points ?? "points"}
           data-testid="points-display"
-          onChange={(e) => onDisplay(e.target.value as PointDisplay)}
+          onChange={(e) => restyle({ points: e.target.value as PointDisplay })}
         >
           {POINT_DISPLAYS.map((d) => (
             <option key={d.value} value={d.value}>
@@ -341,96 +532,49 @@ function PointsSection({
             </option>
           ))}
         </select>
-      </label>
-      <p className={styles.note}>Size the points by a number property.</p>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Property</span>
-        <select
-          value={property}
-          data-testid="size-property"
-          onChange={(e) => setProperty(e.target.value)}
-        >
-          {numericProps.length === 0 && (
-            <option value="">(no numeric properties)</option>
-          )}
-          {numericProps.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Smallest</span>
-        <input
-          type="number"
-          min={POINT_RADIUS_MIN}
-          max={POINT_RADIUS_MAX}
-          value={minRadius}
-          data-testid="size-min-radius"
-          onChange={(e) => setMinRadius(Number(e.target.value))}
-        />
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Largest</span>
-        <input
-          type="number"
-          min={POINT_RADIUS_MIN}
-          max={POINT_RADIUS_MAX}
-          value={maxRadius}
-          data-testid="size-max-radius"
-          onChange={(e) => setMaxRadius(Number(e.target.value))}
-        />
-      </label>
-      <div className={styles.sectionActions}>
-        {existing && (
-          <Button
-            size="sm"
-            data-testid="size-remove"
-            onClick={() => onSize(undefined)}
-          >
-            Remove size
-          </Button>
-        )}
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="size-apply"
-          onClick={apply}
-        >
-          Apply
-        </Button>
-      </div>
+      </Field>
+      <ColumnField
+        label="Size by"
+        columns={columns.numeric}
+        none="One size"
+        value={size?.property ?? ""}
+        testId="size-property"
+        onChange={sizeBy}
+      />
+      {size && (
+        <>
+          <SliderField
+            label="Smallest"
+            min={POINT_RADIUS_MIN}
+            max={POINT_RADIUS_MAX}
+            value={size.minRadius}
+            testId="size-min-radius"
+            onChange={(minRadius) => restyle({ size: { ...size, minRadius } })}
+          />
+          <SliderField
+            label="Largest"
+            min={POINT_RADIUS_MIN}
+            max={POINT_RADIUS_MAX}
+            value={size.maxRadius}
+            testId="size-max-radius"
+            onChange={(maxRadius) => restyle({ size: { ...size, maxRadius } })}
+          />
+        </>
+      )}
     </section>
   );
 }
 
 // ---- labels -----------------------------------------------------------------
 
-const DEFAULT_LABEL_SIZE = 12;
-
 /**
- * Labels from one property. They need the basemap's glyphs: when the map
+ * Labels from one column. They need the basemap's glyphs: when the map
  * says the basemap has none, the section says so. The label is still saved,
  * and shows when the user picks a basemap with labels.
  */
-function LabelSection({
-  entry,
-  allProps,
-  onApply,
-}: {
-  entry: DataLayerEntry;
-  allProps: string[];
-  onApply: (label: LabelStyle | undefined) => void;
-}) {
-  const existing = entry.style.label;
-  const [property, setProperty] = useState(
-    existing?.property ?? allProps[0] ?? "",
-  );
-  const [size, setSize] = useState(existing?.size ?? DEFAULT_LABEL_SIZE);
-  const [halo, setHalo] = useState(existing?.halo ?? true);
+function LabelSection({ entry, columns, restyle }: SectionProps) {
+  const { label } = entry.style;
   const labelFont = useOverlayReport((s) => s.labelFont);
-
   return (
     <section
       className={styles.section}
@@ -444,60 +588,42 @@ function LabelSection({
           place names, for example Light or Dark.
         </p>
       )}
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Property</span>
-        <select
-          value={property}
-          data-testid="label-property"
-          onChange={(e) => setProperty(e.target.value)}
-        >
-          {allProps.length === 0 && <option value="">(no properties)</option>}
-          {allProps.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Size</span>
-        <input
-          type="number"
-          min={LABEL_SIZE_MIN}
-          max={LABEL_SIZE_MAX}
-          value={size}
-          data-testid="label-size"
-          onChange={(e) => setSize(Number(e.target.value))}
-        />
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Halo</span>
-        <input
-          type="checkbox"
-          checked={halo}
-          data-testid="label-halo"
-          onChange={(e) => setHalo(e.target.checked)}
-        />
-      </label>
-      <div className={styles.sectionActions}>
-        {existing && (
-          <Button
-            size="sm"
-            data-testid="label-remove"
-            onClick={() => onApply(undefined)}
-          >
-            Remove labels
-          </Button>
-        )}
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="label-apply"
-          onClick={() => onApply({ property, size, halo })}
-        >
-          Apply
-        </Button>
-      </div>
+      <ColumnField
+        label="Column"
+        columns={columns.all}
+        none="No labels"
+        value={label?.property ?? ""}
+        testId="label-property"
+        onChange={(property) =>
+          restyle({
+            label: property
+              ? { size: 12, halo: true, ...label, property }
+              : undefined,
+          })
+        }
+      />
+      {label && (
+        <>
+          <SliderField
+            label="Text size"
+            min={LABEL_SIZE_MIN}
+            max={LABEL_SIZE_MAX}
+            value={label.size}
+            testId="label-size"
+            onChange={(size) => restyle({ label: { ...label, size } })}
+          />
+          <Field label="White outline">
+            <input
+              type="checkbox"
+              checked={label.halo}
+              data-testid="label-halo"
+              onChange={(e) =>
+                restyle({ label: { ...label, halo: e.target.checked } })
+              }
+            />
+          </Field>
+        </>
+      )}
     </section>
   );
 }
@@ -513,23 +639,30 @@ const FILTER_OPS: ReadonlyArray<{ op: FilterOp; sign: string }> = [
   { op: "contains", sign: "contains" },
 ];
 
-/** Draw only the features whose property passes one comparison. */
-function FilterSection({
-  entry,
-  allProps,
-  onApply,
-}: {
-  entry: DataLayerEntry;
-  allProps: string[];
-  onApply: (filter: FilterStyle | undefined) => void;
-}) {
-  const existing = entry.style.filter;
-  const [property, setProperty] = useState(
-    existing?.property ?? allProps[0] ?? "",
-  );
-  const [op, setOp] = useState<FilterOp>(existing?.op ?? "==");
-  const [value, setValue] = useState(existing?.value ?? "");
+const NO_FILTER: FilterStyle = { property: "", op: "==", value: "" };
 
+/**
+ * Draw only the features whose column passes one comparison. A filter with
+ * no value is not on yet, and one the map cannot use is refused, so what the
+ * user chose and typed is kept here until the document takes it.
+ */
+function FilterSection({ entry, columns, restyle }: SectionProps) {
+  const stored = entry.style.filter;
+  const [draft, setDraft] = useState<{
+    filter: FilterStyle;
+    /** The document's filter when this was typed. */
+    over: FilterStyle | undefined;
+  } | null>(null);
+  // An undo, or an opened map, changes the document's filter and wins.
+  const filter =
+    draft && draft.over === stored ? draft.filter : stored ?? NO_FILTER;
+  const change = (patch: Partial<FilterStyle>) => {
+    const next = { ...filter, ...patch };
+    const ready = next.property !== "" && next.value.trim() !== "";
+    const wanted = ready ? next : undefined;
+    const taken = restyle({ filter: wanted });
+    setDraft({ filter: next, over: taken ? wanted : stored });
+  };
   return (
     <section
       className={styles.section}
@@ -537,410 +670,39 @@ function FilterSection({
       data-testid="style-filter"
     >
       <h5 className={styles.sectionHeading}>Filter</h5>
-      <p className={styles.note}>Show only the features that match.</p>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Property</span>
-        <select
-          value={property}
-          data-testid="filter-property"
-          onChange={(e) => setProperty(e.target.value)}
-        >
-          {allProps.length === 0 && <option value="">(no properties)</option>}
-          {allProps.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Compare</span>
-        <select
-          value={op}
-          data-testid="filter-op"
-          onChange={(e) => setOp(e.target.value as FilterOp)}
-        >
-          {FILTER_OPS.map((o) => (
-            <option key={o.op} value={o.op}>
-              {o.sign}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Value</span>
-        <input
-          type="text"
-          value={value}
-          data-testid="filter-value"
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </label>
-      <div className={styles.sectionActions}>
-        {existing && (
-          <Button
-            size="sm"
-            data-testid="filter-remove"
-            onClick={() => onApply(undefined)}
-          >
-            Remove filter
-          </Button>
-        )}
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="filter-apply"
-          onClick={() => onApply({ property, op, value })}
-        >
-          Apply
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-// ---- tab strip --------------------------------------------------------------
-
-function TabButton({
-  tab,
-  active,
-  onClick,
-  label,
-}: {
-  tab: Tab;
-  active: Tab;
-  onClick: (t: Tab) => void;
-  label: string;
-}) {
-  const isActive = tab === active;
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      data-testid={`style-tab-${tab}`}
-      className={[styles.tab, isActive ? styles.tabActive : ""]
-        .filter(Boolean)
-        .join(" ")}
-      onClick={() => onClick(tab)}
-    >
-      {label}
-    </button>
-  );
-}
-
-// ---- single-color tab -------------------------------------------------------
-
-function SingleColorTab({
-  entry,
-  onApply,
-}: {
-  entry: DataLayerEntry;
-  onApply: (hex: string) => void;
-}) {
-  const [hex, setHex] = useState<string>(
-    (entry.geometryKind === "line"
-      ? entry.style.strokeColor
-      : entry.style.fillColor) ?? "#0aa",
-  );
-  return (
-    <div className={styles.tabBody}>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Color</span>
-        <input
-          type="color"
-          value={hex}
-          data-testid="style-single-color"
-          onChange={(e) => setHex(e.target.value)}
-        />
-      </label>
-      <Button
-        variant="primary"
-        size="sm"
-        data-testid="style-single-apply"
-        onClick={() => onApply(hex)}
-      >
-        Apply
-      </Button>
-    </div>
-  );
-}
-
-// ---- categorical tab --------------------------------------------------------
-
-type CatStop = { value: string; color: string };
-
-function CategoricalTab({
-  entry,
-  allProps,
-  onApply,
-}: {
-  entry: DataLayerEntry;
-  allProps: string[];
-  onApply: (expr: StyleExpression) => void;
-}) {
-  const existing =
-    entry.style.expression?.kind === "categorical"
-      ? entry.style.expression
-      : undefined;
-
-  const [property, setProperty] = useState<string>(
-    existing?.property ?? allProps[0] ?? "",
-  );
-  const [stopsState, setStopsState] = useState<CatStop[]>(
-    existing
-      ? existing.stops.map((s) => ({ value: String(s.value), color: s.color }))
-      : [{ value: "", color: "#1971c2" }],
-  );
-  const [fallback, setFallback] = useState<string>(
-    existing?.fallback ?? "#cccccc",
-  );
-
-  const updateStop = (idx: number, patch: Partial<CatStop>) => {
-    setStopsState((prev) =>
-      prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)),
-    );
-  };
-  const addStop = () =>
-    setStopsState((prev) => [...prev, { value: "", color: "#1971c2" }]);
-  const removeStop = (idx: number) =>
-    setStopsState((prev) => prev.filter((_, i) => i !== idx));
-
-  const apply = () => {
-    onApply({
-      kind: "categorical",
-      property,
-      stops: stopsState.map((s) => ({ value: s.value, color: s.color })),
-      fallback,
-    });
-  };
-
-  return (
-    <div className={styles.tabBody}>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Property</span>
-        <select
-          value={property}
-          data-testid="cat-property"
-          onChange={(e) => setProperty(e.target.value)}
-        >
-          {allProps.length === 0 && <option value="">(no properties)</option>}
-          {allProps.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className={styles.stopList} data-testid="cat-stop-list">
-        {stopsState.map((s, idx) => (
-          <div key={idx} className={styles.stopRow}>
+      <ColumnField
+        label="Column"
+        columns={columns.all}
+        none="Show all"
+        value={filter.property}
+        testId="filter-property"
+        onChange={(property) => change({ property })}
+      />
+      {filter.property && (
+        <>
+          <Field label="Compare">
+            <select
+              value={filter.op}
+              data-testid="filter-op"
+              onChange={(e) => change({ op: e.target.value as FilterOp })}
+            >
+              {FILTER_OPS.map((o) => (
+                <option key={o.op} value={o.op}>
+                  {o.sign}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Value">
             <input
               type="text"
-              value={s.value}
-              placeholder="value"
-              data-testid={`cat-stop-value-${idx}`}
-              onChange={(e) => updateStop(idx, { value: e.target.value })}
+              value={filter.value}
+              data-testid="filter-value"
+              onChange={(e) => change({ value: e.target.value })}
             />
-            <input
-              type="color"
-              value={s.color}
-              data-testid={`cat-stop-color-${idx}`}
-              onChange={(e) => updateStop(idx, { color: e.target.value })}
-            />
-            <Button
-              variant="ghost-icon"
-              size="sm"
-              aria-label="Remove stop"
-              data-testid={`cat-stop-remove-${idx}`}
-              onClick={() => removeStop(idx)}
-            >
-              ×
-            </Button>
-          </div>
-        ))}
-      </div>
-      <Button size="sm" data-testid="cat-add-stop" onClick={addStop}>
-        + Add stop
-      </Button>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Fallback</span>
-        <input
-          type="color"
-          value={fallback}
-          data-testid="cat-fallback"
-          onChange={(e) => setFallback(e.target.value)}
-        />
-      </label>
-      <Button
-        variant="primary"
-        size="sm"
-        data-testid="cat-apply"
-        onClick={apply}
-      >
-        Apply
-      </Button>
-    </div>
-  );
-}
-
-// ---- graduated tab ----------------------------------------------------------
-
-function GraduatedTab({
-  entry,
-  numericProps,
-  fcValues,
-  onApply,
-}: {
-  entry: DataLayerEntry;
-  numericProps: string[];
-  fcValues: (prop: string) => number[];
-  onApply: (expr: StyleExpression) => void;
-}) {
-  const existing =
-    entry.style.expression?.kind === "graduated"
-      ? entry.style.expression
-      : undefined;
-
-  const [property, setProperty] = useState<string>(
-    existing?.property ?? numericProps[0] ?? "",
-  );
-  const [method, setMethod] = useState<
-    "linear" | "quantile" | "equal-interval"
-  >(existing?.method ?? "linear");
-  const [stopCount, setStopCount] = useState<number>(
-    existing?.stops.length && existing.stops.length >= 3
-      ? existing.stops.length
-      : 5,
-  );
-  const [colors, setColors] = useState<string[]>(
-    existing?.stops.map((s) => s.color) ?? DEFAULT_RAMP,
-  );
-  const [computedStops, setComputedStops] = useState<number[]>(
-    existing?.stops.map((s) => s.stop) ?? [],
-  );
-  const [fallback, setFallback] = useState<string>(
-    existing?.fallback ?? "#cccccc",
-  );
-
-  const compute = () => {
-    if (!property) {
-      return;
-    }
-    const values = fcValues(property);
-    const next = computeStops(method, values, stopCount);
-    setComputedStops(next);
-    // Keep colors length aligned to stop count.
-    if (colors.length !== next.length) {
-      // Resample colors by linear index from current ramp.
-      const ramp = colors.length > 0 ? colors : DEFAULT_RAMP;
-      const resampled: string[] = [];
-      for (let i = 0; i < next.length; i++) {
-        const t = next.length <= 1 ? 0 : i / (next.length - 1);
-        const idx = Math.round(t * (ramp.length - 1));
-        resampled.push(ramp[idx]);
-      }
-      setColors(resampled);
-    }
-  };
-
-  const apply = () => {
-    const stops = computedStops.map((stop, i) => ({
-      stop,
-      color: colors[i] ?? colors[colors.length - 1] ?? "#000000",
-    }));
-    onApply({
-      kind: "graduated",
-      property,
-      method,
-      stops,
-      fallback,
-    });
-  };
-
-  return (
-    <div className={styles.tabBody}>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Property</span>
-        <select
-          value={property}
-          data-testid="grad-property"
-          onChange={(e) => setProperty(e.target.value)}
-        >
-          {numericProps.length === 0 && (
-            <option value="">(no numeric properties)</option>
-          )}
-          {numericProps.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Method</span>
-        <select
-          value={method}
-          data-testid="grad-method"
-          onChange={(e) =>
-            setMethod(
-              e.target.value as "linear" | "quantile" | "equal-interval",
-            )
-          }
-        >
-          <option value="linear">linear</option>
-          <option value="quantile">quantile</option>
-          <option value="equal-interval">equal-interval</option>
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Stops</span>
-        <input
-          type="number"
-          min={3}
-          max={9}
-          value={stopCount}
-          data-testid="grad-stop-count"
-          onChange={(e) =>
-            setStopCount(Math.max(3, Math.min(9, Number(e.target.value) || 5)))
-          }
-        />
-      </label>
-      <ColorRampPicker value={colors} stops={stopCount} onChange={setColors} />
-      <Button size="sm" data-testid="grad-compute" onClick={compute}>
-        Compute stops
-      </Button>
-      {computedStops.length > 0 && (
-        <div className={styles.stopPreview} data-testid="grad-preview">
-          {computedStops.map((s, i) => (
-            <div
-              key={i}
-              className={styles.previewSwatch}
-              style={{ background: colors[i] ?? "#000" }}
-              title={String(s)}
-            >
-              <span className={styles.previewLabel}>{s}</span>
-            </div>
-          ))}
-        </div>
+          </Field>
+        </>
       )}
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Fallback</span>
-        <input
-          type="color"
-          value={fallback}
-          data-testid="grad-fallback"
-          onChange={(e) => setFallback(e.target.value)}
-        />
-      </label>
-      <Button
-        variant="primary"
-        size="sm"
-        data-testid="grad-apply"
-        onClick={apply}
-      >
-        Apply
-      </Button>
-    </div>
+    </section>
   );
 }

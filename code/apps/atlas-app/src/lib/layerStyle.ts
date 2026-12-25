@@ -1,26 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Can the map draw this data-layer style? One answer for every path that
+// What does the map do with this data-layer style?
+//
+// Can the map draw it? One answer for every path that
 // sets a style: the style panel before it commits, the document reducer at
 // dispatch and the document gate. The answer is
 // MapLibre's own validator, run on the layers the style compiles to.
 //
+// Which features does its filter show? `shownFeatures` runs the compiled
+// filter with MapLibre's own evaluator, so a count or a table cannot
+// disagree with the map.
+//
 // Pure: no map, no document. The reducer imports it, so it must not import
 // anything that reads the open document.
 
-import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import {
+  featureFilter,
+  validateStyleMin,
+} from "@maplibre/maplibre-gl-style-spec";
 
 import {
+  compileFilter,
   compileLayers,
   filterProblem,
   labelProblem,
   pointProblem,
+  type FilterStyle,
   type LayerStyle,
 } from "@atlasdraw/basemap";
 
 import type { AtlasGeometryKind } from "@atlasdraw/data";
 
+import type { Feature } from "geojson";
+
 import type {
+  FilterSpecification,
   LayerSpecification,
   SourceSpecification,
   StyleSpecification,
@@ -134,4 +148,24 @@ export function validateLayerStyle(
   } catch (err) {
     return [`The style cannot be drawn: ${messageOf(err)}`];
   }
+}
+
+/** The features a filter shows on the map: all of them without one. */
+export function shownFeatures(
+  features: readonly Feature[],
+  filter: FilterStyle | undefined,
+): readonly Feature[] {
+  if (!filter) {
+    return features;
+  }
+  const passes = featureFilter(
+    compileFilter(filter) as FilterSpecification,
+    "filter",
+  );
+  return features.filter((f) =>
+    passes.filter(
+      { zoom: 0 },
+      { type: "Unknown", properties: f.properties ?? {} },
+    ),
+  );
 }

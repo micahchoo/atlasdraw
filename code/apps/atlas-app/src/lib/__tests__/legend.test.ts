@@ -7,7 +7,7 @@ import { compilePaint } from "@atlasdraw/basemap";
 
 import {
   buildLegendEntries,
-  renderedDataLayerIds,
+  renderedFeatures,
   visibleAnnotationIds,
   type LegendSource,
   visibleRasterIds,
@@ -69,7 +69,11 @@ function raster(
 
 const APPSTATE = { scrollX: 0, scrollY: 0, zoom: { value: 1 } };
 
-describe("renderedDataLayerIds", () => {
+/** The layers a map painted, from a stub that paints whole layers. */
+const painted = (...ids: string[]) =>
+  new Map(ids.map((id) => [id, [{ properties: {} }]]));
+
+describe("renderedFeatures", () => {
   it("keeps only layers with a feature painted in the current view", () => {
     const map = {
       queryRenderedFeatures: vi.fn(({ layers }: { layers: string[] }) =>
@@ -77,9 +81,9 @@ describe("renderedDataLayerIds", () => {
       ),
     } as unknown as import("maplibre-gl").Map;
 
-    expect(renderedDataLayerIds(map, ["dl:in", "dl:out"])).toEqual(
-      new Set(["dl:in"]),
-    );
+    expect([...renderedFeatures(map, ["dl:in", "dl:out"]).keys()]).toEqual([
+      "dl:in",
+    ]);
   });
 
   it("asks per layer, so a stale id cannot blank the whole legend", () => {
@@ -92,9 +96,9 @@ describe("renderedDataLayerIds", () => {
       ),
     } as unknown as import("maplibre-gl").Map;
 
-    expect(renderedDataLayerIds(map, ["dl:a", "dl:gone", "dl:b"])).toEqual(
-      new Set(["dl:a", "dl:b"]),
-    );
+    expect([
+      ...renderedFeatures(map, ["dl:a", "dl:gone", "dl:b"]).keys(),
+    ]).toEqual(["dl:a", "dl:b"]);
     // One call per id is the mechanism, not an implementation detail: assert
     // it, or a future "optimisation" back to a single call passes this test
     // while reintroducing the blanking bug.
@@ -111,9 +115,9 @@ describe("renderedDataLayerIds", () => {
       }),
     } as unknown as import("maplibre-gl").Map;
 
-    expect(renderedDataLayerIds(map, ["dl:a", "dl:gone", "dl:b"])).toEqual(
-      new Set(["dl:a", "dl:b"]),
-    );
+    expect([
+      ...renderedFeatures(map, ["dl:a", "dl:gone", "dl:b"]).keys(),
+    ]).toEqual(["dl:a", "dl:b"]);
   });
 });
 
@@ -234,7 +238,7 @@ describe("buildLegendEntries", () => {
         }),
       ],
       {
-        renderedDataLayerIds: new Set(["dl:roads", "dl:parcels"]),
+        rendered: painted("dl:roads", "dl:parcels"),
         visibleAnnotationIds: new Set(),
         visibleRasterIds: new Set(),
       },
@@ -246,7 +250,7 @@ describe("buildLegendEntries", () => {
   });
 
   const ctx = {
-    renderedDataLayerIds: new Set(["dl:painted"]),
+    rendered: painted("dl:painted"),
     visibleAnnotationIds: new Set(["ann-in"]),
     visibleRasterIds: new Set(["rl:in"]),
   };
@@ -328,34 +332,61 @@ describe("buildLegendEntries", () => {
     expect(entry.color).toBe(compilePaint({}, "fill")["fill-color"]);
   });
 
-  it("lists the classes of a layer coloured by a column, each with its colour", () => {
-    const entries = buildLegendEntries(
-      [
-        dataLayer("dl:painted", {
-          label: "Sites",
-          geometryKind: "circle",
-          style: {
-            fillColor: "#0aa",
-            expression: {
-              kind: "categorical",
-              property: "type",
-              stops: [
-                { value: "school", color: "#1971c2" },
-                { value: "clinic", color: "#e03131" },
-              ],
-              fallback: "#cccccc",
-            },
-          },
-        }),
-      ],
-      ctx,
-    );
-    expect(entries.map((e) => [e.name, e.color])).toEqual([
-      ["school (Sites)", "#1971c2"],
-      ["clinic (Sites)", "#e03131"],
-      ["Other (Sites)", "#cccccc"],
+  const byType = (id: string, label: string) =>
+    dataLayer(id, {
+      label,
+      geometryKind: "circle",
+      style: {
+        fillColor: "#0aa",
+        expression: {
+          kind: "categorical",
+          property: "type",
+          asText: true,
+          stops: [
+            { value: "school", color: "#1971c2" },
+            { value: "clinic", color: "#e03131" },
+            { value: "depot", color: "#2f9e44" },
+          ],
+          fallback: "#cccccc",
+        },
+      },
+    });
+  const typed = (...types: Array<string | null>) =>
+    types.map((type) => ({ properties: { type } }));
+
+  it("lists the classes on the page, and Other only when something is in it", () => {
+    const layers = [byType("dl:painted", "Sites")];
+    const names = (...types: Array<string | null>) =>
+      buildLegendEntries(layers, {
+        ...ctx,
+        rendered: new Map([["dl:painted", typed(...types)]]),
+      }).map((e) => [e.name, e.color]);
+    expect(names("clinic", "school", "clinic")).toEqual([
+      ["school", "#1971c2"],
+      ["clinic", "#e03131"],
     ]);
-    expect(new Set(entries.map((e) => e.id)).size).toBe(3);
+    expect(names("clinic", null)).toEqual([
+      ["clinic", "#e03131"],
+      ["Other", "#cccccc"],
+    ]);
+  });
+
+  it("names the layer beside a class only when two layers have classes", () => {
+    const entries = buildLegendEntries(
+      [byType("dl:painted", "Sites"), byType("dl:old", "Sites 1990")],
+      {
+        ...ctx,
+        rendered: new Map([
+          ["dl:painted", typed("school")],
+          ["dl:old", typed("school")],
+        ]),
+      },
+    );
+    expect(entries.map((e) => e.name)).toEqual([
+      "school (Sites)",
+      "school (Sites 1990)",
+    ]);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(2);
   });
 
   it("lists the steps of a layer coloured by a number", () => {
@@ -377,11 +408,14 @@ describe("buildLegendEntries", () => {
           },
         }),
       ],
-      ctx,
+      {
+        ...ctx,
+        rendered: new Map([["dl:painted", [{ properties: { people: 5 } }]]]),
+      },
     );
     expect(entries.map((e) => [e.name, e.color])).toEqual([
-      ["people 0 (Wards)", "#fff"],
-      ["people 12,000 (Wards)", "#08306b"],
+      ["people 0", "#fff"],
+      ["people 12,000", "#08306b"],
     ]);
   });
 

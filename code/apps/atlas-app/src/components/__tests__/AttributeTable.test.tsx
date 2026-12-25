@@ -104,4 +104,23 @@ describe("AttributeTable", () => {
       `Showing ${TABLE_ROW_CAP} of 50,000 features. Search to find the others.`,
     );
   });
+
+  it("lists only what the layer's filter shows, and says so", () => {
+    addLayer([site("Well 10", 10, 0), site("Bore", 2, 1), site("Pit", 4, 2)]);
+    currentDocument().dispatch({
+      type: "restyle",
+      id: "dl:s",
+      patch: { filter: { property: "depth", op: ">", value: "3" } },
+    });
+    const onZoom = vi.fn();
+    render(
+      <AttributeTable layerId="dl:s" onClose={() => {}} onZoom={onZoom} />,
+    );
+    expect(firstCells()).toEqual(["Well 10", "Pit"]);
+    expect(screen.getByTestId("attribute-table-count").textContent).toBe(
+      "2 features. The filter hides 1.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to Pit" }));
+    expect(onZoom.mock.calls[0][0].properties.name).toBe("Pit");
+  });
 });

@@ -19,7 +19,7 @@
  *   1. a scroll port exists on the chain and the content overflows it
  *   2. the last layer can be reached — by wheel, which is the gesture that was
  *      impossible even after the port existed
- *   3. the open card's Apply button lands inside the panel
+ *   3. the open card's color choice lands inside the panel
  *
  * Layers are created by dropping GeoJSON on the editor root, the same path
  * useDataFileImport's capture-phase listener serves, so this exercises import
@@ -189,7 +189,7 @@ test.describe("layer panel at 25 layers", () => {
     await expect(last).toBeInViewport();
   });
 
-  test("the open card's Apply button lands inside the panel", async ({
+  test("the open card's color choice lands inside the panel", async ({
     page,
   }) => {
     await waitForApp(page);
@@ -205,15 +205,15 @@ test.describe("layer panel at 25 layers", () => {
       page.locator('[data-testid="layer-panel-body"]'),
     ).toBeVisible();
 
-    // The ninth of 25 — the case that opened below the fold with its Apply
-    // button 22px past the sidebar's bottom edge.
+    // The ninth of 25 — the case that opened below the fold, with its style
+    // controls past the sidebar's bottom edge.
     await page.locator('[data-testid^="layer-disclosure-"]').nth(8).click();
     await page.waitForTimeout(500);
 
-    const apply = page.getByRole("button", { name: /^apply$/i }).first();
-    await expect(apply).toBeVisible();
+    const choice = page.getByRole("button", { name: "By category" });
+    await expect(choice).toBeVisible();
 
-    const fits = await apply.evaluate((el) => {
+    const fits = await choice.evaluate((el) => {
       const sidebar = document.querySelector(".sidebar");
       if (!sidebar) {
         throw new Error(".sidebar not found");

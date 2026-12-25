@@ -318,6 +318,17 @@ export async function admit(
   }
 }
 
+/**
+ * Until 2026-12-25 a CSV import wrote the name of the file's address column
+ * into every feature. Nothing read it, and it showed as a column of the
+ * user's table, so a map saved with it opens without it.
+ */
+function dropInternalColumn(fc: FeatureCollection): void {
+  for (const { properties } of fc.features) {
+    delete properties?._addressColumn_v1;
+  }
+}
+
 async function admitContent(
   file: ReturnType<typeof parsedObject>,
 ): Promise<Admitted> {
@@ -360,6 +371,7 @@ async function admitContent(
       dropped.layers += 1;
       continue;
     }
+    dropInternalColumn(fc);
     const geometryKind = entry.geometryKind ?? geometryKindOf(fc);
     let style = entry.style;
     if (validateLayerStyle(style, geometryKind).length > 0) {

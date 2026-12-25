@@ -27,8 +27,7 @@
 // `numericColumns`.
 //
 // Address column detection is name-only (address|location|street|addr,
-// case-insensitive) and feeds the `_addressColumn_v1` property hint that
-// downstream geocoding consumes.
+// case-insensitive) and feeds the geocoder below.
 //
 // Rows whose lat/lng fail to parse are dropped with no per-row warning; the
 // caller gets the count through `onStats`. Empty file → EMPTY_FILE.
@@ -217,9 +216,6 @@ export async function parseCSV(
       properties[key] = numberColumns.has(key)
         ? toFiniteNumber(row[key])
         : row[key];
-    }
-    if (addressCol !== undefined) {
-      properties._addressColumn_v1 = addressCol;
     }
 
     if (!(latOk && lngOk) && lat !== null && lng !== null) {

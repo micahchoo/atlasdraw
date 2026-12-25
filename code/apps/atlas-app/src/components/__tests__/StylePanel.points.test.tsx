@@ -69,7 +69,6 @@ describe("StylePanel — points", () => {
     fireEvent.change(screen.getByTestId("size-max-radius"), {
       target: { value: "18" },
     });
-    fireEvent.click(screen.getByTestId("size-apply"));
     expect(style()?.size).toEqual({
       property: "depth",
       min: 12,
@@ -78,19 +77,30 @@ describe("StylePanel — points", () => {
       maxRadius: 18,
     });
 
-    fireEvent.click(screen.getByTestId("size-remove"));
+    fireEvent.change(screen.getByTestId("size-property"), {
+      target: { value: "" },
+    });
     expect(style()?.size).toBeUndefined();
   });
 
-  it("refuses a size the map cannot draw, and says why", () => {
-    render(<StylePanel layerId="dl:w" />);
-    fireEvent.change(screen.getByTestId("size-max-radius"), {
-      target: { value: "500" },
+  it("refuses a column whose numbers are all the same, and says why", () => {
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id: "dl:same",
+      fc: {
+        type: "FeatureCollection",
+        features: [well(12, [0, 0]), well(12, [1, 1])],
+      },
+      label: "Same",
+      style: {},
     });
-    fireEvent.click(screen.getByTestId("size-apply"));
-    expect(style()?.size).toBeUndefined();
+    render(<StylePanel layerId="dl:same" />);
+    fireEvent.change(screen.getByTestId("size-property"), {
+      target: { value: "depth" },
+    });
+    expect(style("dl:same")?.size).toBeUndefined();
     expect(screen.getByTestId("style-rejected").textContent).toMatch(
-      /point size/i,
+      /all the same/i,
     );
   });
 

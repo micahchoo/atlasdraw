@@ -5,6 +5,9 @@
 // narrows the rows; a column header sorts them; a row's Zoom button hands
 // its feature to the caller, which frames the map on it.
 //
+// It lists what the map shows: a feature that the layer's filter hides is
+// not in it, and the count line says how many those are.
+//
 // Read-only: the table edits nothing. The model is lib/attributeTable.ts.
 // At most TABLE_ROW_CAP rows render, so a layer of 50,000 features opens at
 // once; the count line says so.
@@ -17,6 +20,7 @@ import {
   viewRows,
   type TableSort,
 } from "../lib/attributeTable";
+import { shownFeatures } from "../lib/layerStyle";
 import { useDocument } from "../state/document";
 
 import styles from "../styles/AttributeTable.module.css";
@@ -50,14 +54,14 @@ export function AttributeTable({
   onClose,
   onZoom,
 }: AttributeTableProps) {
-  const label = useDocument(
-    (s) => s.overlays.find((e) => e.id === layerId)?.label ?? "",
-  );
+  const entry = useDocument((s) => s.overlays.find((e) => e.id === layerId));
   const fc = useDocument((s) => s.featureCollections[layerId]);
-  const table = useMemo(
-    () => buildTable(fc ?? { type: "FeatureCollection", features: [] }),
-    [fc],
+  const filter = entry?.kind === "data" ? entry.style.filter : undefined;
+  const features = useMemo(
+    () => shownFeatures(fc?.features ?? [], filter),
+    [fc, filter],
   );
+  const table = useMemo(() => buildTable({ features }), [features]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<TableSort | null>(null);
   const rows = useMemo(
@@ -66,6 +70,7 @@ export function AttributeTable({
   );
   const shown = rows.slice(0, TABLE_ROW_CAP);
   const total = table.rows.length;
+  const hidden = (fc?.features.length ?? 0) - total;
 
   const summary =
     rows.length > TABLE_ROW_CAP
@@ -87,7 +92,7 @@ export function AttributeTable({
     >
       <div className={styles.header}>
         <h2 id="attribute-table-title" className={styles.title}>
-          {`Attributes: ${label}`}
+          {`Attributes: ${entry?.label ?? ""}`}
         </h2>
         <Button size="sm" onClick={onClose} data-testid="attribute-table-close">
           Close
@@ -109,7 +114,9 @@ export function AttributeTable({
           role="status"
           data-testid="attribute-table-count"
         >
-          {summary}
+          {hidden > 0
+            ? `${summary}. The filter hides ${count(hidden)}.`
+            : summary}
         </span>
       </div>
       <div className={styles.scroll}>
@@ -159,7 +166,7 @@ export function AttributeTable({
                     aria-label={`Zoom to ${
                       row.cells[0] || `feature ${row.feature + 1}`
                     }`}
-                    onClick={() => fc && onZoom(fc.features[row.feature])}
+                    onClick={() => onZoom(features[row.feature])}
                     data-testid={`attribute-table-zoom-${row.feature}`}
                   >
                     Zoom

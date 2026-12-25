@@ -68,4 +68,30 @@ describe("EmbedLegend", () => {
     render(<EmbedLegend map={map as unknown as LegendMap} api={api} />);
     expect(screen.queryByTestId("embed-legend")).toBeNull();
   });
+
+  it("lists a drawn shape, and not a text note: the map shows its words", () => {
+    const shape = (id: string, type: string) => ({
+      id,
+      type,
+      x: 10,
+      y: 10,
+      width: 50,
+      height: 50,
+      strokeColor: "#e03131",
+      customData: { atlas: { label: `My ${type}` } },
+    });
+    render(
+      <EmbedLegend
+        map={fakeMap(new Set()) as unknown as LegendMap}
+        api={
+          {
+            ...api,
+            getSceneElements: () => [shape("a", "arrow"), shape("t", "text")],
+          } as unknown as ExcalidrawImperativeAPI
+        }
+      />,
+    );
+    expect(screen.getByText("My arrow")).toBeTruthy();
+    expect(screen.queryByText("My text")).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ paths:
   - code/packages/basemap/src/style.ts
   - code/packages/basemap/src/style-compiler.ts
   - code/apps/atlas-app/src/lib/layerStyle.ts
+  - code/apps/atlas-app/src/lib/colorBy.ts
   - code/apps/atlas-app/src/lib/mapOverlays.ts
   - code/apps/atlas-app/src/components/StylePanel.tsx
 tags: [style, overlays, validation]
@@ -35,5 +36,12 @@ document gate and `recordChecks.ts` all call it through
 - **The compiler is data-blind.** A graduated ramp and a size range get
   their numbers from the panel, which reads the layer. The compiler reads no
   feature.
+- **A count or a list of what a layer shows calls `shownFeatures`**
+  (`layerStyle.ts`), which runs the compiled filter with MapLibre's own
+  evaluator. A second reading of the filter drifts from the map.
+- **`categoryOf` and `isOther` (`colorBy.ts`) mirror `compileExpression`.**
+  Change them together: the panel and the legend say with them what the map
+  draws. A categorical expression without `asText` is from an old map and
+  compares exactly; to add `asText` to it changes that map's colors.
 
 Verify with `cd code && npx vitest run packages/basemap apps/atlas-app/src/lib apps/atlas-app/src/state apps/atlas-app/src/components/__tests__/StylePanel.points.test.tsx`.

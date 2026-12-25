@@ -1,6 +1,6 @@
 /* StylePanel.module.css
  *
- * Symbology section of a LayerPanel data-layer card. In normal flow, sized by
+ * Style section of a LayerPanel data-layer card. In normal flow, sized by
  * the card — NOT a floating dialog.
  *
  * Do not add position/width/z-index here: the card owns layout. Inside the
@@ -9,7 +9,7 @@
  *
  * Conventions: .claude/skills/atlasdraw-ui-conventions/SKILL.md
  *   - `--ad-*` tokens only.
- *   - aria-selected on the tab buttons; the tablist carries its own label.
+ *   - aria-pressed on the mode buttons; their group carries a label.
  */
 
 .panel {
@@ -19,16 +19,15 @@
   color: var(--ad-ink);
 }
 
-/* --- tab strip ------------------------------------------------------------ */
+/* --- color modes ------------------------------------------------------------ */
 
-.tabStrip {
+.modes {
   display: flex;
   border-bottom: 1px solid var(--ad-rule);
 }
 
-.tab {
-  flex: 1;
-  min-width: 0;
+.mode {
+  flex: 1 1 auto;
   padding: 6px 4px;
   border: none;
   background: transparent;
@@ -39,27 +38,27 @@
   cursor: pointer;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.tab:hover {
+.mode:disabled {
+  color: var(--ad-ink-tertiary);
+  cursor: not-allowed;
+}
+
+.mode:hover:enabled {
   background: var(--ad-surface-inset);
 }
 
-.tabActive {
+.mode[aria-pressed="true"] {
   font-weight: 600;
   border-bottom-color: var(--ad-accent);
   color: var(--ad-accent);
 }
 
-/* --- body / fields -------------------------------------------------------- */
+/* --- fields --------------------------------------------------------------- */
 
-.body {
-  padding: var(--ad-space-2) 0 0;
-}
-
-.tabBody {
+.fields {
+  padding-top: var(--ad-space-2);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -73,12 +72,22 @@
   font-size: var(--ad-text-sm);
 }
 
+/* A label can be a value from the user's file, as long as it likes. */
 .fieldLabel {
-  flex: 0 0 auto;
+  min-width: 0;
   color: var(--ad-ink);
+  overflow-wrap: anywhere;
+}
+
+.fieldValue {
+  width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ad-ink-secondary);
 }
 
 .field input[type="color"] {
+  flex: none;
   width: 2rem;
   height: 1.5rem;
   padding: 0;
@@ -87,10 +96,16 @@
   cursor: pointer;
 }
 
+.field input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
 .field input[type="text"],
 .field input[type="number"],
 .field select {
   flex: 1;
+  min-width: 0;
   padding: 2px 6px;
   border: 1px solid var(--ad-rule);
   border-radius: var(--ad-radius-sm);
@@ -100,49 +115,12 @@
   color: var(--ad-ink);
 }
 
-/* --- stop rows (categorical) --------------------------------------------- */
+/* --- one row for each category --------------------------------------------- */
 
 .stopList {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.stopRow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.stopRow input[type="text"] {
-  flex: 1;
-  padding: 2px 6px;
-  border: 1px solid var(--ad-rule);
-  border-radius: var(--ad-radius-sm);
-  font-size: var(--ad-text-sm);
-}
-
-.stopRow input[type="color"] {
-  width: 2rem;
-  height: 1.5rem;
-  padding: 0;
-  border: 1px solid var(--ad-rule);
-  border-radius: var(--ad-radius-sm);
-}
-
-.stopRow button {
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border: 1px solid var(--ad-rule);
-  border-radius: var(--ad-radius-sm);
-  background: var(--ad-surface-raised);
-  cursor: pointer;
-  font-size: var(--ad-text-sm);
-}
-
-.stopRow button:hover {
-  background: var(--ad-surface-inset);
 }
 
 /* --- ramp picker ---------------------------------------------------------- */
@@ -206,9 +184,9 @@
   overflow-wrap: anywhere;
 }
 
-/* --- labels and filter ------------------------------------------------------
- * Two sections under the colour tabs. They combine with any colour mode, so
- * they are sections, not tabs. */
+/* --- sections ---------------------------------------------------------------
+ * Outline, points, labels and filter, under the color. They combine with any
+ * color mode, so they are sections, not tabs. */
 
 .section {
   display: flex;
@@ -224,12 +202,6 @@
   font-size: var(--ad-text-sm);
   font-weight: 600;
   color: var(--ad-ink);
-}
-
-.sectionActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 .note {
