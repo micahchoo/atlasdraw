@@ -75,6 +75,12 @@ for (const size of [
     await expect(menu(page)).toBeVisible();
     const full = (await menu(page).boundingBox())!;
     await page.keyboard.press("Escape");
+    const corner = {
+      x: right - full.width + 20,
+      // Below the plate with the shape's measurements, which is as wide as
+      // the fonts of the machine make it.
+      y: Math.max(map.y + 100, bottom - full.height + 20),
+    };
     await page.evaluate(
       ([dx, dy]) =>
         (
@@ -84,16 +90,9 @@ for (const size of [
             };
           }
         ).__atlasdraw__.map.panBy([dx, dy], { duration: 0 }),
-      [
-        press.x - (right - full.width + 20),
-        press.y - Math.max(map.y + 60, bottom - full.height + 20),
-      ] as [number, number],
+      [press.x - corner.x, press.y - corner.y] as [number, number],
     );
-    await page.mouse.click(
-      right - full.width + 20,
-      Math.max(map.y + 60, bottom - full.height + 20),
-      { button: "right" },
-    );
+    await page.mouse.click(corner.x, corner.y, { button: "right" });
     await expectMenuInMap(page);
     await expect(menu(page).getByText("Delete").first()).toBeAttached();
     expect(await drawingOffset(page)).toEqual(before);
