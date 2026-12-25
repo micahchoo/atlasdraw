@@ -42,12 +42,15 @@ const KB = 1024;
 // to 1001 KB, viewer 1057 KB to 934 KB.
 // Lowered 2026-12-25: the CJK font table loads after the boot, not in it.
 // Editor 1001 KB to 958 KB, viewer 934 KB to 891 KB.
+// Lowered 2026-12-25: pako loads when a dropped image holds a scene, not at
+// boot. It is 14 KB, so each margin is smaller than that: editor 944 KB,
+// viewer 877 KB.
 // Lowered 2026-12-25: the fork's welcome screen, logo, command palette and
-// collaboration button are gone. No route showed them. Editor 958 KB to
-// 937 KB, viewer 891 KB to 870 KB.
+// collaboration button are gone. No route showed them. Editor 944 KB to
+// 923 KB, viewer 877 KB to 855 KB. The margins stay under pako's 14 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 955 * KB,
-  viewer: 888 * KB,
+  editor: 934 * KB,
+  viewer: 867 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };

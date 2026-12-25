@@ -375,7 +375,7 @@ import {
 
 import { Fonts } from "../fonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError } from "../errors";
+import { CodeLoadError, ImageSceneDataError } from "../errors";
 import {
   getSnapLinesAtPointer,
   snapDraggedElements,
@@ -11155,6 +11155,11 @@ class App extends React.Component<AppProps, AppState> {
           this.props.onSceneFileDrop?.(file);
           return;
         } catch (error: any) {
+          if (error instanceof CodeLoadError) {
+            // The file may hold a scene: do not insert it as a picture.
+            this.setState({ errorMessage: t("errors.fileReaderNotLoaded") });
+            return;
+          }
           if (error.name !== "EncodingError") {
             throw new Error(t("alerts.couldNotLoadInvalidFile"));
           }
@@ -11206,9 +11211,12 @@ class App extends React.Component<AppProps, AppState> {
           });
           return;
         }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
+        const errorMessage =
+          error instanceof CodeLoadError
+            ? t("errors.fileReaderNotLoaded")
+            : imageSceneDataError
+            ? t("alerts.cannotRestoreFromImage")
+            : t("alerts.couldNotLoadInvalidFile");
         this.setState({
           isLoading: false,
           errorMessage,

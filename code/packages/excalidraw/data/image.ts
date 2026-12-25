@@ -4,6 +4,8 @@ import decodePng from "png-chunks-extract";
 
 import { EXPORT_DATA_TYPES, MIME_TYPES } from "@atlasdraw/common";
 
+import { CodeLoadError } from "../errors";
+
 import { blobToArrayBuffer } from "./blob";
 import { encode, decode } from "./encode";
 
@@ -34,7 +36,7 @@ export const encodePngMetadata = async ({
   const metadataChunk = tEXt.encode(
     MIME_TYPES.excalidraw,
     JSON.stringify(
-      encode({
+      await encode({
         text: metadata,
         compress: true,
       }),
@@ -61,8 +63,11 @@ export const decodePngMetadata = async (blob: Blob) => {
         }
         throw new Error("FAILED");
       }
-      return decode(encodedData);
+      return await decode(encodedData);
     } catch (error: any) {
+      if (error instanceof CodeLoadError) {
+        throw error;
+      }
       console.error(error);
       throw new Error("FAILED");
     }

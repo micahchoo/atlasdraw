@@ -33,6 +33,17 @@ export class ImageSceneDataError extends Error {
   }
 }
 
+/**
+ * A part of the app's own code did not download. The user's file is not at
+ * fault, so never turn this into an error about the file.
+ */
+export class CodeLoadError extends Error {
+  constructor(message = "A part of the app did not load") {
+    super(message);
+    this.name = "CodeLoadError";
+  }
+}
+
 type WorkerErrorCodes = "WORKER_URL_NOT_DEFINED" | "WORKER_IN_THE_MAIN_CHUNK";
 
 export class WorkerUrlNotDefinedError extends Error {

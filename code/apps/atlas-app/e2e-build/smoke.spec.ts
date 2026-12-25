@@ -380,6 +380,66 @@ test("a PNG export does not download the PDF writer; a PDF export does", async (
   await expectClean(page, seen);
 });
 
+/** Drop one of the fork's image fixtures on the canvas. Both hold a scene. */
+async function dropSceneImage(page: Page, ext: "svg" | "png"): Promise<void> {
+  const name = `smiley_embedded_v2.${ext}`;
+  const base64 = await readFile(
+    `../../packages/excalidraw/tests/fixtures/${name}`,
+    "base64",
+  );
+  await page.evaluate(
+    ([base64, name, type]) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const dt = new DataTransfer();
+      dt.items.add(new File([bytes], name, { type }));
+      document.querySelector(".excalidraw canvas.interactive")!.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: dt,
+        }),
+      );
+    },
+    [base64, name, ext === "svg" ? "image/svg+xml" : "image/png"],
+  );
+}
+
+test("a dropped SVG opens its scene; the code that unpacks it loads at the drop", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  const scripts: string[] = [];
+  page.on("request", (r) => {
+    if (r.resourceType() === "script") {
+      scripts.push(r.url());
+    }
+  });
+
+  await dropSceneImage(page, "svg");
+
+  await expect(page.getByTestId("toast-success")).toContainText("Opened");
+  await expectRectangle(page, true);
+  // None: the unpacker is back in what every visitor downloads at boot.
+  expect(scripts).not.toEqual([]);
+  await expectClean(page, seen);
+});
+
+for (const ext of ["svg", "png"] as const) {
+  test(`a dropped ${ext} scene is not placed as a picture when its unpacker did not load`, async ({
+    page,
+  }) => {
+    await watch(page);
+    await openEditor(page);
+    await page.route("**/pako*.js", (route) => route.abort());
+    await dropSceneImage(page, ext);
+    await expect(page.getByRole("dialog")).toContainText(
+      "The code that reads this file did not load. Check your connection, save the map, then reload the page.",
+    );
+    expect(await paintedBox(page)).toBeNull();
+  });
+}
+
 test("a PDF export says in plain words that its code did not load", async ({
   page,
 }) => {
