@@ -18,6 +18,7 @@ import {
   testSession,
   withSession,
 } from "../../session/__tests__/sessionFixture";
+import { LocalPlaceIndex } from "../../services/placeSearch";
 import { GeoSearchControl } from "../GeoSearchControl";
 
 import type { PlaceHit } from "../../services/placeSearch";
@@ -181,6 +182,34 @@ describe("GeoSearchControl", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/again/);
     // The way to try again is still there.
     expect(rows()[0]).toContain("Search all streets and places");
+  });
+
+  it("downloads the city list when the box is entered: not before, and once", async () => {
+    const download = vi.fn(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            places: [{ n: "Paris", x: 2.35, y: 48.85, k: "locality", r: 13 }],
+          }),
+        } as Response),
+    );
+    const sources = {
+      places: new LocalPlaceIndex("/places-index.json", download),
+      streets: null,
+    };
+    render(withSession(<GeoSearchControl sources={sources} />, testSession()));
+    const box = screen.getByRole("combobox", { name: "Search places" });
+    expect(download).not.toHaveBeenCalled();
+
+    fireEvent.focus(box);
+    expect(download).toHaveBeenCalledTimes(1);
+
+    fireEvent.blur(box);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "par" } });
+    expect(await screen.findByText("Paris")).toBeTruthy();
+    expect(download).toHaveBeenCalledTimes(1);
   });
 
   it("offers no outside search in a build without one", async () => {

@@ -42,6 +42,7 @@ export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
     errorMessage,
     searchStreets,
     reset,
+    warm,
   } = useGeocoderSearch(map, sources);
   const words = query.trim();
 
@@ -130,7 +131,10 @@ export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
         .filter(Boolean)
         .join(" ")}
       role="search"
-      onFocus={() => setOpen(true)}
+      onFocus={() => {
+        setOpen(true);
+        warm();
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           setOpen(false);

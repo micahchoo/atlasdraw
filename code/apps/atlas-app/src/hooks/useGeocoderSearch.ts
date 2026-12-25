@@ -46,6 +46,12 @@ export interface UseGeocoderSearchResult {
    */
   searchStreets: (() => void) | null;
   reset: () => void;
+  /**
+   * Download the bundled index now, so the first search does not wait for it.
+   * Call it when the user goes to search, never on mount: the search box
+   * mounts with the editor, and boot must not pay for the index.
+   */
+  warm: () => void;
 }
 
 const DEBOUNCE_MS = 250; // local index is in-memory; short debounce feels snappy
@@ -196,6 +202,8 @@ export function useGeocoderSearch(
     setErrorMessage(null);
   }, []);
 
+  const warm = useCallback(() => places.warm?.(), [places]);
+
   useEffect(() => {
     return () => {
       if (debounceRef.current) {
@@ -212,5 +220,6 @@ export function useGeocoderSearch(
     errorMessage,
     searchStreets,
     reset,
+    warm,
   };
 }

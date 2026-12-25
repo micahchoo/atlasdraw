@@ -166,6 +166,30 @@ describe("LocalPlaceIndex — fetch, cache, retry", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("a download started early is the one the search uses", async () => {
+    const fetchImpl = vi.fn(async () => okResponse({ v: 1, places: PLACES }));
+    const idx = new LocalPlaceIndex("/data/places-index.json", fetchImpl);
+
+    idx.warm();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await idx.search("paris", 8)).toHaveLength(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("an early download that fails is silent, and the search tries again", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(okResponse({ v: 1, places: PLACES }));
+    const idx = new LocalPlaceIndex("/data/places-index.json", fetchImpl);
+
+    // Vitest fails the run on a rejection that nobody handles.
+    idx.warm();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(await idx.search("paris", 8)).toHaveLength(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("falls back to the global fetch when none is injected", async () => {
     // Guards the "Illegal invocation" regression: the default fetchImpl must be
     // the (bound) global fetch, not left unset/unbound.
