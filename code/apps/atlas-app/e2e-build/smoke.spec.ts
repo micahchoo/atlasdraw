@@ -139,8 +139,16 @@ function paintedBox(page: Page) {
     if (x1 < 0) {
       return null;
     }
-    const scale = canvas.width / canvas.getBoundingClientRect().width;
-    return { width: (x1 - x0) / scale, height: (y1 - y0) / scale };
+    const plate = canvas.getBoundingClientRect();
+    const scale = canvas.width / plate.width;
+    return {
+      width: (x1 - x0) / scale,
+      height: (y1 - y0) / scale,
+      middle: {
+        x: plate.left + (x0 + x1) / 2 / scale,
+        y: plate.top + (y0 + y1) / 2 / scale,
+      },
+    };
   });
 }
 
@@ -526,4 +534,134 @@ test("a PDF export says in plain words that its code did not load", async ({
     "The PDF writer did not load. Check your connection, save the map, then reload the page.",
   );
   await expect(page.getByTestId("export-dialog-export")).toBeEnabled();
+});
+
+/** A picture made in the page: noise of a camera's size, or a PNG with a hole. */
+async function madePhoto(
+  page: Page,
+  type: "image/jpeg" | "image/png",
+): Promise<Buffer> {
+  const base64 = await page.evaluate(async (type) => {
+    const c = document.createElement("canvas");
+    [c.width, c.height] = type === "image/jpeg" ? [4032, 3024] : [1600, 800];
+    const ctx = c.getContext("2d")!;
+    const image = ctx.createImageData(c.width, c.height);
+    const pixels = new Uint32Array(image.data.buffer);
+    // xorshift: the same noise in every run.
+    for (let i = 0, x = 1; i < pixels.length; i++) {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      pixels[i] = 0xff000000 | x;
+    }
+    ctx.putImageData(image, 0, 0);
+    if (type === "image/png") {
+      ctx.clearRect(0, 0, c.width / 2, c.height);
+    }
+    return c.toDataURL(type, 0.9).split(",")[1];
+  }, type);
+  return Buffer.from(base64, "base64");
+}
+
+/** The JPEG with the EXIF of a phone held upright: orientation 6, made-up GPS. */
+function withExif(jpeg: Buffer): Buffer {
+  const u16 = (...ns: number[]) =>
+    Buffer.concat(ns.map((n) => Buffer.from([n >> 8, n & 255])));
+  // One IFD entry: tag, type, count, value (4 bytes).
+  const entry = (tag: number, type: number, count: number, value: Buffer) =>
+    Buffer.concat([u16(tag, type, 0, count), value]);
+  const tiff = Buffer.concat([
+    Buffer.from("MM"),
+    u16(42, 0, 8),
+    // IFD0 at 8: Orientation, and the place of the GPS IFD at 38.
+    u16(2),
+    entry(0x0112, 3, 1, u16(6, 0)),
+    entry(0x8825, 4, 1, u16(0, 38)),
+    u16(0, 0),
+    // GPS IFD: 10 degrees north, at 68.
+    u16(2),
+    entry(1, 2, 2, Buffer.from("N\0\0\0")),
+    entry(2, 5, 3, u16(0, 68)),
+    u16(0, 0),
+    u16(0, 10, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+  ]);
+  const body = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
+  return Buffer.concat([
+    jpeg.subarray(0, 2),
+    u16(0xffe1, body.length + 2),
+    body,
+    jpeg.subarray(2),
+  ]);
+}
+
+/** Drop a pin, pick a photo for it, and press Save without a wait. */
+async function pinWithPhoto(
+  page: Page,
+  mimeType: string,
+  buffer: Buffer,
+): Promise<void> {
+  await page.getByTestId("pin-tool-button").click();
+  await page.mouse.click(640, 400);
+  await page
+    .getByTestId("pin-details-photo-input")
+    .setInputFiles({ name: "photo", mimeType, buffer });
+  await page.getByTestId("pin-details-save").click();
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+}
+
+/** The photo in the open popup: its bytes, its size, its top left alpha. */
+async function popupPhoto(page: Page) {
+  const photo = page.getByTestId("pin-popup-photo");
+  await expect(photo).toBeVisible();
+  const { base64, ...shown } = await photo.evaluate(async (el) => {
+    const img = el as HTMLImageElement;
+    await img.decode();
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return {
+      base64: img.src.split(",")[1],
+      size: [img.naturalWidth, img.naturalHeight],
+      alpha: ctx.getImageData(0, 0, 1, 1).data[3],
+    };
+  });
+  return { ...shown, bytes: Buffer.from(base64, "base64") };
+}
+
+test("a pin's camera photo fits in a link: small, upright, without its GPS", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  const picked = withExif(await madePhoto(page, "image/jpeg"));
+  expect(picked.length).toBeGreaterThan(4 << 20);
+  await pinWithPhoto(page, "image/jpeg", picked);
+
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("main-menu-share").click();
+  const url = await page.getByTestId("share-dialog-url").inputValue();
+  await expectClean(page, seen);
+
+  const viewer = await page.context().newPage();
+  const viewerSeen = await watch(viewer);
+  await viewer.goto(url);
+  await expect.poll(() => paintedBox(viewer)).not.toBeNull();
+  const { middle } = (await paintedBox(viewer))!;
+  await viewer.mouse.click(middle.x, middle.y);
+  const { size, bytes } = await popupPhoto(viewer);
+  expect(size).toEqual([768, 1024]);
+  expect(bytes.includes("Exif")).toBe(false);
+  await expectClean(viewer, viewerSeen);
+});
+
+test("a pin's PNG is made smaller and stays transparent", async ({ page }) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  await pinWithPhoto(page, "image/png", await madePhoto(page, "image/png"));
+  await tool(page, "selection");
+  await page.mouse.click(640, 400);
+  const { size, alpha } = await popupPhoto(page);
+  expect(size).toEqual([1024, 512]);
+  expect(alpha).toBe(0);
+  await expectClean(page, seen);
 });

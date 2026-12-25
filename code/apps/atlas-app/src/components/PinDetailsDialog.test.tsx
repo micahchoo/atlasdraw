@@ -4,11 +4,19 @@
 // user typed onto the pin, refuses a link that is not http or https, and
 // Cancel changes nothing. Every assertion reads the pin or the DOM.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+
+import { LIMITS } from "@atlasdraw/data";
 
 import { makeFakeExcalidraw } from "../state/__tests__/fixtures/documentWorld";
-import { readPinDetails } from "../state/pinDetails";
+import { photoUrlOf, readPinDetails } from "../state/pinDetails";
 
 import { PinDetailsDialog } from "./PinDetailsDialog";
 
@@ -43,8 +51,21 @@ function setup(details: Record<string, unknown> = {}, dropped = false) {
     readPinDetails(
       (fx.all()[0] as unknown as { customData: unknown }).customData,
     );
-  return { saved, closed: () => closed, pins: () => fx.all().length };
+  /** The photo the saved pin names, as a data URL. */
+  const photo = () => photoUrlOf(saved(), fx.api.getFiles());
+  return { saved, photo, closed: () => closed, pins: () => fx.all().length };
 }
+
+// A GIF is stored as picked, so jsdom, which has no image decoder, can read
+// it. The production e2e shrinks real photos.
+const gif = (bytes: string | Uint8Array<ArrayBuffer>) =>
+  new File([bytes], "photo.gif", { type: "image/gif" });
+const gifUrl = (text: string) => `data:image/gif;base64,${btoa(text)}`;
+
+const pick = (file: File) =>
+  fireEvent.change(screen.getByTestId("pin-details-photo-input"), {
+    target: { files: [file] },
+  });
 
 describe("PinDetailsDialog", () => {
   it("opens with the pin's details", () => {
@@ -137,5 +158,72 @@ describe("PinDetailsDialog", () => {
     fireEvent.click(screen.getByTestId("pin-details-cancel"));
     expect(old.pins()).toBe(1);
     expect(old.saved()).toEqual({ title: "Well" });
+  });
+
+  const saves: Record<string, () => void> = {
+    Save: () => fireEvent.click(screen.getByTestId("pin-details-save")),
+    "a press beside the dialog": () =>
+      fireEvent.mouseDown(screen.getByTestId("pin-details-dialog")),
+  };
+  for (const [name, save] of Object.entries(saves)) {
+    it(`${name} right after a photo was picked keeps the photo`, async () => {
+      const { photo, closed } = setup({}, true);
+      pick(gif("GIF89a gate"));
+      save();
+
+      await waitFor(() => expect(closed()).toBe(1));
+      expect(photo()).toBe(gifUrl("GIF89a gate"));
+    });
+  }
+
+  it("an animated WebP is stored as picked, so it still moves", async () => {
+    // jsdom's Blob has no arrayBuffer(); every browser's has.
+    Object.defineProperty(Blob.prototype, "arrayBuffer", {
+      configurable: true,
+      value(this: Blob) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsArrayBuffer(this);
+        });
+      },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Blob.prototype, "arrayBuffer");
+    });
+    const { photo, closed } = setup();
+    // The start of an extended WebP; 0x02 in the flags says "animated".
+    const webp = "RIFF\x1a\0\0\0WEBPVP8X\x0a\0\0\0\x02\0\0\0\0\0\0\0\0\0";
+    pick(new File([webp], "photo.webp", { type: "image/webp" }));
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+
+    await waitFor(() => expect(closed()).toBe(1));
+    expect(photo()).toBe(`data:image/webp;base64,${btoa(webp)}`);
+  });
+
+  it("a photo that is refused after Save keeps the dialog open and says why", async () => {
+    const { saved, closed } = setup({ title: "Well" });
+    pick(gif(new Uint8Array(LIMITS.image + 1)));
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+
+    expect((await screen.findByTestId("pin-details-error")).textContent).toBe(
+      "The photo is too large. The limit is 4 MB.",
+    );
+    expect(closed()).toBe(0);
+    expect(saved()).toEqual({ title: "Well" });
+
+    // The next Save goes on without the refused photo.
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+    expect(closed()).toBe(1);
+  });
+
+  it("a second pick ends the read of the first: its refusal does not stop the save", async () => {
+    const { photo, closed } = setup();
+    pick(gif(new Uint8Array(LIMITS.image + 1)));
+    pick(gif("GIF89a second"));
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+
+    await waitFor(() => expect(closed()).toBe(1));
+    expect(photo()).toBe(gifUrl("GIF89a second"));
   });
 });
