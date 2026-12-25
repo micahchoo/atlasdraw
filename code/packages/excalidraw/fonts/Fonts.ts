@@ -171,9 +171,25 @@ export class Fonts {
 
     // Safari has no requestIdleCallback
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(load);
+      window.requestIdleCallback(load, { timeout: 2000 });
     } else {
       window.setTimeout(load, 2000);
+    }
+  };
+
+  /**
+   * Load the CJK font now if the scene has CJK text and nothing has asked for
+   * the font yet. The host opens a map with `updateScene`, after the first
+   * `loadSceneFonts`. Free once the font was asked for.
+   */
+  public loadCJKIfNeeded = (): void => {
+    if (
+      !Fonts._cjk &&
+      this.scene
+        .getNonDeletedElements()
+        .some((el) => isTextElement(el) && containsCJK(el.originalText))
+    ) {
+      this.loadSceneFonts().then(this.onLoaded);
     }
   };
 
@@ -390,8 +406,9 @@ export class Fonts {
    * The CJK font has 209 faces, and their table is 43 KB gzip. It is a chunk of
    * its own so that nobody waits for it before the first paint.
    *
-   * Never rejects: without the table, text falls back to a system font, and the
-   * next call tries again.
+   * Never rejects: without the table, text falls back to a system font. A
+   * failed download is final until the page is reloaded, because the browser
+   * remembers a module that failed and does not request it again.
    */
   private static registerCJK(): Promise<void> {
     Fonts._cjk ??= import("./Xiaolai").then(
@@ -404,7 +421,6 @@ export class Fonts {
         );
       },
       (error) => {
-        Fonts._cjk = undefined;
         console.error("Failed to load the CJK font table", error);
       },
     );

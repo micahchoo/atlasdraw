@@ -283,6 +283,36 @@ test("text takes the drawing font from the page's own origin", async ({
   await expectClean(page, seen);
 });
 
+test("a shared map with Japanese text loads its font without waiting for an idle browser", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await tool(page, "text");
+  await page.mouse.click(600, 400);
+  await page.keyboard.insertText("日本");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("main-menu-share").click();
+  const url = await page.getByTestId("share-dialog-url").inputValue();
+
+  const viewer = await page.context().newPage();
+  const seen = await watch(viewer);
+  await viewer.addInitScript(() => {
+    window.requestIdleCallback = () => 0;
+  });
+  await viewer.goto(url);
+  await expect
+    .poll(() =>
+      viewer.evaluate(() =>
+        [...document.fonts].some(
+          (f) => f.family === "Xiaolai" && f.status === "loaded",
+        ),
+      ),
+    )
+    .toBe(true);
+  await expectClean(viewer, seen);
+});
+
 test("place search finds a city in the shipped build", async ({ page }) => {
   await openEditor(page);
   await page.getByTestId("geo-search-input").fill("Bengaluru");

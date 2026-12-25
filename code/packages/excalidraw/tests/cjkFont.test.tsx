@@ -51,23 +51,19 @@ describe("the CJK font", () => {
     expect(cjkFaces()).toHaveLength(209);
   }, 30_000);
 
-  it("does not wait for idle when the text needs it, and tries again after a failed download", async () => {
+  it("does not wait for idle when the text needs it, and a failed download does not stop the other fonts", async () => {
     vi.resetModules();
     vi.doMock("../fonts/Xiaolai", () => {
       throw new Error("offline");
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { Fonts } = await import("../fonts/Fonts");
-    const text = [API.createElement({ type: "text", text: JAPANESE })];
 
-    // the other fonts still load
-    await Fonts.loadElementsFonts(text);
+    await Fonts.loadElementsFonts([
+      API.createElement({ type: "text", text: JAPANESE }),
+    ]);
     expect(logged).toHaveBeenCalled();
     expect(faces.size).toBeGreaterThan(0);
     expect(cjkFaces()).toHaveLength(0);
-
-    vi.doUnmock("../fonts/Xiaolai");
-    await Fonts.loadElementsFonts(text);
-    expect(cjkFaces()).toHaveLength(209);
   }, 30_000);
 });

@@ -41,7 +41,10 @@ up. Each fails silently.
 - **Never import `fonts/Xiaolai` statically in the fork.** It is the table of
   the CJK font: 209 faces, 43 KB gzip. `Fonts.ts` loads it with `import()`:
   at once for a map or an export with CJK text, otherwise when the browser is
-  idle. Keep the idle load: it gives typed and pasted CJK text its font.
+  idle. Keep the idle load: it gives typed CJK text its font. Keep the check
+  in `updateScene`: the app opens every map through it, after the fork's own
+  first font load. A failed download is final until a reload; a browser does
+  not request a failed module again.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to
