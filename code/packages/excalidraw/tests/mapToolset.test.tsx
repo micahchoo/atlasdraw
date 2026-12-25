@@ -2,11 +2,11 @@ import React from "react";
 
 import { KEYS } from "@atlasdraw/common";
 
-import { CommandPalette, Excalidraw } from "../index";
+import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
-import { act, fireEvent, render, waitFor } from "./test-utils";
+import { fireEvent, render } from "./test-utils";
 
 // Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). Frames,
 // embeddables, the laser pointer, Mermaid / text-to-diagram and the AI magic
@@ -50,27 +50,6 @@ describe("map toolset", () => {
     expect(window.h.state.activeTool.type).toBe("selection");
     Keyboard.keyPress(key);
     expect(window.h.state.activeTool.type).toBe("selection");
-  });
-
-  it("the command palette offers none of the removed tools", async () => {
-    await render(
-      <Excalidraw>
-        <CommandPalette />
-      </Excalidraw>,
-    );
-    act(() => {
-      API.setAppState({ openDialog: { name: "commandPalette" } });
-    });
-    await waitFor(() =>
-      expect(document.querySelector(".command-item")).not.toBe(null),
-    );
-    const labels = Array.from(document.querySelectorAll(".command-item")).map(
-      (item) => item.textContent ?? "",
-    );
-    expect(labels.length).toBeGreaterThan(0);
-    for (const removed of ["Frame tool", "Mermaid", "Text to diagram"]) {
-      expect(labels.some((label) => label.includes(removed))).toBe(false);
-    }
   });
 
   it("a document with frame, magic frame, embeddable and iframe elements still loads, without the embeds", async () => {
