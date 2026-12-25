@@ -36,6 +36,8 @@ export interface PlaceSearchSource {
    * first where the source can tell. Rejects on transport failure.
    */
   search(query: string, limit: number, near?: SearchArea): Promise<PlaceHit[]>;
+  /** Get ready for the first search. Only for a source on our own origin. */
+  warm?(): void;
 }
 
 /** Shape of an entry in places-index.json (short keys keep the asset small). */
@@ -170,6 +172,11 @@ export class LocalPlaceIndex implements PlaceSearchSource {
         });
     }
     return this.placesPromise;
+  }
+
+  /** Start the download now; if it fails, the next search tries again. */
+  warm(): void {
+    this.load().catch(() => {});
   }
 
   async search(query: string, limit: number): Promise<PlaceHit[]> {
