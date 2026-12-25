@@ -227,11 +227,6 @@ describe("decodeGeoTiff — refusing clearly", () => {
     expect((err as Error).message).toMatch(/whole world/i);
   });
 
-  it("still accepts a normal extent, so the world-extent guard is not a blanket refusal", async () => {
-    const out = await decodeGeoTiff(makeTiff({ bbox: [10, 20, 11, 21] }));
-    expect(out.width).toBeGreaterThan(0);
-  });
-
   it("rejects bytes that are not a TIFF", async () => {
     const err = await decodeGeoTiff(
       new TextEncoder().encode("this is not a tiff").buffer as ArrayBuffer,

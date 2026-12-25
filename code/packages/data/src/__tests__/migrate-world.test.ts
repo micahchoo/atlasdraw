@@ -162,7 +162,6 @@ describe("v1 → v2: world coordinates", () => {
     const zoom = Math.pow(2, expected.camera.zoom - doc.manifest.world.z0);
     expect(doc.scene).toHaveLength(expected.elements.length);
 
-    let worst = 0;
     const geographic = expected.elements.filter(
       (e) => !expected.legacyScaleModes.includes(e.id),
     );
@@ -180,7 +179,6 @@ describe("v1 → v2: world coordinates", () => {
       for (let i = 0; i < gotPts.length; i++) {
         const s = screen(gotPts[i]);
         const err = Math.hypot(s.x - wantPts[i].x, s.y - wantPts[i].y);
-        worst = Math.max(worst, err);
         expect(err, `${want.type} ${want.id} point ${i}`).toBeLessThan(1e-6);
       }
       expect(
@@ -192,7 +190,6 @@ describe("v1 → v2: world coordinates", () => {
         ).toBeLessThan(1e-9);
       }
     }
-    expect(worst).toBeLessThan(1e-6);
   });
 
   // v1 kept no `a0` (the user's own turn) for these two modes, so their saved
