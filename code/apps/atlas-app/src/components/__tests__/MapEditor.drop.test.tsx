@@ -162,33 +162,14 @@ vi.mock("@atlasdraw/excalidraw", () => ({
 }));
 
 // Synthetic map instance shared by useMapRef stub + assertions.
-const mapHandlers = new Map<string, Array<() => void>>();
-
-function fireMapEvent(event: string): void {
-  for (const handler of [...(mapHandlers.get(event) ?? [])]) {
-    handler();
-  }
-}
-
 const mockMap = {
   addSource: vi.fn(),
   addLayer: vi.fn(),
   setStyle: vi.fn(),
   // The real MapEditor renders other hooks (useCameraBridge, useMapWheelRouter)
-  // that may probe `map.on / off / project / etc`. `on`/`off` record into
-  // mapHandlers so a test can fire a map event.
-  on: vi.fn((event: string, handler: () => void) => {
-    const list = mapHandlers.get(event) ?? [];
-    list.push(handler);
-    mapHandlers.set(event, list);
-  }),
-  off: vi.fn((event: string, handler: () => void) => {
-    const list = mapHandlers.get(event) ?? [];
-    const i = list.indexOf(handler);
-    if (i !== -1) {
-      list.splice(i, 1);
-    }
-  }),
+  // that may probe `map.on / off / project / etc`.
+  on: vi.fn(),
+  off: vi.fn(),
   project: vi.fn(() => ({ x: 0, y: 0 })),
   unproject: vi.fn(() => ({ lng: 0, lat: 0 })),
   getZoom: vi.fn(() => 12),
@@ -262,7 +243,6 @@ const validPolygonFc = {
 beforeEach(() => {
   // Reset spies + store between tests so assertions are isolated.
   vi.clearAllMocks();
-  mapHandlers.clear();
   openDocument(createDocument());
 });
 
@@ -395,11 +375,12 @@ describe("MapEditor — GeoJSON drag-and-drop import (T13)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// A basemap swap applies the style, and the styledata that follows is safe.
+// The editor puts a basemap on its map. The swap itself is tested in
+// hooks/useBasemapStyle.test.ts and hooks/useMapOverlays.test.tsx.
 // ---------------------------------------------------------------------------
 
-describe("MapEditor — basemap swap", () => {
-  it("applies the resolved style and survives the post-swap styledata event", async () => {
+describe("MapEditor — basemap", () => {
+  it("sets the basemap style on the map once it mounts", async () => {
     render(
       <ToastProvider>
         <MapEditor />
@@ -409,7 +390,5 @@ describe("MapEditor — basemap swap", () => {
     await waitFor(() => {
       expect(mockMap.setStyle).toHaveBeenCalledTimes(1);
     });
-
-    expect(() => fireMapEvent("styledata")).not.toThrow();
   });
 });

@@ -284,11 +284,13 @@ test("text takes the drawing font from the page's own origin", async ({
 });
 
 test("place search finds a city in the shipped build", async ({ page }) => {
+  const seen = await watch(page);
   await openEditor(page);
   await page.getByTestId("geo-search-input").fill("Bengaluru");
   await expect(page.getByTestId("geo-search-result").first()).toContainText(
     /Bengaluru/i,
   );
+  await expectClean(page, seen);
 });
 
 /** Open the Export dialog from the menu, at one of its formats. */

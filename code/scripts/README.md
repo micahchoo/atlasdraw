@@ -18,7 +18,7 @@ Exits 1 and prints `FAIL: <path> license=<actual> expected=<expected>` on any mi
 
 ## check-telemetry.sh
 
-Scans `apps/atlas-app/src/` for forbidden telemetry imports (`@sentry/`, `firebase`, `mixpanel`, `amplitude`, `google-analytics`, `posthog`) per `docs/architecture/adr/0006-telemetry.md`. The app never calls home.
+Fails if the source or a `package.json` in `apps/` or `packages/`, or the root `package.json`, names a telemetry package in quotes (`sentry/`, `firebase`, `mixpanel`, `amplitude`, `google-analytics`, `posthog`, each also as an `@` scope), per `docs/architecture/adr/0006-telemetry.md`. The app never calls home.
 
 ## When CI runs these
 

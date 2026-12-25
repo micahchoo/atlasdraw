@@ -241,14 +241,20 @@ describe("MapEditor — RT-9 drawing gate", () => {
     expect(utils.queryByTestId("draw-blocked-hint")).toBeNull();
   });
 
-  it("keeps the gate shut for a non-drawing tool, rotated or not", async () => {
-    // Guards the gate against being rewritten as `!drawingBlocked` alone.
-    rotationState.isRotated = true;
+  it.each([
+    // North-up is the case that fails if the gate becomes `!drawingBlocked`.
+    { camera: "north-up", isRotated: false },
+    { camera: "rotated", isRotated: true },
+  ])(
+    "keeps the gate shut for a non-drawing tool, $camera",
+    async ({ isRotated }) => {
+      rotationState.isRotated = isRotated;
 
-    const utils = await renderEditor();
+      const utils = await renderEditor();
 
-    expect(plateClassName(utils)).not.toContain("excalidrawLayerActive");
-  });
+      expect(plateClassName(utils)).not.toContain("excalidrawLayerActive");
+    },
+  );
 
   it("says why the tool went dead, rather than doing nothing visible", async () => {
     toolState.isDrawingMode = true;

@@ -205,7 +205,7 @@ describe("SheetPanelResizer pointer resizing", () => {
     expect(onWidth).toHaveBeenCalledWith(350);
   });
 
-  it("lands the final position on pointerup even if a frame is pending", () => {
+  it("lands the final position on pointerup even if a frame is pending", async () => {
     const { handle, onWidth } = renderResizer();
     stubGeometry(handle);
 
@@ -213,9 +213,14 @@ describe("SheetPanelResizer pointer resizing", () => {
     fireEvent(handle, pointerEvent("pointermove", 700));
     fireEvent(handle, pointerEvent("pointerup", 500));
 
-    // Synchronous, and the queued frame must not overwrite it afterwards.
+    // Synchronous.
     expect(onWidth).toHaveBeenCalledTimes(1);
     expect(onWidth).toHaveBeenCalledWith(500);
+
+    // The frame that the move queued must not put 300 back afterwards.
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(onWidth).toHaveBeenCalledTimes(1);
   });
 
   it("resets to the default on double-click", () => {
