@@ -130,7 +130,29 @@ test.describe("embed", () => {
     const snippet = await snippetFor(page, { view: "saved" });
     expect(snippet).toContain("view=saved");
     const frame = await host(page, snippet, 600);
-    expect(await drawingInk(frame)).toBeLessThan(100);
+    // 0, not -1: the drawing canvas is there, and nothing is on it.
+    expect(await drawingInk(frame)).toBe(0);
+
+    // Drag the map back until the drawing shows. So the frame was empty
+    // because of its view, not because the document did not open.
+    const box = (await (await frame.frameElement()).boundingBox())!;
+    const { mouse } = frame.page();
+    const y = box.y + box.height / 2;
+    await expect(async () => {
+      await mouse.move(box.x + 50, y);
+      await mouse.down();
+      await mouse.move(box.x + 550, y, { steps: 10 });
+      // Hold still before the release, so that the map does not glide on.
+      await frame.waitForTimeout(300);
+      await mouse.up();
+      // Give a late paint time to land: the next drag goes past the drawing.
+      await expect
+        .poll(() => drawingInk(frame), {
+          message: "the drawing",
+          timeout: 1500,
+        })
+        .toBeGreaterThan(100);
+    }).toPass({ timeout: 40_000 });
   });
 
   test("a wheel scrolls the page, not the map; Ctrl+wheel zooms the map", async ({

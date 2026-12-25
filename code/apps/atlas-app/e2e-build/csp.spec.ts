@@ -5,6 +5,8 @@
  * the app boots, draws and imports under it with no violation, the inline
  * boot script runs by its hash, and a script someone injects does not run.
  * Requests to other hosts are answered here, so the test calls no server.
+ * frame-ancestors is a header that only nginx sends: the self-host job of
+ * .github/workflows/ci.yml checks it on the image.
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -148,27 +150,5 @@ test.describe("content security policy", () => {
     await page.goto("embed#v2:AAAA");
     await expect(page.locator("html")).toHaveAttribute("data-boot", "embed");
     expect(await violations(page)).toEqual([]);
-  });
-});
-
-test.describe("frame-ancestors, sent by the server", () => {
-  // serve-pages.mjs sends no header; nginx (nginx.conf) does. Run with
-  // E2E_BUILD_URL pointing at the nginx image, EMBED_FRAME_ANCESTORS set to
-  // "https://news.example https://blog.example".
-  test.skip(!process.env.E2E_BUILD_URL, "needs the nginx image");
-
-  test("an embed may be framed by the allowlist; any other page only by itself", async ({
-    request,
-  }) => {
-    const embed = await request.get("embed");
-    expect(embed.headers()["content-security-policy"]).toBe(
-      "frame-ancestors https://news.example https://blog.example",
-    );
-    for (const path of ["./", "m"]) {
-      const page = await request.get(path);
-      expect(page.headers()["content-security-policy"]).toBe(
-        "frame-ancestors 'self'",
-      );
-    }
   });
 });

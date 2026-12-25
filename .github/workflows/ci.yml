@@ -188,3 +188,11 @@ jobs:
           curl -fsS localhost:3000/data/places-index.json -o /dev/null
           curl -fsSI localhost:3000/embed | grep -i 'frame-ancestors \*'
           curl -fsSI localhost:3000/m | grep -i "frame-ancestors 'self'"
+      # docs/architecture/adr/0012-embed-frame-ancestors.md
+      - run: docker run -d --name atlasdraw-allowlist -p 3001:3000 -e EMBED_FRAME_ANCESTORS="https://news.example https://blog.example" atlasdraw
+      - name: Only the allowlist may frame an embed, and only this origin any other page
+        run: |
+          for i in $(seq 1 30); do curl -fsS -o /dev/null localhost:3001 && break; sleep 1; done
+          curl -fsSI localhost:3001/embed | grep -iE '^content-security-policy: frame-ancestors https://news\.example https://blog\.example[[:space:]]*$'
+          curl -fsSI localhost:3001/ | grep -iE "^content-security-policy: frame-ancestors 'self'[[:space:]]*$"
+          curl -fsSI localhost:3001/m | grep -iE "^content-security-policy: frame-ancestors 'self'[[:space:]]*$"
