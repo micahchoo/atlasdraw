@@ -18,7 +18,7 @@
 // A photo is an image file under Excalidraw's file cap. It becomes a file of
 // the drawing, so it travels with the map and loads from no other host.
 
-import React, { useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { LIMITS } from "@atlasdraw/data";
 
@@ -84,6 +84,12 @@ export function PinDetailsDialog({
   const shownPhoto =
     photo?.dataURL ?? (keepPhoto ? photoUrlOf(initial, api.getFiles()) : null);
 
+  const changed =
+    title !== (initial.title ?? "") ||
+    description !== (initial.description ?? "") ||
+    link !== (initial.link ?? "") ||
+    photo !== null;
+
   const cancel = () => {
     if (dropped) {
       discardPin(api, pinId);
@@ -91,8 +97,7 @@ export function PinDetailsDialog({
     onClose();
   };
 
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = () => {
     const href = link.trim() === "" ? undefined : safeLink(link);
     if (href === null) {
       setError("The link must be a web address that starts with https://.");
@@ -119,11 +124,20 @@ export function PinDetailsDialog({
     <Modal
       labelledBy={`${id}-heading`}
       onClose={cancel}
+      // A press beside the dialog says "done", so it must not lose words.
+      onPressBeside={changed ? save : cancel}
       scrimClassName={styles.scrim}
       scrimTestId="pin-details-dialog"
       className={styles.dialog}
     >
-      <form onSubmit={save} noValidate className={styles.form}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+        noValidate
+        className={styles.form}
+      >
         <h2 id={`${id}-heading`} className={styles.heading}>
           Pin details
         </h2>

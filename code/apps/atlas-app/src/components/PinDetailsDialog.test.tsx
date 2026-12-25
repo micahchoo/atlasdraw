@@ -112,6 +112,21 @@ describe("PinDetailsDialog", () => {
     expect([second.pins(), second.closed()]).toEqual([0, 1]);
   });
 
+  it("a press beside the dialog saves what was typed, and else is Cancel", () => {
+    const typed = setup({}, true);
+    fireEvent.change(screen.getByTestId("pin-details-title"), {
+      target: { value: "Gate 3" },
+    });
+    fireEvent.mouseDown(screen.getByTestId("pin-details-dialog"));
+    expect(typed.saved().title).toBe("Gate 3");
+    expect(typed.closed()).toBe(1);
+    cleanup();
+
+    const empty = setup({}, true);
+    fireEvent.mouseDown(screen.getByTestId("pin-details-dialog"));
+    expect(empty.pins()).toBe(0);
+  });
+
   it("Save with no title keeps a dropped pin, and Cancel keeps an old one", () => {
     const { pins } = setup({}, true);
     fireEvent.click(screen.getByTestId("pin-details-save"));

@@ -171,6 +171,8 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
     shrunk: false,
     collar: false,
   });
+  // On a phone the open sheet panel lies over the map.
+  const sheetIsClear = !panel.open || panel.collar;
   // Stable: <Excalidraw> is memoized on a shallow prop compare.
   const onSidebarLayoutChange = useCallback(
     (next: SheetPanelLayout) =>
@@ -399,16 +401,12 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             </Excalidraw>
           </div>
 
+          {sheetIsClear && <PlaceMark onLeave={focusDrawing} />}
+
           <div className={styles.floating}>
             {/* Always mounted: it is the one mouse gesture that turns the map. */}
             <MapCompass map={map} rotation={rotation} />
-            {/* On a phone the open sheet panel lies over the map. */}
-            {(!panel.open || panel.collar) && (
-              <>
-                <WhereIAmButton />
-                <PlaceMark onLeave={focusDrawing} />
-              </>
-            )}
+            {sheetIsClear && <WhereIAmButton />}
             {/* After the compass, which would paint over its words. */}
             <FeaturePopup
               popup={popup.popup}

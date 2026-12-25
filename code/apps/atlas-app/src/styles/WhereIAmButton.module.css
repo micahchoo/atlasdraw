@@ -19,11 +19,6 @@
   cursor: pointer;
 }
 
-/* The drawing's menus open in a band below this one. */
-:global(body):has(:global(.dropdown-menu)) .button {
-  visibility: hidden;
-}
-
 .button:hover:not(:disabled) {
   background: var(--ad-surface);
   color: var(--ad-ink);
@@ -54,11 +49,5 @@
   to {
     border-color: var(--ad-accent);
     box-shadow: 0 0 0 4px var(--ad-accent-subtle);
-  }
-}
-
-@media (max-width: 599px) {
-  .button {
-    bottom: 160px;
   }
 }

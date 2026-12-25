@@ -126,16 +126,23 @@
 /* --- phone (editorInterface.ts#MQ_MAX_MOBILE) ---------------------------- */
 
 @media (max-width: 599px) {
+  /* Closed, the box is a button with a magnifier, so the map's name gets the
+   * room. The input lies over it, and past it to a finger's 40px. */
   .search {
-    flex: 0 1 220px;
-    min-width: 0;
+    flex: none;
+    width: 40px;
   }
 
-  /* A finger needs 40px; the box is 28px. */
-  .field::before {
-    content: "";
+  .search:not(.open) .field {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .search:not(.open) .input {
     position: absolute;
     inset: -6px 0;
+    opacity: 0;
+    cursor: pointer;
   }
 
   /* iOS zooms the page into a field with smaller text. */

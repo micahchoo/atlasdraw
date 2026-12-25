@@ -86,6 +86,8 @@ const Scope = FocusScope as unknown as React.FC<{
 export interface ModalProps {
   /** Escape, a press on the scrim, and the dialog's own Close all call it. */
   onClose: () => void;
+  /** A press on the scrim, when it does something else than onClose. */
+  onPressBeside?: () => void;
   /** The dialog's name, when no visible heading names it. */
   label?: string;
   /** The id of the visible heading that names the dialog. */
@@ -110,6 +112,7 @@ export interface ModalProps {
 
 export function Modal({
   onClose,
+  onPressBeside = onClose,
   label,
   labelledBy,
   describedBy,
@@ -185,7 +188,7 @@ export function Modal({
             if (e.target === e.currentTarget) {
               // The press must not take the focus that closing gives back.
               e.preventDefault();
-              onCloseRef.current();
+              onPressBeside();
             }
           }}
         >

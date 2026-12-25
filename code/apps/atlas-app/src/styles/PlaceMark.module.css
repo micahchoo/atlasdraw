@@ -12,11 +12,6 @@
   pointer-events: none;
 }
 
-/* The drawing's menus open in a band below this one. */
-:global(body):has(:global(.dropdown-menu), :global(.context-menu)) .layer {
-  visibility: hidden;
-}
-
 .mark {
   position: absolute;
   width: 0;

@@ -85,7 +85,6 @@ test("Enter with nothing typed keeps the bare pin, and one undo removes it", asy
 const cancels: Record<string, (page: Page) => Promise<void>> = {
   Escape: (page) => page.keyboard.press("Escape"),
   Cancel: (page) => page.getByTestId("pin-details-cancel").click(),
-  "a press beside the dialog": (page) => page.mouse.click(120, 700),
 };
 for (const [name, cancel] of Object.entries(cancels)) {
   test(`${name} on a dropped pin leaves no pin, and undo and redo skip it`, async ({

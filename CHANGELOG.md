@@ -17,11 +17,16 @@ Atlasdraw is now a static app. The link is the map
 - Comments. A file with comments opens with a pin for each one, so the words
   stay.
 - The build targets. `BASE_PATH` replaces them.
+- The Library panel and the dark theme. High contrast stays.
 
 ### Added
 
-- Place search: cities as you type, streets when you ask for them.
-- Pins with a title, a note, a link and a photo.
+- Place search: cities as you type, streets when you ask for them. A found
+  place gets a mark, with one button to put a pin on it.
+- "Show where I am". The browser is asked only when you press it.
+- Pins with a title, a note, a link and a photo. The map shows the title, in
+  the shared view and in every export.
+- A scale bar in the shared view.
 - KML, KMZ, GPX and GeoTIFF import. KML, CSV, GPX and GeoJSON export.
 - Measuring of distance, area and radius on the ground.
 - Tile layers from a URL. Heatmap, clusters, filters and labels for data.
@@ -31,7 +36,13 @@ Atlasdraw is now a static app. The link is the map
 
 - A drawing is stored in world coordinates (file version 2). An older file is
   converted when you open it, and an older app cannot open a new file.
-- A map up to 700 KiB zipped fits in a link. The limit was 36 KB.
+- A map up to 700 KiB packed fits in a link. The limit was 36 KB. A link is 52
+  to 83 percent shorter than before (`#v3:`), and older links still open.
+- A drag on empty map moves the map. Shift and drag selects.
+- A new pin asks for its words. Cancel takes the pin away.
+- Colors for a data layer come from its values at once, with no Apply button.
+- A pencil line is as thick as an arrow of the same width. Lines in older maps
+  get thinner too.
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
 - Autosave waits 1 second. It waited 5.

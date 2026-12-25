@@ -231,7 +231,12 @@ test.describe("Show where I am", () => {
     // The menu and the open panel lie over the map, and over the mark.
     const pinHere = page.getByRole("button", { name: "Put a pin here" });
     await page.getByTestId("main-menu-trigger").tap();
-    await expect(pinHere).toHaveCount(0);
+    const covered = await pinHere.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + height / 2);
+      return !button.contains(top);
+    });
+    expect(covered).toBe(true);
     await page.getByTestId("main-menu-trigger").tap();
     await expect(pinHere).toBeVisible();
     await page.getByTestId("sheet-rail-layers").tap();
@@ -268,6 +273,17 @@ test.describe("Show where I am", () => {
     const tools = await boxOf(page.locator(".mobile-toolbar"));
     const close = await boxOf(mark.getByLabel("Remove this mark"));
     const pinHere = await boxOf(mark.getByText("Put a pin here"));
+    // "I am here" and its button are in reach of the thumb, over the toolbar.
+    const here = await boxOf(page.getByTestId("where-i-am"));
+    const compass = await boxOf(page.getByTestId("map-compass"));
+    expect(compass.y - (here.y + here.height)).toBeLessThan(16);
+    // The bar above the toolbar cuts nothing off the card.
+    const card = mark.locator("div").first();
+    const foot = await card.evaluate((el) => {
+      const { x, width, bottom } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, bottom - 3));
+    });
+    expect(foot).toBe(true);
     expect(close.y).toBeGreaterThan(plate.y);
     expect(pinHere.y + pinHere.height).toBeLessThan(tools.y);
     await page.screenshot({ path: info.outputPath("rough.png") });

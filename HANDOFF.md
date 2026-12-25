@@ -16,6 +16,11 @@ feature. Ask them the three questions there.
   Delete `*.tsbuildinfo` too.
 - A local e2e run uses any server that is already on port 5174. Set `E2E_PORT`.
 - A real iPhone or Android phone has not been tried; touch is emulated.
-- Two cities with one name look the same in the search ("London", three times):
-  the place index has no country.
+- The place index has no country, so a smaller city with a shared name says
+  "near" a larger one.
+- Pins keep a size in the world, so a pin dropped from far out can be wider
+  than the others. One fixed screen size needs a change in the drawing layer.
+- The fork can still draw a dark theme, which nothing turns on.
+- `vitest` 3 has two critical alerts (tinypool). It never ships. The fix is
+  the next major version.
 - Raster layers have no reprojection, no band choice and no colour ramp.
