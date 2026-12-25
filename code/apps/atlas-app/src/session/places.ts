@@ -12,6 +12,9 @@ import { askWhereIAm, cameraFor } from "../lib/whereIAm";
 import type { EditorSession } from "./EditorSession";
 import type { MarkedPlace } from "./view";
 
+/** At most this many zoom levels are flown; more is a wait of seconds. */
+const SHORT_FLIGHT_LEVELS = 2;
+
 export function showPlace({ view }: EditorSession, place: MarkedPlace): void {
   const { map, setMarkedPlace } = view.getState();
   if (!map) {
@@ -19,7 +22,16 @@ export function showPlace({ view }: EditorSession, place: MarkedPlace): void {
   }
   const camera = cameraFor(map, place);
   setMarkedPlace({ ...place, zoom: camera.zoom });
-  map.flyTo(camera);
+  // A flight asks for the tiles of every zoom on its way, those of the place
+  // last. "In view" is not enough: the whole world has every place in view.
+  const near =
+    map.getBounds().contains(camera.center) &&
+    camera.zoom - map.getZoom() <= SHORT_FLIGHT_LEVELS;
+  if (near) {
+    map.flyTo(camera);
+  } else {
+    map.jumpTo(camera);
+  }
 }
 
 /** A pin with the name of the marked place, there. The mark goes. */
@@ -28,8 +40,8 @@ export function putPinAtMark({ view, store }: EditorSession): void {
   if (!map || !api || !place) {
     return;
   }
-  // A pin has its size at the zoom it is made at. In the middle of the
-  // flight to the place that zoom is one the user never chose.
+  // A pin has its size at the zoom it is made at. In the middle of a
+  // short flight to the place that zoom is one the user never chose.
   const zoom = map.isMoving() ? place.zoom : map.getZoom();
   buildToolContext(
     map,

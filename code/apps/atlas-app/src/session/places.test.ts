@@ -23,6 +23,7 @@ const ROSSIO = { name: "Rossio", lng: -9.138, lat: 38.714, zoom: 17 };
 function editor({ zoom = 4, inView = false, moving = false } = {}) {
   const map = {
     flyTo: vi.fn(),
+    jumpTo: vi.fn(),
     getZoom: () => zoom,
     getBounds: () => ({ contains: () => inView }),
     isMoving: () => moving,
@@ -56,14 +57,29 @@ function editor({ zoom = 4, inView = false, moving = false } = {}) {
 }
 
 describe("showPlace", () => {
-  it("goes to the place and marks it", () => {
+  it("goes to the place at once and marks it", () => {
     const e = editor();
     showPlace(e.session, ROSSIO);
-    expect(e.map.flyTo).toHaveBeenCalledWith({
+    expect(e.map.jumpTo).toHaveBeenCalledWith({
       center: [-9.138, 38.714],
       zoom: 17,
     });
+    expect(e.map.flyTo).not.toHaveBeenCalled();
     expect(e.mark()?.name).toBe("Rossio");
+  });
+
+  it("goes at once from the whole world, where every place is in view", () => {
+    const e = editor({ zoom: 1, inView: true });
+    showPlace(e.session, { ...ROSSIO, zoom: 11 });
+    expect(e.map.jumpTo).toHaveBeenCalledTimes(1);
+    expect(e.map.flyTo).not.toHaveBeenCalled();
+  });
+
+  it("flies to a place in view that is at most two zoom levels closer", () => {
+    const e = editor({ zoom: 15, inView: true });
+    showPlace(e.session, ROSSIO);
+    expect(e.map.flyTo).toHaveBeenCalledTimes(1);
+    expect(e.map.jumpTo).not.toHaveBeenCalled();
   });
 
   it("never goes farther out when the place is already in view", () => {
@@ -75,7 +91,7 @@ describe("showPlace", () => {
   it("goes out to a place that is not in view", () => {
     const e = editor({ zoom: 18.2, inView: false });
     showPlace(e.session, { ...ROSSIO, zoom: 11 });
-    expect(e.map.flyTo.mock.calls[0][0].zoom).toBe(11);
+    expect(e.map.jumpTo.mock.calls[0][0].zoom).toBe(11);
   });
 
   it("writes nothing into the map: no element, no change to save", () => {
@@ -105,13 +121,15 @@ describe("putPinAtMark", () => {
 });
 
 it("a pin put before the camera arrives has the size it has on arrival", () => {
-  const width = (state: { zoom: number; moving?: boolean }) => {
+  const width = (state: Parameters<typeof editor>[0]) => {
     const e = editor(state);
     showPlace(e.session, ROSSIO);
     putPinAtMark(e.session);
     return e.elements()[0].width;
   };
-  expect(width({ zoom: 4, moving: true })).toBe(width({ zoom: 17 }));
+  expect(width({ zoom: 15, inView: true, moving: true })).toBe(
+    width({ zoom: 17 }),
+  );
 });
 
 describe("showWhereIAm", () => {
@@ -132,7 +150,7 @@ describe("showWhereIAm", () => {
     showWhereIAm(e.session);
     expect(e.mark()).toMatchObject({ name: "I am here", lng: -9.14 });
     expect(e.mark()?.note).toBeUndefined();
-    expect(e.map.flyTo.mock.calls[0][0].zoom).toBe(16);
+    expect(e.map.jumpTo.mock.calls[0][0].zoom).toBe(16);
   });
 
   it.each([
@@ -148,7 +166,7 @@ describe("showWhereIAm", () => {
       e.session.view.setState({ units });
       showWhereIAm(e.session);
       expect(e.mark()?.note).toBe(`Within about ${about} of here`);
-      expect(e.map.flyTo.mock.calls[0][0].zoom).toBeLessThan(13);
+      expect(e.map.jumpTo.mock.calls[0][0].zoom).toBeLessThan(13);
     },
   );
 

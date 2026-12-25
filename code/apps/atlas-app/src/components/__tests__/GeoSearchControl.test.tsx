@@ -51,7 +51,7 @@ afterEach(cleanup);
 
 function open({ withStreets = true } = {}) {
   const map = {
-    flyTo: vi.fn(),
+    jumpTo: vi.fn(),
     getZoom: () => 4,
     getCenter: () => ({ lng: 0, lat: 0 }),
     getBounds: () => ({ contains: () => false }),
@@ -145,7 +145,7 @@ describe("GeoSearchControl", () => {
     type("par");
     fireEvent.click(await screen.findByText("Paris"));
     expect(mark()).toMatchObject({ name: "Paris", lng: 2.35, lat: 48.85 });
-    expect(map.flyTo).toHaveBeenCalledTimes(1);
+    expect(map.jumpTo).toHaveBeenCalledTimes(1);
     expect((box as HTMLInputElement).value).toBe("");
     expect(rows()).toEqual([]);
   });
