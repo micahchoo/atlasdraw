@@ -47,12 +47,7 @@ export type {
   LayerGeometryType,
 } from "./style-compiler";
 
-export {
-  BASEMAPS,
-  getBasemap,
-  registerBasemap,
-  listBasemaps,
-} from "./BasemapRegistry";
+export { BASEMAPS, getBasemap } from "./BasemapRegistry";
 export type { BasemapConfig } from "./BasemapRegistry";
 
 export { registerPmtilesProtocol } from "./pmtiles-protocol";

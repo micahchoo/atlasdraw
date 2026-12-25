@@ -16,9 +16,8 @@
 //      records the unit in `customData.atlas.unit`, for the editor's
 //      arrowheads, dashes and jitter.
 //
-// PinTool is the only built-in producer. The other branches accept the rest
-// of the seed union: `registerTool` is public, and a registered tool may emit
-// any seed the type permits.
+// PinTool is the only producer. The other branches accept the rest of the
+// seed union that the AtlasdrawTool type permits.
 
 import { sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
 

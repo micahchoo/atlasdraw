@@ -25,7 +25,6 @@
     "jszip": "^3.10.0",
     "papaparse": "^5.4.0",
     "shpjs": "^6.2.0",
-    "ulid": "^2.3.0",
     "zod": "^3.22.0"
   },
   "devDependencies": {

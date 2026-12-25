@@ -2,42 +2,8 @@
 // The catalog of basemap configurations atlas-app offers. Style JSON files
 // live in packages/basemap/src/styles/*.json; this module references them
 // by filename only.
-//
-// A register/get/list map, seeded with the built-in entries at module load
-// through registerBasemap(). BASEMAPS and getBasemap read the same entries.
-// This is a registration API only, not a plugin loader: it does no
-// sandboxing and no manifest or integrity check.
-//
-// The generic registry factory is duplicated, not shared through
-// @atlasdraw/common, on purpose: the root tsconfig.json's composite project
-// graph excludes @atlasdraw/common from the atlas-owned packages (see that
-// file's own comment). packages/tools carries an identical copy for the
-// same reason.
-
-interface Registry<T> {
-  register(id: string, item: T): void;
-  get(id: string): T | undefined;
-  list(): readonly T[];
-}
-
-function createRegistry<T>(): Registry<T> {
-  const items = new Map<string, T>();
-  return {
-    register(id, item) {
-      if (items.has(id)) {
-        throw new Error(`Registry: "${id}" is already registered`);
-      }
-      items.set(id, item);
-    },
-    get: (id) => items.get(id),
-    list: () => Array.from(items.values()),
-  };
-}
 
 export interface BasemapConfig {
-  /** Any string, so registerBasemap() can accept caller-provided ids. The
-   * registry enforces uniqueness at runtime (it throws on a duplicate id);
-   * the type system does not. */
   id: string;
   /** Human-facing label (used in basemap picker UI). */
   label: string;
@@ -53,18 +19,6 @@ export interface BasemapConfig {
    * source declared in `./styles/<styleFile>`.
    */
   attribution: string;
-}
-
-const registry = createRegistry<BasemapConfig>();
-
-/** Register a basemap. Throws if `config.id` is already registered. */
-export function registerBasemap(config: BasemapConfig): void {
-  registry.register(config.id, config);
-}
-
-/** All registered basemaps, in registration order. */
-export function listBasemaps(): readonly BasemapConfig[] {
-  return registry.list();
 }
 
 export const BASEMAPS: ReadonlyArray<BasemapConfig> = [
@@ -98,10 +52,6 @@ export const BASEMAPS: ReadonlyArray<BasemapConfig> = [
   },
 ] as const;
 
-for (const config of BASEMAPS) {
-  registerBasemap(config);
-}
-
 export function getBasemap(id: BasemapConfig["id"]): BasemapConfig | undefined {
-  return registry.get(id);
+  return BASEMAPS.find((basemap) => basemap.id === id);
 }

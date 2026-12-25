@@ -41,9 +41,7 @@ import React, {
   useState,
 } from "react";
 
-import { getBasemap, listBasemaps } from "@atlasdraw/basemap";
-
-import type { BasemapConfig } from "@atlasdraw/basemap";
+import { BASEMAPS, getBasemap } from "@atlasdraw/basemap";
 
 import { useOpenThreadCount } from "../hooks/useOpenThreadCount";
 import { useSession, useView } from "../session/SessionContext";
@@ -1555,7 +1553,6 @@ function BasemapSection() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const active = getBasemap(activeBasemapId);
-  const basemaps = listBasemaps() as BasemapConfig[];
 
   const sourceBadge = (remote: boolean) => (
     <span
@@ -1585,7 +1582,7 @@ function BasemapSection() {
       </div>
       {pickerOpen && (
         <div className={styles.basemapOptions} role="listbox">
-          {basemaps.map((b) => {
+          {BASEMAPS.map((b) => {
             const isActive = b.id === activeBasemapId;
             return (
               <button

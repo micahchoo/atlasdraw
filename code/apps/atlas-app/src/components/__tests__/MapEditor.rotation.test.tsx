@@ -55,7 +55,6 @@ vi.mock("@atlasdraw/basemap", () => {
       Promise.resolve({ version: 8, sources: {}, layers: [] }),
     ),
     BASEMAPS: BASEMAPS_FIXTURE,
-    listBasemaps: vi.fn(() => BASEMAPS_FIXTURE),
     resolveStyle: vi.fn(() =>
       Promise.resolve({ version: 8, sources: {}, layers: [] }),
     ),

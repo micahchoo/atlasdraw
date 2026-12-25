@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from "vitest";
 
-import {
-  BASEMAPS,
-  getBasemap,
-  listBasemaps,
-  registerBasemap,
-} from "../BasemapRegistry";
+import { BASEMAPS, getBasemap } from "../BasemapRegistry";
 
 describe("BasemapRegistry", () => {
   it("exposes exactly 4 entries", () => {
@@ -48,40 +43,5 @@ describe("BasemapRegistry", () => {
     expect(getBasemap("protomaps-dark")?.requiresRemote).toBe(false);
     expect(getBasemap("openfreemap-bright")?.requiresRemote).toBe(true);
     expect(getBasemap("osm-standard")?.requiresRemote).toBe(true);
-  });
-});
-
-// registerBasemap()/listBasemaps() are the registration API; BASEMAPS and
-// getBasemap above read the same entries, seeded through registerBasemap().
-describe("BasemapRegistry — registerBasemap/listBasemaps", () => {
-  it("listBasemaps() returns the same 4 seeded entries as BASEMAPS", () => {
-    expect(listBasemaps()).toEqual(BASEMAPS);
-  });
-
-  it("registerBasemap() adds a 5th basemap reachable via getBasemap and listBasemaps", () => {
-    registerBasemap({
-      id: "test-only-basemap",
-      label: "Test Only",
-      styleFile: "test-only.json",
-      requiresRemote: false,
-      attribution: "© Test",
-    });
-
-    expect(getBasemap("test-only-basemap")).toMatchObject({
-      label: "Test Only",
-    });
-    expect(listBasemaps().map((b) => b.id)).toContain("test-only-basemap");
-  });
-
-  it("registerBasemap() throws when the id is already registered", () => {
-    expect(() =>
-      registerBasemap({
-        id: "protomaps-light",
-        label: "Duplicate",
-        styleFile: "x.json",
-        requiresRemote: false,
-        attribution: "© Test",
-      }),
-    ).toThrow(/already registered/);
   });
 });
