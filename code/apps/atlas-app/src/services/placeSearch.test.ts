@@ -54,6 +54,20 @@ describe("searchPlaces — matching + ranking", () => {
     ]);
   });
 
+  it("puts a small place first by its exact name, however many larger ones match", () => {
+    const places = [
+      { n: "Bogota", x: -74.1, y: 4.7, k: "locality", r: 13 },
+      { n: "Lisbon", x: -9.1, y: 38.7, k: "locality", r: 12 },
+      { n: "Boston", x: -71.1, y: 42.4, k: "locality", r: 11 },
+      { n: "Colombo", x: 79.9, y: 6.9, k: "locality", r: 10 },
+      { n: "Bo", x: -11.7, y: 8, k: "locality", r: 8 },
+    ];
+    expect(searchPlaces(places, "bo", 2).map((h) => h.label)).toEqual([
+      "Bo",
+      "Bogota",
+    ]);
+  });
+
   it("matches substrings when there is no prefix match", () => {
     const hits = searchPlaces(PLACES, "aris", 8);
     expect(hits.map((h) => h.label)).toEqual(["Paris", "Paris"]);
