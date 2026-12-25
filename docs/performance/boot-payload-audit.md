@@ -1,14 +1,16 @@
 # Boot payload
 
-What a visitor downloads before the page paints. The rules that keep it small
+What a visitor downloads before the map paints. The rules that keep it small
 are `.claude/rules/boot-payload.md` and
 `.claude/rules/static-serving-cache-policy.md`.
 
 ## Per route, with a CI budget (2026-10-01)
 
-A route's boot payload is the page entry plus the route root, each with
-every chunk it imports statically (`code/apps/atlas-app/src/lib/bootPayload.ts`,
-read from `vite build --manifest`). Gzip level 9:
+A route's boot payload is the page entry, the route root and MapLibre's
+worker, each with every chunk it imports statically
+(`code/apps/atlas-app/src/lib/bootPayload.ts`, read from
+`vite build --manifest`). The table is from before the gate counted the worker
+(142 KB then, 6 KB now that it shares a chunk with the page). Gzip level 9:
 
 | change                                     |   editor | viewer and embed |
 | ------------------------------------------ | -------: | ---------------: |
@@ -22,7 +24,7 @@ read from `vite build --manifest`). Gzip level 9:
   `sideEffects: false`, and the editor asks format questions of
   `lib/importFormat.ts`, never of `lib/importPipeline.ts`.
 - The `boot-size` CI job fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 1,040 KB, viewer 950 KB).
+  (`scripts/check-boot-size.ts`: editor 1,020 KB, viewer 950 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork (about 1 MB raw) and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a

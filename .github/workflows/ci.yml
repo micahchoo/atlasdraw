@@ -153,8 +153,9 @@ jobs:
   boot-size:
     name: Boot size per route (budget)
     runs-on: ubuntu-24.04
-    # Gzip size of what each route loads before it paints: the page entry
-    # plus the route root and their static imports (src/lib/bootPayload.ts).
+    # Gzip size of what each route loads before its map paints: the page
+    # entry, the route root, the map worker and their static imports
+    # (src/lib/bootPayload.ts).
     # Fails over the budgets in scripts/check-boot-size.ts.
     defaults:
       run:
