@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// CollarShell — the printed map-sheet frame ("The Collar", variant A: full
-// collar). Chrome is a frame, not floating islands: head bar → flush tool
-// strip → lon graticule → [lat graticule | map plate | sheet-panel icon
-// rail] → bottom marginalia. Nothing floats over the map at rest.
+// CollarShell — the printed map-sheet frame ("The Collar"). Chrome is a
+// frame, not floating islands: head bar → flush tool strip → lon graticule →
+// [lat graticule | map plate | sheet-panel icon rail] → bottom marginalia.
+// Nothing floats over the map at rest. Chosen (2026-07) over an instrument
+// rail and a plotting desk: only a map product has this silhouette, and it
+// leaves the map unobstructed.
 //
 // This component is layout + frame only. The plate content (MapLibre +
 // Excalidraw stack) comes in as `children`; the tool strip / tabs / foot
