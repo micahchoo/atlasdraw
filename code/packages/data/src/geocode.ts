@@ -34,6 +34,27 @@ export interface GeocodeResult {
   confidence: number;
 }
 
+/** One place of a list the user picks from, with what tells it from the rest. */
+export interface PlaceCandidate extends GeocodeResult {
+  /** The place's own name, or its number and street. */
+  name: string;
+  /** Where it is, the nearest first: street, district, city, state, country. */
+  area: string;
+  /** What OpenStreetMap says it is, e.g. "railway" and "station". */
+  osmKey: string;
+  osmValue: string;
+  /** Photon's size of the place: "house", "street", "city", "country" … */
+  type: string;
+}
+
+/** The part of the map a search prefers. */
+export interface SearchArea {
+  lng: number;
+  lat: number;
+  /** The map zoom, a whole number. A larger one prefers a smaller area. */
+  zoom?: number;
+}
+
 /** Geocoder construction config. */
 export interface GeocoderConfig {
   /**
@@ -107,17 +128,44 @@ function confidenceFromOsmValue(osmValue: unknown): number {
   return 0.4;
 }
 
-/** The name (or street and number), then the city, state and country. */
-function buildDisplayName(props: Record<string, unknown> | undefined): string {
-  const text = (key: string) => {
-    const v = props?.[key];
-    return typeof v === "string" ? v.trim() : "";
-  };
-  const place =
-    text("name") || [text("housenumber"), text("street")].join(" ").trim();
-  const parts = [place, text("city"), text("state"), text("country")];
-  // "Berlin, Berlin, Germany" says nothing more than "Berlin, Germany".
+type Properties = Record<string, unknown> | undefined;
+
+function text(props: Properties, key: string): string {
+  const v = props?.[key];
+  return typeof v === "string" ? v.trim() : "";
+}
+
+/** The parts that say something, each once: "Berlin, Berlin" is "Berlin". */
+function joined(parts: readonly string[]): string {
   return parts.filter((p, n) => p && parts.indexOf(p) === n).join(", ");
+}
+
+/** The name, or the number and street. */
+function placeName(props: Properties): string {
+  return (
+    text(props, "name") ||
+    [text(props, "housenumber"), text(props, "street")].join(" ").trim()
+  );
+}
+
+/** The name (or street and number), then the city, state and country. */
+function buildDisplayName(props: Properties): string {
+  return joined([
+    placeName(props),
+    ...["city", "state", "country"].map((key) => text(props, key)),
+  ]);
+}
+
+/** The street, district, city, state and country, less what the name says. */
+function buildArea(props: Properties): string {
+  const name = placeName(props);
+  const keys = ["district", "city", "state", "country"];
+  if (text(props, "name")) {
+    keys.unshift("street");
+  }
+  return joined(
+    keys.map((key) => text(props, key)).filter((part) => part !== name),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -182,7 +230,7 @@ export class PhotonGeocoder {
   private readonly cache: LruCache<GeocodeResult | null>;
   // Separate cache for candidate lists (geocodeCandidates) — the single-result
   // `cache` above stores GeocodeResult|null and can't hold arrays.
-  private readonly candidatesCache: LruCache<GeocodeResult[]>;
+  private readonly candidatesCache: LruCache<PlaceCandidate[]>;
   // Allow tests to inject a fetch stub; defaults to globalThis.fetch.
   private readonly fetchImpl: typeof fetch;
 
@@ -198,7 +246,7 @@ export class PhotonGeocoder {
     this.cache = new LruCache<GeocodeResult | null>(
       config.cacheSize ?? DEFAULT_CACHE_SIZE,
     );
-    this.candidatesCache = new LruCache<GeocodeResult[]>(
+    this.candidatesCache = new LruCache<PlaceCandidate[]>(
       config.cacheSize ?? DEFAULT_CACHE_SIZE,
     );
     this.fetchImpl = fetchImpl ?? globalThis.fetch.bind(globalThis);
@@ -242,12 +290,16 @@ export class PhotonGeocoder {
   async geocodeCandidates(
     query: string,
     limit = 5,
-    near?: { lng: number; lat: number },
-  ): Promise<GeocodeResult[]> {
+    near?: SearchArea,
+  ): Promise<PlaceCandidate[]> {
     if (query.trim() === "") {
       return [];
     }
-    const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : "";
+    const bias = near
+      ? `&lat=${near.lat}&lon=${near.lng}${
+          near.zoom === undefined ? "" : `&zoom=${near.zoom}`
+        }`
+      : "";
     const key = `${limit}:${bias}:${query.toLowerCase().trim()}`;
 
     const cached = this.candidatesCache.get(key);
@@ -361,7 +413,7 @@ function parsePhotonResponse(body: unknown): GeocodeResult | null {
  * Kept separate from `parsePhotonResponse` so the single-result `geocode`
  * path's semantics stay exactly as they were.
  */
-function parsePhotonFeatures(body: unknown): GeocodeResult[] {
+function parsePhotonFeatures(body: unknown): PlaceCandidate[] {
   if (!body || typeof body !== "object") {
     return [];
   }
@@ -370,7 +422,7 @@ function parsePhotonFeatures(body: unknown): GeocodeResult[] {
     return [];
   }
 
-  const results: GeocodeResult[] = [];
+  const results: PlaceCandidate[] = [];
   for (const f of features) {
     const feature = f as PhotonFeature;
     const coords = feature.geometry?.coordinates;
@@ -390,6 +442,11 @@ function parsePhotonFeatures(body: unknown): GeocodeResult[] {
       lat,
       displayName: buildDisplayName(feature.properties),
       confidence: confidenceFromOsmValue(feature.properties?.osm_value),
+      name: placeName(feature.properties),
+      area: buildArea(feature.properties),
+      osmKey: text(feature.properties, "osm_key"),
+      osmValue: text(feature.properties, "osm_value"),
+      type: text(feature.properties, "type"),
     });
   }
   return results;

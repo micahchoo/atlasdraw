@@ -135,9 +135,7 @@ test.describe("on a tablet", () => {
 const visibleMagnifiers = (page: Page) =>
   page.evaluate(() => {
     const box = (el: Element) => el.getBoundingClientRect().width > 0;
-    const place = document.querySelector(
-      '[data-testid="geo-search-button"] svg',
-    )!;
+    const place = document.querySelector('[data-testid="geo-search"] svg')!;
     return [...document.querySelectorAll("svg")].filter(
       (svg) => box(svg) && svg.innerHTML === place.innerHTML,
     ).length;

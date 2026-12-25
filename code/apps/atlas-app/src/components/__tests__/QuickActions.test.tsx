@@ -18,7 +18,7 @@ function search(words: string, response: object) {
     "fetch",
     vi.fn(async () => response),
   );
-  render(<QuickActions actions={[]} map={null} onClose={() => {}} />);
+  render(<QuickActions actions={[]} onPlace={() => {}} onClose={() => {}} />);
   fireEvent.change(screen.getByTestId("quick-actions-search"), {
     target: { value: words },
   });

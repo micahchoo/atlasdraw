@@ -7,13 +7,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import {
   LocalPlaceIndex,
+  PhotonSource,
   searchPlaces,
   zoomForKind,
-  zoomForConfidence,
 } from "./placeSearch";
 
 // Pre-sorted by population_rank desc, as the real index JSON is.
@@ -73,6 +73,32 @@ describe("searchPlaces — matching + ranking", () => {
   });
 });
 
+describe("searchPlaces — places that share a name", () => {
+  it("says which larger city each smaller one is near", () => {
+    const places = [
+      { n: "London", x: -0.13, y: 51.5, k: "locality", r: 13 },
+      { n: "Toronto", x: -79.4, y: 43.7, k: "locality", r: 12 },
+      { n: "Madrid", x: -3.7, y: 40.4, k: "locality", r: 12 },
+      { n: "London", x: -81.25, y: 42.98, k: "locality", r: 10 },
+    ];
+    expect(searchPlaces(places, "london", 8).map((h) => h.area)).toEqual([
+      undefined,
+      "near Toronto",
+    ]);
+  });
+
+  it("adds nothing when the kind already tells them apart", () => {
+    const places = [
+      { n: "São Paulo", x: -48, y: -22, k: "region", r: 15 },
+      { n: "São Paulo", x: -46.6, y: -23.5, k: "locality", r: 14 },
+    ];
+    expect(searchPlaces(places, "são", 8).map((h) => h.area)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
 describe("the bundled index", () => {
   const { places } = JSON.parse(
     readFileSync(
@@ -99,12 +125,6 @@ describe("zoom heuristics", () => {
     expect(zoomForKind("region")).toBe(6);
     expect(zoomForKind("locality")).toBe(11);
     expect(zoomForKind(undefined)).toBe(11);
-  });
-
-  it("zoomForConfidence: city vs street", () => {
-    expect(zoomForConfidence(0.9)).toBe(12);
-    expect(zoomForConfidence(0.6)).toBe(15);
-    expect(zoomForConfidence(0.4)).toBe(13);
   });
 });
 
@@ -152,5 +172,126 @@ describe("LocalPlaceIndex — fetch, cache, retry", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+// What Photon answered for these words on 2026-12-25, cut to what is read.
+describe("PhotonSource — streets and places", () => {
+  const LISBON = { lng: -9.1, lat: 38.7, zoom: 11 };
+  type Answer = [lng: number, lat: number, properties: object];
+
+  function sourceOf(answers: Answer[]) {
+    const asked: URL[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(new URL(url));
+      return Response.json({
+        type: "FeatureCollection",
+        features: answers.map(([lng, lat, properties]) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [lng, lat] },
+          properties,
+        })),
+      });
+    });
+    return { asked, source: new PhotonSource("https://photon.test") };
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const osm = (
+    name: string,
+    osm_key: string,
+    osm_value: string,
+    street = "Rua Ivens",
+    type = "house",
+  ) => ({
+    name,
+    osm_key,
+    osm_value,
+    street,
+    type,
+    city: "Lisboa",
+    country: "Portugal",
+  });
+
+  it("tells places of one name apart in plain words, and drops the doubles", async () => {
+    const { source } = sourceOf([
+      [-9.14016, 38.71034, osm("Baixa-Chiado", "railway", "station")],
+      [-9.13977, 38.7098, osm("Baixa-Chiado", "amenity", "parking")],
+      [-9.14037, 38.71049, osm("Baixa-Chiado", "railway", "platform")],
+      // The other platforms and stops of the one station.
+      [-9.13996, 38.7105, osm("Baixa-Chiado", "railway", "platform", "")],
+      [-9.14027, 38.71041, osm("Baixa-Chiado", "railway", "stop")],
+      [-9.1391, 38.7106, osm("Baixa-Chiado", "railway", "subway_entrance")],
+      [-9.1419, 38.7107, osm("Baixa-Chiado", "highway", "bus_stop")],
+    ]);
+    const hits = await source.search("baixa-chiado", 8, LISBON);
+    expect(hits.map((h) => h.kind)).toEqual([
+      "station",
+      "car park",
+      "platform",
+      "station entrance",
+      "bus stop",
+    ]);
+    expect(hits[0].label).toBe("Baixa-Chiado");
+    expect(hits[0].area).toBe("Rua Ivens, Lisboa, Portugal");
+  });
+
+  it("keeps two places of one name that are apart", async () => {
+    const cafe = (street: string) => osm("Costa", "amenity", "cafe", street);
+    const { source } = sourceOf([
+      [-9.14, 38.71, cafe("Rua Ivens")],
+      [-9.15, 38.72, cafe("Rua Garrett")],
+      [-9.16, 38.73, cafe("Rua Garrett")], // the same words: no way to choose
+    ]);
+    expect(await source.search("costa", 8, LISBON)).toHaveLength(2);
+  });
+
+  it("puts the places near the map first", async () => {
+    const { source, asked } = sourceOf([
+      [-75.77, 10.17, osm("Oceanario", "building", "yes")], // in Colombia
+      [-9.0937, 38.7635, osm("Oceanário de Lisboa", "tourism", "aquarium")],
+      [-37.04, -10.97, osm("Oceanário de Aracaju", "tourism", "zoo")],
+      [-9.0964, 38.7611, osm("Oceanário de Lisboa", "highway", "bus_stop")],
+    ]);
+    const hits = await source.search("oceanario", 8, LISBON);
+    expect(hits.map((h) => `${h.label}, ${h.kind}`)).toEqual([
+      "Oceanário de Lisboa, aquarium",
+      "Oceanário de Lisboa, bus stop",
+      "Oceanario, building",
+      "Oceanário de Aracaju, zoo",
+    ]);
+    expect(Object.fromEntries(asked[0].searchParams)).toMatchObject({
+      q: "oceanario",
+      lat: "38.7",
+      lon: "-9.1",
+      zoom: "11",
+    });
+  });
+
+  it.each([
+    ["place", "square", "locality", "square"],
+    ["highway", "residential", "street", "street"],
+    ["highway", "pedestrian", "street", "street"],
+    ["place", "suburb", "district", "district"],
+    ["boundary", "administrative", "city", "city"],
+    ["boundary", "administrative", "state", "region"],
+    ["amenity", "fast_food", "house", "fast food"],
+    ["tunnel", "yes", "house", "tunnel"],
+    ["place", "house", "house", "address"],
+  ])("%s=%s (%s) reads %s", async (key, value, type, words) => {
+    const { source } = sourceOf([[0, 0, osm("X", key, value, "", type)]]);
+    expect((await source.search("x", 8))[0].kind).toBe(words);
+  });
+
+  it("goes close enough to see each one", async () => {
+    const { source } = sourceOf([
+      [0, 0, osm("a", "amenity", "cafe")],
+      [1, 0, osm("b", "highway", "residential", "", "street")],
+      [2, 0, osm("c", "place", "city", "", "city")],
+      [3, 0, osm("d", "place", "country", "", "country")],
+    ]);
+    const zooms = (await source.search("x", 8)).map((h) => h.zoom);
+    expect(zooms).toEqual([17, 16, 11, 4]);
   });
 });

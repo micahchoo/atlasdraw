@@ -77,6 +77,8 @@ export interface AtlasdrawElementSeed {
     | "custom";
   /** Required for `type: "custom"` — picks our specific tool variant (e.g., "pin"). */
   customType?: string;
+  /** The words a pin starts with. */
+  title?: string;
   /** Where the element goes, and the zoom it was made at. */
   geo: GeoAnchor;
   /** Visual style — a minimal subset. */

@@ -15,8 +15,8 @@ export const DEFAULT_GEOCODER = "https://photon.komoot.io";
 const Flag = z.enum(["true", "false"]);
 
 const EnvSchema = z.object({
-  // The street search: a Photon server, asked only when the user presses
-  // Enter in the search box. Empty turns it off. See the dated update in
+  // The search of all streets and places: a Photon server, asked only when
+  // the user chooses it in the search box. Empty turns it off. See the dated update in
   // docs/architecture/adr/0006-telemetry.md.
   VITE_GEOCODER_ENDPOINT: z.string().default(DEFAULT_GEOCODER),
   // Remote basemap tiles (OpenFreeMap, OSM). On by default; see the dated

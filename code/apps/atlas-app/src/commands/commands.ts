@@ -33,6 +33,7 @@ import {
   convertSelection,
 } from "../session/convertToLayer";
 import { openMap, saveMap } from "../session/fileActions";
+import { showWhereIAm } from "../session/places";
 import { askPinDetails } from "../session/view";
 import { selectedPin } from "../state/pinDetails";
 
@@ -449,6 +450,14 @@ export const COMMANDS: readonly Command[] = [
     keywords: ["search", "text", "sidebar"],
     available: hasDrawing,
     run: (s) => openTab(s, CANVAS_SEARCH_TAB),
+  },
+  {
+    id: "view.where-i-am",
+    label: "Show where I am",
+    group: "View",
+    keywords: ["location", "position", "gps", "near me"],
+    available: hasMap,
+    run: showWhereIAm,
   },
   {
     id: "view.zoom-in",

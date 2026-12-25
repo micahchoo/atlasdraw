@@ -35,6 +35,8 @@ import { pointFrom } from "@atlasdraw/math";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 import type { LocalPoint } from "@atlasdraw/math";
 
+import { withPinDetails } from "../state/pinDetails";
+
 import type { AtlasdrawElementSeed } from "@atlasdraw/tools";
 import type { WorldFrame } from "@atlasdraw/geo";
 
@@ -90,11 +92,14 @@ function customDataOf(
   unit: number,
 ): Record<string, unknown> {
   const pin = seed.type === "custom" && seed.customType === "pin";
-  return {
+  const customData = {
     ...(seed.data ? { _data: seed.data } : {}),
     ...(pin ? { tool: "pin" } : {}),
     atlas: { unit },
   };
+  return pin && seed.title
+    ? withPinDetails(customData, { title: seed.title })
+    : customData;
 }
 
 function wrongKind(seed: AtlasdrawElementSeed, want: string): Error {

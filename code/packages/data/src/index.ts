@@ -115,7 +115,12 @@ export {
   GeocoderNetworkError,
   GeocoderResponseError,
 } from "./geocode";
-export type { GeocodeResult, GeocoderConfig } from "./geocode";
+export type {
+  GeocodeResult,
+  GeocoderConfig,
+  PlaceCandidate,
+  SearchArea,
+} from "./geocode";
 
 // Shapefile → GeoJSON parser.
 export { parseShapefile, ShapefileParseError } from "./shapefile";

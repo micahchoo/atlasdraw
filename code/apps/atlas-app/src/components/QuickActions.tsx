@@ -15,13 +15,11 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useGeocoderSearch } from "../hooks/useGeocoderSearch";
+import { useGeocoderSearch, type PlaceHit } from "../hooks/useGeocoderSearch";
 
 import styles from "../styles/QuickActions.module.css";
 
 import { Modal } from "./Modal";
-
-import type * as maplibregl from "maplibre-gl";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -44,8 +42,8 @@ export interface QuickAction {
 
 interface QuickActionsProps {
   actions: QuickAction[];
-  /** The map a picked place flies. */
-  map: maplibregl.Map | null;
+  /** Go to a place the user picked. */
+  onPlace: (place: PlaceHit) => void;
   onClose: () => void;
 }
 
@@ -71,15 +69,14 @@ function groupByCategory(actions: QuickAction[]): Map<string, QuickAction[]> {
 
 // ---------------------------------------------------------------------------
 
-export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
+export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
   const {
     query,
     setQuery,
     results,
     status: placeStatus,
     errorMessage: placeError,
-    flyTo,
-  } = useGeocoderSearch(map);
+  } = useGeocoderSearch(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -112,12 +109,12 @@ export function QuickActions({ actions, map, onClose }: QuickActionsProps) {
         ? results.slice(0, PLACE_LIMIT).map((hit, i) => ({
             id: `place-${i}`,
             label: `Go to ${hit.label}`,
-            hint: hit.kind,
+            hint: [hit.kind, hit.area].filter(Boolean).join(" · "),
             category: "Places",
-            onSelect: () => flyTo(hit),
+            onSelect: () => onPlace(hit),
           }))
         : [],
-    [placeStatus, results, flyTo],
+    [placeStatus, results, onPlace],
   );
 
   const grouped = useMemo(

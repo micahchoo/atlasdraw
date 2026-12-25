@@ -2,7 +2,7 @@
  *
  * Renders INSIDE the Excalidraw toolbar (`.excalidraw` scope), portaled into
  * the collar strip → uses Excalidraw CSS vars (with fallbacks) to match the
- * native tool buttons. Same treatment as GeoSearchControl's toolbar button.
+ * native tool buttons.
  */
 
 .button {

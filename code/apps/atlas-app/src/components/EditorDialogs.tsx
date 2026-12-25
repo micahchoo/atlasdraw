@@ -27,6 +27,7 @@ import {
 import { downloadBlob } from "../lib/download";
 import { fitMapToLayer } from "../lib/fitMapToContent";
 import { saveMap } from "../session/fileActions";
+import { showPlace } from "../session/places";
 import { useSession, useView } from "../session/SessionContext";
 import { annotationRows } from "../state/annotations";
 import { liveCamera, toFile } from "../state/documentIO";
@@ -152,7 +153,11 @@ export function EditorDialogs() {
     switch (dialog.kind) {
       case "palette":
         return (
-          <QuickActions actions={paletteActions()} map={map} onClose={close} />
+          <QuickActions
+            actions={paletteActions()}
+            onPlace={(hit) => showPlace(session, { ...hit, name: hit.label })}
+            onClose={close}
+          />
         );
       case "shortcuts":
         return <KeyboardShortcuts rows={shortcutRows()} onClose={close} />;

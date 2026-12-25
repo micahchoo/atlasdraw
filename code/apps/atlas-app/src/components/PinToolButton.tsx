@@ -2,7 +2,7 @@
 //
 // PinToolButton — atlas Pin tool toggle ON the drawing-tools toolbar,
 // portaled into the collar tool strip via the vendored `renderToolbarExtras`
-// slot (alongside GeoSearchControl).
+// slot.
 //
 // The main menu is document/app scope; a drawing tool belongs on the toolbar
 // with the other tools. The Pin tool itself is dispatched atlas-side
@@ -10,7 +10,7 @@
 //
 // Styling: renders inside the `.excalidraw` scope (the collar strip host
 // re-establishes it), so it uses Excalidraw CSS vars with fallbacks to match
-// the native tool buttons — same pattern as GeoSearchControl's toolbar button.
+// the native tool buttons.
 
 import { PinIcon } from "../lib/icons";
 import styles from "../styles/PinToolButton.module.css";

@@ -19,9 +19,9 @@ places a button (width, margin, flex) and never restyles it. Before
 radius and font size.
 
 Some controls are not Buttons, on purpose: the atlas tool toggles in
-Excalidraw's tool strip (`PinToolButton`, `MeasureToolButton`,
-the place-search trigger) copy the fork's `ToolIcon`
-from its variables, and tabs, menu items, listbox options, disclosure carets,
+Excalidraw's tool strip (`PinToolButton`, `MeasureToolButton`) copy the
+fork's `ToolIcon` from its variables, `WhereIAmButton` is a round dial over
+the map like the compass, and tabs, menu items, listbox options, disclosure carets,
 the layer row's reorder stepper, map markers and choice tiles are other
 widgets. Do not force those onto Button, and do not copy their CSS for a new
 button.

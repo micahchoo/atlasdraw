@@ -79,12 +79,14 @@ import { MapCompass } from "./MapCompass";
 import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
 import { PinToolButton } from "./PinToolButton";
+import { PlaceMark } from "./PlaceMark";
 import { SheetNameField } from "./SheetNameField";
 import { SheetPanelResizer } from "./SheetPanelResizer";
 import { SheetRail } from "./SheetRail";
 import { StatusBar } from "./StatusBar";
 import { useToast } from "./ToastProvider";
 import { ToolOptionsBar } from "./ToolOptionsBar";
+import { WhereIAmButton } from "./WhereIAmButton";
 
 import type { SharedMap } from "../routes";
 
@@ -267,7 +269,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
         sheetName={<SheetNameField />}
         headExtras={
           <>
-            <GeoSearchControl map={map} variant="collar" />
+            <GeoSearchControl />
             <Button
               variant="primary"
               size="sm"
@@ -387,6 +389,13 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
 
           {/* Always mounted: it is the one mouse gesture that turns the map. */}
           <MapCompass map={map} rotation={rotation} />
+          {/* On a phone the open sheet panel lies over the map. */}
+          {(!panel.open || panel.collar) && (
+            <>
+              <WhereIAmButton />
+              <PlaceMark onLeave={focusDrawing} />
+            </>
+          )}
           {/* After the compass, which would paint over its words. */}
           <FeaturePopup
             popup={popup.popup}

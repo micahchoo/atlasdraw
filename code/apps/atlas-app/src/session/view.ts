@@ -64,6 +64,21 @@ export type Dialog =
   | { kind: "pin-details"; pinId: string; dropped?: boolean }
   | ({ kind: "confirm"; answer(yes: boolean): void } & Question);
 
+/**
+ * A place the user asked for: a search result, or where they are. The editor
+ * shows a mark there (components/PlaceMark.tsx). It is not part of the map:
+ * nothing saves, sends or exports it.
+ */
+export interface MarkedPlace {
+  name: string;
+  lng: number;
+  lat: number;
+  /** Close enough to see it. */
+  zoom: number;
+  /** A second line, such as how exact the place is. */
+  note?: string;
+}
+
 export const SHEET_PANEL_WIDTH_KEY = "atlasdraw:sheet-panel:width";
 
 /**
@@ -109,6 +124,10 @@ export interface ViewState {
   selection: Readonly<Record<string, true>>;
   /** The atlas tool that takes the next click on the map (the Pin), or null. */
   atlasTool: AtlasdrawTool | null;
+  /** The marked place, or null (session/places.ts). */
+  markedPlace: MarkedPlace | null;
+  /** True while the browser looks for where the user is. */
+  locating: boolean;
   /** The open dialog, or null. */
   dialog: Dialog | null;
   /**
@@ -137,6 +156,7 @@ export interface ViewState {
   select(id: string): void;
   clearSelection(): void;
   setAtlasTool(tool: AtlasdrawTool | null): void;
+  setMarkedPlace(place: MarkedPlace | null): void;
   /** Open `dialog` in the slot; an open question is answered no. */
   openDialog(dialog: Dialog): void;
   /** Open the dialog when another (or none) is open; close it when it is. */
@@ -170,6 +190,8 @@ export function createViewStore(
     units: loadUnitSystem(),
     selection: {},
     atlasTool: null,
+    markedPlace: null,
+    locating: false,
     dialog: null,
     returnFocus: null,
     mapBackground: "transparent",
@@ -200,6 +222,7 @@ export function createViewStore(
     select: (id) => set({ selection: { [id]: true } }),
     clearSelection: () => set({ selection: {} }),
     setAtlasTool: (tool) => set({ atlasTool: tool }),
+    setMarkedPlace: (place) => set({ markedPlace: place }),
     openDialog: (dialog) => {
       const returnFocus = focusOrigin(get().returnFocus);
       answerNo(get().dialog);

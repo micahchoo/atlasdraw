@@ -348,6 +348,56 @@ describe("PhotonGeocoder.geocodeCandidates — multi-result place search", () =>
     );
   });
 
+  it("sends the zoom of the map when it is given", async () => {
+    const fetchMock = vi.fn(async (_url: string) => okResponse(photonFC([])));
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      fetchMock as unknown as typeof fetch,
+    );
+    await g.geocodeCandidates("mg road", 5, { lng: 77.6, lat: 13, zoom: 11 });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://photon.example/api?q=mg%20road&limit=5&lat=13&lon=77.6&zoom=11",
+    );
+  });
+
+  it("says what each place is, and where, the nearest part first", async () => {
+    const lisbon = { city: "Lisboa", country: "Portugal" };
+    const feature = (properties: object) => ({
+      geometry: { type: "Point", coordinates: [-9.14, 38.71] },
+      properties: { ...lisbon, ...properties },
+    });
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      (async () =>
+        okResponse({
+          type: "FeatureCollection",
+          features: [
+            feature({
+              name: "Rossio",
+              street: "Rua do Amparo",
+              district: "Santa Maria Maior",
+              osm_key: "railway",
+              osm_value: "station",
+              type: "house",
+            }),
+            feature({ housenumber: "12", street: "Rua Ivens", type: "house" }),
+            feature({ name: "Lisboa", type: "city" }),
+          ],
+        })) as unknown as typeof fetch,
+    );
+    const found = await g.geocodeCandidates("rossio");
+    expect(found.map((p) => [p.name, p.area])).toEqual([
+      ["Rossio", "Rua do Amparo, Santa Maria Maior, Lisboa, Portugal"],
+      ["12 Rua Ivens", "Lisboa, Portugal"],
+      ["Lisboa", "Portugal"],
+    ]);
+    expect(found[0]).toMatchObject({
+      osmKey: "railway",
+      osmValue: "station",
+      type: "house",
+    });
+  });
+
   it("uses the passed limit (not limitPerQuery) in the request URL", async () => {
     const fetchMock = vi.fn(async () =>
       okResponse(photonFC([{ coords: [0, 0] }])),

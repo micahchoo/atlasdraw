@@ -1,0 +1,95 @@
+/* PlaceMark — a ring on the place and a card over it.
+ *
+ * --ad-z-overlay: the drawing's canvases take every press below that band. */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  right: var(--ad-sheet-panel-inset, 0px);
+  z-index: var(--ad-z-overlay);
+  /* clip, not hidden: a focus on the card must never scroll the plate. */
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* The drawing's menus open in a band below this one. */
+:global(body):has(:global(.dropdown-menu), :global(.context-menu)) .layer {
+  visibility: hidden;
+}
+
+.mark {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ring {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 4px solid var(--ad-accent);
+  border-radius: 50%;
+  outline: 2px solid var(--ad-surface-raised);
+  box-shadow: inset 0 0 0 2px var(--ad-surface-raised);
+}
+
+.card {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--ad-space-1) var(--ad-space-2);
+  width: max-content;
+  min-width: 180px;
+  max-width: 260px;
+  padding: var(--ad-space-1) var(--ad-space-1) var(--ad-space-2)
+    var(--ad-space-3);
+  background: var(--ad-surface-raised);
+  border: 1px solid var(--ad-rule);
+  border-radius: var(--ad-radius-md);
+  box-shadow: var(--ad-shadow-raised);
+  font-family: var(--ad-font-sans);
+  color: var(--ad-ink);
+  pointer-events: auto;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-size: var(--ad-text-lg);
+  font-weight: 600;
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin-right: var(--ad-space-2);
+  font-size: var(--ad-text-sm);
+  color: var(--ad-ink-secondary);
+}
+
+.close {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.pin {
+  grid-column: 1 / -1;
+  margin-right: var(--ad-space-2);
+}
+
+/* A phone on its side has no room over the middle of the map,
+ * and the undo and delete buttons are on the right. */
+@media (max-height: 480px) {
+  .card {
+    right: 20px;
+    bottom: 0;
+    left: auto;
+    transform: translateY(50%);
+  }
+}

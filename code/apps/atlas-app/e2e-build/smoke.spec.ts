@@ -261,7 +261,6 @@ test("text takes the drawing font from the page's own origin", async ({
 
 test("place search finds a city in the shipped build", async ({ page }) => {
   await openEditor(page);
-  await page.getByTestId("geo-search-button").click();
   await page.getByTestId("geo-search-input").fill("Bengaluru");
   await expect(page.getByTestId("geo-search-result").first()).toContainText(
     /Bengaluru/i,

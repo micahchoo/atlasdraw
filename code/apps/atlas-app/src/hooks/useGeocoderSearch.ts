@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The place search: words in, places out, and the camera flies to the one
-// picked. GeoSearchControl.tsx is the picture of it.
+// The place search: words in, places out. GeoSearchControl.tsx is the picture
+// of it, and session/places.ts goes to the place picked.
 //
 // While the user types, the search is offline: countries, regions and cities
-// from the bundled index. Streets and addresses are on a server
+// from the bundled index. Streets and all other places are on a server
 // (VITE_GEOCODER_ENDPOINT), so that search runs only when the user asks for
 // it (searchStreets), and never as they type.
 
@@ -20,6 +20,7 @@ import {
   type PlaceSearchSource,
 } from "../services/placeSearch";
 
+import type { SearchArea } from "@atlasdraw/data";
 import type * as maplibregl from "maplibre-gl";
 
 export type { PlaceHit } from "../services/placeSearch";
@@ -39,13 +40,11 @@ export interface UseGeocoderSearchResult {
   status: GeoSearchStatus;
   errorMessage: string | null;
   /**
-   * Search streets and addresses for the words in the box, on `streetHost`.
-   * Null when there is no such service, or the results on show are its own.
+   * Search all streets and places for the words in the box, on the outside
+   * service. Null when there is none, the words are too short, or the
+   * service already has these words.
    */
   searchStreets: (() => void) | null;
-  streetHost: string | null;
-  /** Animate the map camera to a chosen candidate (kind-aware zoom). */
-  flyTo: (hit: PlaceHit) => void;
   reset: () => void;
 }
 
@@ -57,7 +56,7 @@ export interface PlaceSources {
   /** Offline; searched as the user types. */
   places: PlaceSearchSource;
   /** On a server; searched when the user asks. */
-  streets: { source: PlaceSearchSource; host: string } | null;
+  streets: PlaceSearchSource | null;
 }
 
 function defaultSources(): PlaceSources {
@@ -65,21 +64,24 @@ function defaultSources(): PlaceSources {
   const endpoint = getAppConfig().geocoder?.endpoint;
   return {
     places: new LocalPlaceIndex(`${base}data/places-index.json`),
-    streets: endpoint
-      ? { source: new PhotonSource(endpoint), host: new URL(endpoint).host }
-      : null,
+    streets: endpoint ? new PhotonSource(endpoint) : null,
   };
 }
 
-/** The middle of the view to 0.1 degree: enough to find the right town. */
-function roughCenter(map: maplibregl.Map | null) {
-  const center = map?.getCenter();
-  return (
-    center && {
-      lng: Math.round(center.lng * 10) / 10,
-      lat: Math.round(center.lat * 10) / 10,
-    }
-  );
+/** An area of about 30 km: a closer one would not hold a rounded middle. */
+const CLOSEST_AREA_ZOOM = 11;
+
+/** The view, roughly: enough to find the right town, not the right house. */
+function roughArea(map: maplibregl.Map | null): SearchArea | undefined {
+  if (!map) {
+    return undefined;
+  }
+  const { lng, lat } = map.getCenter();
+  return {
+    lng: Math.round(lng * 10) / 10,
+    lat: Math.round(lat * 10) / 10,
+    zoom: Math.min(Math.round(map.getZoom()), CLOSEST_AREA_ZOOM),
+  };
 }
 
 export function useGeocoderSearch(
@@ -121,7 +123,7 @@ export function useGeocoderSearch(
         setStatus("error");
         setErrorMessage(
           err instanceof GeocoderNetworkError
-            ? "The street search did not answer. Check your connection and try again."
+            ? "The search service did not answer. Check your connection and try again."
             : "The search failed. Try again.",
         );
       }
@@ -160,7 +162,7 @@ export function useGeocoderSearch(
   const searchStreets = useMemo(() => {
     if (
       !streets ||
-      searched === "streets" ||
+      (searched === "streets" && status !== "error") ||
       trimmedQuery.length < MIN_QUERY_LENGTH
     ) {
       return null;
@@ -172,28 +174,14 @@ export function useGeocoderSearch(
       }
       const queryId = ++queryIdRef.current;
       setSearched("streets");
+      setResults([]);
       setStatus("loading");
       void runSearch(
-        () =>
-          streets.source.search(
-            trimmedQuery,
-            CANDIDATE_LIMIT,
-            roughCenter(map),
-          ),
+        () => streets.search(trimmedQuery, CANDIDATE_LIMIT, roughArea(map)),
         queryId,
       );
     };
-  }, [map, runSearch, searched, streets, trimmedQuery]);
-
-  const flyTo = useCallback(
-    (hit: PlaceHit) => {
-      if (!map) {
-        return;
-      }
-      map.flyTo({ center: [hit.lng, hit.lat], zoom: hit.zoom });
-    },
-    [map],
-  );
+  }, [map, runSearch, searched, status, streets, trimmedQuery]);
 
   const reset = useCallback(() => {
     if (debounceRef.current) {
@@ -223,8 +211,6 @@ export function useGeocoderSearch(
     status,
     errorMessage,
     searchStreets,
-    streetHost: streets?.host ?? null,
-    flyTo,
     reset,
   };
 }

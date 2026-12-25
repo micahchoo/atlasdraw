@@ -1,166 +1,171 @@
-/* GeoSearchControl — geo-search button on the drawing-tools toolbar + popover.
+/* GeoSearchControl — the search box in the collar's head bar, and its list.
  *
- * Two scopes (see atlasdraw-ui-conventions):
- *   .button  renders INSIDE the Excalidraw toolbar (`.excalidraw` scope) →
- *            uses Excalidraw CSS vars (with fallbacks) to match tool buttons.
- *   .popover is portaled to <body> (OUTSIDE that scope) → uses the atlas hex
- *            palette + system-ui, like the other atlas overlays.
- */
+ * The list is a child of the box, over the plate: the head bar makes no
+ * stacking context, so --ad-z-popover is a band of <body> here too. */
 
-/* --- toolbar button (Excalidraw scope) --------------------------------- */
-
-.button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--default-button-size, 2rem);
-  height: var(--default-button-size, 2rem);
-  padding: 0;
-  border: none;
-  border-radius: var(--border-radius-lg, 0.5rem);
-  background: transparent;
-  color: var(--icon-fill-color, #1b1b1f);
-  cursor: pointer;
+.search {
+  position: relative;
+  width: 220px;
+  font-family: var(--ad-font-sans);
 }
 
-.button:hover {
-  background: var(--button-hover-bg, #f1f3f5);
+.open {
+  width: 340px;
 }
 
-.button:focus-visible {
-  outline: 2px solid var(--color-primary, #6965db);
-  outline-offset: -2px;
-}
-
-/* Engaged (popover open) — mirror the active tool-button treatment. */
-.buttonActive,
-.buttonActive:hover {
-  background: var(--color-primary, #6965db);
-  color: var(--ad-ink-inverse);
-}
-
-.icon {
-  width: var(--default-icon-size, 1rem);
-  height: var(--default-icon-size, 1rem);
-  flex-shrink: 0;
-}
-
-/* --- collar head-bar variant (outside Excalidraw scope — --ad-* tokens) - */
-
-.collarButton {
+.field {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--ad-space-compact);
-  width: 220px;
-  padding: 5px 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 var(--ad-space-2);
   background: var(--ad-surface-inset);
   border: 1px solid var(--ad-rule);
   border-radius: var(--ad-radius-sm);
   color: var(--ad-ink-tertiary);
-  font-family: var(--ad-font-sans);
-  font-size: var(--ad-text-sm);
-  text-align: left;
-  cursor: pointer;
+  cursor: text;
 }
 
-.collarButton:hover {
+.field:hover {
   border-color: var(--ad-emphasis);
 }
 
-.collarButton:focus-visible {
-  outline: 2px solid var(--ad-focus-ring);
-  outline-offset: -1px;
-}
-
-.collarButtonActive,
-.collarButtonActive:hover {
+.field:focus-within {
   border-color: var(--ad-accent);
-  color: var(--ad-ink-secondary);
+  outline: 1px solid var(--ad-focus-ring);
 }
 
-.collarLabel {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* --- popover (portaled to body — --ad-* tokens) -------------------- */
-
-.popover {
-  position: fixed;
-  z-index: var(--ad-z-popover);
-  max-width: calc(100vw - 16px);
-  background: var(--ad-surface-raised);
-  border: 1px solid var(--ad-emphasis);
-  border-radius: var(--ad-radius-md);
-  box-shadow: var(--ad-shadow-raised);
-  font-family: system-ui, sans-serif;
-  overflow: hidden;
+.icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
 }
 
 .input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: none;
-  border-bottom: 1px solid var(--ad-rule);
-  background: var(--ad-surface-raised);
-  color: var(--ad-ink);
-  font-family: inherit;
-  font-size: var(--ad-text-lg);
-  outline: none;
-}
-
-.input::placeholder {
-  color: var(--ad-ink-tertiary);
-}
-
-.list {
-  max-height: 260px;
-  margin: 0;
+  position: relative; /* over the phone's larger touch area */
+  flex: 1;
+  min-width: 0;
   padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.result {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
   border: none;
+  outline: none;
   background: transparent;
   color: var(--ad-ink);
   font-family: inherit;
   font-size: var(--ad-text-md);
-  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.input::placeholder {
+  color: var(--ad-ink-secondary);
+}
+
+.close {
+  display: none;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + var(--ad-space-1));
+  right: 0;
+  left: 0;
+  z-index: var(--ad-z-popover);
+  /* The rest of the screen, also with a phone on its side. */
+  max-height: min(420px, calc(100dvh - 56px));
+  overflow-y: auto;
+  background: var(--ad-surface-raised);
+  border: 1px solid var(--ad-emphasis);
+  border-radius: var(--ad-radius-md);
+  box-shadow: var(--ad-shadow-raised);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--ad-space-compact) 10px;
+  color: var(--ad-ink);
   cursor: pointer;
 }
 
-.result:hover,
-.resultActive {
+.rowActive {
   background: var(--ad-surface-inset);
 }
 
-.resultName {
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.row + .row {
+  border-top: 1px solid var(--ad-hairline);
 }
 
-/* Muted category chip (country / region / locality) for disambiguation. */
-.resultKind {
-  flex: 0 0 auto;
-  color: var(--ad-ink-tertiary);
-  font-size: var(--ad-text-xs);
+.name {
+  overflow-wrap: anywhere;
+  font-size: var(--ad-text-md);
+  font-weight: 600;
+}
+
+.detail {
+  color: var(--ad-ink-secondary);
+  font-size: var(--ad-text-sm);
 }
 
 .hint {
-  padding: 8px 10px;
-  color: var(--ad-ink-tertiary);
+  padding: var(--ad-space-2) 10px;
+  color: var(--ad-ink-secondary);
   font-size: var(--ad-text-sm);
+}
+
+/* --- phone (editorInterface.ts#MQ_MAX_MOBILE) ---------------------------- */
+
+@media (max-width: 599px) {
+  .search {
+    flex: 0 1 220px;
+    min-width: 0;
+  }
+
+  /* A finger needs 40px; the box is 28px. */
+  .field::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  /* iOS zooms the page into a field with smaller text. */
+  .input {
+    font-size: var(--ad-text-xl);
+  }
+
+  .search.open {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: var(--ad-z-popover);
+    display: flex;
+    align-items: center;
+    width: auto;
+    height: 40px;
+    padding-left: var(--ad-space-2);
+    background: var(--ad-surface);
+  }
+
+  .open .field {
+    flex: 1;
+    height: 34px;
+  }
+
+  .open .close {
+    display: inline-flex;
+  }
+
+  .open .popover {
+    right: var(--ad-space-2);
+    left: var(--ad-space-2);
+  }
 }

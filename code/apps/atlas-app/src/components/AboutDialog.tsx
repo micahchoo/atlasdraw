@@ -130,8 +130,10 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ onCloseRequest }) => {
         <p style={{ margin: "0.25rem 0 0 0", fontSize: "0.8125rem" }}>
           Your maps stay in this browser until you send a link or a file. The
           map background comes from a tile server, so that server sees which
-          area you look at. A street search sends the words you type. There are
-          no analytics.
+          area you look at. The places you see while you type are a list in this
+          page. A street search sends your words, and the middle of your map to
+          about 10 km, to an outside search service, and only when you ask for
+          it. There are no analytics.
         </p>
       </section>
 

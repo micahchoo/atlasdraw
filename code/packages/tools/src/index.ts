@@ -4,7 +4,7 @@
 // other shape.
 export * from "./types.js";
 export { classifyTool } from "./classifyTool.js";
-export { PinTool } from "./PinTool.js";
+export { PinTool, pinSeed } from "./PinTool.js";
 export {
   annotationToFeatureCollection,
   drawingToFeatureCollection,

@@ -1,180 +1,192 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// UI tests for GeoSearchControl — the toolbar geo-search button + popover.
 //
-// The geocoding/camera logic is covered in hooks/useGeocoderSearch.test.ts;
-// here we mock the hook and assert the component's rendering + interaction:
-// open/close, result selection -> flyTo, keyboard dismiss, error copy.
-//
-// Per .claude/rules/test-fixtures.md: this file owns its own mocks.
+// The place search box, as a person uses it: one box, places while they
+// type, the outside search only when they ask, and a mark on what they pick.
+// The two sources are fakes; nothing here touches a network. This file owns
+// its fakes (.claude/rules/test-fixtures.md).
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 
+import {
+  testSession,
+  withSession,
+} from "../../session/__tests__/sessionFixture";
 import { GeoSearchControl } from "../GeoSearchControl";
 
 import type { PlaceHit } from "../../services/placeSearch";
+import type * as maplibregl from "maplibre-gl";
 
-// Controllable hook return, hoisted so the mock factory can close over it.
-const h = vi.hoisted(() => ({
-  flyTo: vi.fn(),
-  setQuery: vi.fn(),
-  reset: vi.fn(),
-  ret: {
-    query: "",
-    results: [] as readonly PlaceHit[],
-    status: "idle" as "idle" | "loading" | "success" | "empty" | "error",
-    errorMessage: null as string | null,
-    searchStreets: null as (() => void) | null,
-    streetHost: "photon.test" as string | null,
-  },
-}));
-
-vi.mock("../../hooks/useGeocoderSearch", () => ({
-  useGeocoderSearch: () => ({
-    ...h.ret,
-    flyTo: h.flyTo,
-    setQuery: h.setQuery,
-    reset: h.reset,
-  }),
-}));
-
-const PORTLAND: PlaceHit = {
-  lng: -122.68,
-  lat: 45.52,
-  label: "Portland",
-  kind: "locality",
+const PARIS: PlaceHit = {
+  lng: 2.35,
+  lat: 48.85,
+  label: "Paris",
+  kind: "city",
   zoom: 11,
 };
+const ROSSIO: PlaceHit = {
+  lng: -9.138,
+  lat: 38.714,
+  label: "Rossio",
+  kind: "station",
+  area: "Rua do Amparo, Lisboa, Portugal",
+  zoom: 17,
+};
+
+const places = vi.fn(async (_words: string) => [] as PlaceHit[]);
+const streets = vi.fn(async (_words: string) => [] as PlaceHit[]);
 
 beforeEach(() => {
-  h.flyTo.mockReset();
-  h.setQuery.mockReset();
-  h.reset.mockReset();
-  h.ret = {
-    query: "",
-    results: [],
-    status: "idle",
-    errorMessage: null,
-    searchStreets: null,
-    streetHost: "photon.test",
+  places.mockReset().mockResolvedValue([]);
+  streets.mockReset().mockResolvedValue([]);
+});
+afterEach(cleanup);
+
+function open({ withStreets = true } = {}) {
+  const map = {
+    flyTo: vi.fn(),
+    getZoom: () => 4,
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    getBounds: () => ({ contains: () => false }),
   };
-});
+  const session = testSession({ map: map as unknown as maplibregl.Map });
+  const sources = {
+    places: { search: places },
+    streets: withStreets ? { search: streets } : null,
+  };
+  render(withSession(<GeoSearchControl sources={sources} />, session));
+  const box = screen.getByRole("combobox", { name: "Search places" });
+  fireEvent.focus(box);
+  return {
+    box,
+    map,
+    type: (words: string) =>
+      fireEvent.change(box, { target: { value: words } }),
+    mark: () => session.view.getState().markedPlace,
+  };
+}
 
-afterEach(() => cleanup());
+const rows = () => screen.queryAllByRole("option").map((r) => r.textContent);
 
-describe("GeoSearchControl — at rest", () => {
-  it("renders the button, with the popover closed", () => {
-    render(<GeoSearchControl map={null} />);
-    expect(screen.getByTestId("geo-search-button")).toBeTruthy();
-    expect(screen.queryByTestId("geo-search-popover")).toBeNull();
-  });
-});
-
-describe("GeoSearchControl — open/close", () => {
-  it("toggles the popover open on button click and focuses the input", () => {
-    render(<GeoSearchControl map={null} />);
-    const button = screen.getByTestId("geo-search-button");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-
-    fireEvent.click(button);
-
-    expect(screen.getByTestId("geo-search-popover")).toBeTruthy();
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByTestId("geo-search-input")).toBe(document.activeElement);
-  });
-
-  it("dismisses on Escape and calls reset", () => {
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-    fireEvent.keyDown(screen.getByTestId("geo-search-input"), {
-      key: "Escape",
-    });
-    expect(screen.queryByTestId("geo-search-popover")).toBeNull();
-    expect(h.reset).toHaveBeenCalled();
-  });
-});
-
-describe("GeoSearchControl — typing + results", () => {
-  it("forwards input changes to the hook's setQuery", () => {
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-    fireEvent.change(screen.getByTestId("geo-search-input"), {
-      target: { value: "portland" },
-    });
-    expect(h.setQuery).toHaveBeenCalledWith("portland");
+describe("GeoSearchControl", () => {
+  it("has one box: the words stay where they are typed", () => {
+    const { box, type } = open();
+    type("Edinburgh Waverley");
+    expect(screen.getAllByRole("combobox")).toEqual([box]);
+    expect((box as HTMLInputElement).value).toBe("Edinburgh Waverley");
   });
 
-  it("renders candidate results and flies to the one clicked, then closes", () => {
-    h.ret.status = "success";
-    h.ret.results = [PORTLAND];
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-
-    const results = screen.getAllByTestId("geo-search-result");
-    expect(results).toHaveLength(1);
-    expect(results[0].textContent).toContain("Portland");
-
-    fireEvent.click(results[0]);
-
-    expect(h.flyTo).toHaveBeenCalledWith(PORTLAND);
-    expect(screen.queryByTestId("geo-search-popover")).toBeNull();
+  it("shows places while the user types, and asks no outside service", async () => {
+    places.mockResolvedValue([PARIS]);
+    const { type } = open();
+    type("par");
+    await waitFor(() => expect(rows()[0]).toBe("Pariscity"));
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]).toContain("Search all streets and places for “par”");
+    expect(rows()[1]).toMatch(/outside search service/);
+    expect(rows()[1]).not.toMatch(/photon|komoot/);
+    expect(streets).not.toHaveBeenCalled();
   });
 
-  it("shows the empty-state hint when a search returns nothing", () => {
-    h.ret.status = "empty";
-    h.ret.query = "zzzzz";
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-    expect(screen.getByTestId("geo-search-empty")).toBeTruthy();
+  it("Enter searches all streets and places, before the list has settled too", async () => {
+    streets.mockResolvedValue([ROSSIO]);
+    const { box, type } = open();
+    type("Rossio Lisbon");
+    fireEvent.keyDown(box, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        "Rossiostation · Rua do Amparo, Lisboa, Portugal",
+      ]),
+    );
+    expect(streets).toHaveBeenCalledTimes(1);
   });
 
-  it("surfaces the error message on a failed search", () => {
-    h.ret.status = "error";
-    h.ret.errorMessage = "The street search did not answer.";
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-    const err = screen.getByTestId("geo-search-error");
-    expect(err.textContent).toMatch(/did not answer/i);
-    expect(err.getAttribute("role")).toBe("alert");
-  });
-});
+  it("Enter goes to a city whose name is the words, and to no other", async () => {
+    places.mockResolvedValue([PARIS]);
+    const { box, type, mark } = open();
+    type("pari");
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(
+      screen.getByRole("option", { selected: true }).textContent,
+    ).toContain("Search all");
 
-describe("GeoSearchControl — streets", () => {
-  function openWith(results: PlaceHit[]) {
-    const searchStreets = vi.fn();
-    h.ret = {
-      ...h.ret,
-      query: "mg road",
-      results,
-      status: results.length ? "success" : "empty",
-      searchStreets,
-    };
-    render(<GeoSearchControl map={null} />);
-    fireEvent.click(screen.getByTestId("geo-search-button"));
-    return { searchStreets, input: screen.getByTestId("geo-search-input") };
-  }
-
-  it("Enter searches the streets when no city has the name", () => {
-    const { searchStreets, input } = openWith([]);
-
-    fireEvent.keyDown(input, { key: "Enter" });
-
-    expect(searchStreets).toHaveBeenCalledTimes(1);
+    type("paris");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("option", { selected: true }).textContent,
+      ).toContain("Paris"),
+    );
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(mark()?.name).toBe("Paris");
+    expect(streets).not.toHaveBeenCalled();
   });
 
-  it("with a city found, Enter goes to the city and the last row searches streets", () => {
-    const { searchStreets, input } = openWith([PORTLAND]);
-    const options = screen.getAllByRole("option");
-    expect(options.at(-1)!.textContent).toContain("Search streets");
-    // The row says who gets the words.
-    expect(options.at(-1)!.textContent).toContain("photon.test");
+  it("the arrow keys pick any row", async () => {
+    places.mockResolvedValue([PARIS, { ...PARIS, label: "Parismina" }]);
+    const { box, type, mark } = open();
+    type("pari");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(mark()?.name).toBe("Parismina");
+  });
 
-    fireEvent.keyDown(input, { key: "ArrowUp" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(searchStreets).toHaveBeenCalledTimes(1);
+  it("picking a place marks it, goes there, and empties the box", async () => {
+    places.mockResolvedValue([PARIS]);
+    const { box, map, type, mark } = open();
+    type("par");
+    fireEvent.click(await screen.findByText("Paris"));
+    expect(mark()).toMatchObject({ name: "Paris", lng: 2.35, lat: 48.85 });
+    expect(map.flyTo).toHaveBeenCalledTimes(1);
+    expect((box as HTMLInputElement).value).toBe("");
+    expect(rows()).toEqual([]);
+  });
 
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(h.flyTo).toHaveBeenCalledWith(PORTLAND);
+  it("the next search takes the old mark away", async () => {
+    places.mockResolvedValue([PARIS]);
+    const { type, mark } = open();
+    type("par");
+    fireEvent.click(await screen.findByText("Paris"));
+    expect(mark()).not.toBeNull();
+    type("r");
+    expect(mark()).toBeNull();
+  });
+
+  it("Escape closes the list and empties the box", async () => {
+    places.mockResolvedValue([PARIS]);
+    const { box, type } = open();
+    type("par");
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(rows()).toEqual([]);
+    expect((box as HTMLInputElement).value).toBe("");
+  });
+
+  it("says when nothing was found, and when the service did not answer", async () => {
+    const { box, type } = open();
+    type("zzzz");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText(/Nothing found for “zzzz”/)).toBeTruthy();
+
+    streets.mockRejectedValue(new Error("down"));
+    type("yyyy");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/again/);
+    // The way to try again is still there.
+    expect(rows()[0]).toContain("Search all streets and places");
+  });
+
+  it("offers no outside search in a build without one", async () => {
+    const { type } = open({ withStreets: false });
+    type("zzzz");
+    expect(await screen.findByText(/Nothing found/)).toBeTruthy();
+    expect(rows()).toEqual([]);
   });
 });

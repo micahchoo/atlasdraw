@@ -13,6 +13,8 @@ import { documentFrame, sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
 
 import type { AtlasdrawElementSeed } from "@atlasdraw/tools";
 
+import { readPinDetails } from "../state/pinDetails";
+
 import { seedToElement } from "./seedToElement.js";
 
 // jsdom does not implement canvas. Excalidraw's `newTextElement` calls
@@ -100,6 +102,11 @@ describe("seedToElement: pin", () => {
       tool: "pin",
       atlas: { unit: UNIT },
     });
+  });
+
+  it("starts with the words of the seed", () => {
+    const el = seedToElement({ ...seed, title: "Rossio" }, frame);
+    expect(readPinDetails(el.customData)).toEqual({ title: "Rossio" });
   });
 });
 

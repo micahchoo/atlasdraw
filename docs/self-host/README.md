@@ -43,7 +43,7 @@ The editor reads its settings when you build it, not when it runs. `code/apps/at
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `VITE_ALLOW_REMOTE_BASEMAPS` \* | `true` | `false` keeps only the bundled maps, "Light" and "Dark" |
-| `VITE_GEOCODER_ENDPOINT` \* | `https://photon.komoot.io` | The street search. Empty turns it off; city search still works |
+| `VITE_GEOCODER_ENDPOINT` \* | `https://photon.komoot.io` | The search of all streets and places. Empty turns it off; city search still works |
 | `VITE_CSP_CONNECT_SRC` \* | empty | More tile servers that the page may use, with spaces between |
 | `VITE_EMBED_ENABLED` | `true` | `false` turns off `/embed` |
 | `VITE_PMTILES_PATH` | the bundled file | Another map file |

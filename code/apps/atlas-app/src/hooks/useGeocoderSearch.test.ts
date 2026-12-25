@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Tests for useGeocoderSearch — debounced place search + camera fly-to.
+// Tests for useGeocoderSearch — debounced place search.
 //
 // The hook takes an injectable PlaceSearchSource, so we drive it with a fake
 // source (no module mocking needed). The search backends themselves are tested
@@ -18,8 +18,8 @@ import type { PlaceHit } from "../services/placeSearch";
 
 function makeMap(): maplibregl.Map {
   return {
-    flyTo: vi.fn(),
     getCenter: () => ({ lng: 77.5946, lat: 12.9716 }),
+    getZoom: () => 15.3,
   } as unknown as maplibregl.Map;
 }
 
@@ -129,26 +129,6 @@ describe("useGeocoderSearch — error handling", () => {
   });
 });
 
-describe("useGeocoderSearch — flyTo", () => {
-  it("flies to the hit's [lng, lat] using its kind-aware zoom", () => {
-    const map = makeMap();
-    const { result } = renderHook(() => useGeocoderSearch(map, source));
-    act(() =>
-      result.current.flyTo(hit({ lng: -122.68, lat: 45.52, zoom: 11 })),
-    );
-    expect(map.flyTo).toHaveBeenCalledTimes(1);
-    const opts = (map.flyTo as unknown as ReturnType<typeof vi.fn>).mock
-      .calls[0][0];
-    expect(opts.center).toEqual([-122.68, 45.52]);
-    expect(opts.zoom).toBe(11);
-  });
-
-  it("no-ops when the map is not ready (null)", () => {
-    const { result } = renderHook(() => useGeocoderSearch(null, source));
-    expect(() => act(() => result.current.flyTo(hit()))).not.toThrow();
-  });
-});
-
 describe("useGeocoderSearch — streets", () => {
   const street = hit({ label: "MG Road, Bengaluru", kind: undefined });
   let streetSearch: ReturnType<typeof vi.fn>;
@@ -157,7 +137,7 @@ describe("useGeocoderSearch — streets", () => {
     streetSearch = vi.fn(async () => [street]);
     source = {
       places: { search },
-      streets: { source: { search: streetSearch }, host: "photon.test" },
+      streets: { search: streetSearch },
     };
     search.mockResolvedValue([]);
   });
@@ -171,7 +151,7 @@ describe("useGeocoderSearch — streets", () => {
     expect(streetSearch).not.toHaveBeenCalled();
   });
 
-  it("searchStreets asks it once, with the area of the map to 0.1 degree", async () => {
+  it("searchStreets asks it once, with the area of the map to 0.1 degree and no closer than that", async () => {
     const map = makeMap();
     const { result } = renderHook(() => useGeocoderSearch(map, source));
     act(() => result.current.setQuery("mg road"));
@@ -180,11 +160,36 @@ describe("useGeocoderSearch — streets", () => {
     await act(async () => result.current.searchStreets!());
 
     expect(streetSearch.mock.calls).toEqual([
-      ["mg road", expect.any(Number), { lng: 77.6, lat: 13 }],
+      ["mg road", expect.any(Number), { lng: 77.6, lat: 13, zoom: 11 }],
     ]);
     expect(result.current.results).toEqual([street]);
     // The streets are on show: there is nothing more to search.
     expect(result.current.searchStreets).toBeNull();
+  });
+
+  it("shows none of the old results while it asks", async () => {
+    search.mockResolvedValue([hit()]);
+    const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
+    act(() => result.current.setQuery("paris"));
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    streetSearch.mockReturnValue(new Promise(() => {}));
+
+    act(() => result.current.searchStreets!());
+
+    expect(result.current.status).toBe("loading");
+    expect(result.current.results).toEqual([]);
+  });
+
+  it("is offered again after a failure", async () => {
+    streetSearch.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
+    act(() => result.current.setQuery("mg road"));
+    await act(async () => result.current.searchStreets!());
+    expect(result.current.status).toBe("error");
+
+    await act(async () => result.current.searchStreets!());
+
+    expect(result.current.results).toEqual([street]);
   });
 
   it("is offered again when the words change", async () => {

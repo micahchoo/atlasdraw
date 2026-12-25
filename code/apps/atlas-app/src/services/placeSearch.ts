@@ -6,10 +6,15 @@
 // public/data/places-index.json, built from the bundled world basemap
 // (scripts/build-place-index.mjs). Nothing leaves the browser.
 //
-// PhotonSource searches streets and addresses on a Photon server. It is
-// asked only when the user chooses to.
+// PhotonSource searches streets and places on a Photon server. It is asked
+// only when the user chooses to. OpenStreetMap holds one station as many
+// things (the station, its platforms, its entrances), all with one name, so
+// a hit says in plain words what it is and where, and a double is dropped.
 
 import { PhotonGeocoder } from "@atlasdraw/data";
+import { geodesicDistance } from "@atlasdraw/geo";
+
+import type { PlaceCandidate, SearchArea } from "@atlasdraw/data";
 
 /** A search result: where to fly and what to show. */
 export interface PlaceHit {
@@ -17,8 +22,10 @@ export interface PlaceHit {
   lat: number;
   /** Display text (place name). */
   label: string;
-  /** Coarse category for disambiguation + zoom ("country" | "region" | "city" | …). */
+  /** What it is, in plain words: "city", "station", "bus stop". */
   kind?: string;
+  /** Where it is, in words: "Rua Ivens, Lisboa, Portugal". */
+  area?: string;
   /** Ideal fly-to zoom for this result. */
   zoom: number;
 }
@@ -28,11 +35,7 @@ export interface PlaceSearchSource {
    * Return up to `limit` candidates, best first; places around `near` come
    * first where the source can tell. Rejects on transport failure.
    */
-  search(
-    query: string,
-    limit: number,
-    near?: { lng: number; lat: number },
-  ): Promise<PlaceHit[]>;
+  search(query: string, limit: number, near?: SearchArea): Promise<PlaceHit[]>;
 }
 
 /** Shape of an entry in places-index.json (short keys keep the asset small). */
@@ -56,15 +59,25 @@ export function zoomForKind(kind: string | undefined): number {
   }
 }
 
-/** Fly-to zoom from a Photon 0..1 confidence (city vs street granularity). */
-export function zoomForConfidence(confidence: number): number {
-  if (confidence >= 0.9) {
-    return 12;
+/**
+ * The nearest city larger than `place`, to tell it from a namesake: the index
+ * has no country for a city.
+ */
+function nearLargerCity(
+  places: readonly IndexedPlace[],
+  place: IndexedPlace,
+): string | undefined {
+  const at = { lng: place.x, lat: place.y };
+  let nearest: { n: string; d: number } | null = null;
+  for (const p of places) {
+    if (p.k === "locality" && p.r > place.r && p.n !== place.n) {
+      const d = geodesicDistance(at, { lng: p.x, lat: p.y });
+      if (!nearest || d < nearest.d) {
+        nearest = { n: p.n, d };
+      }
+    }
   }
-  if (confidence >= 0.6) {
-    return 15;
-  }
-  return 13;
+  return nearest ? `near ${nearest.n}` : undefined;
 }
 
 /**
@@ -102,14 +115,22 @@ export function searchPlaces(
     }
   }
 
-  return [...exact, ...prefix, ...substr].slice(0, limit).map((p) => ({
-    lng: p.x,
-    lat: p.y,
-    label: p.n,
-    // The basemap's word for a city or a town.
-    kind: p.k === "locality" ? "city" : p.k,
-    zoom: zoomForKind(p.k),
-  }));
+  const found = [...exact, ...prefix, ...substr].slice(0, limit);
+  return found.map((p, i) => {
+    // The largest of the places with one name comes first and is the one
+    // most people mean; the others say which one they are.
+    const again = found.slice(0, i).some((q) => q.n === p.n && q.k === p.k);
+    const area = again ? nearLargerCity(places, p) : undefined;
+    return {
+      lng: p.x,
+      lat: p.y,
+      label: p.n,
+      // The basemap's word for a city or a town.
+      kind: p.k === "locality" ? "city" : p.k,
+      ...(area ? { area } : {}),
+      zoom: zoomForKind(p.k),
+    };
+  });
 }
 
 /**
@@ -157,7 +178,75 @@ export class LocalPlaceIndex implements PlaceSearchSource {
   }
 }
 
-/** Streets and addresses, from a Photon server. Calls out. */
+/** Where the plain word is not OpenStreetMap's own ("fast_food" is fine). */
+const PLAIN_WORDS: Readonly<Record<string, string>> = {
+  "aeroway=aerodrome": "airport",
+  "amenity=atm": "cash machine",
+  "amenity=parking": "car park",
+  "building=train_station": "station",
+  "highway=bus_stop": "bus stop",
+  "highway=elevator": "lift",
+  "place=house": "address",
+  "place=locality": "area",
+  "public_transport=stop_position": "platform",
+  "railway=halt": "station",
+  "railway=stop": "platform",
+  "railway=subway_entrance": "station entrance",
+};
+
+/** What Photon calls the size of a place, as the user says it. */
+const PLAIN_SIZES: Readonly<Record<string, string>> = {
+  state: "region",
+  house: "address",
+};
+
+function plainKind({ osmKey, osmValue, type }: PlaceCandidate): string {
+  const own = PLAIN_WORDS[`${osmKey}=${osmValue}`];
+  if (own) {
+    return own;
+  }
+  // "suburb", "administrative" and "residential" are not words for a user;
+  // the size of the place, or that it is a street, is.
+  const sized = type !== "house" && type !== "locality";
+  const word =
+    sized || osmValue === ""
+      ? PLAIN_SIZES[type] ?? type
+      : osmValue === "yes"
+      ? osmKey
+      : osmValue;
+  return word.replaceAll("_", " ");
+}
+
+/** Close enough to see a place of this size. */
+function zoomForSize(type: string): number {
+  switch (type) {
+    case "country":
+      return 4;
+    case "state":
+      return 6;
+    case "county":
+      return 9;
+    case "city":
+      return 11;
+    case "district":
+      return 14;
+    case "locality":
+    case "street":
+      return 16;
+    default:
+      return 17;
+  }
+}
+
+/** Two things of one name and kind this near are one place to a reader. */
+const SAME_PLACE_M = 200;
+/** Asked for on top of the rows to show, because doubles are dropped. */
+const SPARE_HITS = 12;
+
+/** Around the middle of the map, as far as Photon's own `zoom` prefers. */
+const nearRadius = (zoom: number) => 250 * 2 ** (18 - zoom);
+
+/** Streets and places, from a Photon server. Calls out. */
 export class PhotonSource implements PlaceSearchSource {
   private readonly geocoder: PhotonGeocoder;
 
@@ -168,14 +257,40 @@ export class PhotonSource implements PlaceSearchSource {
   async search(
     query: string,
     limit: number,
-    near?: { lng: number; lat: number },
+    near?: SearchArea,
   ): Promise<PlaceHit[]> {
-    const results = await this.geocoder.geocodeCandidates(query, limit, near);
-    return results.map((r) => ({
-      lng: r.lng,
-      lat: r.lat,
-      label: r.displayName,
-      zoom: zoomForConfidence(r.confidence),
-    }));
+    const found = await this.geocoder.geocodeCandidates(
+      query,
+      limit + SPARE_HITS,
+      near,
+    );
+    const hits: PlaceHit[] = [];
+    for (const place of found) {
+      const hit: PlaceHit = {
+        lng: place.lng,
+        lat: place.lat,
+        label: place.name,
+        kind: plainKind(place),
+        area: place.area,
+        zoom: zoomForSize(place.type),
+      };
+      const double = hits.some(
+        (h) =>
+          h.label === hit.label &&
+          h.kind === hit.kind &&
+          (h.area === hit.area || geodesicDistance(h, hit) < SAME_PLACE_M),
+      );
+      if (!double) {
+        hits.push(hit);
+      }
+    }
+    // Photon prefers the area but puts an exact name on another continent
+    // over it. Sort is stable: its order holds inside each half.
+    if (near?.zoom !== undefined) {
+      const radius = nearRadius(near.zoom);
+      const far = (h: PlaceHit) => Number(geodesicDistance(near, h) > radius);
+      hits.sort((a, b) => far(a) - far(b));
+    }
+    return hits.slice(0, limit);
   }
 }

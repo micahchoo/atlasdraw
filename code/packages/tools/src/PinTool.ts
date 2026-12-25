@@ -12,7 +12,26 @@
 // `seedToElement` places the pin in the document's world frame, centred on
 // the click, sized in screen pixels at that zoom.
 
-import type { AtlasdrawTool } from "./types.js";
+import type {
+  AtlasdrawElementSeed,
+  AtlasdrawTool,
+  LngLatLike,
+} from "./types.js";
+
+/** A pin at a place: what a click with the tool, or a place mark, puts down. */
+export function pinSeed(
+  { lng, lat }: LngLatLike,
+  zoom: number,
+  title?: string,
+): AtlasdrawElementSeed {
+  return {
+    type: "custom",
+    customType: "pin",
+    ...(title ? { title } : {}),
+    geo: { kind: "point", lng, lat, zRef: zoom },
+    data: { label: "Pin" },
+  };
+}
 
 /**
  * PinTool — places a small geo-anchored marker at a click location.
@@ -34,14 +53,7 @@ export const PinTool: AtlasdrawTool = {
     // wrapper subtracts the map container's bounding-rect offset before
     // calling MapLibre's unproject, so e.clientX/clientY (viewport coords)
     // are the correct input here.
-    const { lng, lat } = ctx.map.unproject([e.clientX, e.clientY]);
-    const zRef = ctx.map.getZoom();
-
-    ctx.excalidraw.addElement({
-      type: "custom",
-      customType: "pin",
-      geo: { kind: "point", lng, lat, zRef },
-      data: { label: "Pin" },
-    });
+    const place = ctx.map.unproject([e.clientX, e.clientY]);
+    ctx.excalidraw.addElement(pinSeed(place, ctx.map.getZoom()));
   },
 };

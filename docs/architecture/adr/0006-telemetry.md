@@ -11,11 +11,13 @@ The page talks to another server only for these:
 | What | Who gets it | When |
 | --- | --- | --- |
 | Map tiles | OpenFreeMap; OpenStreetMap for "OSM" | The map shows a remote basemap. "Bright" is the default, so this starts with the first map. |
-| Street search | Photon (`photon.komoot.io`) | The user chooses "Search streets". It gets the words and the middle of the map to 0.1 degree. |
+| Street search | Photon (`photon.komoot.io`) | The user chooses "Search all streets and places", or presses Enter. It gets the words, the middle of the map to 0.1 degree, and the zoom, never closer than an area of about 30 km. |
 | Address lookup | Photon | The user imports a CSV with addresses and no coordinates, and says yes to a question that names the server. |
 | Tiles from a URL | The server the user typed | The user adds a tile layer. |
 
 City search uses a file in the build and calls no one.
+
+"Show where I am" asks the browser for the position, on a press and in the editor only. The position stays in the page; the map then loads the tiles around it.
 
 ## Why Bright is the default
 
