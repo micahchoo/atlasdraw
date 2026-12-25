@@ -1057,8 +1057,10 @@ const generateShapeWithPatternFill = (
   );
 
   // The gap is four strokes wide. A stroke picked at another zoom is not a
-  // whole number of the element's pixels, so the gap sets the scale.
-  const gap = Math.max(1, Math.round((element.strokeWidth * 4) / unit));
+  // whole number of the element's pixels, so the gap sets the scale. roughjs
+  // rounds the ends of a line to whole units: below 8 units a gap, the gap of
+  // a 2 px stroke, the ends would visibly miss the outline.
+  const gap = Math.max(8, Math.round((element.strokeWidth * 4) / unit));
   const scale = (element.strokeWidth * 4) / gap || unit;
   const small = {
     ...element,

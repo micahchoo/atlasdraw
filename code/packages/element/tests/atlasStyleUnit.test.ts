@@ -239,6 +239,33 @@ describe("a pattern fill is drawn in the element's pixel unit", () => {
       expect(count).toBeGreaterThan(thick[i]);
     });
   });
+
+  it.each([1, 2, 2.5, 3, 5])(
+    "its lines end at the outline when the stroke is picked %s levels in",
+    (levels) => {
+      const pixel = UNIT / 2 ** levels;
+      for (const seed of SEEDS) {
+        const { fill } = drawn(
+          filled("rectangle", UNIT, {
+            seed,
+            strokeWidth: 2 * pixel,
+            roughness: 0,
+            fillStyle: "hachure",
+          }),
+        );
+        const xs = fill.filter((_, i) => i % 2 === 0);
+        const ys = fill.filter((_, i) => i % 2 === 1);
+        const miss = Math.max(
+          Math.abs(Math.min(...xs)),
+          Math.abs(Math.min(...ys)),
+          Math.abs(Math.max(...xs) - 300 * UNIT),
+          Math.abs(Math.max(...ys) - 200 * UNIT),
+        );
+        expect(fill.length).toBeGreaterThan(0);
+        expect(miss / pixel).toBeLessThan(1);
+      }
+    },
+  );
 });
 
 describe("distances in the element's and the editor's unit", () => {
