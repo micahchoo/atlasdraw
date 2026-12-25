@@ -15,6 +15,7 @@ import { getArrowheadPoints } from "../src/bounds";
 import {
   newArrowElement,
   newElement,
+  newFreeDrawElement,
   newLinearElement,
 } from "../src/newElement";
 import {
@@ -25,7 +26,7 @@ import {
 import { getCornerRadius } from "../src/utils";
 import { getCanvasPadding } from "../src/renderElement";
 
-import type { ExcalidrawLinearElement } from "../src/types";
+import type { ExcalidrawElement, ExcalidrawLinearElement } from "../src/types";
 
 const UNIT = 1024;
 
@@ -132,6 +133,139 @@ describe("details drawn in the element's pixel unit", () => {
     expect(getCornerRadius(1e9, rounded())).toBe(32);
     expect(getCornerRadius(1e9, rounded(UNIT))).toBe(32 * UNIT);
   });
+});
+
+describe("a pattern fill is drawn in the element's pixel unit", () => {
+  const FILLED = [
+    "rectangle",
+    "diamond",
+    "ellipse",
+    "line",
+    "freedraw",
+  ] as const;
+  const PATTERNS = ["hachure", "cross-hatch", "zigzag"] as const;
+  // roughjs draws about a third of the seeds in another way, so one seed can
+  // hide a fault.
+  const SEEDS = [1, 2, 3, 4].map((n) => n * 7919 * 31337);
+
+  /** A 300 × 200 px closed shape with a background, drawn at `unit`. */
+  const filled = (
+    type: (typeof FILLED)[number],
+    unit: number | undefined,
+    props: Partial<ExcalidrawElement>,
+  ) => {
+    const u = unit ?? 1;
+    const base = {
+      x: 0,
+      y: 0,
+      backgroundColor: "#ffc9c9",
+      strokeWidth: 2 * u,
+      strokeStyle: "dashed" as const,
+      ...withUnit(unit),
+    };
+    const points = [
+      [0, 0],
+      [300, 0],
+      [300, 200],
+      [0, 200],
+      [0, 0],
+    ].map(([x, y]) => pointFrom<LocalPoint>(x * u, y * u));
+    const element =
+      type === "line"
+        ? { ...newLinearElement({ type, ...base }), points }
+        : type === "freedraw"
+        ? newFreeDrawElement({ type, simulatePressure: true, points, ...base })
+        : newElement({ type, ...base });
+    return { ...element, width: 300 * u, height: 200 * u, ...props };
+  };
+
+  /** What the rough shape of `element` draws: its fill, outline and pens. */
+  const drawn = (element: ReturnType<typeof filled>) => {
+    const shape = ShapeCache.generateElementShape(
+      element as ExcalidrawLinearElement,
+      null,
+    );
+    const { sets, options } = Array.isArray(shape) ? shape[0] : shape;
+    return {
+      fill: sets
+        .filter((set) => set.type === "fillSketch")
+        .flatMap((set) => set.ops.flatMap((op) => op.data)),
+      outline: sets.filter((set) => set.type === "path"),
+      pens: [options.strokeWidth, options.fillWeight, options.strokeLineDash],
+    };
+  };
+
+  it.each(FILLED.flatMap((type) => PATTERNS.map((p) => [type, p] as const)))(
+    "%s, %s: upstream's lines, scaled, inside the same outline",
+    (type, fillStyle) => {
+      // A whole map zoom, and one that a wheel stops at.
+      for (const unit of [2 ** 10, 2 ** 10.63]) {
+        for (const seed of SEEDS) {
+          const plain = drawn(filled(type, undefined, { seed, fillStyle }));
+          const scaled = drawn(filled(type, unit, { seed, fillStyle }));
+          expect(plain.fill.length).toBeGreaterThan(0);
+          expect(scaled.fill.length).toBe(plain.fill.length);
+          const furthest = Math.max(
+            ...scaled.fill.map((n, i) => Math.abs(n / unit - plain.fill[i])),
+          );
+          expect(furthest).toBeLessThan(1e-6);
+
+          const solid = drawn(filled(type, unit, { seed, fillStyle: "solid" }));
+          expect(scaled.outline).toEqual(solid.outline);
+          expect(scaled.pens).toEqual(solid.pens);
+        }
+      }
+    },
+  );
+
+  it("keeps its lines when the stroke is picked at another zoom", () => {
+    const lines = (unit: number | undefined, strokeWidth: number) =>
+      SEEDS.map(
+        (seed) =>
+          drawn(
+            filled("rectangle", unit, {
+              seed,
+              strokeWidth,
+              roughness: 0,
+              fillStyle: "hachure",
+            }),
+          ).fill.length,
+      );
+    // Drawn at one zoom, then given the 2 px stroke a third of a level out.
+    const wide = lines(UNIT, 2 * UNIT * 2 ** 0.37);
+    const [thin, thick] = [lines(undefined, 2), lines(undefined, 4)];
+    wide.forEach((count, i) => {
+      expect(count).toBeLessThan(thin[i]);
+      expect(count).toBeGreaterThan(thick[i]);
+    });
+  });
+
+  it.each([1, 2, 2.5, 3, 5])(
+    "its lines end at the outline when the stroke is picked %s levels in",
+    (levels) => {
+      const pixel = UNIT / 2 ** levels;
+      for (const seed of SEEDS) {
+        const { fill } = drawn(
+          filled("rectangle", UNIT, {
+            seed,
+            strokeWidth: 2 * pixel,
+            roughness: 0,
+            fillStyle: "hachure",
+          }),
+        );
+        const xs = fill.filter((_, i) => i % 2 === 0);
+        const ys = fill.filter((_, i) => i % 2 === 1);
+        const miss = Math.max(
+          Math.abs(Math.min(...xs)),
+          Math.abs(Math.min(...ys)),
+          Math.abs(Math.max(...xs) - 300 * UNIT),
+          Math.abs(Math.max(...ys) - 200 * UNIT),
+        );
+        expect(fill.length).toBeGreaterThan(0);
+        expect(miss / pixel).toBeLessThan(1);
+      }
+    },
+  );
 });
 
 describe("distances in the element's and the editor's unit", () => {
