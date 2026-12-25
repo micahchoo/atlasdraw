@@ -380,21 +380,33 @@ export const adjustBoundTextSize = (
     boundText.lineHeight,
   );
 
+  const fits = () => metrics.width <= maxWidth && metrics.height <= maxHeight;
+
   let nextFontSize = boundText.fontSize;
-  while (
-    (metrics.width > maxWidth || metrics.height > maxHeight) &&
-    nextFontSize > 0
-  ) {
-    nextFontSize -= 1;
-    const _updatedTextElement = {
-      ...boundText,
-      fontSize: nextFontSize,
+  if (!fits()) {
+    const shrinkBy = (steps: number) => {
+      nextFontSize = boundText.fontSize - steps;
+      metrics = measureText(
+        boundText.text,
+        getFontString({ ...boundText, fontSize: nextFontSize }),
+        boundText.lineHeight,
+      );
     };
-    metrics = measureText(
-      boundText.text,
-      getFontString(_updatedTextElement),
-      boundText.lineHeight,
-    );
+    // Atlasdraw: find the fewest whole steps that fit by halving. A step is
+    // one scene unit, which at a low map zoom is a millionth of the font, so
+    // trying each step in turn froze the tab for seconds.
+    let tooFew = 0;
+    let enough = Math.ceil(boundText.fontSize);
+    while (enough - tooFew > 1) {
+      const steps = Math.floor((tooFew + enough) / 2);
+      shrinkBy(steps);
+      if (fits()) {
+        enough = steps;
+      } else {
+        tooFew = steps;
+      }
+    }
+    shrinkBy(enough);
   }
 
   mutateElement(boundText, scene.getNonDeletedElementsMap(), {
