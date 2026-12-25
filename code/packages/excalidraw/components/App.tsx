@@ -2151,6 +2151,10 @@ class App extends React.Component<AppProps, AppState> {
         },
       };
     }
+    // the editor can go away while the initial data loads
+    if (this.unmounted) {
+      return;
+    }
     const restoredElements = restoreElements(initialData?.elements, null, {
       repairBindings: true,
       deleteInvisibleElements: true,
@@ -2420,6 +2424,7 @@ class App extends React.Component<AppProps, AppState> {
     (window as any).launchQueue?.setConsumer(() => {});
 
     this.renderer.destroy();
+    this.fonts.destroy();
     this.scene.destroy();
     this.scene = new Scene();
     this.fonts = new Fonts(this.scene);

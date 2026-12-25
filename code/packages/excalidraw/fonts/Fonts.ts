@@ -83,8 +83,15 @@ export class Fonts {
 
   private readonly scene: Scene;
 
+  private destroyed = false;
+
   constructor(scene: Scene) {
     this.scene = scene;
+  }
+
+  /** The editor is gone: the idle load must not start, nor go on. */
+  public destroy() {
+    this.destroyed = true;
   }
 
   /**
@@ -165,7 +172,13 @@ export class Fonts {
    */
   public loadCJKWhenIdle = (): void => {
     const load = async () => {
+      if (this.destroyed) {
+        return;
+      }
       await Fonts.registerCJK();
+      if (this.destroyed) {
+        return;
+      }
       this.onLoaded(await this.loadSceneFonts());
     };
 
