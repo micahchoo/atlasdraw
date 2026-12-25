@@ -249,8 +249,6 @@ export const dataURLToFile = (dataURL: DataURL, filename = "") => {
 export const resizeImageFile = async (
   file: File,
   opts: {
-    /** undefined indicates auto */
-    outputType?: (typeof MIME_TYPES)["jpg"];
     maxWidthOrHeight: number;
   },
 ): Promise<File> => {
@@ -259,7 +257,7 @@ export const resizeImageFile = async (
     return file;
   }
 
-  const [pica, imageBlobReduce] = await Promise.all([
+  const [createPica, imageBlobReduce] = await Promise.all([
     import("pica").then((res) => res.default),
     // a wrapper for pica for better API
     import("image-blob-reduce").then((res) => res.default),
@@ -268,31 +266,28 @@ export const resizeImageFile = async (
   // "ww" resizes in blob: workers, so a large photo does not freeze the page.
   // pica is patched (.yarn/patches) to probe with a blob: worker too: the
   // app's CSP blocks the data: worker it ships with.
-  const reduce = imageBlobReduce({
-    pica: pica({ features: ["js", "wasm", "ww"] }),
-  });
-
-  if (opts.outputType) {
-    const { outputType } = opts;
-    reduce._create_blob = function (env) {
-      return this.pica.toBlob(env.out_canvas, outputType, 0.8).then((blob) => {
-        env.out_blob = blob;
-        return env;
-      });
-    };
-  }
+  const pica = createPica({ features: ["js", "wasm", "ww"] });
+  const reduce = imageBlobReduce({ pica });
 
   if (!isSupportedImageFile(file)) {
     throw new Error("Error: unsupported file type", { cause: "UNSUPPORTED" });
   }
 
-  return new File(
-    [await reduce.toBlob(file, { max: opts.maxWidthOrHeight, alpha: true })],
-    file.name,
-    {
-      type: opts.outputType || file.type,
-    },
+  // Not reduce.toBlob: it copies the metadata of a JPEG into the result, and
+  // with it the place where the photo was taken.
+  const canvas = await reduce.toCanvas(file, {
+    max: opts.maxWidthOrHeight,
+    alpha: true,
+  });
+  const blob = await pica.toBlob(
+    canvas,
+    file.type,
+    file.type === MIME_TYPES.jpg ? 0.8 : undefined,
   );
+  // Safari keeps the memory of a canvas until its size is 0.
+  canvas.width = canvas.height = 0;
+
+  return new File([blob], file.name, { type: file.type });
 };
 
 export const SVGStringToFile = (SVGString: string, filename: string = "") => {
