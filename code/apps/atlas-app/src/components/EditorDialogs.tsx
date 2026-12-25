@@ -10,7 +10,13 @@
 // to the Modal, because by the time it mounts a menu item that opened it is
 // gone.
 
-import React, { Suspense, lazy, useCallback } from "react";
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useContext,
+  useEffect,
+} from "react";
 
 import { drawingToFeatureCollection } from "@atlasdraw/tools";
 
@@ -28,6 +34,7 @@ import {
 import { downloadBlob } from "../lib/download";
 import { fitMapToLayer } from "../lib/fitMapToContent";
 import { saveMap } from "../session/fileActions";
+import { returnFocusTo } from "../session/focusReturn";
 import { showPlace } from "../session/places";
 import { useSession, useView } from "../session/SessionContext";
 import { annotationRows } from "../state/annotations";
@@ -43,18 +50,75 @@ import { ShareDialog } from "./ShareDialog";
 
 import type { LayerLegendEntry } from "../lib/print-pdf";
 
-// Behind a click, so their code stays out of the boot chunk. Each is small
-// (ExportDialog loads pdf-lib only when a PDF is made): a dialog that appears
-// a frame later is invisible to the user, so the fallback is nothing.
-const AboutDialog = lazy(() =>
-  import("./AboutDialog").then((m) => ({ default: m.AboutDialog })),
+/** In place of a dialog whose code did not load: say so, and close the slot. */
+function NotLoaded() {
+  const session = useSession();
+  const opener = useContext(ReturnFocusContext);
+  useEffect(() => {
+    const { dialog, closeDialog } = session.view.getState();
+    if (!dialog) {
+      // StrictMode runs an effect twice; the first run closed the slot.
+      return;
+    }
+    session.notify.error(
+      "This window did not load. Check your connection, then reload the page.",
+    );
+    closeDialog();
+    // No Modal opened here to give the focus back.
+    returnFocusTo(opener);
+  }, [session, opener]);
+  return null;
+}
+
+/**
+ * A dialog whose code stays out of the boot chunk. `load` fetches it before
+ * it is needed. It asks once and keeps the answer, a failure too: only a
+ * reload tries a failed file again, and Vite would open a dialog whose CSS
+ * failed the first time without that CSS.
+ */
+function later<P extends object>(
+  importDialog: () => Promise<React.ComponentType<P>>,
+) {
+  let asked: Promise<React.ComponentType<P>> | undefined;
+  const load = (): Promise<React.ComponentType<P>> =>
+    (asked ??= importDialog().catch(() => NotLoaded));
+  return { load, Dialog: lazy(async () => ({ default: await load() })) };
+}
+
+// Each is small (ExportDialog loads pdf-lib only when a PDF is made): a dialog
+// that appears a frame later is invisible to the user, so the fallback is
+// nothing.
+const about = later(() => import("./AboutDialog").then((m) => m.AboutDialog));
+const exporter = later(() =>
+  import("./ExportDialog").then((m) => m.ExportDialog),
 );
-const ExportDialog = lazy(() =>
-  import("./ExportDialog").then((m) => ({ default: m.ExportDialog })),
+const table = later(() =>
+  import("./AttributeTable").then((m) => m.AttributeTable),
 );
-const AttributeTable = lazy(() =>
-  import("./AttributeTable").then((m) => ({ default: m.AttributeTable })),
-);
+const AboutDialog = about.Dialog;
+const ExportDialog = exporter.Dialog;
+const AttributeTable = table.Dialog;
+
+/**
+ * Fetch the dialogs when the browser is idle. A tab stays open across a deploy,
+ * which removes the files it would ask for later, and across a lost connection.
+ */
+function useDialogsWhenIdle(): void {
+  useEffect(() => {
+    const load = () => {
+      for (const dialog of [about, exporter, table]) {
+        void dialog.load();
+      }
+    };
+    // Safari has no requestIdleCallback.
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(load, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(load, 2000);
+    return () => window.clearTimeout(id);
+  }, []);
+}
 
 export function EditorDialogs() {
   const session = useSession();
@@ -65,6 +129,7 @@ export function EditorDialogs() {
   const units = useView((s) => s.units);
   const close = useView((s) => s.closeDialog);
   const returnFocus = useView((s) => s.returnFocus);
+  useDialogsWhenIdle();
 
   const exportPNG = useExportPNG(map, api, background, session.notify);
 
