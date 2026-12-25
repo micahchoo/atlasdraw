@@ -83,6 +83,9 @@ Atlasdraw is now a static app. The link is the map
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
+- A hachure, cross-hatch or zigzag fill on a zoomed-out map froze the page, for
+  the author and for the person who opened the link. At some zooms the fill was
+  also empty: an older map with such a shape shows its pattern now.
 
 ## [1.0.0] — 2026-05-15
 

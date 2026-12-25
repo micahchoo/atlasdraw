@@ -141,7 +141,7 @@ export class ShapeCache {
 
     elementWithCanvasCache.delete(element);
 
-    const shape = _generateElementShape(
+    const shape = generateShapeWithPatternFill(
       element,
       ShapeCache.rg,
       renderConfig || {
@@ -1023,6 +1023,75 @@ const _generateElementShape = (
       return null;
     }
   }
+};
+
+/**
+ * Atlasdraw: `_generateElementShape`, with a pattern fill made at pixel size
+ * and scaled up.
+ *
+ * roughjs looks for the next pattern line one scene unit at a time, and finds
+ * none when the gap between lines is not a whole number. An element drawn at
+ * map zoom 4 has 2^18 scene units in a pixel, so its fill took seconds and
+ * could come out empty. The outline still comes from the element itself,
+ * because roughjs picks its jitter by the length of a line.
+ */
+const generateShapeWithPatternFill = (
+  ...[element, generator, config]: Parameters<typeof _generateElementShape>
+): ElementShape => {
+  const unit = styleUnit(element);
+  if (
+    unit === 1 ||
+    element.fillStyle === "solid" ||
+    isTransparent(element.backgroundColor)
+  ) {
+    return _generateElementShape(element, generator, config);
+  }
+
+  const drawables = (shape: ElementShape) =>
+    [shape].flat().filter((s): s is Drawable => !!s && typeof s === "object");
+
+  const shape = _generateElementShape(
+    { ...element, fillStyle: "solid" },
+    generator,
+    config,
+  );
+
+  // The gap is four strokes wide. A stroke picked at another zoom is not a
+  // whole number of the element's pixels, so the gap sets the scale.
+  const gap = Math.max(1, Math.round((element.strokeWidth * 4) / unit));
+  const scale = (element.strokeWidth * 4) / gap || unit;
+  const small = {
+    ...element,
+    customData: { atlas: { unit: unit / scale } },
+    width: element.width / scale,
+    height: element.height / scale,
+    strokeWidth: gap / 4,
+    ...("points" in element && {
+      points: element.points.map(([x, y]) =>
+        pointFrom<LocalPoint>(x / scale, y / scale),
+      ),
+    }),
+  } as typeof element;
+  const smallDrawables = drawables(
+    _generateElementShape(small, generator, config),
+  );
+
+  drawables(shape).forEach((drawable, i) => {
+    const pattern = smallDrawables[i]?.sets.find(
+      (set) => set.type === "fillSketch",
+    );
+    if (pattern) {
+      const ops = pattern.ops.map((op) => ({
+        ...op,
+        data: op.data.map((n) => n * scale),
+      }));
+      drawable.options.fillStyle = element.fillStyle;
+      drawable.sets = drawable.sets.map((set) =>
+        set.type === "fillPath" ? { ...pattern, ops } : set,
+      );
+    }
+  });
+  return shape;
 };
 
 const generateElbowArrowShape = (
