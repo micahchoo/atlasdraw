@@ -36,12 +36,13 @@ describe("buildStyle", () => {
   });
 
   it("gives a placeholder that can draw when the style file is missing", async () => {
-    const style = await buildStyle({
-      ...localConfig,
-      styleFile: "does-not-exist.json",
-    });
+    const style = await buildStyle(
+      { ...localConfig, styleFile: "does-not-exist.json" },
+      { pmtilesPath: "/atlas.pmtiles" },
+    );
     expect(style).toMatchObject({
       version: 8,
+      sources: { "atlasdraw-pmtiles": { url: "pmtiles:///atlas.pmtiles" } },
       layers: [{ type: "background" }],
     });
   });
