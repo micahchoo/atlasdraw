@@ -15,7 +15,7 @@
 // URL params (lib/embed.ts): lock=1 fixes the camera and turns off the
 // attribute popup; legend=1 shows a legend; view=fit|saved says where the
 // camera opens. An /embed fits its content by default; /m opens at the saved
-// view. Unlocked, the map uses cooperative gestures (useEmbedCamera), so it
+// view if that shows all of it. Unlocked, an /embed uses cooperative gestures (useEmbedCamera), so it
 // never takes the page's scroll, and a click on a pin shows its details and
 // a click on a feature its attributes (FeaturePopup).
 
@@ -232,7 +232,7 @@ const EmbedCanvas: React.FC<{
     return () => abort.abort();
   }, [admitted, api]);
 
-  // Lock or cooperative gestures, and the fit to the content.
+  // Which gestures move the map, and where the camera opens.
   useEmbedCamera(map, options, box);
 
   const initialData = useMemo(

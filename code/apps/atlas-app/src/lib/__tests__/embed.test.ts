@@ -21,16 +21,20 @@ describe("parseEmbedOptions", () => {
       lock: false,
       legend: false,
       view: "fit",
+      framed: true,
     });
   });
 
-  it("a share page opens at the saved view by default", () => {
-    expect(parseEmbedOptions("", "share").view).toBe("saved");
+  it("a share page opens at the saved view, unless that cuts content off", () => {
+    expect(parseEmbedOptions("", "share")).toMatchObject({
+      view: "saved-or-fit",
+      framed: false,
+    });
   });
 
   it("reads lock=1, legend=1 and view=saved|fit", () => {
     expect(parseEmbedOptions("?lock=1&legend=1&view=saved", "minimal")).toEqual(
-      { lock: true, legend: true, view: "saved" },
+      { lock: true, legend: true, view: "saved", framed: true },
     );
     expect(parseEmbedOptions("?view=fit", "share").view).toBe("fit");
   });
@@ -38,7 +42,7 @@ describe("parseEmbedOptions", () => {
   it("treats any other value as the default", () => {
     expect(
       parseEmbedOptions("?lock=yes&legend=true&view=north", "minimal"),
-    ).toEqual({ lock: false, legend: false, view: "fit" });
+    ).toEqual({ lock: false, legend: false, view: "fit", framed: true });
   });
 });
 

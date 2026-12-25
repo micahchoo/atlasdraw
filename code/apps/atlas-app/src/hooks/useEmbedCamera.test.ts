@@ -33,6 +33,7 @@ function fakeMap() {
   const fits: {
     box: [[number, number], [number, number]];
     duration: number;
+    maxZoom: number;
   }[] = [];
   const map = {
     dragPan: handler(),
@@ -46,10 +47,19 @@ function fakeMap() {
     cooperativeGestures: handler(false),
     fitBounds: (
       box: [[number, number], [number, number]],
-      opts: { duration: number },
+      opts: { duration: number; maxZoom: number },
     ) => {
-      fits.push({ box, duration: opts.duration });
+      fits.push({ box, ...opts });
     },
+    // What the saved camera shows on this screen.
+    seen: { west: 0, south: 40, east: 20, north: 60 },
+    getBounds: () => ({
+      getWest: () => map.seen.west,
+      getSouth: () => map.seen.south,
+      getEast: () => map.seen.east,
+      getNorth: () => map.seen.north,
+    }),
+    getZoom: () => 11,
     on: (type: string, fn: (e: unknown) => void) => {
       if (!listeners.has(type)) {
         listeners.set(type, new Set());
@@ -74,6 +84,7 @@ const opts = (o: Partial<EmbedOptions> = {}): EmbedOptions => ({
   lock: false,
   legend: false,
   view: "fit",
+  framed: true,
   ...o,
 });
 
@@ -120,7 +131,7 @@ describe("useEmbedCamera", () => {
   it("fits the content at once on load, with no animation", () => {
     const map = fakeMap();
     renderHook(() => useEmbedCamera(map as unknown as EmbedMap, opts(), BOX));
-    expect(map.fits).toEqual([
+    expect(map.fits).toMatchObject([
       {
         box: [
           [9, 48],
@@ -143,6 +154,37 @@ describe("useEmbedCamera", () => {
     map.fire("movestart", { originalEvent: new Event("wheel") });
     map.fire("resize");
     expect(map.fits).toHaveLength(3);
+  });
+
+  describe("on a page of its own", () => {
+    const page = opts({ view: "saved-or-fit", framed: false });
+
+    it("leaves the usual gestures on: one finger pans", () => {
+      const map = fakeMap();
+      renderHook(() => useEmbedCamera(map as unknown as EmbedMap, page, BOX));
+      expect(map.cooperativeGestures.on).toBe(false);
+      expect(map.dragPan.on).toBe(true);
+    });
+
+    it("keeps the author's view when it shows all the content", () => {
+      const map = fakeMap();
+      renderHook(() => useEmbedCamera(map as unknown as EmbedMap, page, BOX));
+      expect(map.fits).toEqual([]);
+    });
+
+    it("fits a part that is cut off, no closer than the author was", () => {
+      const map = fakeMap();
+      map.seen = { west: 10, south: 40, east: 20, north: 60 };
+      renderHook(() => useEmbedCamera(map as unknown as EmbedMap, page, BOX));
+      expect(map.fits).toMatchObject([{ maxZoom: 11 }]);
+    });
+
+    it("goes to content the author's view does not show at all", () => {
+      const map = fakeMap();
+      map.seen = { west: 100, south: 0, east: 120, north: 10 };
+      renderHook(() => useEmbedCamera(map as unknown as EmbedMap, page, BOX));
+      expect(map.fits).toMatchObject([{ maxZoom: 16 }]);
+    });
   });
 
   it("keeps the saved view with view=saved, and when the map has no content", () => {

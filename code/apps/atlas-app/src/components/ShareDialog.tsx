@@ -176,6 +176,7 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
             />
             <Button
               variant="primary"
+              autoFocus
               onClick={() =>
                 void copy(link.url).then((ok) => {
                   if (!ok) {

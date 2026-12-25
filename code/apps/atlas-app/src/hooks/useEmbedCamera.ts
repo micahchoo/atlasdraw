@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// useEmbedCamera — how the viewer's camera behaves inside another page.
+// useEmbedCamera — how the viewer's camera behaves.
 //
 // - Locked (lock=1): every gesture is off. The page scrolls through the map.
-// - Unlocked: MapLibre's cooperative gestures. The wheel zooms only with Ctrl
+// - A page of its own (/m): the usual gestures. One finger pans.
+// - Unlocked in a frame (/embed): MapLibre's cooperative gestures. The wheel zooms only with Ctrl
 //   (⌘ on a Mac) and one finger does not pan on a touch screen, so a reader
 //   who scrolls the article past the map keeps scrolling the article. The map
 //   says how to move it when a gesture is held back.
 // - view=fit with content: the camera fits the content at once on load, and
 //   again each time the frame changes size, until the reader moves the map.
 //   A move with an input event is the reader's; the fit's own move has none.
+// - view=saved-or-fit: the same, but only when a part of the content is
+//   outside the saved view.
 //
 // The option meanings and the view decision are in lib/embed.ts.
 
@@ -36,6 +39,8 @@ export type EmbedMap = Pick<
   | "touchZoomRotate"
   | "cooperativeGestures"
   | "fitBounds"
+  | "getBounds"
+  | "getZoom"
   | "on"
   | "off"
 >;
@@ -45,11 +50,14 @@ export function useEmbedCamera(
   options: EmbedOptions,
   box: LngLatBox | null,
 ): void {
-  const { lock, view } = options;
+  const { lock, view, framed } = options;
 
-  // Gestures: all off when locked; cooperative when not.
+  // Gestures: all off when locked; cooperative in a frame.
   useEffect(() => {
     if (!map) {
+      return;
+    }
+    if (!lock && !framed) {
       return;
     }
     if (!lock) {
@@ -76,18 +84,44 @@ export function useEmbedCamera(
       // MapCanvas turned off at mount (the embed has no compass).
       disableCameraRotation(map as maplibregl.Map);
     };
-  }, [map, lock]);
+  }, [map, lock, framed]);
 
   // The fit, on load and on each resize until the reader moves the map.
   useEffect(() => {
-    if (!map || view !== "fit" || !box) {
+    if (!map || view === "saved" || !box) {
       return;
     }
     let readerMoved = false;
     const fit = () => {
-      if (!readerMoved) {
-        fitMapToBox(map, box, { animate: false });
+      if (readerMoved) {
+        return;
       }
+      if (view === "fit") {
+        fitMapToBox(map, box, { animate: false });
+        return;
+      }
+      const seen = map.getBounds();
+      const [west, east] = [seen.getWest(), seen.getEast()];
+      const [south, north] = [seen.getSouth(), seen.getNorth()];
+      if (
+        box.west >= west &&
+        box.east <= east &&
+        box.south >= south &&
+        box.north <= north
+      ) {
+        return;
+      }
+      // When the author's view shows a part, a fit goes no closer than it:
+      // a small shape at the edge must not lose the streets around it.
+      const showsPart =
+        box.west < east &&
+        box.east > west &&
+        box.south < north &&
+        box.north > south;
+      fitMapToBox(map, box, {
+        animate: false,
+        maxZoom: showsPart ? map.getZoom() : undefined,
+      });
     };
     const onMoveStart = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) {

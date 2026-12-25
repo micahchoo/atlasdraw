@@ -15,6 +15,8 @@
 //               the frame changes size, until the reader moves the map.
 //   view=saved  open at the camera saved in the share: the view the author
 //               had when they shared it.
+//   (neither, on /m)  open at the saved camera if it shows all the content
+//               on this screen; if not, fit the content.
 //
 // The view decision. Every saved map carries a camera, so a camera in the
 // share is not a sign that the author chose one. The author's screen and the
@@ -22,9 +24,10 @@
 // cuts off the sides in a phone-sized iframe. So an embed (/embed) fits the
 // content by default, and the author asks for their own view with
 // view=saved (the Share dialog's "Start at" choice). The share page (/m) is
-// a whole browser tab, where the saved view is what the author sent, so it
-// opens at the saved view by default. A map with no content keeps the saved
-// view in both.
+// a whole browser tab, so it keeps the author's view, but only while that
+// view shows everything: a phone cut the sides off a map made on a laptop
+// (found on the live site, 2026-12-25). A map with no content keeps the
+// saved view in both.
 
 import { computeSceneBounds } from "@atlasdraw/geo";
 
@@ -39,7 +42,7 @@ import type { FeatureCollection } from "geojson";
 import type { OverlayEntry } from "../state/document";
 
 /** Where the viewer opens its camera. */
-export type EmbedView = "fit" | "saved";
+export type EmbedView = "fit" | "saved" | "saved-or-fit";
 
 export interface EmbedOptions {
   /** Disable map pan and zoom for a fixed-camera presentation. */
@@ -47,6 +50,8 @@ export interface EmbedOptions {
   /** Show a legend of the layers in view. */
   legend: boolean;
   view: EmbedView;
+  /** The map is a part of another page, which must keep its own scroll. */
+  framed: boolean;
 }
 
 /** What goes around the map: a bare iframe embed, or a page of its own. */
@@ -66,14 +71,15 @@ export function parseEmbedOptions(
         ? view
         : chrome === "minimal"
         ? "fit"
-        : "saved",
+        : "saved-or-fit",
+    framed: chrome === "minimal",
   };
 }
 
 /** What the Share dialog lets the author choose for an embed. */
 export interface EmbedChoices {
   legend: boolean;
-  view: EmbedView;
+  view: Exclude<EmbedView, "saved-or-fit">;
   /** A fixed height in CSS px, or null for a 16:10 box. */
   height: number | null;
 }
