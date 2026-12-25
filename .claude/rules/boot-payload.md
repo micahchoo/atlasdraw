@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/hooks/useDataFileImport.ts
   - code/apps/atlas-app/scripts/check-boot-size.ts
+  - code/apps/atlas-app/vite.config.ts
   - code/packages/data/package.json
   - code/packages/data/src/geoxml.ts
   - code/packages/data/src/shapefile.ts
@@ -16,10 +17,10 @@ priority: high
 source: hand-written
 ---
 
-# What the editor and the viewer download before they paint
+# What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Four things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Five things hold the numbers down or the map
 up. Each fails silently.
 
 - **Never import a value from `lib/importPipeline.ts` outside the import
@@ -41,6 +42,15 @@ up. Each fails silently.
   404s and the map paints no tiles. The only symptom is "Worker failed to
   load" in the console. Keep the import in `useBasemapStyle.ts` (or wherever
   the first map is made). The production e2e boot test catches its loss.
+- **`maplibreWorkerPlugin` in `vite.config.ts` makes that worker a chunk of
+  the page's build.** Vite's own `?worker&url` is a separate build, so
+  MapLibre's shared module shipped twice (123 KB gzip) and the gate did not
+  see the worker. The plugin matches the import's exact text; a MapLibre
+  upgrade that renames the worker file ends the match. The gate then fails
+  with "no maplibre-gl-worker chunk" or "ships twice". Do not remove that
+  check. The dev server still uses Vite's `?worker&url`, so only the
+  production e2e runs the worker that ships. A chunk the worker imports runs
+  without a `document`: put no page code in `maplibre-gl-shared`.
 
 Verify with `vite build --manifest` and
 `node --experimental-strip-types scripts/check-boot-size.ts` in

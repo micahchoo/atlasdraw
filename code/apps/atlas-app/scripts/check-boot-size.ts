@@ -4,8 +4,8 @@
 //   node --experimental-strip-types scripts/check-boot-size.ts [dist]
 //
 // For each route it sums the gzip size (level 9, as the precompress plugin
-// writes it) of the files the route loads before it paints, and exits 1 when
-// a route is over its budget. src/lib/bootPayload.ts decides which files
+// writes it) of the files the route loads before its map paints, and exits 1
+// when a route is over its budget. src/lib/bootPayload.ts decides which files
 // count.
 //
 // The import worker has a budget too: every import downloads it, and one
@@ -36,9 +36,13 @@ const KB = 1024;
 // editor 1009 KB, viewer 920 KB.
 // Lowered 2026-12-25: the rooms and their Yjs are gone. Editor 971 KB,
 // viewer 900 KB.
+// Raised 2026-12-25: the gate now counts MapLibre's worker, 142 KB that it
+// did not see before. In the same change the worker stopped carrying its own
+// copy of the shared module, so the download fell by 123 KB: editor 1124 KB
+// to 1001 KB, viewer 1057 KB to 934 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 1000 * KB,
-  viewer: 930 * KB,
+  editor: 1020 * KB,
+  viewer: 950 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };

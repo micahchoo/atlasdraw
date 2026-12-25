@@ -43,9 +43,9 @@ import { ShareDialog } from "./ShareDialog";
 
 import type { LayerLegendEntry } from "../lib/print-pdf";
 
-// Behind a click, so their code (pdf-lib most of all, through ExportDialog)
-// stays out of the boot chunk. A dialog that appears a frame later is
-// invisible to the user, so the fallback is nothing.
+// Behind a click, so their code stays out of the boot chunk. Each is small
+// (ExportDialog loads pdf-lib only when a PDF is made): a dialog that appears
+// a frame later is invisible to the user, so the fallback is nothing.
 const AboutDialog = lazy(() =>
   import("./AboutDialog").then((m) => ({ default: m.AboutDialog })),
 );

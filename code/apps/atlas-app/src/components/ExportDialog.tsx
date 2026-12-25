@@ -16,19 +16,14 @@
  * the file contradicts ("vector" over a JPEG) or a row that cannot change.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PNG_PIXEL_RATIOS, type PngPixelRatio } from "../lib/export";
 import {
   PRINT_DPI,
   defaultPageSize,
-  exportPDF,
-  printViewOf,
-  type LayerLegendEntry,
-  type Orientation,
   type PageSize,
-  type PrintOptions,
-} from "../lib/print-pdf";
+} from "../lib/printSettings";
 import {
   MapIcon,
   PageIcon,
@@ -39,6 +34,8 @@ import {
 import { safeFileName } from "../lib/safeFileName";
 
 import type { PinNote } from "../lib/pinNotes";
+// Types only: its code (pdf-lib) loads when a PDF is made.
+import type { LayerLegendEntry, Orientation } from "../lib/print-pdf";
 
 import { useDocument } from "../state/document";
 
@@ -134,11 +131,6 @@ interface ExportDialogProps {
   units: UnitSystem;
   /** Preselected format card (Print opens it at "pdf"). */
   initialFormat?: ExportFormat;
-  /**
-   * Test seam: lets tests swap in a mock exportPDF without intercepting
-   * the module import. Defaults to the real `exportPDF`.
-   */
-  exportPDFImpl?: (opts: PrintOptions) => Promise<Blob>;
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +146,6 @@ export function ExportDialog({
   getPinNotes,
   units,
   initialFormat = "png",
-  exportPDFImpl = exportPDF,
 }: ExportDialogProps) {
   const [format, setFormat] = useState<ExportFormat>(initialFormat);
 
@@ -178,6 +169,13 @@ export function ExportDialog({
   const hasDataLayers = overlays.some((e) => e.kind === "data");
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   const handleExportPDF = async () => {
     if (exporting) {
@@ -186,8 +184,20 @@ export function ExportDialog({
     setExporting(true);
     setError(null);
     try {
-      // The view, legend, notes and image are all read now, so they describe
-      // the same viewport.
+      const writer = await import("../lib/print-pdf").catch(() => null);
+      if (!openRef.current) {
+        // Closed during the wait: the map may have moved since the press.
+        return;
+      }
+      if (!writer) {
+        // Chromium keeps a failed import, so only a reload tries it again.
+        setError(
+          "The PDF writer did not load. Check your connection, save the map, then reload the page.",
+        );
+        return;
+      }
+      // After that wait: the view, legend, notes and image are all read now,
+      // so they describe the same viewport.
       const mapView = captureView();
       if (!mapView) {
         setError("The map is not ready. Try again in a moment.");
@@ -195,10 +205,10 @@ export function ExportDialog({
       }
       const notes = getPinNotes();
       const noted = new Set(notes.map((n) => n.id));
-      const blob = await exportPDFImpl({
+      const blob = await writer.exportPDF({
         pageSize,
         orientation,
-        ...printViewOf(mapView),
+        ...writer.printViewOf(mapView),
         title: title.trim() || documentTitle,
         // Compositing is async and can fail (no 2D context, image too large),
         // so it runs inside the try with the export itself.

@@ -475,17 +475,16 @@ export const createSeriesLegend = (
 const ellipsifyTextToWidth = (
   text: string,
   maxWidth: number,
-  fontString: ReturnType<typeof getFontString>,
-  lineHeight: ExcalidrawTextElement["lineHeight"],
+  measureWidth: (text: string) => number,
 ) => {
-  if (measureText(text, fontString, lineHeight).width <= maxWidth) {
+  if (measureWidth(text) <= maxWidth) {
     return text;
   }
 
   let end = text.length;
   while (end > 1) {
     const candidate = `${text.slice(0, end)}...`;
-    if (measureText(candidate, fontString, lineHeight).width <= maxWidth) {
+    if (measureWidth(candidate) <= maxWidth) {
       return candidate;
     }
     end--;
@@ -499,16 +498,15 @@ const wrapOrEllipsifyTextToWidth = (
   maxWidth: number,
   fontString: ReturnType<typeof getFontString>,
   lineHeight: ExcalidrawTextElement["lineHeight"],
+  measureWidth: (text: string) => number,
 ) => {
-  if (measureText(text, fontString, lineHeight).width <= maxWidth) {
+  if (measureWidth(text) <= maxWidth) {
     return { wrapped: false, text };
   }
 
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length > 1) {
-    const hasLongWord = words.some((word) => {
-      return measureText(word, fontString, lineHeight).width > maxWidth;
-    });
+    const hasLongWord = words.some((word) => measureWidth(word) > maxWidth);
     if (
       !hasLongWord &&
       maxWidth >= getApproxMinLineWidth(fontString, lineHeight)
@@ -519,7 +517,7 @@ const wrapOrEllipsifyTextToWidth = (
 
   return {
     wrapped: false,
-    text: ellipsifyTextToWidth(text, maxWidth, fontString, lineHeight),
+    text: ellipsifyTextToWidth(text, maxWidth, measureWidth),
   };
 };
 
@@ -608,12 +606,25 @@ const getCartesianAxisLabelSpec = (
     spec: CartesianAxisLabelSpec;
   } | null = null;
 
+  // Every candidate width measures the same words and prefixes again. Kept for
+  // one label only: widths change when the font finishes loading.
+  const widths = new Map<string, number>();
+  const measureWidth = (text: string) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      width = measureText(text, fontString, lineHeight).width;
+      widths.set(text, width);
+    }
+    return width;
+  };
+
   for (const width of candidateWidths) {
     const { wrapped, text } = wrapOrEllipsifyTextToWidth(
       label,
       width,
       fontString,
       lineHeight,
+      measureWidth,
     );
     const metrics = measureText(text, fontString, lineHeight);
     const rotated = getRotatedBoundingBox(
@@ -821,6 +832,7 @@ export const chartBaseElements = (
   y: number,
   backgroundColor: string,
   layout: CartesianChartLayout,
+  xLabels: ChartElements,
   maxValue = Math.max(...spreadsheet.series[0].values),
   debug?: boolean,
 ): ChartElements => {
@@ -858,7 +870,7 @@ export const chartBaseElements = (
   return [
     ...(debugRect ? [debugRect] : []),
     ...(title ? [title] : []),
-    ...chartXLabels(spreadsheet, x, y, backgroundColor, layout),
+    ...xLabels,
     ...chartYLabels(spreadsheet, x, y, backgroundColor, layout, maxValue),
     ...chartLines(spreadsheet, x, y, backgroundColor, layout),
   ];
