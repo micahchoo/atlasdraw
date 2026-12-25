@@ -1,5 +1,5 @@
-/* CollarShell — printed map-sheet frame (variant A: full collar).
- * Grid matches the collar-shell prototype:
+/* CollarShell — printed map-sheet frame.
+ * Grid:
  *   rows: head 40 / tools 42 / lon ticks 18 / plate 1fr / marginalia 34
  *   cols: lat ticks 46 / plate 1fr / sheet-panel icon rail 40
  * All chrome sits IN the frame; the plate is the only map surface. */

@@ -25,7 +25,7 @@ function fmtTick(value: number, pos: string, neg: string): string {
 interface GraticuleTicksProps {
   map: maplibregl.Map | null;
   axis: "lon" | "lat";
-  /** Number of tick labels; defaults match the prototype (5 lon / 4 lat). */
+  /** Number of tick labels; defaults to 5 lon / 4 lat. */
   count?: number;
 }
 
