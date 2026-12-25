@@ -180,9 +180,6 @@ const renderLinkIcon = (
     );
     const centerX = x + width / 2;
     const centerY = y + height / 2;
-    context.save();
-    context.translate(appState.scrollX + centerX, appState.scrollY + centerY);
-    context.rotate(element.angle);
 
     const canvasKey = isElementLink(element.link)
       ? "elementLink"
@@ -221,6 +218,15 @@ const renderLinkIcon = (
 
       linkCanvasCacheContext.restore();
     }
+    // Atlasdraw: far out, the icon is less than one pixel, and `drawImage`
+    // throws for an empty canvas. A throw after `save` moves every later
+    // element, so nothing between `save` and `restore` may throw.
+    if (!linkCanvas.width || !linkCanvas.height) {
+      return;
+    }
+    context.save();
+    context.translate(appState.scrollX + centerX, appState.scrollY + centerY);
+    context.rotate(element.angle);
     context.globalAlpha = element.opacity / 100;
     context.drawImage(linkCanvas, x - centerX, y - centerY, width, height);
     context.restore();

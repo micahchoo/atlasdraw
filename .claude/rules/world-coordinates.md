@@ -65,7 +65,8 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   "Leftovers fixed"). Part of the drawing (a gap, a padding, a route
   spacing): the element's `styleUnit`. Part of the interaction (a reach, a
   nudge, an icon): `editorUnit(appState)`, which reads the
-  `screenSizedStyles` prop mirrored into `AppState`. A value upstream
+  `screenSizedStyles` prop mirrored into `AppState` (the viewer's
+  `ReadOnlyScene` sets it itself). A value upstream
   already divides by the zoom is screen pixels and needs neither.
   `excalidraw/tests/atlasSceneUnits.test.tsx` compares the atlas editor at
   zoom 1/1024 with upstream at zoom 1; add a case for a new distance.

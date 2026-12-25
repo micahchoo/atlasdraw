@@ -68,6 +68,9 @@ export class ReadOnlyScene extends React.Component<
     ...getDefaultAppState(),
     viewBackgroundColor: "transparent",
     viewModeEnabled: true,
+    // The scene is the world map, as in the editor. Without this a link's icon
+    // is a small part of a pixel.
+    screenSizedStyles: true,
     width: 0,
     height: 0,
     offsetLeft: 0,
