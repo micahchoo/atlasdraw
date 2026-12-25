@@ -6,6 +6,7 @@ paths:
   - code/packages/element/src/atlasStyleUnit.ts
   - code/packages/element/src/atlasStamp.ts
   - code/packages/element/src/shape.ts
+  - code/packages/element/src/renderElement.ts
   - code/packages/excalidraw/atlasStyleScale.ts
   - code/packages/excalidraw/components/App.tsx
   - code/packages/excalidraw/actions/**
@@ -74,6 +75,11 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   zoom unclamped (`App.tsx#pinchZoom`). Excalidraw clamps zoom to [0.1, 30]
   and steps by 0.1, which at zoom value 2^-10 jumps the map many levels.
   Ctrl+0 (Excalidraw's 100%, map zoom 22) frames the drawing instead.
+- **Shapes are stretched bitmaps while the map zooms.** `useCameraBridge`
+  sets `shouldCacheIgnoreZoom` on a zoom step and clears it 300 ms after the
+  last one. `renderElement.ts` makes a bitmap again when it is more than 2x
+  off; without that bound, a flight to a place lost arrows and borders. A test
+  that compares the drawing's pixels after a zoom waits for the flag to clear.
 - **A drag on empty map is the map's own drag.** With the selection tool the
   fork decides what was pressed (`App.tsx#handleSelectionOnPointerDown`): a
   shape, a handle or the selection's box keeps the press; empty canvas goes
