@@ -348,21 +348,22 @@ describe("createMapOverlays — apply", () => {
       ...POINTS,
       features: [...POINTS.features, ...POINTS.features],
     };
-    const held = d.snapshot();
-    d.dispatch({
-      type: "replace-content",
-      title: held.title,
-      overlays: held.overlays,
-      featureCollections: { "dl:a": next },
-      images: held.images,
+    // Another copy of the same map: the same layer id, other features.
+    const { d: copy } = doc();
+    copy.dispatch({
+      type: "add-data-layer",
+      id: "dl:a",
+      fc: next,
+      label: "a",
+      style: STYLE,
     });
-    overlays.apply(overlaySpec(d.snapshot()));
+    overlays.apply(overlaySpec(copy.snapshot()));
 
     expect(map.getSource("dl:a")).toMatchObject({ data: next });
     expect(map.draws("dl:a")).toBe(true);
 
-    d.dispatch({ type: "remove-layer", id: "dl:a" });
-    overlays.apply(overlaySpec(d.snapshot()));
+    copy.dispatch({ type: "remove-layer", id: "dl:a" });
+    overlays.apply(overlaySpec(copy.snapshot()));
     expect(map.getSource("dl:a")).toBeUndefined();
   });
 

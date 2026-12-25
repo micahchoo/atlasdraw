@@ -43,59 +43,6 @@ jobs:
       - run: yarn test:falsifiable
       - run: yarn test:app --watch=false
 
-  storage-postgres:
-    name: Storage adapter and migrations against real Postgres and S3
-    runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: atlasdraw_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
-    env:
-      # The Postgres and S3 tests in apps/storage run only when these are set.
-      ATLASDRAW_TEST_PG_URL: postgres://postgres:test@localhost:5432/atlasdraw_test
-      ATLASDRAW_TEST_S3_URL: http://testkey:testsecret@localhost:8333
-    defaults:
-      run:
-        working-directory: code
-    steps:
-      - uses: actions/checkout@v4
-      - run: corepack enable
-        working-directory: .
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: yarn
-          cache-dependency-path: code/yarn.lock
-      - run: yarn install --immutable
-      # An S3-compatible server, as an operator's own bucket would be
-      # (docs/architecture/adr/0019-bring-your-own-s3.md). SeaweedFS needs an
-      # identity file, which a `services:` container cannot mount, so it
-      # starts here.
-      # Every test bucket takes 7 volumes. SeaweedFS sizes its volume count by
-      # free disk, which a runner has little of, so the limits are set here.
-      - name: Start SeaweedFS S3
-        run: |
-          mkdir -p "$RUNNER_TEMP/s3"
-          echo '{"identities":[{"name":"ci","credentials":[{"accessKey":"testkey","secretKey":"testsecret"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' > "$RUNNER_TEMP/s3/s3.json"
-          docker run -d --name s3 -p 8333:8333 -v "$RUNNER_TEMP/s3/s3.json:/etc/seaweedfs/s3.json:ro" \
-            chrislusf/seaweedfs:3.97 server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -ip.bind=0.0.0.0 \
-            -master.volumeSizeLimitMB=4 -volume.max=5000
-          for i in $(seq 1 60); do curl -s -o /dev/null localhost:8333 && exit 0; sleep 1; done
-          docker logs s3; exit 1
-      - run: yarn vitest run apps/storage
-      - name: SeaweedFS log
-        if: failure()
-        run: docker logs s3 2>&1 | tail -200
-
   bench:
     name: Bench, merge base vs head (report only)
     runs-on: ubuntu-24.04
@@ -168,17 +115,12 @@ jobs:
           path: code/apps/atlas-app/test-results
 
   e2e-build:
-    name: Browser tests on the production build (${{ matrix.target }})
+    name: Browser tests on the production build
     runs-on: ubuntu-24.04
-    # What ships: playwright.build.config.ts builds the target, serves it as
-    # it is deployed (Pages: /atlasdraw/ with the 404.html fallback; hosted:
-    # vite preview with the storage server at /api) and drives it through
-    # the UI: boot, draw, save and reload, share and embed links, fonts, and
-    # no CSP violation, console error or unnamed host on any of them.
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [hosted, pages]
+    # What ships: playwright.build.config.ts builds the app, serves it as
+    # Pages does (/atlasdraw/ with the 404.html fallback) and drives it
+    # through the UI: boot, draw, save and reload, share and embed links,
+    # fonts, and no CSP violation, console error or unnamed host.
     defaults:
       run:
         working-directory: code
@@ -196,11 +138,10 @@ jobs:
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --config=playwright.build.config.ts
         env:
           CI: "true"
-          E2E_TARGET: ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-build-${{ matrix.target }}
+          name: playwright-build
           path: code/apps/atlas-app/test-results
 
   boot-size:
@@ -227,15 +168,16 @@ jobs:
         working-directory: code/apps/atlas-app
 
   self-host:
-    name: Self-host images build and run
+    name: The web image builds and serves the app
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Minimal stack (web + storage) serves and saves a map
-        run: infra/smoke-minimal.sh
-      - name: Realtime image builds and answers /health
+      - run: docker build -f code/apps/atlas-app/Dockerfile -t atlasdraw .
+      - run: docker run -d --name atlasdraw -p 3000:3000 atlasdraw
+      - name: The page, a deep link and the map data answer
         run: |
-          docker build -f code/apps/realtime/Dockerfile -t atlasdraw-realtime .
-          docker run -d --name realtime -p 4001:4001 atlasdraw-realtime
-          for i in $(seq 1 30); do curl -fsS localhost:4001/health && exit 0; sleep 1; done
-          docker logs realtime; exit 1
+          for i in $(seq 1 30); do curl -fsS -o /dev/null localhost:3000 && break; sleep 1; done
+          curl -fsS localhost:3000/m | grep -q '<div id="root">'
+          curl -fsS localhost:3000/data/places-index.json -o /dev/null
+          curl -fsSI localhost:3000/embed | grep -i 'frame-ancestors \*'
+          curl -fsSI localhost:3000/m | grep -i "frame-ancestors 'self'"

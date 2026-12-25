@@ -190,7 +190,7 @@ const LayerUI = ({
 
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
 
-  // Atlasdraw Collar shell (code/decisions/0010-own-the-fork.md): when the host
+  // Atlasdraw Collar shell (docs/architecture/adr/0010-own-the-fork.md): when the host
   // app provides a collar toolbar target, desktop chrome renders flush into the
   // app's frame (via portals) instead of floating over the canvas. Stock island
   // layout is untouched when the prop is absent; the phone layout always
@@ -488,7 +488,7 @@ const LayerUI = ({
   const isUIShrunkForSidebar =
     !!appState.openSidebar && isSidebarDocked && editorInterface.canFitSidebar;
 
-  // Atlasdraw fork addition (code/decisions/0010-own-the-fork.md, Collar
+  // Atlasdraw fork addition (docs/architecture/adr/0010-own-the-fork.md, Collar
   // shell): publish the sidebar's layout to the host so it can reflow its OWN
   // surfaces — atlas-app narrows the MapLibre plate by the sidebar's width
   // instead of letting the panel cover it, and anchors its resize handle at the
@@ -517,7 +517,7 @@ const LayerUI = ({
     onSidebarLayoutChange,
   ]);
 
-  // Atlasdraw Collar shell (code/decisions/0010-own-the-fork.md): the shapes
+  // Atlasdraw Collar shell (docs/architecture/adr/0010-own-the-fork.md): the shapes
   // toolbar as a flush, full-width strip portaled into the app's collar tool
   // row. The wrapper re-establishes the `.excalidraw` scope (CSS custom
   // properties) because the collar rows live outside the editor container. No

@@ -128,7 +128,6 @@ describe("one view per session", () => {
   const deps = () => ({
     store: createDocumentStore(),
     scene: sceneOf({ getSceneElements: () => [], getFiles: () => ({}) }),
-    transport: null,
     notify: { success: () => {}, error: () => {} },
   });
 
@@ -137,7 +136,6 @@ describe("one view per session", () => {
     const session = createSession(d);
     expect(session.store).toBe(d.store);
     expect(session.scene).toBe(d.scene);
-    expect(session.transport).toBeNull();
   });
 
   it("two sessions never share a map or a width", () => {
@@ -149,27 +147,6 @@ describe("one view per session", () => {
     expect(b.view.getState().map).toBeNull();
     expect(a.view.getState().sheetPanelWidth).toBe(444);
     expect(b.view.getState().sheetPanelWidth).not.toBe(444);
-  });
-});
-
-describe("comment mode", () => {
-  it("starts off; set and toggle move it", () => {
-    const view = createViewStore();
-    expect(view.getState().commentMode).toBe(false);
-    view.getState().toggleCommentMode();
-    expect(view.getState().commentMode).toBe(true);
-    view.getState().setCommentMode(false);
-    expect(view.getState().commentMode).toBe(false);
-  });
-
-  it("setting the mode it has tells no one", () => {
-    const view = createViewStore();
-    let heard = 0;
-    view.subscribe(() => {
-      heard += 1;
-    });
-    view.getState().setCommentMode(false);
-    expect(heard).toBe(0);
   });
 });
 
@@ -299,9 +276,9 @@ describe("a question that loses the slot is answered", () => {
     const view = createViewStore();
     void view.getState().ask(question);
     const stale = view.getState().dialog as { answer(yes: boolean): void };
-    view.getState().openDialog({ kind: "settings" });
+    view.getState().openDialog({ kind: "about" });
     stale.answer(true);
-    expect(view.getState().dialog).toEqual({ kind: "settings" });
+    expect(view.getState().dialog).toEqual({ kind: "about" });
   });
 });
 
@@ -333,9 +310,9 @@ describe("where focus goes back to", () => {
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-labelledby", "menu-trigger");
     document.body.appendChild(menu);
-    const item = button("Settings…", menu);
+    const item = button("About", menu);
     item.focus();
-    view.getState().openDialog({ kind: "settings" });
+    view.getState().openDialog({ kind: "about" });
     expect(view.getState().returnFocus).toBe(trigger);
   });
 
@@ -347,9 +324,9 @@ describe("where focus goes back to", () => {
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
     document.body.appendChild(modal);
-    button("Settings…", modal).focus();
+    button("About", modal).focus();
     view.getState().closeDialog();
-    view.getState().openDialog({ kind: "settings" });
+    view.getState().openDialog({ kind: "about" });
     expect(view.getState().returnFocus).toBe(opener);
   });
 

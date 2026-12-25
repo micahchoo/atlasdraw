@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// What a stranger gets in a fresh browser, with no flag set and no server.
+// What a stranger gets in a fresh browser, with no flag set.
 
 import { expect, test } from "@playwright/test";
 
@@ -20,16 +20,7 @@ test("the map is ready to use: nothing covers it, and Share is on screen", async
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Share map");
-});
-
-test("a build with no server offers only the link it can make", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  await expect(page.getByTestId("share-dialog-expiry")).toHaveCount(0);
-  await expect(page.getByTestId("share-dialog-shows")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText("Share this map");
 });
 
 test("on a phone the compass and the map credit are clear of everything else", async ({

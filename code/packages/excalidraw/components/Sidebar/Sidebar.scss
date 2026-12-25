@@ -1,6 +1,6 @@
 @use "../../css/variables.module" as *;
 
-// Atlasdraw fork addition (code/decisions/0010-own-the-fork.md, Collar shell):
+// Atlasdraw fork addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
 // in collar mode the panel is the sheet's right MARGIN, so it is flush — no
 // floating-island gutter. Upstream sizes the sidebar at
 // `--right-sidebar-width - var(--space-factor)*2` (302 → 294px), which leaves
@@ -116,7 +116,7 @@
     flex: 1 1 auto;
     padding: 1rem 0;
 
-    // Atlasdraw fork addition (code/decisions/0010-own-the-fork.md): let the
+    // Atlasdraw fork addition (docs/architecture/adr/0010-own-the-fork.md): let the
     // column actually shrink. `flex: 1 1 auto` above says shrinking is allowed,
     // but a column flex item resolves `min-height: auto` to its content height,
     // so a tab body taller than the sidebar pushed this box past the sidebar's

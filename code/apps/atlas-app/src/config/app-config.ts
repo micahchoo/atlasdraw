@@ -9,22 +9,16 @@ import { z } from "zod";
 
 import { normalizeBase } from "../routes";
 
-const BuildTargetSchema = z.enum(["pages", "local-only", "hosted"]);
-export type BuildTarget = z.infer<typeof BuildTargetSchema>;
+/** Photon, a free street search on OpenStreetMap data, run by komoot. */
+export const DEFAULT_GEOCODER = "https://photon.komoot.io";
 
 const Flag = z.enum(["true", "false"]);
 
 const EnvSchema = z.object({
-  VITE_BUILD_TARGET: BuildTargetSchema.default("local-only"),
-  // The storage HTTP API. Empty: the same origin, behind a reverse proxy.
-  // Read only when the build target is "hosted".
-  VITE_STORAGE_BASE_URL: z.string().default(""),
-  // Rooms, and the relay's WebSocket URL. Rooms need a hosted build too.
-  VITE_REALTIME_ENABLED: Flag.default("false"),
-  VITE_REALTIME_WS_URL: z.string().default(""),
-  // A Photon-compatible geocoder. Empty by default: no call-home
-  // (docs/architecture/adr/0006-telemetry.md, 0011-hosted-mode-telemetry.md).
-  VITE_GEOCODER_ENDPOINT: z.string().default(""),
+  // The street search: a Photon server, asked only when the user presses
+  // Enter in the search box. Empty turns it off. See the dated update in
+  // docs/architecture/adr/0006-telemetry.md.
+  VITE_GEOCODER_ENDPOINT: z.string().default(DEFAULT_GEOCODER),
   // Remote basemap tiles (OpenFreeMap, OSM). On by default; see the dated
   // update in docs/architecture/adr/0006-telemetry.md.
   VITE_ALLOW_REMOTE_BASEMAPS: Flag.default("true"),
@@ -38,22 +32,8 @@ const EnvSchema = z.object({
   BASE_URL: z.string().default("/"),
 });
 
-/** Whether rooms are offered, and where the relay is. */
-export type RealtimeConfig = {
-  enabled: boolean;
-  /** The relay's base URL; same origin when unset. */
-  wsUrl?: string;
-};
-
 export type AppConfig = {
-  buildTarget: BuildTarget;
-  /** When `enabled` is false no room is joined and no collab UI shows. */
-  realtime: RealtimeConfig;
-  enableBackendPersistence: boolean;
-  showDemoBadge: boolean;
-  /** The storage HTTP API; empty means the same origin. Hosted builds only. */
-  storageBaseUrl: string;
-  /** The geocoder; undefined means geocoding is off and nothing is fetched. */
+  /** The street search; undefined means it is off and nothing is fetched. */
   geocoder?: { endpoint: string };
   allowRemoteBasemaps: boolean;
   /** Whether /embed shows the viewer; otherwise it opens the editor. */
@@ -89,20 +69,8 @@ export function loadAppConfig(env: Env = import.meta.env): AppConfig {
     );
   }
   const e = parsed.data;
-  const buildTarget = e.VITE_BUILD_TARGET;
-  // Rooms need a relay, and only a hosted build has one.
-  const realtimeEnabled =
-    buildTarget === "hosted" && e.VITE_REALTIME_ENABLED === "true";
   const geocoderEndpoint = e.VITE_GEOCODER_ENDPOINT.trim();
   return {
-    buildTarget,
-    realtime: {
-      enabled: realtimeEnabled,
-      wsUrl: e.VITE_REALTIME_WS_URL || undefined,
-    },
-    enableBackendPersistence: buildTarget === "hosted",
-    showDemoBadge: buildTarget === "pages",
-    storageBaseUrl: e.VITE_STORAGE_BASE_URL,
     geocoder:
       geocoderEndpoint === "" ? undefined : { endpoint: geocoderEndpoint },
     allowRemoteBasemaps: e.VITE_ALLOW_REMOTE_BASEMAPS === "true",

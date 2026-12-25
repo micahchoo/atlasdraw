@@ -17,8 +17,8 @@
 // document and the Excalidraw scene.
 
 import JSZip from "jszip";
-import { LIMITS, type ArchiveLimits } from "@atlasdraw/protocol";
 
+import { LIMITS, type ArchiveLimits } from "./limits.js";
 import {
   ManifestSchema,
   SavedCommentSchema,
@@ -203,11 +203,6 @@ export async function write(
     texts.set(`data/layer-${id}.geojson`, JSON.stringify(fc));
   }
   texts.set(STYLE_PATH, JSON.stringify(doc.styleRef ?? {}));
-  // Written only when there is a comment, so a document without comments
-  // gives the same bytes as before comments were saved.
-  if (doc.comments && doc.comments.length > 0) {
-    texts.set(COMMENTS_PATH, JSON.stringify(doc.comments));
-  }
 
   // Incremental path: reopen the previous archive so JSZip can pass the
   // compressed bytes of untouched entries straight through to the output.

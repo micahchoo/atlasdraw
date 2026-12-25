@@ -72,10 +72,15 @@ export type ImportOutcome =
       corners: RasterCorners;
       crs: string;
     }
-  | { ok: false; message: string };
+  | {
+      ok: false;
+      message: string;
+      /** The file has addresses only; with a geocoder it would import. */
+      onlyAddresses?: boolean;
+    };
 
 export interface ImportOptions {
-  /** The operator's Photon endpoint. Absent: no address is geocoded. */
+  /** A Photon server. Absent: no address leaves the browser. */
   geocoderEndpoint?: string;
   onProgress?: (progress: ImportProgress) => void;
 }
@@ -187,11 +192,7 @@ async function importRaster(
 }
 
 /** The sentence for an import failure. */
-function failureMessage(
-  file: File,
-  err: unknown,
-  options: ImportOptions,
-): string {
+function failureMessage(file: File, err: unknown): string {
   if (err instanceof UnsupportedRasterCrsError) {
     // "Reproject this" is actionable; "import failed" would send someone to
     // check a file that was never the problem.
@@ -207,13 +208,7 @@ function failureMessage(
     return `GeoJSON import failed — ${err.message}`;
   }
   if (err instanceof CSVParseError) {
-    // NO_COORD_COLUMNS on an address-only CSV means "no geocoder
-    // configured" from the user's point of view.
-    const hint =
-      err.code === "NO_COORD_COLUMNS" && !options.geocoderEndpoint
-        ? " (address-only CSVs need a geocoder — see the VITE_GEOCODER_ENDPOINT setting)"
-        : "";
-    return `CSV import failed — ${err.message}${hint}`;
+    return `CSV import failed — ${err.message}`;
   }
   if (err instanceof GeoXmlParseError) {
     return `${err.format} import failed — ${err.message}`;
@@ -240,6 +235,11 @@ export async function runImport(
       : await importVector(file, format, options);
   } catch (err) {
     console.error(`[import] ${file.name}:`, err);
-    return { ok: false, message: failureMessage(file, err, options) };
+    return {
+      ok: false,
+      message: failureMessage(file, err),
+      onlyAddresses:
+        err instanceof CSVParseError && err.code === "ONLY_ADDRESSES",
+    };
   }
 }

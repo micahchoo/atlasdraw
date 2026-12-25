@@ -17,7 +17,7 @@
 
 import React, { useId, useRef, useState } from "react";
 
-import { LIMITS } from "@atlasdraw/protocol";
+import { LIMITS } from "@atlasdraw/data";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw/types";
 
@@ -46,7 +46,7 @@ function readPhoto(file: File): Promise<PinPhoto | string> {
   if (!file.type.startsWith("image/")) {
     return Promise.resolve("Pick an image file (PNG, JPEG, WebP or GIF).");
   }
-  if (file.size > LIMITS.record.image) {
+  if (file.size > LIMITS.image) {
     return Promise.resolve("The photo is too large. The limit is 4 MB.");
   }
   return new Promise((resolve) => {

@@ -13,7 +13,7 @@ import { GlobalTestState, act, fireEvent, render, waitFor } from "./test-utils";
 
 import type { UIOptions } from "../types";
 
-// Atlasdraw addition (code/decisions/0010-own-the-fork.md). A host that sets
+// Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). A host that sets
 // these canvasActions to false closes every upstream door that writes an image
 // or an .excalidraw file: the keyboard shortcuts, the command-palette entries
 // and the copy-as-image items of the context menu. The atlas app uses exactly

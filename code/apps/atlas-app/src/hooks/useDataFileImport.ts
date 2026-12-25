@@ -35,7 +35,8 @@ import {
 import { importFileOffThread, isImportCancelled } from "../lib/importClient";
 import { computeFeatureCollectionBounds } from "../lib/fitMapToContent";
 
-import type { ImportProgress } from "../lib/importPipeline";
+import type { ImportOutcome, ImportProgress } from "../lib/importPipeline";
+import type { Question } from "../session/view";
 
 import type { FeatureCollection } from "geojson";
 import type {
@@ -131,33 +132,69 @@ export function useDataFileImport(
     image: Blob;
     provenance?: LayerProvenance;
   }) => void,
+  /**
+   * Ask the user a question. A file with addresses and no coordinates needs
+   * a search service, and a list of addresses can be private: it is sent
+   * only after a yes. Without `ask`, never.
+   */
+  ask?: (question: Question) => Promise<boolean>,
 ): UseDataFileImportResult {
   const toast = useToast();
 
-  const runOne = useCallback(
-    async (file: File, format: ImportFormat) => {
+  /** One try, with a progress toast. Null: cancelled or broken, and said. */
+  const attempt = useCallback(
+    async (
+      file: File,
+      format: ImportFormat,
+      geocoderEndpoint?: string,
+    ): Promise<ImportOutcome | null> => {
       const abort = new AbortController();
       const status = toast.progress(`Reading ${file.name}…`, () =>
         abort.abort(),
       );
-      let outcome;
       try {
-        outcome = await importFileOffThread(file, format, {
+        return await importFileOffThread(file, format, {
           signal: abort.signal,
-          geocoderEndpoint: getAppConfig().geocoder?.endpoint,
+          geocoderEndpoint,
           onProgress: (p) => status.update(progressText(file.name, p)),
         });
       } catch (err) {
-        status.close();
         if (isImportCancelled(err)) {
           toast.info(`${file.name}: import cancelled`);
+        } else {
+          console.error("[import] failed unexpectedly:", err);
+          toast.error(`${file.name}: import failed unexpectedly`);
+        }
+        return null;
+      } finally {
+        status.close();
+      }
+    },
+    [toast],
+  );
+
+  const runOne = useCallback(
+    async (file: File, format: ImportFormat) => {
+      let outcome = await attempt(file, format);
+      const lookup = getAppConfig().geocoder?.endpoint;
+      if (outcome && !outcome.ok && outcome.onlyAddresses && lookup && ask) {
+        const yes = await ask({
+          title: "Look up the addresses?",
+          body: `${
+            file.name
+          } has addresses but no coordinates. To put them on the map, Atlasdraw must send every address in it to ${
+            new URL(lookup).host
+          }, a public search service.`,
+          confirmLabel: "Send the addresses",
+        });
+        if (!yes) {
           return;
         }
-        console.error("[import] failed unexpectedly:", err);
-        toast.error(`${file.name}: import failed unexpectedly`);
+        outcome = await attempt(file, format, lookup);
+      }
+      if (!outcome) {
         return;
       }
-      status.close();
 
       if (!outcome.ok) {
         toast.error(outcome.message);
@@ -206,7 +243,7 @@ export function useDataFileImport(
       );
       onImported?.(box);
     },
-    [addDataLayer, addRasterLayer, onImported, toast],
+    [addDataLayer, addRasterLayer, ask, attempt, onImported, toast],
   );
 
   /** Import files one after another, so two large parses never overlap. */

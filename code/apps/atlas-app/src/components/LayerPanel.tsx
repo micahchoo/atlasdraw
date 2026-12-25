@@ -43,7 +43,6 @@ import React, {
 
 import { BASEMAPS, getBasemap } from "@atlasdraw/basemap";
 
-import { useOpenThreadCount } from "../hooks/useOpenThreadCount";
 import { useSession, useView } from "../session/SessionContext";
 import { currentDocument, dispatch, useDocument } from "../state/document";
 import { useSceneStore } from "../state/scene";
@@ -82,7 +81,6 @@ import {
 
 import { useAnnounce } from "./AriaAnnouncer";
 import { Button } from "./Button";
-import { CommentsPanelHost } from "./CommentsPanelHost";
 import { StylePanel } from "./StylePanel";
 import { AddTileLayerForm } from "./AddTileLayerForm";
 
@@ -1499,49 +1497,6 @@ function TileLayersSection({
 }
 
 // ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Threads section
-//
-// CommentsPanel, one level down. Comments are a mode (the toolbar toggle +
-// `C`, threads anchored on the map); this section is the review pass — read
-// every thread in order, resolve the stale ones — in the same Sheet scope as
-// Basemap / Data layers / Annotations.
-//
-// Collapsed by default, deliberately: it is the review surface, not the
-// default one, and an always-open chronological list is a mostly empty
-// column. The disclosure carries the open-thread count so the section still
-// tells you there is something to read while closed.
-// ---------------------------------------------------------------------------
-
-function ThreadsSection() {
-  const [open, setOpen] = useState(false);
-  const openThreads = useOpenThreadCount();
-
-  return (
-    <section
-      aria-label="Threads"
-      className={joinClass(styles.section, styles.reviewsSection)}
-    >
-      <h3 className={styles.heading}>
-        <button
-          type="button"
-          className={styles.threadsDisclosure}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          data-testid="threads-disclosure"
-        >
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-          <span>Threads</span>
-          {openThreads > 0 && (
-            <span className={styles.threadsCount}>{openThreads} open</span>
-          )}
-        </button>
-      </h3>
-      {open && <CommentsPanelHost />}
-    </section>
-  );
-}
-
 // Basemap section: the basemap is the bottom of the layer stack, and this is
 // the one place to choose it. The choice is part of the document.
 // ---------------------------------------------------------------------------
@@ -1817,7 +1772,6 @@ export function LayerPanel() {
 
   return (
     <div data-testid="layer-panel-body" className={styles.body}>
-      <ThreadsSection />
       <section aria-label="Annotations" className={styles.section}>
         <h3 className={styles.heading}>Annotations</h3>
         {annotations.length === 0 ? (

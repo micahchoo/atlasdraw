@@ -98,8 +98,7 @@ export function buildToolContext(
         // Scene.replaceAllElements validates indices and throws
         // InvalidFractionalIndexError if any neighbor is unset. Mirror the
         // pattern used in code/packages/excalidraw/data/restore.ts:704.
-        // Deleted elements stay in the scene: undo and collaboration need
-        // them. Placing an element is a user action, so undo records it.
+        // Deleted elements stay in the scene: undo needs them. Placing an element is a user action, so undo records it.
         const nextElements = syncInvalidIndices([
           ...excalidrawAPI.getSceneElementsIncludingDeleted(),
           newEl,

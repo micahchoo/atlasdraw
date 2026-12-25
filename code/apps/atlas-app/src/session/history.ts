@@ -2,8 +2,7 @@
 //
 // The editor's one history: one order of undo steps over two sources.
 //
-//   document steps   layer, title and basemap commands, and comment edits,
-//                    each recorded as its own undo and redo
+//   document steps   layer, title and basemap commands, each recorded as its own undo and redo
 //                    (state/documentUndo.ts)
 //   drawing steps    Excalidraw's own entries, which stay in Excalidraw.
 //                    The fork's `api.history` is the drawing adapter; this
@@ -19,10 +18,6 @@
 // drawing step that changed elements, so a selection (an Excalidraw entry
 // that changes only the app state) is not an edit. Opening another map is
 // `reset`: the new map starts clean, with nothing to undo.
-//
-// A room keeps undo per user (docs/architecture/adr/0014-collab-trust-model.md):
-// remote changes reach neither source. The document records only its own
-// commands (`origin: "local"`), and Excalidraw records only local edits.
 
 import type { HistoryHost, HistoryChange } from "@atlasdraw/excalidraw/types";
 

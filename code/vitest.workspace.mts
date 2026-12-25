@@ -22,12 +22,8 @@ export default [
     },
   },
   "apps/atlas-app/vitest.config.ts",
-  "apps/storage/vitest.config.ts",
-  "apps/realtime/vitest.config.ts",
   "packages/data/vitest.config.ts",
   "packages/geo/vitest.config.ts",
-  "packages/protocol/vitest.config.ts",
   "packages/tools/vitest.config.ts",
   "packages/basemap/vitest.config.ts",
-  "packages/cli/vitest.config.ts",
 ];

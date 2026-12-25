@@ -4,10 +4,8 @@
 // one, start a new one, or delete one. The actions are state/myMaps.ts; this
 // shows the list and asks the questions.
 //
-// "Back up my maps" downloads one file with every map and the write keys of
-// their server maps; "Restore a backup" adds such a file's maps and keys to
-// this browser (state/backup.ts). A cleared browser that restores it owns
-// its published maps again.
+// "Back up my maps" downloads one file with every map; "Restore a backup"
+// adds such a file's maps to this browser (state/backup.ts).
 //
 // A modal, because no existing surface lists documents: the MainMenu holds
 // actions, not lists, and the sidebar belongs to the open map's layers.
@@ -32,14 +30,12 @@ import {
   startNewMap,
   type MapActionContext,
 } from "../state/myMaps";
-import { hasServerMap } from "../state/remoteMapIdCache";
 
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 
 import type { DocumentSummary } from "../state/persistence";
-import type { StorageClient } from "../services/createHttpStorageClient";
 
 export interface MyMapsDialogProps {
   excalidrawAPI: ExcalidrawImperativeAPI;
@@ -53,13 +49,10 @@ export interface MyMapsDialogProps {
   onClose: () => void;
   /** The clock the relative times are read against. */
   now?: () => number;
-  /** The storage server, when this build saves maps to one. */
-  server?: StorageClient | null;
 }
 
 type Prompt =
-  /** `onServer`: the map has a server copy this browser can delete. */
-  | { kind: "delete"; map: DocumentSummary; onServer: boolean }
+  | { kind: "delete"; map: DocumentSummary }
   | { kind: "loss"; answer: (yes: boolean) => void };
 
 export function MyMapsDialog({
@@ -70,11 +63,9 @@ export function MyMapsDialog({
   notify,
   onClose,
   now = Date.now,
-  server = null,
 }: MyMapsDialogProps) {
   const [maps, setMaps] = useState<DocumentSummary[] | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const [alsoServer, setAlsoServer] = useState(false);
   const openId = useDocumentStore((s) => s.doc.id);
 
   const refresh = useCallback(async () => {
@@ -141,12 +132,6 @@ export function MyMapsDialog({
       notify?.success(
         `Downloaded a backup of ${backup.maps} ${
           backup.maps === 1 ? "map" : "maps"
-        }${
-          backup.keys > 0
-            ? ` and the keys of ${backup.keys} server ${
-                backup.keys === 1 ? "copy" : "copies"
-              }. Anyone with the file can change them: keep the file private.`
-            : ". Keep the file private."
         }`,
       );
     } catch (err) {
@@ -162,12 +147,11 @@ export function MyMapsDialog({
     }
     try {
       const result = await restoreBackupFile(store, file);
-      const kept = result.kept + result.keptKeys;
       notify?.success(
-        `Added ${result.added} ${result.added === 1 ? "map" : "maps"} and ${
-          result.keys
-        } server ${result.keys === 1 ? "key" : "keys"}.${
-          kept > 0 ? " What this browser already had is kept as it is." : ""
+        `Added ${result.added} ${result.added === 1 ? "map" : "maps"}.${
+          result.kept > 0
+            ? " What this browser already had is kept as it is."
+            : ""
         }`,
       );
     } catch (err) {
@@ -190,15 +174,9 @@ export function MyMapsDialog({
     }
   };
 
-  const askDelete = async (map: DocumentSummary) => {
-    setAlsoServer(false);
-    const onServer = server !== null && (await hasServerMap(map.id));
-    setPrompt({ kind: "delete", map, onServer });
-  };
-
-  const remove = async (map: DocumentSummary, withServer: boolean) => {
+  const remove = async (map: DocumentSummary) => {
     setPrompt(null);
-    await deleteSavedMap(ctx, map.id, withServer && server ? { server } : {});
+    await deleteSavedMap(ctx, map.id);
     await refresh();
   };
 
@@ -287,7 +265,7 @@ export function MyMapsDialog({
                   <Button
                     variant="destructive"
                     size="sm"
-                    onClick={() => void askDelete(map)}
+                    onClick={() => setPrompt({ kind: "delete", map })}
                     aria-label={`Delete ${title}`}
                     data-testid="my-maps-delete"
                   >
@@ -341,17 +319,7 @@ export function MyMapsDialog({
           }" is deleted from this browser. You cannot undo this.`}
           confirmLabel="Delete map"
           tone="destructive"
-          option={
-            prompt.onServer
-              ? {
-                  label:
-                    "Also delete the server copy. Its links and embeds stop working.",
-                  checked: alsoServer,
-                  onChange: setAlsoServer,
-                }
-              : undefined
-          }
-          onConfirm={() => void remove(prompt.map, alsoServer)}
+          onConfirm={() => void remove(prompt.map)}
           onCancel={() => setPrompt(null)}
         />
       )}

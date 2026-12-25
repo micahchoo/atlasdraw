@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { LIMITS } from "@atlasdraw/protocol";
+import { LIMITS } from "@atlasdraw/data";
 
 import { sizeRefusal } from "./importFormat";
 import { runImport } from "./importPipeline";
@@ -15,7 +15,6 @@ const MB = 1024 * 1024;
 describe("sizeRefusal", () => {
   it("takes a data file up to the import cap, which a server save also takes", () => {
     expect(sizeRefusal({ name: "a.geojson", size: LIMITS.import })).toBeNull();
-    expect(LIMITS.import).toBeLessThanOrEqual(LIMITS.upload);
   });
 
   it("refuses a data file over the import cap, and names the cap", () => {

@@ -43,10 +43,13 @@ describe("parseCSV — geocoder OFF", () => {
       );
       // No coord columns and no geocoder: a CSV with only an address
       // column throws.
-      expect.fail("expected NO_COORD_COLUMNS when geocoder absent");
+      expect.fail("expected ONLY_ADDRESSES when geocoder absent");
       expect(fc).toBeDefined(); // unreachable
     } catch (err) {
-      expect((err as Error).name).toBe("CSVParseError");
+      expect(err).toMatchObject({
+        name: "CSVParseError",
+        code: "ONLY_ADDRESSES",
+      });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();

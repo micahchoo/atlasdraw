@@ -442,39 +442,6 @@ describe("LayerPanel", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The comments list
-//
-// Comments are a mode, and the "read every thread" pass is one level down, as
-// a section of the Sheet scope alongside Basemap / Data layers / Annotations.
-// These cases pin that it is REACHABLE and that it is not the default — an
-// always-open chronological list is a mostly empty column.
-// ---------------------------------------------------------------------------
-
-describe("LayerPanel — Threads section", () => {
-  it("offers Threads in the Sheet scope, alongside the other sections", () => {
-    render(withSession(<LayerPanel />));
-    expect(screen.getByLabelText("Threads")).toBeTruthy();
-    expect(screen.getByLabelText("Data layers")).toBeTruthy();
-    expect(screen.getByLabelText("Annotations")).toBeTruthy();
-    expect(screen.getByLabelText("Basemap")).toBeTruthy();
-  });
-
-  it("is collapsed by default and discloses the list on demand", () => {
-    render(withSession(<LayerPanel />));
-    const disclosure = screen.getByTestId("threads-disclosure");
-    expect(disclosure.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByTestId("comments-panel")).toBe(null);
-
-    fireEvent.click(disclosure);
-    expect(disclosure.getAttribute("aria-expanded")).toBe("true");
-    // the SAME CommentsPanel body, "show resolved" and all — demoted, not
-    // rewritten
-    expect(screen.getByTestId("comments-panel")).toBeTruthy();
-    expect(screen.getByTestId("comments-filter-show-resolved")).toBeTruthy();
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Renaming a layer via the ⋯ overflow menu
 // ---------------------------------------------------------------------------
 //
@@ -654,7 +621,7 @@ describe("LayerPanel — raster layers", () => {
   it("renders layers in map stacking order: Annotations above Data layers above Images", () => {
     // The panel mirrors the map's Z-order top-to-bottom:
     // Annotations (topmost) → Data layers (vectors) → Images (rasters)
-    // → Basemap (foundation). Threads is a review surface, not a layer.
+    // → Basemap (foundation).
     seedRaster();
     seedScene(["el-1", "Note"]);
     currentDocument().dispatch({

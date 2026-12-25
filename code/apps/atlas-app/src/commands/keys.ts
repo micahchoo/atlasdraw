@@ -93,7 +93,7 @@ export function isPopupTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * True when a tool (Measure, the Pin, comment mode) may take this key: not
+ * True when a tool (Measure, the Pin) may take this key: not
  * typed into a field, not pressed in a popup.
  */
 export function isToolKey(e: KeyboardEvent): boolean {

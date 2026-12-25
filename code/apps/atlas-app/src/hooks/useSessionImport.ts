@@ -87,6 +87,7 @@ export function useSessionImport(
     addDataLayer,
     onImported,
     addRasterLayer,
+    session.view.getState().ask,
   );
   useEffect(() => {
     session.view.setState({ importFile });

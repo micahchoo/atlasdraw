@@ -8,7 +8,7 @@
 // fuzzed payloads in base64url.test.ts): unpadded RFC 4648 §5 base64url.
 //   1. Native Uint8Array#toBase64 / Uint8Array.fromBase64
 //      (Chrome 140+, Firefox 133+, Safari 18.2+, Node 25+).
-//   2. Node Buffer "base64url" codec (storage/realtime apps, vitest).
+//   2. Node Buffer "base64url" codec (vitest).
 //   3. Chunked String.fromCharCode + btoa/atob for every other browser.
 // The chunking in (3) is load-bearing: a per-byte
 // `binary += String.fromCharCode(buf[i])` loop costs ~17 ms per MB; chunked

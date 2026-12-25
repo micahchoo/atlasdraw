@@ -28,8 +28,8 @@
 // open a panel in the sidebar. State is `aria-expanded`, because that is what
 // a disclosure of a panel is.
 //
-// A mode does not belong here. Comment mode is on the drawing-tools toolbar
-// (`CommentModeButton`, the `renderToolbarExtras` slot): a mode changes what
+// A mode does not belong here. Measure is on the drawing-tools toolbar
+// (`MeasureToolButton`, the `renderToolbarExtras` slot): a mode changes what
 // a click on the plate does and discloses nothing, so it belongs with the
 // tools rather than with the panel triggers. A second mode goes there too —
 // do not make this a rail of two kinds of item.

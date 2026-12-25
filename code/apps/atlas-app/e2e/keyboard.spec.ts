@@ -107,12 +107,11 @@ test.describe("the palette", () => {
 });
 
 const MENU_DIALOGS: ReadonlyArray<{ item: string; name: string }> = [
-  { item: "main-menu-settings", name: "Settings" },
   { item: "main-menu-about", name: "About Atlasdraw" },
   { item: "main-menu-shortcuts", name: "Keyboard shortcuts" },
   { item: "main-menu-my-maps", name: "My maps" },
   { item: "main-menu-export", name: "Export" },
-  { item: "main-menu-share", name: "Share map" },
+  { item: "main-menu-share", name: "Share this map" },
 ];
 
 test.describe("every dialog from the main menu", () => {

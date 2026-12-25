@@ -59,7 +59,6 @@ function session(): {
   const s = createSession({
     store: useDocumentStore,
     scene: editorScene,
-    transport: null,
     notify: { success: vi.fn(), error: vi.fn() },
   });
   const fx = makeFakeExcalidraw([
@@ -182,14 +181,12 @@ describe("what a command does", () => {
     expect(s.view.getState().dialog).toEqual({ kind: "palette" });
   });
 
-  it("comment mode and the Measure tool toggle", () => {
+  it("the Measure tool toggles", () => {
     const { s } = session();
-    run(s, "tools.comment");
-    expect(s.view.getState().commentMode).toBe(true);
     run(s, "tools.measure");
     expect(s.view.getState().measuring).toBe(true);
-    run(s, "tools.comment");
-    expect(s.view.getState().commentMode).toBe(false);
+    run(s, "tools.measure");
+    expect(s.view.getState().measuring).toBe(false);
   });
 
   it("the Pin tool arms, and a second run disarms it", () => {
@@ -224,16 +221,6 @@ describe("what a command does", () => {
     expect(s.view.getState().dialog).toEqual({ kind: "export", format: "png" });
     run(s, "file.export-pdf");
     expect(s.view.getState().dialog).toEqual({ kind: "export", format: "pdf" });
-  });
-
-  it("Server versions is offered only when the map has a server copy, and opens its dialog", () => {
-    const { s } = session();
-    const versions = commandById("file.server-versions")!;
-    expect(versions.available(s)).toBe(false);
-    s.view.setState({ backupAvailable: true });
-    expect(versions.available(s)).toBe(true);
-    run(s, "file.server-versions");
-    expect(s.view.getState().dialog).toEqual({ kind: "server-versions" });
   });
 
   it("commands that work on the drawing wait for it to mount", () => {

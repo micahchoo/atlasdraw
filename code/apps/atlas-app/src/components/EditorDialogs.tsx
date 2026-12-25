@@ -10,11 +10,10 @@
 // to the Modal, because by the time it mounts a menu item that opened it is
 // gone.
 
-import React, { Suspense, lazy, useCallback, useMemo } from "react";
+import React, { Suspense, lazy, useCallback } from "react";
 
 import { drawingToFeatureCollection } from "@atlasdraw/tools";
 
-import { getAppConfig } from "../config/app-config";
 import { paletteCommands, shortcutRows } from "../commands/commands";
 import { keyText } from "../commands/keys";
 import { useExportPNG } from "../hooks/useExportPNG";
@@ -31,7 +30,6 @@ import { saveMap } from "../session/fileActions";
 import { useSession, useView } from "../session/SessionContext";
 import { annotationRows } from "../state/annotations";
 import { liveCamera, toFile } from "../state/documentIO";
-import { createHttpStorageClient } from "../services/createHttpStorageClient";
 
 import { AssetLibraryPanel } from "./AssetLibraryPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -40,7 +38,6 @@ import { ReturnFocusContext } from "./Modal";
 import { MyMapsDialog } from "./MyMapsDialog";
 import { PinDetailsDialog } from "./PinDetailsDialog";
 import { QuickActions, type QuickAction } from "./QuickActions";
-import { ServerVersionsDialog } from "./ServerVersionsDialog";
 import { ShareDialog } from "./ShareDialog";
 
 import type { LayerLegendEntry } from "../lib/print-pdf";
@@ -51,9 +48,6 @@ import type { LayerLegendEntry } from "../lib/print-pdf";
 const AboutDialog = lazy(() =>
   import("./AboutDialog").then((m) => ({ default: m.AboutDialog })),
 );
-const SettingsDialog = lazy(() =>
-  import("./SettingsDialog").then((m) => ({ default: m.SettingsDialog })),
-);
 const ExportDialog = lazy(() =>
   import("./ExportDialog").then((m) => ({ default: m.ExportDialog })),
 );
@@ -61,15 +55,7 @@ const AttributeTable = lazy(() =>
   import("./AttributeTable").then((m) => ({ default: m.AttributeTable })),
 );
 
-export interface EditorDialogsProps {
-  /**
-   * Make a room from the open map, or keep the editor's room; resolves with
-   * its URL. Null when the editor offers no rooms.
-   */
-  startRoom: (() => Promise<string>) | null;
-}
-
-export function EditorDialogs({ startRoom }: EditorDialogsProps) {
+export function EditorDialogs() {
   const session = useSession();
   const dialog = useView((s) => s.dialog);
   const map = useView((s) => s.map);
@@ -77,14 +63,6 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
   const background = useView((s) => s.mapBackground);
   const close = useView((s) => s.closeDialog);
   const returnFocus = useView((s) => s.returnFocus);
-
-  const storage = useMemo(
-    () =>
-      createHttpStorageClient({
-        baseUrl: getAppConfig().storageBaseUrl ?? "",
-      }),
-    [],
-  );
 
   const exportPNG = useExportPNG(map, api, background, session.notify);
 
@@ -194,12 +172,6 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
             <AboutDialog onCloseRequest={close} />
           </Suspense>
         );
-      case "settings":
-        return (
-          <Suspense fallback={null}>
-            <SettingsDialog onCloseRequest={close} />
-          </Suspense>
-        );
       case "export":
         return (
           <Suspense fallback={null}>
@@ -251,19 +223,6 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
             history={session.history}
             notify={session.notify}
             onClose={close}
-            server={getAppConfig().enableBackendPersistence ? storage : null}
-          />
-        ) : null;
-      case "server-versions":
-        return api ? (
-          <ServerVersionsDialog
-            excalidrawAPI={api}
-            map={map}
-            persistence={session.persistence}
-            history={session.history}
-            notify={session.notify}
-            client={storage}
-            onClose={close}
           />
         ) : null;
       case "share":
@@ -273,8 +232,7 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
             getDoc={() =>
               toFile(session.store.getState().doc, undefined, liveCamera(map))
             }
-            client={getAppConfig().enableBackendPersistence ? storage : null}
-            startRoom={startRoom}
+            onSaveFile={() => void saveMap(session, session.notify)}
           />
         ) : null;
     }

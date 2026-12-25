@@ -140,8 +140,7 @@ export interface PersistenceStore {
    * the one a reload opens. A Conflict, and
    * no write, when the slot holds a newer copy (DocumentStore.save): the
    * caller asks the user, then saves with `over` the stored revision to
-   * replace it, or saves a copy under a new id. The server gets only what
-   * was saved here.
+   * replace it, or saves a copy under a new id.
    */
   save(
     doc: AtlasdrawDocument,
@@ -178,8 +177,6 @@ export interface PersistenceStore {
    * `.excalidraw` drawing comes in at `camera`, where the user is looking.
    */
   openFromDisk(camera?: Camera | null): Promise<AtlasdrawDocument | null>;
-  /** True if the last remoteSave failed (IDB succeeded, server did not). */
-  remoteSaveFailed(): boolean;
   /** Internal: dispose IDB connection + clear listeners (test helper). */
   close(): Promise<void>;
 }
@@ -187,17 +184,6 @@ export interface PersistenceStore {
 export interface CreatePersistenceStoreOptions {
   /** Override the IDB name (tests may pass a per-test name). */
   dbName?: string;
-  /**
-   * Optional best-effort push to the storage HTTP API, told which document
-   * the bytes are. Fires AFTER the IDB write resolves. Failures set
-   * `remoteSaveFailed()` to true and fire `onRemoteSaveFailed` if configured.
-   */
-  remoteSave?: (blob: Blob, documentId: string) => Promise<void>;
-  /**
-   * Callback when remoteSave fails (IDB ok, server not), with the error and
-   * the bytes and document it was for, so the owner can answer a refusal.
-   */
-  onRemoteSaveFailed?: (err: unknown, blob: Blob, documentId: string) => void;
   /** Where this tab keeps its own last-opened map; null for none. */
   tabStorage?: Pick<Storage, "getItem" | "setItem"> | null;
   /** Web Locks for one tab per map; the browser's by default. */
@@ -263,11 +249,6 @@ export function createPersistenceStore(
    */
   const bases = new Map<string, number>();
 
-  // Remote save failure tracking — set on failed remoteSave, cleared on
-  // successful remoteSave. IDB is always the local source of truth; this
-  // flag lets the UI surface "server out of sync".
-  let _remoteSaveFailed = false;
-
   // Incremental-write cache: text entries whose serialized JSON is unchanged
   // since the previous write are carried over from that archive without
   // re-DEFLATE (~5× faster autosave on layer-heavy documents; measured in
@@ -306,7 +287,6 @@ export function createPersistenceStore(
         },
       );
       if (result.kind === "conflict") {
-        // Nothing written, here or on the server.
         return result;
       }
       bases.set(id, result.revision);
@@ -315,23 +295,6 @@ export function createPersistenceStore(
       // The older single slot held this document or an earlier one; either
       // way its content now has a slot of its own.
       await database.delete(STORE, KEY_LEGACY_CURRENT);
-      // Best-effort push to the remote storage API. Sequenced AFTER the IDB
-      // write so the local source of truth lands first; a failure is logged,
-      // sets `remoteSaveFailed` and calls `onRemoteSaveFailed`, and the save
-      // still counts as saved. The Blob is the same one we wrote locally — no re-serialize.
-      if (options.remoteSave) {
-        try {
-          await options.remoteSave(blob, doc.manifest.id);
-          _remoteSaveFailed = false;
-        } catch (err) {
-          _remoteSaveFailed = true;
-          console.error(
-            "[persistence] remoteSave failed (local IDB write succeeded)",
-            err,
-          );
-          options.onRemoteSaveFailed?.(err, blob, doc.manifest.id);
-        }
-      }
       return result;
     });
   };
@@ -659,10 +622,7 @@ export function createPersistenceStore(
     return doc;
   };
 
-  const remoteSaveFailed = (): boolean => _remoteSaveFailed;
-
   const close = async (): Promise<void> => {
-    _remoteSaveFailed = false;
     if (dbPromise) {
       const database = await dbPromise;
       database.close();
@@ -680,7 +640,6 @@ export function createPersistenceStore(
     remove,
     saveToDisk,
     openFromDisk,
-    remoteSaveFailed,
     close,
   };
 }
@@ -738,8 +697,8 @@ export interface AutoSaveOptions {
  *
  * The history position is read before the document, and a save marks the
  * history saved at that position, so an edit made while a save is written
- * stays dirty. A document `getDoc` does not give (a room's: the relay
- * keeps it) is not saved, and the history stays dirty.
+ * stays dirty. A document `getDoc` does not give (another tab holds the
+ * map) is not saved, and the history stays dirty.
  */
 export function startAutoSave(
   store: PersistenceStore,

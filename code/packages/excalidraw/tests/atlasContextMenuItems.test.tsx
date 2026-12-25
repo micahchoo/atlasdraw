@@ -11,7 +11,7 @@ import { fireEvent, GlobalTestState, render } from "./test-utils";
 
 import type { ExcalidrawImperativeAPI, ProjectContextMenuItem } from "../types";
 
-// Atlasdraw addition (code/decisions/0010-own-the-fork.md). The host builds
+// Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). The host builds
 // its right-click items from its command list and registers them here. An
 // item names the menus that list it: the canvas menu (a right-click on no
 // shape) or the element menu. A canvas item gets the point where the menu

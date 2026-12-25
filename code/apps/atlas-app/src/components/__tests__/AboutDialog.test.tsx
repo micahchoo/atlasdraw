@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// AboutDialog tests.
-//
-// Default render (no VITE_BUILD_TARGET set) → buildTarget "local-only", no
-// demo note. Demo-badge path is covered by app-config.test.ts; the dialog
-// just reads `showDemoBadge` from getAppConfig() — a separate render path
-// would require module mocking, which adds more friction than value here.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
@@ -16,27 +10,18 @@ afterEach(() => {
 });
 
 describe("AboutDialog", () => {
-  it("renders version, license, and telemetry policy", () => {
+  it("says the version, the licence, where the source is and what leaves the browser", () => {
     render(<AboutDialog onCloseRequest={() => {}} />);
 
     expect(screen.getByTestId("about-dialog-version")).toBeTruthy();
     expect(screen.getByTestId("about-dialog-git-hash")).toBeTruthy();
     expect(screen.getByText("AGPL-3.0")).toBeTruthy();
-    expect(screen.getByTestId("about-dialog-telemetry").textContent).toMatch(
-      /No analytics\. No call-home\. No required API keys\./,
-    );
-  });
-
-  it("shows the active build target label", () => {
-    render(<AboutDialog onCloseRequest={() => {}} />);
-    const label = screen.getByTestId("about-dialog-build-target");
-    // Default in tests is "local-only" because VITE_BUILD_TARGET is unset.
-    expect(label.textContent).toMatch(/Local edition/);
-  });
-
-  it("hides the demo note when not on the pages build", () => {
-    render(<AboutDialog onCloseRequest={() => {}} />);
-    expect(screen.queryByTestId("about-dialog-demo-note")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Source code" }).getAttribute("href"),
+    ).toMatch(/^https:\/\/github\.com\//);
+    const text = screen.getByTestId("about-dialog-privacy").textContent;
+    expect(text).toMatch(/Your maps stay in this browser/);
+    expect(text).toMatch(/street search/i);
   });
 
   it("invokes onCloseRequest when the Close button is clicked", () => {

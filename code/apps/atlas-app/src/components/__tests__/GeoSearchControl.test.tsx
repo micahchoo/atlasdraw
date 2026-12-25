@@ -3,7 +3,7 @@
 //
 // The geocoding/camera logic is covered in hooks/useGeocoderSearch.test.ts;
 // here we mock the hook and assert the component's rendering + interaction:
-// gating, open/close, result selection -> flyTo, keyboard dismiss, error copy.
+// open/close, result selection -> flyTo, keyboard dismiss, error copy.
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
@@ -20,11 +20,12 @@ const h = vi.hoisted(() => ({
   setQuery: vi.fn(),
   reset: vi.fn(),
   ret: {
-    enabled: true,
     query: "",
     results: [] as readonly PlaceHit[],
     status: "idle" as "idle" | "loading" | "success" | "empty" | "error",
     errorMessage: null as string | null,
+    searchStreets: null as (() => void) | null,
+    streetHost: "photon.test" as string | null,
   },
 }));
 
@@ -50,24 +51,19 @@ beforeEach(() => {
   h.setQuery.mockReset();
   h.reset.mockReset();
   h.ret = {
-    enabled: true,
     query: "",
     results: [],
     status: "idle",
     errorMessage: null,
+    searchStreets: null,
+    streetHost: "photon.test",
   };
 });
 
 afterEach(() => cleanup());
 
-describe("GeoSearchControl — gating", () => {
-  it("renders nothing when the geocoder is disabled", () => {
-    h.ret.enabled = false;
-    render(<GeoSearchControl map={null} />);
-    expect(screen.queryByTestId("geo-search-button")).toBeNull();
-  });
-
-  it("renders the toolbar button when enabled (popover closed initially)", () => {
+describe("GeoSearchControl — at rest", () => {
+  it("renders the button, with the popover closed", () => {
     render(<GeoSearchControl map={null} />);
     expect(screen.getByTestId("geo-search-button")).toBeTruthy();
     expect(screen.queryByTestId("geo-search-popover")).toBeNull();
@@ -134,11 +130,51 @@ describe("GeoSearchControl — typing + results", () => {
 
   it("surfaces the error message on a failed search", () => {
     h.ret.status = "error";
-    h.ret.errorMessage = "Couldn't reach the geocoder — check your connection.";
+    h.ret.errorMessage = "The street search did not answer.";
     render(<GeoSearchControl map={null} />);
     fireEvent.click(screen.getByTestId("geo-search-button"));
     const err = screen.getByTestId("geo-search-error");
-    expect(err.textContent).toMatch(/couldn't reach/i);
+    expect(err.textContent).toMatch(/did not answer/i);
     expect(err.getAttribute("role")).toBe("alert");
+  });
+});
+
+describe("GeoSearchControl — streets", () => {
+  function openWith(results: PlaceHit[]) {
+    const searchStreets = vi.fn();
+    h.ret = {
+      ...h.ret,
+      query: "mg road",
+      results,
+      status: results.length ? "success" : "empty",
+      searchStreets,
+    };
+    render(<GeoSearchControl map={null} />);
+    fireEvent.click(screen.getByTestId("geo-search-button"));
+    return { searchStreets, input: screen.getByTestId("geo-search-input") };
+  }
+
+  it("Enter searches the streets when no city has the name", () => {
+    const { searchStreets, input } = openWith([]);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(searchStreets).toHaveBeenCalledTimes(1);
+  });
+
+  it("with a city found, Enter goes to the city and the last row searches streets", () => {
+    const { searchStreets, input } = openWith([PORTLAND]);
+    const options = screen.getAllByRole("option");
+    expect(options.at(-1)!.textContent).toContain("Search streets");
+    // The row says who gets the words.
+    expect(options.at(-1)!.textContent).toContain("photon.test");
+
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(searchStreets).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(h.flyTo).toHaveBeenCalledWith(PORTLAND);
   });
 });

@@ -5,7 +5,7 @@ import { getLanguage, languages, t } from "../i18n";
 
 import { render } from "./test-utils";
 
-// Atlasdraw addition (code/decisions/0010-own-the-fork.md). The editor ships
+// Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). The editor ships
 // English only. A host that asks for another language gets English, and no
 // other locale is bundled.
 

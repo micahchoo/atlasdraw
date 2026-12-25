@@ -683,7 +683,7 @@ export interface ExcalidrawProps {
     appState: UIAppState,
   ) => JSX.Element | null;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, fully-owned fork):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, fully-owned fork):
    * render custom content INSIDE the shapes toolbar Island, appended after the
    * tool buttons (see LayerUI). The atlas app mounts its geo-search control
    * here so it sits on the same toolbar as the drawing tools. Mirrors the
@@ -710,7 +710,7 @@ export interface ExcalidrawProps {
    */
   searchSources?: readonly SearchSource[];
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, Collar shell):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
    * when set, the desktop editor chrome enters "collar mode" — the shapes
    * toolbar renders flush into this host element (a row of the app's Collar
    * frame) via a React portal instead of a floating Island. When null/undefined
@@ -720,14 +720,14 @@ export interface ExcalidrawProps {
    */
   collarToolbarTarget?: HTMLElement | null;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, Collar shell):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
    * host element for the main menu trigger + dropdown (typically the Collar
    * head bar). Only honored together with collar mode; when unset the menu
    * renders in its stock top-left position.
    */
   collarMenuTarget?: HTMLElement | null;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, Collar shell):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
    * when `true`, `DefaultSidebar` renders **without** its own tab-trigger row.
    * Opt-in, exactly like `collarToolbarTarget`/`collarMenuTarget` — default
    * (`false`/unset) leaves the stock trigger row and every vendored test
@@ -757,7 +757,7 @@ export interface ExcalidrawProps {
    */
   hideDefaultSidebarTabTriggers?: boolean;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, Collar shell):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
    * width of the right sidebar in px, clamped to `[RIGHT_SIDEBAR_MIN_WIDTH,
    * RIGHT_SIDEBAR_MAX_WIDTH]` by {@link clampRightSidebarWidth}. Unset ⇒
    * upstream's 302px, so vendored tests and the reference app are unaffected.
@@ -771,7 +771,7 @@ export interface ExcalidrawProps {
    */
   rightSidebarWidth?: number;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md, Collar shell):
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md, Collar shell):
    * notifies the host when the right sidebar's *layout* changes, so the host
    * can reflow its own surfaces (in atlasdraw: narrow the MapLibre plate
    * instead of letting the panel cover it, and place the resize handle at the
@@ -853,7 +853,7 @@ export interface ExcalidrawProps {
    */
   flowchart?: boolean;
   /**
-   * Atlasdraw addition (code/decisions/0010-own-the-fork.md). False takes the
+   * Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md). False takes the
    * upstream toggles (grid, object and midpoint snapping, arrow binding, zen,
    * view mode, stats) out of the canvas right-click menu. A host whose canvas
    * is a map keeps the ones that work there as registered items

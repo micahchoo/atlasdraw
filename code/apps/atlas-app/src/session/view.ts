@@ -8,8 +8,7 @@
 // they mount, null again after. Code that is not a React component reads them
 // here, at the moment it needs them, instead of from a module store.
 //
-// The rest is what several views must agree about: the comment mode (the
-// toolbar, the keys, the anchor overlay, the plate's hint), the Measure tool
+// The rest is what several views must agree about: the Measure tool
 // (the toolbar, the palette, the `m` key, the measure layer), the atlas tool
 // (the Pin button, the palette, the tool overlay), the layer selection (the
 // Layers panel and the drawing) and the one dialog that is open (the menu,
@@ -48,10 +47,8 @@ export type SimpleDialog =
   | "palette"
   | "shortcuts"
   | "about"
-  | "settings"
   | "share"
   | "my-maps"
-  | "server-versions"
   | "asset-library";
 
 /**
@@ -100,8 +97,6 @@ export interface ViewState {
   api: ExcalidrawImperativeAPI | null;
   /** The sheet panel's width in px, always within the editor's limits. */
   sheetPanelWidth: number;
-  /** True while a click on the map starts a comment thread. */
-  commentMode: boolean;
   /** True while the Measure tool is on. */
   measuring: boolean;
   /** The units every measurement is shown in. */
@@ -123,8 +118,6 @@ export interface ViewState {
   returnFocus: Element | null;
   /** The canvas colour chosen in the drawing's menu, shown behind the map. */
   mapBackground: string;
-  /** True when this browser holds a server map for the open map ("Server versions…"). */
-  backupAvailable: boolean;
   /**
    * Import one data file into the open map. The editor's import pipeline
    * (useDataFileImport) sets it; null until the editor mounts.
@@ -135,8 +128,6 @@ export interface ViewState {
   /** Set the width (clamped) and keep it in this browser. */
   setSheetPanelWidth(width: number): void;
   resetSheetPanelWidth(): void;
-  setCommentMode(on: boolean): void;
-  toggleCommentMode(): void;
   setMeasuring(on: boolean): void;
   toggleMeasuring(): void;
   /** Switch metric and imperial, and keep the choice in this browser. */
@@ -175,7 +166,6 @@ export function createViewStore(
     map: initial.map ?? null,
     api: null,
     sheetPanelWidth: loadSheetPanelWidth(),
-    commentMode: false,
     measuring: false,
     units: loadUnitSystem(),
     selection: {},
@@ -183,7 +173,6 @@ export function createViewStore(
     dialog: null,
     returnFocus: null,
     mapBackground: "transparent",
-    backupAvailable: false,
     importFile: null,
     setMap: (map) => set({ map }),
     setApi: (api) => set({ api }),
@@ -196,12 +185,6 @@ export function createViewStore(
       set({ sheetPanelWidth: RIGHT_SIDEBAR_DEFAULT_WIDTH });
       saveSheetPanelWidth(RIGHT_SIDEBAR_DEFAULT_WIDTH);
     },
-    setCommentMode: (on) => {
-      if (get().commentMode !== on) {
-        set({ commentMode: on });
-      }
-    },
-    toggleCommentMode: () => set({ commentMode: !get().commentMode }),
     setMeasuring: (on) => {
       if (get().measuring !== on) {
         set({ measuring: on });

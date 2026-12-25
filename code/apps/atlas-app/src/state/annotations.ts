@@ -14,8 +14,8 @@
 //             fork does not draw it and hit-testing does not find it
 //             (packages/element/src/atlasHidden.ts).
 //
-// Because both are element content, Excalidraw's undo and redo carry them,
-// and so does collaboration. Every command raises the element's version and
+// Because both are element content, Excalidraw's undo and redo carry
+// them. Every command raises the element's version and
 // records an undo step.
 
 import { useMemo } from "react";

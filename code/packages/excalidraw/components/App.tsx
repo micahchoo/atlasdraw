@@ -1590,7 +1590,7 @@ class App extends React.Component<AppProps, AppState> {
       renderCustomStats,
     } = this.props;
 
-    // Atlasdraw fork addition (code/decisions/0010-own-the-fork.md, Collar
+    // Atlasdraw fork addition (docs/architecture/adr/0010-own-the-fork.md, Collar
     // shell): "collar mode" is the same condition LayerUI derives — the host
     // portaled the toolbar into its own frame and this is not a phone.
     // Published as a container class so the *sheet margin* treatment of the
@@ -1645,7 +1645,7 @@ class App extends React.Component<AppProps, AppState> {
             this.state.viewModeEnabled ||
             this.state.openDialog?.name === "elementLinkSelector",
           "excalidraw--mobile": this.editorInterface.formFactor === "phone",
-          // Atlasdraw fork addition (code/decisions/0010-own-the-fork.md,
+          // Atlasdraw fork addition (docs/architecture/adr/0010-own-the-fork.md,
           // Collar shell).
           "excalidraw--collar": collarMode,
         })}

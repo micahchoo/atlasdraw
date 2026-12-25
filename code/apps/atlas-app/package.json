@@ -1,7 +1,7 @@
 {
   "name": "@atlasdraw/atlas-app",
   "version": "0.0.0",
-  "description": "Atlasdraw editor SPA — stacked MapLibre + Excalidraw, hosted at app.atlasdraw.org",
+  "description": "Atlasdraw editor SPA — an Excalidraw drawing on a MapLibre map",
   "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
@@ -21,7 +21,6 @@
     "@atlasdraw/data": "0.0.0",
     "@atlasdraw/excalidraw": "0.18.0",
     "@atlasdraw/geo": "0.1.0",
-    "@atlasdraw/protocol": "0.0.0",
     "@atlasdraw/tools": "0.1.0",
     "@react-aria/focus": "^3.20.0",
     "idb": "^8.0.0",
@@ -31,9 +30,7 @@
     "pdf-lib": "^1.17.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "y-protocols": "^1.0.6",
-    "y-websocket": "^2.0.0",
-    "yjs": "^13.6.20",
+    "ulid": "^2.3.0",
     "zod": "^3.22.0",
     "zustand": "5.0.13"
   },

@@ -52,15 +52,22 @@ export function GeoSearchControl({
   variant = "toolbar",
 }: GeoSearchControlProps) {
   const {
-    enabled,
     query,
     setQuery,
     results,
     status,
     errorMessage,
+    searchStreets,
+    streetHost,
     flyTo,
     reset,
   } = useGeocoderSearch(map);
+
+  // The street search is the last row of the list, and the only one when no
+  // city has the name: then Enter runs it.
+  const settled = status === "success" || status === "empty";
+  const streetRow = searchStreets && settled ? results.length : -1;
+  const rows = results.length + (streetRow >= 0 ? 1 : 0);
 
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -124,8 +131,8 @@ export function GeoSearchControl({
 
   // Keep the active option in range as results change (highlight first match).
   useEffect(() => {
-    setActiveIndex(results.length > 0 ? 0 : -1);
-  }, [results]);
+    setActiveIndex(rows > 0 ? 0 : -1);
+  }, [results, rows]);
 
   // Dismiss on outside pointerdown.
   useEffect(() => {
@@ -157,26 +164,24 @@ export function GeoSearchControl({
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => (results.length ? (i + 1) % results.length : -1));
+      setActiveIndex((i) => (rows ? (i + 1) % rows : -1));
       return;
     }
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex((i) =>
-        results.length ? (i - 1 + results.length) % results.length : -1,
-      );
+      setActiveIndex((i) => (rows ? (i - 1 + rows) % rows : -1));
       return;
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      const index = activeIndex >= 0 ? activeIndex : 0;
-      select(results[index]);
+      const index = Math.max(activeIndex, 0);
+      if (index === streetRow) {
+        searchStreets?.();
+      } else {
+        select(results[index]);
+      }
     }
   };
-
-  if (!enabled) {
-    return null;
-  }
 
   return (
     <>
@@ -227,7 +232,7 @@ export function GeoSearchControl({
               placeholder="Search for a place…"
               aria-label="Place name or address"
               role="combobox"
-              aria-expanded={results.length > 0}
+              aria-expanded={rows > 0}
               aria-controls={LISTBOX_ID}
               aria-autocomplete="list"
               aria-activedescendant={
@@ -238,7 +243,7 @@ export function GeoSearchControl({
               data-testid="geo-search-input"
             />
 
-            {status === "success" && (
+            {rows > 0 && (
               <ul
                 id={LISTBOX_ID}
                 role="listbox"
@@ -274,6 +279,31 @@ export function GeoSearchControl({
                     </button>
                   </li>
                 ))}
+                {searchStreets && streetRow >= 0 && (
+                  <li role="presentation">
+                    <button
+                      type="button"
+                      id={optionId(streetRow)}
+                      role="option"
+                      aria-selected={streetRow === activeIndex}
+                      className={[
+                        styles.result,
+                        streetRow === activeIndex ? styles.resultActive : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      onClick={searchStreets}
+                      onMouseEnter={() => setActiveIndex(streetRow)}
+                      title={`Sends these words and the area of your map to ${streetHost}`}
+                      data-testid="geo-search-streets"
+                    >
+                      <span className={styles.resultName}>
+                        Search streets for “{query.trim()}”
+                      </span>
+                      <span className={styles.resultKind}>{streetHost}</span>
+                    </button>
+                  </li>
+                )}
               </ul>
             )}
 
@@ -282,7 +312,7 @@ export function GeoSearchControl({
                 Searching…
               </div>
             )}
-            {status === "empty" && (
+            {status === "empty" && rows === 0 && (
               <div className={styles.hint} data-testid="geo-search-empty">
                 No matches for “{query.trim()}”.
               </div>

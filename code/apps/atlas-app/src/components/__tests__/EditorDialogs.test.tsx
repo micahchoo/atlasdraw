@@ -26,9 +26,7 @@ let session: EditorSession;
 
 function renderDialogs() {
   return render(
-    <ToastProvider>
-      {withSession(<EditorDialogs startRoom={null} />, session)}
-    </ToastProvider>,
+    <ToastProvider>{withSession(<EditorDialogs />, session)}</ToastProvider>,
   );
 }
 
@@ -71,13 +69,13 @@ describe("the palette", () => {
 });
 
 describe("the shortcuts panel", () => {
-  it("opens with a row for comment mode's key", () => {
+  it("opens with a row for the Measure tool's key", () => {
     act(() => session.view.getState().openDialog({ kind: "shortcuts" }));
     renderDialogs();
 
     expect(
-      screen.getByTestId("shortcut-row-Comment mode").textContent,
-    ).toContain("C");
+      screen.getByTestId("shortcut-row-Measure distance").textContent,
+    ).toContain("M");
   });
 });
 

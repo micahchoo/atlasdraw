@@ -9,8 +9,8 @@
 //   dialog  An open dialog. Only the newest dialog hears keys. While one is
 //           open, no tool hears a key, and the base hears it only to refuse
 //           (or to run a command the dialog names in `commands`).
-//   tool    A tool that is on: Measure, the Pin, comment mode. With no
-//           dialog open, the tools hear a key from the newest down.
+//   tool    A tool that is on: Measure, the Pin. With no dialog open,
+//           the tools hear a key from the newest down.
 //   base    The commands (useCommandKeys). They hear every key that nothing
 //           above took.
 //

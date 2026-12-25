@@ -4,11 +4,7 @@
 // the Playwright specs and scripts/bench-world-coords.mjs. A production build
 // drops the whole effect: Vite replaces `import.meta.env.DEV` with false.
 //
-// VITE_E2E_HOOKS=1 is the one exception: a production build made for the
-// e2e suite (playwright.build.config.ts, hosted target) keeps the handles,
-// so the specs that read the session can run on built code. No published
-// build sets it; the Pages e2e builds as pages.yml does and checks that the
-// hook is absent.
+// The production e2e (e2e-build/smoke.spec.ts) checks that they are absent.
 
 import { useEffect } from "react";
 
@@ -29,8 +25,7 @@ export function useDevHandles(
   cameraBridge: CameraBridge | null,
 ): void {
   useEffect(() => {
-    const hooks = import.meta.env.DEV || import.meta.env.VITE_E2E_HOOKS === "1";
-    if (!hooks || !map || !api) {
+    if (!import.meta.env.DEV || !map || !api) {
       return;
     }
     const frame = () => session.store.getState().doc.snapshot().world;

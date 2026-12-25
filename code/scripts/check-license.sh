@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check-license.sh — Fail CI if any workspace package.json has wrong or missing license.
-# Per ADR 0002 (license split): AGPL-3.0-only for apps/root, MIT for CLI/libraries/vendored, MPL-2.0 for basemap/tools.
+# Per ADR 0002 (license split): AGPL-3.0-only for apps/root, MIT for libraries/vendored, MPL-2.0 for basemap/tools.
 #
 # Usage: bash scripts/check-license.sh (it runs from code/ itself)
 set -euo pipefail
@@ -13,10 +13,6 @@ cd "${REPO_ROOT}"
 declare -A EXPECTED_LICENSE
 EXPECTED_LICENSE["package.json"]="AGPL-3.0-only"
 EXPECTED_LICENSE["apps/atlas-app/package.json"]="AGPL-3.0-only"
-EXPECTED_LICENSE["apps/realtime/package.json"]="AGPL-3.0-only"
-EXPECTED_LICENSE["apps/storage/package.json"]="AGPL-3.0-only"
-EXPECTED_LICENSE["packages/protocol/package.json"]="MIT"
-EXPECTED_LICENSE["packages/cli/package.json"]="MIT"
 EXPECTED_LICENSE["packages/geo/package.json"]="MIT"
 EXPECTED_LICENSE["packages/data/package.json"]="MIT"
 EXPECTED_LICENSE["packages/basemap/package.json"]="MPL-2.0"
@@ -32,8 +28,7 @@ FAIL=0
 CHECKED=0
 
 # A workspace package the map does not name has no expected license, so it
-# would pass unchecked. That is how apps/storage and packages/protocol went
-# unchecked until 2026-10-01.
+# would pass unchecked.
 for pkg_path in apps/*/package.json packages/*/package.json; do
   if [ -z "${EXPECTED_LICENSE[${pkg_path}]+set}" ]; then
     echo "FAIL: ${pkg_path}  is not in this script's license map"

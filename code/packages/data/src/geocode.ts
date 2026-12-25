@@ -5,12 +5,9 @@
 // Pure module. Single dependency surface is the global `fetch`. No SDK,
 // no node-fetch polyfill — Vite/jsdom/Node 18+ all provide native fetch.
 //
-// CALL-HOME POLICY (docs/architecture/adr/0006-telemetry.md):
-//   The Photon endpoint is OPERATOR-CONFIGURED and OPT-IN. There is NO
-//   default endpoint. Constructing a `PhotonGeocoder` requires the caller
-//   to supply an endpoint URL — there's nowhere for atlasdraw itself to
-//   "phone home" because no URL is baked into this module. Self-hosters
-//   opt in by setting `VITE_GEOCODER_ENDPOINT` when they build atlas-app.
+// PRIVACY (docs/architecture/adr/0006-telemetry.md): this module has no
+//   endpoint of its own; the caller gives one. The app calls it only when
+//   the user asks for a street search or says yes to an address lookup.
 //
 // Photon API shape (https://photon.komoot.io/):
 //   GET ${endpoint}/api?q=<encoded>&limit=<n>
@@ -42,8 +39,7 @@ export interface GeocoderConfig {
   /**
    * Photon-compatible base URL — e.g. "https://photon.komoot.io" or a
    * self-hosted instance. NO trailing slash required; we strip one if
-   * present. Required: there is no default (docs/architecture/adr/
-   * 0006-telemetry.md and 0011-hosted-mode-telemetry.md).
+   * present. Required.
    */
   endpoint: string;
   /** Max in-memory cache entries. Default 500. */
@@ -111,18 +107,17 @@ function confidenceFromOsmValue(osmValue: unknown): number {
   return 0.4;
 }
 
+/** The name (or street and number), then the city, state and country. */
 function buildDisplayName(props: Record<string, unknown> | undefined): string {
-  if (!props) {
-    return "";
-  }
-  const parts: string[] = [];
-  for (const key of ["name", "city", "country"] as const) {
-    const v = props[key];
-    if (typeof v === "string" && v.trim() !== "") {
-      parts.push(v.trim());
-    }
-  }
-  return parts.join(", ");
+  const text = (key: string) => {
+    const v = props?.[key];
+    return typeof v === "string" ? v.trim() : "";
+  };
+  const place =
+    text("name") || [text("housenumber"), text("street")].join(" ").trim();
+  const parts = [place, text("city"), text("state"), text("country")];
+  // "Berlin, Berlin, Germany" says nothing more than "Berlin, Germany".
+  return parts.filter((p, n) => p && parts.indexOf(p) === n).join(", ");
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +190,7 @@ export class PhotonGeocoder {
     if (!config.endpoint || typeof config.endpoint !== "string") {
       throw new Error(
         "PhotonGeocoder: endpoint is required. " +
-          "No default is provided per ADR-0006 / ADR-0011 (zero call-home).",
+          "The caller chooses the server.",
       );
     }
     this.endpoint = config.endpoint.replace(/\/+$/, "");
@@ -240,20 +235,27 @@ export class PhotonGeocoder {
    * (e.g. "Portland, OR" vs "Portland, ME"). Same endpoint and error contract
    * as {@link geocode}: throws `GeocoderNetworkError` / `GeocoderResponseError`,
    * returns `[]` for an empty query or an empty result set. Results are
-   * LRU-cached per `(limit, query)`, keyed separately from `geocode`'s cache.
+   * LRU-cached per `(limit, query, near)`, keyed separately from `geocode`'s
+   * cache. `near` puts the places around it first: most street names exist in
+   * thousands of towns.
    */
-  async geocodeCandidates(query: string, limit = 5): Promise<GeocodeResult[]> {
+  async geocodeCandidates(
+    query: string,
+    limit = 5,
+    near?: { lng: number; lat: number },
+  ): Promise<GeocodeResult[]> {
     if (query.trim() === "") {
       return [];
     }
-    const key = `${limit}:${query.toLowerCase().trim()}`;
+    const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : "";
+    const key = `${limit}:${bias}:${query.toLowerCase().trim()}`;
 
     const cached = this.candidatesCache.get(key);
     if (cached !== undefined) {
       return cached;
     }
 
-    const body = await this.fetchPhotonBody(query, limit);
+    const body = await this.fetchPhotonBody(query, limit, bias);
     const results = parsePhotonFeatures(body);
     this.candidatesCache.set(key, results);
     return results;
@@ -262,19 +264,15 @@ export class PhotonGeocoder {
   /**
    * Shared transport for {@link geocode} and {@link geocodeCandidates}: builds
    * the Photon URL, fetches, and returns the parsed JSON body.
-   *
-   * Note: the operator-configured endpoint is the only outbound URL. See
-   * docs/architecture/adr/0006-telemetry.md and 0011-hosted-mode-telemetry.md
-   * — atlasdraw never calls home; this fetch only fires
-   * when an operator has opted in by supplying `endpoint`.
    */
   private async fetchPhotonBody(
     query: string,
     limit: number,
+    bias = "",
   ): Promise<unknown> {
     const url = `${this.endpoint}/api?q=${encodeURIComponent(
       query,
-    )}&limit=${limit}`;
+    )}&limit=${limit}${bias}`;
 
     let res: Response;
     try {

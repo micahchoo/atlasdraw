@@ -241,7 +241,7 @@ describe("atlasdraw.read — error mapping", () => {
   });
 });
 
-describe("atlasdraw comments", () => {
+describe("comments.json, from a file of 2026-12 or older", () => {
   const comment = {
     id: "c1",
     authorId: "u1",
@@ -253,30 +253,25 @@ describe("atlasdraw comments", () => {
     schemaVersion: 2,
   };
 
-  it("writes the comments as comments.json and reads them back", async () => {
-    const doc = { ...synthAtlasdrawDocument(), comments: [comment] };
-    const blob = await write(doc);
+  async function fileWith(comments: unknown): Promise<Blob> {
+    const zip = await JSZip.loadAsync(
+      await (await write(synthAtlasdrawDocument())).arrayBuffer(),
+    );
+    zip.file("comments.json", JSON.stringify(comments));
+    return zip.generateAsync({ type: "blob" });
+  }
 
-    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
-    expect(zip.file("comments.json")).not.toBeNull();
-    expect((await read(blob)).comments).toEqual([comment]);
+  it("reads the comments, and leaves out one it cannot read", async () => {
+    const doc = await read(await fileWith([comment, { id: 7 }]));
+
+    expect(doc.comments).toEqual([comment]);
   });
 
-  it("writes no comments.json for a document without comments", async () => {
-    const blob = await write(synthAtlasdrawDocument());
+  it("a save writes no comments.json", async () => {
+    const doc = await read(await fileWith([comment]));
+    const zip = await JSZip.loadAsync(await (await write(doc)).arrayBuffer());
 
-    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     expect(zip.file("comments.json")).toBeNull();
-    expect((await read(blob)).comments).toEqual([]);
-  });
-
-  it("leaves out a comment it cannot read, and keeps the others", async () => {
-    const blob = await write({
-      ...synthAtlasdrawDocument(),
-      comments: [comment, { id: 7 } as unknown as typeof comment],
-    });
-
-    expect((await read(blob)).comments).toEqual([comment]);
   });
 });
 

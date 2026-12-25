@@ -58,11 +58,10 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Build atlas-app (pages target)
+      - name: Build atlas-app
         run: yarn workspace @atlasdraw/atlas-app build
         env:
-          VITE_BUILD_TARGET: pages
-          VITE_PMTILES_PATH: /atlasdraw/data/world-low-zoom.pmtiles
+          BASE_PATH: /atlasdraw/
         working-directory: code
 
       - name: Upload artifact

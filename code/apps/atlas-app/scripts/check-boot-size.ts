@@ -9,7 +9,7 @@
 // count.
 //
 // BUDGETS is the measured size plus a margin, not the product target. The
-// targets are docs/PRD §9: the editor under 800 KB gzip, the embed about
+// targets are from the first PRD: the editor under 800 KB gzip, the embed about
 // 120 KB. Lower a budget when a split lands; never raise one to make a red
 // build green without saying why in the commit.
 
@@ -31,9 +31,11 @@ const KB = 1024;
 // Measured 2026-10-01 with maplibre-gl 6.11 (the upgrade costs ~49 KB:
 // v6 ships a main and a shared module where v4 shipped one file):
 // editor 1009 KB, viewer 920 KB.
+// Lowered 2026-12-25: the rooms and their Yjs are gone. Editor 971 KB,
+// viewer 900 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 1040 * KB,
-  viewer: 950 * KB,
+  editor: 1000 * KB,
+  viewer: 930 * KB,
 };
 
 const dist = resolve(process.argv[2] ?? "dist");

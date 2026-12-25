@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Interactive place-search: free-text query -> ranked candidates -> fly the
-// MapLibre camera to the picked result. The logic half of the toolbar
-// GeoSearchControl; the UI half lives in components/GeoSearchControl.tsx.
+// The place search: words in, places out, and the camera flies to the one
+// picked. GeoSearchControl.tsx is the picture of it.
 //
-// Backend selection (see services/placeSearch.ts):
-//   - DEFAULT: LocalPlaceIndex — fully offline search over the prebuilt
-//     public/data/places-index.json (from the bundled world pmtiles). No
-//     network, no call-home. Always available, so the control always renders.
-//   - If VITE_GEOCODER_ENDPOINT is set: PhotonSource — richer/address geocoding
-//     via the operator's endpoint (an explicit opt-in to calling out).
+// While the user types, the search is offline: countries, regions and cities
+// from the bundled index. Streets and addresses are on a server
+// (VITE_GEOCODER_ENDPOINT), so that search runs only when the user asks for
+// it (searchStreets), and never as they type.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { GeocoderNetworkError, GeocoderResponseError } from "@atlasdraw/data";
+import { GeocoderNetworkError } from "@atlasdraw/data";
 
 import { getAppConfig } from "../config/app-config";
 import {
@@ -35,14 +32,18 @@ export type GeoSearchStatus =
   | "error"; // load / network failure
 
 export interface UseGeocoderSearchResult {
-  /** Whether the control should render. Local search is always available. */
-  enabled: boolean;
   query: string;
   /** Update the query; schedules a debounced candidate search. */
   setQuery: (query: string) => void;
   results: readonly PlaceHit[];
   status: GeoSearchStatus;
   errorMessage: string | null;
+  /**
+   * Search streets and addresses for the words in the box, on `streetHost`.
+   * Null when there is no such service, or the results on show are its own.
+   */
+  searchStreets: (() => void) | null;
+  streetHost: string | null;
   /** Animate the map camera to a chosen candidate (kind-aware zoom). */
   flyTo: (hit: PlaceHit) => void;
   reset: () => void;
@@ -52,23 +53,42 @@ const DEBOUNCE_MS = 250; // local index is in-memory; short debounce feels snapp
 const MIN_QUERY_LENGTH = 2;
 const CANDIDATE_LIMIT = 8;
 
-/** Pick the search backend: offline local index unless a geocoder is configured. */
-function defaultSource(): PlaceSearchSource {
-  const cfg = getAppConfig().geocoder;
-  if (cfg) {
-    return new PhotonSource(cfg.endpoint);
-  }
+export interface PlaceSources {
+  /** Offline; searched as the user types. */
+  places: PlaceSearchSource;
+  /** On a server; searched when the user asks. */
+  streets: { source: PlaceSearchSource; host: string } | null;
+}
+
+function defaultSources(): PlaceSources {
   const base = import.meta.env.BASE_URL || "/";
-  return new LocalPlaceIndex(`${base}data/places-index.json`);
+  const endpoint = getAppConfig().geocoder?.endpoint;
+  return {
+    places: new LocalPlaceIndex(`${base}data/places-index.json`),
+    streets: endpoint
+      ? { source: new PhotonSource(endpoint), host: new URL(endpoint).host }
+      : null,
+  };
+}
+
+/** The middle of the view to 0.1 degree: enough to find the right town. */
+function roughCenter(map: maplibregl.Map | null) {
+  const center = map?.getCenter();
+  return (
+    center && {
+      lng: Math.round(center.lng * 10) / 10,
+      lat: Math.round(center.lat * 10) / 10,
+    }
+  );
 }
 
 export function useGeocoderSearch(
   map: maplibregl.Map | null,
-  sourceOverride?: PlaceSearchSource,
+  sourcesOverride?: PlaceSources,
 ): UseGeocoderSearchResult {
-  const source = useMemo(
-    () => sourceOverride ?? defaultSource(),
-    [sourceOverride],
+  const { places, streets } = useMemo(
+    () => sourcesOverride ?? defaultSources(),
+    [sourcesOverride],
   );
 
   const [query, setQueryState] = useState("");
@@ -76,14 +96,17 @@ export function useGeocoderSearch(
   const [status, setStatus] = useState<GeoSearchStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  /** Which search the results on show came from. */
+  const [searched, setSearched] = useState<"places" | "streets">("places");
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Monotonic id so a slow response for a stale query can't clobber a newer one.
   const queryIdRef = useRef(0);
 
   const runSearch = useCallback(
-    async (trimmed: string, queryId: number) => {
+    async (search: () => Promise<PlaceHit[]>, queryId: number) => {
       try {
-        const found = await source.search(trimmed, CANDIDATE_LIMIT);
+        const found = await search();
         if (queryId !== queryIdRef.current) {
           return; // superseded
         }
@@ -98,19 +121,18 @@ export function useGeocoderSearch(
         setStatus("error");
         setErrorMessage(
           err instanceof GeocoderNetworkError
-            ? "Couldn't reach the geocoder — check your connection."
-            : err instanceof GeocoderResponseError
-            ? `Geocoder error (HTTP ${err.status}).`
-            : "Place search failed.",
+            ? "The street search did not answer. Check your connection and try again."
+            : "The search failed. Try again.",
         );
       }
     },
-    [source],
+    [],
   );
 
   const setQuery = useCallback(
     (next: string) => {
       setQueryState(next);
+      setSearched("places");
       const trimmed = next.trim();
       const queryId = ++queryIdRef.current;
 
@@ -128,11 +150,40 @@ export function useGeocoderSearch(
 
       setStatus("loading");
       debounceRef.current = setTimeout(() => {
-        void runSearch(trimmed, queryId);
+        void runSearch(() => places.search(trimmed, CANDIDATE_LIMIT), queryId);
       }, DEBOUNCE_MS);
     },
-    [runSearch],
+    [places, runSearch],
   );
+
+  const trimmedQuery = query.trim();
+  const searchStreets = useMemo(() => {
+    if (
+      !streets ||
+      searched === "streets" ||
+      trimmedQuery.length < MIN_QUERY_LENGTH
+    ) {
+      return null;
+    }
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      const queryId = ++queryIdRef.current;
+      setSearched("streets");
+      setStatus("loading");
+      void runSearch(
+        () =>
+          streets.source.search(
+            trimmedQuery,
+            CANDIDATE_LIMIT,
+            roughCenter(map),
+          ),
+        queryId,
+      );
+    };
+  }, [map, runSearch, searched, streets, trimmedQuery]);
 
   const flyTo = useCallback(
     (hit: PlaceHit) => {
@@ -151,6 +202,7 @@ export function useGeocoderSearch(
     }
     queryIdRef.current++; // invalidate any in-flight response
     setQueryState("");
+    setSearched("places");
     setResults([]);
     setStatus("idle");
     setErrorMessage(null);
@@ -165,13 +217,13 @@ export function useGeocoderSearch(
   }, []);
 
   return {
-    // Local search is always available (offline); nothing to gate on.
-    enabled: true,
     query,
     setQuery,
     results,
     status,
     errorMessage,
+    searchStreets,
+    streetHost: streets?.host ?? null,
     flyTo,
     reset,
   };

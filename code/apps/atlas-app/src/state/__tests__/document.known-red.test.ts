@@ -29,7 +29,7 @@ import { useMapOverlays } from "../../hooks/useMapOverlays";
 import { FakeMapLibre } from "../../lib/__tests__/fixtures/fakeMapLibre";
 import { useExcalidrawChangeHandler } from "../../hooks/useExcalidrawChangeHandler";
 import { FakeMercatorMap } from "../../hooks/__tests__/fakeMercatorMap";
-import { useShareLink } from "../../hooks/useShareLink";
+import { makeShareLink } from "../../lib/shareLink";
 import { createPersistenceStore } from "../persistence";
 import {
   createDocument,
@@ -60,8 +60,6 @@ import {
   savedDocument,
   savedManifest,
 } from "./fixtures/documentWorld";
-
-import type { HttpStorageClient } from "../../services/createHttpStorageClient";
 
 import type { FeatureCollection } from "geojson";
 
@@ -554,41 +552,8 @@ describe("annotation rows after reload and undo", () => {
 // Finding 6 — hash share links
 // ---------------------------------------------------------------------------
 
-/** An in-memory storage server: what the share link hands over, it returns. */
-function makeMemoryStorage(): HttpStorageClient {
-  const maps = new Map<string, Uint8Array>();
-  const tokens = new Map<string, string>();
-  let n = 0;
-  const bytesOf = async (blob: Blob | Uint8Array) =>
-    blob instanceof Uint8Array
-      ? blob
-      : new Uint8Array(await new Response(blob).arrayBuffer());
-  const client = {
-    async createMap(blob: Blob | Uint8Array) {
-      const id = `map${String(++n).padStart(18, "0")}`; // 21 chars
-      maps.set(id, await bytesOf(blob));
-      return { map: { id }, writeKey: `key-${id}` };
-    },
-    async updateMap(id: string, _key: string, blob: Blob | Uint8Array) {
-      maps.set(id, await bytesOf(blob));
-      return { id };
-    },
-    async createShareToken(mapId: string) {
-      const token = `tok${String(++n).padStart(18, "0")}`; // 21 chars
-      tokens.set(token, mapId);
-      return { token, expiresAt: null };
-    },
-    async getShareBlob(token: string) {
-      const mapId = tokens.get(token);
-      const bytes = mapId ? maps.get(mapId) : undefined;
-      return bytes ? (bytes.slice().buffer as ArrayBuffer) : null;
-    },
-  };
-  return client as unknown as HttpStorageClient;
-}
-
 describe("share links", () => {
-  it("a share link carries the data layers and files, or does not use hash mode", async () => {
+  it("a share link carries the data layers and files", async () => {
     const fx = makeFakeExcalidraw([
       geoRect("rect-1"),
       {
@@ -608,7 +573,7 @@ describe("share links", () => {
         created: 0,
       },
     ] as unknown as Parameters<ExcalidrawImperativeAPI["addFiles"]>[0]);
-    // ~150 KB of GeoJSON: far over the 32 KiB hash threshold.
+    // ~150 KB of GeoJSON.
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:wells",
@@ -617,24 +582,13 @@ describe("share links", () => {
       style: STYLE,
     });
 
-    const client = makeMemoryStorage();
-    const { result } = renderHook(() =>
-      useShareLink({
-        getDoc: () => toFile(currentDocument()),
-        client,
-      }),
-    );
-    let url: string | null = null;
-    await act(async () => {
-      url = (await result.current.generate())?.url ?? null;
-    });
-    expect(url).not.toBeNull();
+    const link = await makeShareLink(toFile(currentDocument()));
+    expect(link).not.toBeNull();
 
     // Open the link the way the viewer does.
-    const route = parseRoute(new URL(url as unknown as string));
+    const route = parseRoute(new URL(link!.url));
     const loaded = await loadShareDocument(
       route.kind === "share" ? route.map : null,
-      client,
     );
     expect(loaded.kind).toBe("ready");
     const doc = loaded.kind === "ready" ? loaded.admitted.doc : null;

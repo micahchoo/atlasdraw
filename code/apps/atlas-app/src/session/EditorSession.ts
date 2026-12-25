@@ -10,8 +10,6 @@
 //
 //   store      the open document (state/document.ts)
 //   scene      the drawing, as the document reads it (state/scene.ts)
-//   transport  how a room reaches its relay (state/room.ts); null when this
-//              build has no rooms
 //   view       the editor's view state (session/view.ts)
 //   persistence the autosave's state (state/persistenceState.ts)
 //   history    the one undo history, over the document and the drawing;
@@ -32,7 +30,6 @@ import { createHistory, type EditorHistory } from "./history";
 import { createViewStore, type ViewStore } from "./view";
 
 import type { DocumentStore } from "../state/document";
-import type { RoomTransport } from "../state/room";
 import type { SceneAccess } from "../state/scene";
 import type * as maplibregl from "maplibre-gl";
 
@@ -45,7 +42,6 @@ export interface Notify {
 export interface SessionDeps {
   store: DocumentStore;
   scene: SceneAccess;
-  transport: RoomTransport | null;
   notify: Notify;
   /** A map that is already loaded; normally the map arrives later. */
   map?: maplibregl.Map | null;
@@ -54,7 +50,6 @@ export interface SessionDeps {
 export interface EditorSession {
   readonly store: DocumentStore;
   readonly scene: SceneAccess;
-  readonly transport: RoomTransport | null;
   readonly notify: Notify;
   readonly view: ViewStore;
   readonly persistence: PersistenceStateStore;
@@ -66,7 +61,6 @@ export function createSession(deps: SessionDeps): EditorSession {
   return {
     store: deps.store,
     scene: deps.scene,
-    transport: deps.transport,
     notify: deps.notify,
     view: createViewStore({ map: deps.map }),
     persistence: createPersistenceState(),

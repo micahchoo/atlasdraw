@@ -13,8 +13,7 @@
 // Where the app shows a concept next to Excalidraw's own chrome (the tool
 // strip, the sidebar that holds the Layers panel, a close button), the icon
 // IS Excalidraw's, re-exported below, so the two match exactly. The icons
-// drawn here are the ones Excalidraw does not have, and the comment icon,
-// whose stroke a caller may set (the comment pin draws it at 12px).
+// drawn here are the ones Excalidraw does not have.
 
 import React, { cloneElement } from "react";
 
@@ -90,14 +89,6 @@ export const ChevronRightIcon = excalidraw(chevronRight);
 // ---------------------------------------------------------------------------
 // Icons drawn here
 // ---------------------------------------------------------------------------
-
-/** tabler-icons: message-circle. The comment tool, and a comment's pin.
- * The same path as Excalidraw's messageCircleIcon; drawn here so the pin
- * can set a heavier stroke at its small size. */
-export const CommentIcon = drawn(
-  <path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1" />,
-  1.25,
-);
 
 /** tabler-icons: stack-2 — layered sheets (the sidebar's Layers tab). */
 export const LayersIcon = drawn(

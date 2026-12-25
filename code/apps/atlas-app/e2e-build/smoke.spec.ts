@@ -1,6 +1,6 @@
 /**
  * The production smoke suite: what a visitor does first, on the build that
- * ships, under its base path (/ hosted, /atlasdraw/ on Pages).
+ * ships, under its base path (/atlasdraw/ on Pages).
  *
  * Only the UI drives it. A production build has no development hook, and
  * the first test proves that. Every test also proves that the page broke
@@ -12,7 +12,6 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-const TARGET = process.env.E2E_TARGET === "pages" ? "pages" : "hosted";
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
 /**
@@ -51,9 +50,8 @@ async function watch(page: Page): Promise<Seen> {
   page.on("response", (r) => {
     // GitHub Pages answers a deep link (/atlasdraw/m#...) with 404.html and
     // status 404; the page then boots from it. That is the one 404 allowed.
-    const pagesDeepLink =
-      TARGET === "pages" && r.request().resourceType() === "document";
-    if (r.status() >= 400 && !pagesDeepLink) {
+    const deepLink = r.request().resourceType() === "document";
+    if (r.status() >= 400 && !deepLink) {
       seen.errors.push(`HTTP ${r.status()} ${r.url()}`);
     }
   });
@@ -158,27 +156,21 @@ async function expectRectangle(page: Page, anySize = false): Promise<void> {
   expect(box.width).toBeLessThan(RECT.x1 - RECT.x0 + 8);
 }
 
-/** Draw, then make a read-only share link through the Share dialog. */
+/** Draw, then take the link from the Share dialog. */
 async function shareLink(page: Page): Promise<string> {
   await openEditor(page);
   await drawRectangle(page);
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("main-menu-share").click();
-  await page.getByTestId("share-dialog-pick-readonly").click();
   return page.getByTestId("share-dialog-url").inputValue();
 }
 
-test("the editor boots under its base path; only an e2e build has the hook", async ({
+test("the editor boots under its base path, without the development hook", async ({
   page,
 }) => {
   const seen = await watch(page);
   await openEditor(page);
-  // Pages builds as pages.yml does, so this is the published build's
-  // answer. The hosted build sets VITE_E2E_HOOKS=1 (the config).
-  expect(
-    await page.evaluate(() => "__atlasdraw__" in window),
-    "the development hook is in an e2e build only",
-  ).toBe(TARGET === "hosted");
+  expect(await page.evaluate(() => "__atlasdraw__" in window)).toBe(false);
   // MapLibre's worker loads from the build (lib/maplibreWorker.ts); a wrong
   // worker URL logs "Worker failed to load" and the map paints no tiles.
   await page.waitForTimeout(1500);

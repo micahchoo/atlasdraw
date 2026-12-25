@@ -37,10 +37,8 @@
 //
 // Optional geocoder hook (CsvReadOptions.geocoder). When set AND the CSV has
 // an address column, rows that don't already carry a valid lat/lng pair are
-// resolved via the geocoder. The geocoder is operator-configured, so there is
-// no call-home (docs/architecture/adr/0006-telemetry.md and
-// 0011-hosted-mode-telemetry.md); when `opts.geocoder` is absent the reader
-// makes no network call.
+// resolved via the geocoder. Without it the reader makes no network call, and
+// a CSV with addresses only → ONLY_ADDRESSES.
 
 import Papa from "papaparse";
 
@@ -104,6 +102,8 @@ const WKT_NAME_RE = /^(wkt|geometry|the_geom)$/i;
 type CSVErrorCode =
   | "EMPTY_FILE"
   | "NO_COORD_COLUMNS"
+  /** There is an address column, but no coordinates and no geocoder. */
+  | "ONLY_ADDRESSES"
   | "NO_VALID_WKT"
   | "PARSE_FAILED"
   | "PROJECTED_COORDINATES";
@@ -176,7 +176,13 @@ export async function parseCSV(
   // If there are no coord columns but a geocoder + address column are
   // available, fall through to the geocoder pass instead of throwing.
   // Without a geocoder, throw.
-  if (!hasCoordCols && !(opts?.geocoder && addressCol !== undefined)) {
+  if (!hasCoordCols && addressCol !== undefined && !opts?.geocoder) {
+    throw new CSVParseError(
+      "ONLY_ADDRESSES",
+      `It has addresses in the column "${addressCol}", but no latitude and longitude columns.`,
+    );
+  }
+  if (!hasCoordCols && addressCol === undefined) {
     throw new CSVParseError(
       "NO_COORD_COLUMNS",
       "Could not identify latitude and longitude columns. " +

@@ -369,7 +369,7 @@ describe("MapEditor — GeoJSON drag-and-drop import (T13)", () => {
     expect(callArg.fc.features[0].properties).toEqual({ name: "City Hall" });
   });
 
-  it("surfaces a toast (no layer) for an address-only .csv when no geocoder is configured", async () => {
+  it("asks before it looks up the addresses of an address-only .csv", async () => {
     const registerSpy = vi.spyOn(currentDocument(), "dispatch");
 
     const { container, findByTestId } = render(
@@ -387,9 +387,9 @@ describe("MapEditor — GeoJSON drag-and-drop import (T13)", () => {
     } as unknown as File;
     fireEvent.drop(root, { dataTransfer: { files: [csvFileLike] } });
 
-    const toast = await findByTestId("toast-error");
-    expect(toast.textContent).toMatch(/CSV import failed/);
-    expect(toast.textContent).toMatch(/geocoder/);
+    expect((await findByTestId("confirm-dialog")).textContent).toContain(
+      "Look up the addresses?",
+    );
     expect(registerSpy).not.toHaveBeenCalled();
   });
 });

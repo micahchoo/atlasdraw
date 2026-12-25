@@ -33,7 +33,6 @@ import { ulid } from "ulid";
 
 import { geometryKindOf } from "@atlasdraw/data";
 import { documentFrame, type WorldFrame } from "@atlasdraw/geo";
-import * as Y from "yjs";
 
 import type { LayerStyle } from "@atlasdraw/basemap";
 
@@ -42,7 +41,6 @@ import type { AtlasGeometryKind, Camera } from "@atlasdraw/data";
 import { getAppConfig } from "../config/app-config";
 import { validateLayerStyle } from "../lib/layerStyle";
 
-import { CommentsLayer, seedComments, type Comment } from "./comments";
 import { editorScene, type SceneAccess } from "./scene";
 
 import type { FeatureCollection } from "geojson";
@@ -251,18 +249,6 @@ export type DocumentCommand =
       entry: OverlayEntry;
       fc?: FeatureCollection;
       image?: Blob;
-    }
-  /**
-   * Take this title and these layers and payloads as a whole. An entry or
-   * payload equal by identity to the one held stays as it is. A room uses
-   * it to apply what its collaborators changed.
-   */
-  | {
-      type: "replace-content";
-      title: string;
-      overlays: readonly OverlayEntry[];
-      featureCollections: Readonly<Record<string, FeatureCollection>>;
-      images: Readonly<Record<string, Blob>>;
     };
 
 /**
@@ -273,23 +259,14 @@ export type DispatchResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: string };
 
-/**
- * Who gave a command: the user in this tab, or a collaborator whose change
- * a room applies. Only a local command is an undo step.
- */
-export type CommandOrigin = "local" | "remote";
-
 /** A command that changed the document, and the state it changed. */
 export interface AppliedCommand {
   readonly command: DocumentCommand;
   readonly before: DocumentState;
-  readonly origin: CommandOrigin;
 }
 
-/** What a document is created from: its state, and its comments. */
-export type DocumentInit = Partial<DocumentState> & {
-  comments?: readonly Comment[];
-};
+/** What a document is created from. */
+export type DocumentInit = Partial<DocumentState>;
 
 export interface Document {
   /** Fixed at creation. */
@@ -300,17 +277,14 @@ export interface Document {
    * as it was then (`openDocument`), never the drawing of the other one.
    */
   readonly scene: SceneAccess;
-  /** The comments. A change to them raises the revision. */
-  readonly comments: CommentsLayer;
   /** Rises by one on every change; 0 for a document just created or loaded. */
   readonly revision: number;
   snapshot(): DocumentState;
   /**
    * Run a command. A command that would store a data-layer style the map
-   * cannot draw is refused (lib/layerStyle.ts#validateLayerStyle), whoever
-   * sends it.
+   * cannot draw is refused (lib/layerStyle.ts#validateLayerStyle).
    */
-  dispatch(command: DocumentCommand, origin?: CommandOrigin): DispatchResult;
+  dispatch(command: DocumentCommand): DispatchResult;
   subscribe(listener: () => void): () => void;
   /**
    * Hear each command that changed the document, after the change. A
@@ -380,32 +354,6 @@ function withoutKey<T>(
   return rest;
 }
 
-const KIND_RANK: Record<OverlayEntry["kind"], number> = {
-  data: 0,
-  raster: 1,
-  tile: 2,
-};
-
-/** Kinds in a fixed order, each kind by `order`, ties by id. */
-function canonicalOrder(entries: readonly OverlayEntry[]): OverlayEntry[] {
-  return [...entries].sort(
-    (a, b) =>
-      KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
-      a.order - b.order ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
-}
-
-function sameRecord<T>(
-  a: Readonly<Record<string, T>>,
-  b: Readonly<Record<string, T>>,
-): boolean {
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k])
-  );
-}
-
 /** The first reason the map cannot draw `style`, or null. */
 function styleProblemOf(
   style: unknown,
@@ -414,11 +362,7 @@ function styleProblemOf(
   return validateLayerStyle(style, kind)[0] ?? null;
 }
 
-/**
- * Why the map cannot draw a style that `command` would store, or null. Only
- * styles the command changes are checked: an entry a room sends again by
- * identity was checked when it arrived.
- */
+/** Why the map cannot draw a style that `command` would store, or null. */
 function styleRefusal(
   state: DocumentState,
   command: DocumentCommand,
@@ -444,19 +388,6 @@ function styleRefusal(
       return entry.kind !== "data" || held === entry
         ? null
         : styleProblemOf(entry.style, entry.geometryKind);
-    }
-    case "replace-content": {
-      const held = new Map(state.overlays.map((e) => [e.id, e]));
-      for (const entry of command.overlays) {
-        if (entry.kind !== "data" || held.get(entry.id) === entry) {
-          continue;
-        }
-        const problem = styleProblemOf(entry.style, entry.geometryKind);
-        if (problem) {
-          return `The layer "${entry.label}": ${problem}`;
-        }
-      }
-      return null;
     }
     default:
       return null;
@@ -607,39 +538,6 @@ function reduce(state: DocumentState, command: DocumentCommand): DocumentState {
       });
       return { ...state, overlays: reindex(next) };
     }
-    case "replace-content": {
-      const title = command.title.trim() || DEFAULT_DOCUMENT_TITLE;
-      const held = new Map(state.overlays.map((e) => [e.id, e]));
-      const sameOverlays =
-        command.overlays.length === state.overlays.length &&
-        command.overlays.every((e) => held.get(e.id) === e);
-      const featureCollections = sameRecord(
-        state.featureCollections,
-        command.featureCollections,
-      )
-        ? state.featureCollections
-        : command.featureCollections;
-      const images = sameRecord(state.images, command.images)
-        ? state.images
-        : command.images;
-      if (
-        title === state.title &&
-        sameOverlays &&
-        featureCollections === state.featureCollections &&
-        images === state.images
-      ) {
-        return state;
-      }
-      return {
-        ...state,
-        title,
-        overlays: sameOverlays
-          ? state.overlays
-          : reindex(canonicalOrder(command.overlays)),
-        featureCollections,
-        images,
-      };
-    }
     case "put-layer": {
       const { entry } = command;
       const prefix = { data: "dl:", raster: "rl:", tile: "tl:" }[entry.kind];
@@ -716,15 +614,9 @@ interface SceneHold {
 }
 const sceneHolds = new WeakMap<Document, SceneHold>();
 
-/**
- * A new document. Its comments live in `commentsDoc` when one is given (a
- * room passes its own Y.Doc, already holding the room's comments), and
- * otherwise in a Y.Doc of the document's own, seeded with `initial.comments`.
- */
 export function createDocument(
   initial: DocumentInit = {},
   scene: SceneAccess = editorScene,
-  commentsDoc?: Y.Doc,
 ): Document {
   const createdAt = initial.createdAt ?? new Date().toISOString();
   let state: DocumentState = {
@@ -755,17 +647,6 @@ export function createDocument(
     }
   };
 
-  let ownDoc: Y.Doc | undefined;
-  if (!commentsDoc) {
-    ownDoc = new Y.Doc();
-    seedComments(ownDoc, initial.comments ?? []);
-  }
-  const comments = new CommentsLayer(commentsDoc ?? ownDoc);
-  comments.subscribe(() => {
-    revision += 1;
-    notify();
-  });
-
   let frozen: {
     elements: ReturnType<SceneAccess["elements"]>;
     files: ReturnType<SceneAccess["files"]>;
@@ -778,12 +659,11 @@ export function createDocument(
   const created: Document = {
     id: state.id,
     scene: ownScene,
-    comments,
     get revision() {
       return revision;
     },
     snapshot: () => state,
-    dispatch: (command, origin = "local") => {
+    dispatch: (command) => {
       const refusal = styleRefusal(state, command);
       if (refusal) {
         return { ok: false, reason: refusal };
@@ -797,7 +677,7 @@ export function createDocument(
       revision += 1;
       notify();
       for (const listener of Array.from(commandListeners)) {
-        listener({ command, before, origin });
+        listener({ command, before });
       }
       return { ok: true };
     },

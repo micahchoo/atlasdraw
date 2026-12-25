@@ -17,7 +17,6 @@ import { currentDocument, followDocument } from "../state/document";
 import { liveCamera, loadDocument, toFile } from "../state/documentIO";
 import { copyOfSharedMap } from "../state/myMaps";
 import { admit } from "../state/documentGate";
-import { isRoomDocument } from "../state/room";
 
 import type { Conflict, Lease } from "../state/documentStore";
 import type { PersistenceStore } from "../state/persistence";
@@ -174,10 +173,7 @@ export function holdOpenMaps(
     lease = null;
     heldId = doc.id;
     persistence().setReadOnly(false);
-    // A room's document is the relay's (ADR-0018); no tab owns it.
-    if (!isRoomDocument(doc)) {
-      void hold(doc.id);
-    }
+    void hold(doc.id);
   });
 
   return () => {

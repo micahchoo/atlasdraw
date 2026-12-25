@@ -5,12 +5,12 @@
 // A pin is an ellipse the pin tool made (`customData.tool = "pin"`,
 // tools/seedToElement.ts). Its details live on the element, in
 // `customData.pin`, so they travel with the drawing on every path (file,
-// share link, room) and an edit is one step of the drawing's own history.
+// share link) and an edit is one step of the drawing's own history.
 // The photo is a file of the drawing, named by its id, like an image
 // element's `fileId`.
 //
 // Every reader goes through `readPinDetails`, and the gate repairs a pin
-// from outside with it (roomValidation.ts#checkElement). Text is shown as
+// from outside with it (recordChecks.ts#checkElement). Text is shown as
 // text nodes only. A link is kept only when it is http or https
 // (`safeLink`), and the page shows it with rel="noopener noreferrer".
 //
@@ -32,9 +32,9 @@ import type { ExcalidrawElement } from "@atlasdraw/element/types";
 /** Characters each field may hold. A longer field is dropped, not cut. */
 export const PIN_LIMITS = {
   title: 200,
-  description: 5_000,
+  description: 100_000,
   link: 2_048,
-  /** A file id, as the room's id cap. */
+  /** A file id, as recordChecks.ts caps it. */
   photo: 256,
 } as const;
 

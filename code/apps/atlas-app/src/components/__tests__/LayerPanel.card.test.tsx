@@ -211,7 +211,7 @@ describe("data layer card — provenance", () => {
   });
 
   it("says 'unknown' rather than guessing for a layer with no import record", () => {
-    // Converted annotations and collab-received layers arrive without one.
+    // Converted annotations arrive without one.
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:converted",

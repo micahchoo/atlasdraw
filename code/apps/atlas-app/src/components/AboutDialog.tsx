@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// AboutDialog — telemetry policy + version + license surface.
+// AboutDialog — the version, the licence, and what leaves the browser.
 //
 // Inline styles, root-level mount and no @excalidraw/Dialog dependency, so
 // it is testable in jsdom outside the Excalidraw provider tree.
@@ -11,17 +11,9 @@ import { getAppConfig } from "../config/app-config";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
-import type { BuildTarget } from "../config/app-config";
-
 export interface AboutDialogProps {
   onCloseRequest: () => void;
 }
-
-const BUILD_TARGET_LABEL: Record<BuildTarget, string> = {
-  pages: "Demo edition (static)",
-  "local-only": "Local edition (no backend)",
-  hosted: "Self-hosted edition",
-};
 
 export const AboutDialog: React.FC<AboutDialogProps> = ({ onCloseRequest }) => {
   const cfg = getAppConfig();
@@ -110,16 +102,20 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ onCloseRequest }) => {
             }}
           >
             AGPL-3.0
-          </span>
-        </dd>
-        <dt style={{ color: "var(--ad-ink-tertiary, #868e96)" }}>Edition</dt>
-        <dd data-testid="about-dialog-build-target" style={{ margin: 0 }}>
-          {BUILD_TARGET_LABEL[cfg.buildTarget]}
+          </span>{" "}
+          <a
+            href="https://github.com/micahchoo/atlasdraw"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "var(--ad-accent, #1971c2)" }}
+          >
+            Source code
+          </a>
         </dd>
       </dl>
 
       <section
-        data-testid="about-dialog-telemetry"
+        data-testid="about-dialog-privacy"
         style={{
           background: "#f8f9fa",
           border: "1px solid #e9ecef",
@@ -128,45 +124,16 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ onCloseRequest }) => {
           margin: "0 0 1rem 0",
         }}
       >
-        <strong style={{ fontSize: "0.8125rem" }}>Telemetry policy</strong>
+        <strong style={{ fontSize: "0.8125rem" }}>
+          What leaves your browser
+        </strong>
         <p style={{ margin: "0.25rem 0 0 0", fontSize: "0.8125rem" }}>
-          No analytics. No call-home. No required API keys.{" "}
-          <a
-            href="https://github.com/atlasdraw/atlasdraw/blob/main/docs/architecture/adr/0006-telemetry.md"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: "var(--ad-accent, #1971c2)" }}
-          >
-            ADR-0006
-          </a>
+          Your maps stay in this browser until you send a link or a file. The
+          map background comes from a tile server, so that server sees which
+          area you look at. A street search sends the words you type. There are
+          no analytics.
         </p>
       </section>
-
-      {cfg.showDemoBadge && (
-        <section
-          data-testid="about-dialog-demo-note"
-          style={{
-            background: "#fef3c7",
-            border: "1px solid #fde68a",
-            borderRadius: "4px",
-            padding: "0.625rem 0.75rem",
-            margin: "0 0 1rem 0",
-            fontSize: "0.8125rem",
-          }}
-        >
-          You're using the static demo. Sharing, realtime collaboration, and
-          persistent backends ship with{" "}
-          <a
-            href="https://github.com/atlasdraw/atlasdraw#self-host"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: "var(--ad-accent, #1971c2)" }}
-          >
-            self-hosted Atlasdraw
-          </a>
-          .
-        </section>
-      )}
 
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <Button

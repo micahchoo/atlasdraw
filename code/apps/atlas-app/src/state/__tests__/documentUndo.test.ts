@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from "vitest";
 import { defaultLayerStyle } from "@atlasdraw/basemap";
-import * as Y from "yjs";
 
 import { createHistory } from "../../session/history";
 import {
@@ -158,76 +157,6 @@ describe("document steps", () => {
     expect(refused.ok).toBe(false);
     expect(history.canUndo).toBe(false);
     expect(history.dirty).toBe(false);
-  });
-
-  it("a remote change is no step: undo stays per user", () => {
-    const { history, doc } = setup();
-    addLayer(doc(), "dl:mine");
-    const mine = doc().snapshot();
-
-    // A collaborator adds a layer and turns the basemap.
-    doc().dispatch(
-      {
-        type: "replace-content",
-        title: mine.title,
-        overlays: [
-          ...mine.overlays,
-          { ...mine.overlays[0], id: "dl:theirs", order: 1 },
-        ],
-        featureCollections: { ...mine.featureCollections, "dl:theirs": points },
-        images: mine.images,
-      },
-      "remote",
-    );
-    doc().dispatch({ type: "set-basemap", id: "protomaps-dark" }, "remote");
-
-    history.undo();
-
-    expect(
-      doc()
-        .snapshot()
-        .overlays.map((e) => e.id),
-    ).toEqual(["dl:theirs"]);
-    expect(doc().snapshot().basemap).toBe("protomaps-dark");
-    expect(history.canUndo).toBe(false);
-  });
-
-  it("a comment is a step", () => {
-    const { history, doc } = setup();
-    doc().comments.addComment({
-      text: "Bridge is out",
-      anchor: { kind: "map", lng: 1, lat: 2 },
-      authorId: "u",
-      authorName: "U",
-    });
-    expect(history.dirty).toBe(true);
-
-    history.undo();
-    expect(doc().comments.comments).toEqual([]);
-    history.redo();
-    expect(doc().comments.comments.map((c) => c.text)).toEqual([
-      "Bridge is out",
-    ]);
-  });
-
-  it("a collaborator's comment is no step", () => {
-    const room = new Y.Doc();
-    const store = createDocumentStore();
-    store.setState({ doc: createDocument({}, undefined, room) });
-    const { history, doc } = setup(store);
-
-    const peer = new Y.Doc();
-    const peerDoc = createDocument({}, undefined, peer);
-    peerDoc.comments.addComment({
-      text: "From a peer",
-      anchor: { kind: "map", lng: 0, lat: 0 },
-      authorId: "p",
-      authorName: "P",
-    });
-    Y.applyUpdate(room, Y.encodeStateAsUpdate(peer), "relay");
-
-    expect(doc().comments.comments).toHaveLength(1);
-    expect(history.canUndo).toBe(false);
   });
 
   it("opening another document is not an edit, and its history starts empty", () => {

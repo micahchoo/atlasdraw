@@ -7,7 +7,7 @@
 // there would put all of them in the editor's boot chunk; the parsers load
 // only in the import worker.
 
-import { LIMITS } from "@atlasdraw/protocol";
+import { LIMITS } from "@atlasdraw/data";
 
 export type ImportFormat =
   | "geojson"
@@ -19,7 +19,7 @@ export type ImportFormat =
   | "gpx";
 
 /**
- * The largest file an import reads (protocol LIMITS). A data file becomes
+ * The largest file an import reads (LIMITS). A data file becomes
  * the layer, so its cap is what a server save takes. A GeoTIFF is resampled,
  * so it may be larger. A file over its cap is refused before it is read.
  */

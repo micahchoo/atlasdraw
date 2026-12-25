@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A session for a component test: the editor's open-document store and
-// drawing, no rooms, and the map the test hands in. Per
+// drawing, and the map the test hands in. Per
 // .claude/rules/test-fixtures.md: do not change this to fix one test.
 
 import React from "react";
@@ -19,7 +19,6 @@ export function testSession(
   return createSession({
     store: useDocumentStore,
     scene: editorScene,
-    transport: null,
     notify: { success: () => {}, error: () => {} },
     map: options.map ?? null,
   });

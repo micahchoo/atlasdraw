@@ -2,9 +2,7 @@
 // Canonical Zod schema for `manifest.json`.
 //
 // This is the single source of truth for the persisted manifest shape. The
-// `.atlasdraw` zip reader and writer (`atlasdraw.ts`), the bare-JSON variant
-// (`atlasdraw-json.ts`) and the CLI's lint and convert
-// (`packages/cli/src/commands/`) all parse against `ManifestSchema`.
+// `.atlasdraw` zip reader and writer (`atlasdraw.ts`) parse against it.
 
 import { z } from "zod";
 
@@ -55,8 +53,8 @@ const DataLayerEntrySchema = z.object({
   source: z.string().min(1),
   // Import provenance — the original file name and how many input records the
   // import dropped. Optional because documents written before this field
-  // existed, converted annotations, and collaboratively-received layers have
-  // no import event to describe; the panel renders "unknown" rather than
+  // existed, and converted annotations, have no import event
+  // to describe; the panel renders "unknown" rather than
   // inventing one.
   provenance: z
     .object({
@@ -207,8 +205,8 @@ export interface SceneElement {
 }
 
 /**
- * A comment as the file stores it (`comments.json`). The anchor is kept as
- * written; the app normalises it (protocol `normalizeAnchor`).
+ * A comment in a file an older Atlasdraw wrote (`comments.json`). It is read
+ * and never written: the app turns each one into a pin when the file opens.
  */
 export const SavedCommentSchema = z.object({
   id: z.string(),
@@ -234,6 +232,6 @@ export interface AtlasdrawDocument {
   readonly layers: Map<string, FeatureCollection>;
   readonly styleRef: unknown;
   readonly files: Map<string, Blob>;
-  /** Written to `comments.json` only when there is one. */
+  /** Comments of an older file; read, never written. */
   readonly comments?: ReadonlyArray<SavedComment>;
 }

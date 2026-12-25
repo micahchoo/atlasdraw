@@ -1,10 +1,9 @@
 # syntax=docker/dockerfile:1.7
-ARG VITE_BUILD_TARGET=hosted
-ARG VITE_STORAGE_BASE_URL=http://localhost:4000
-ARG VITE_PMTILES_PATH=/data/world-low-zoom.pmtiles
-ARG VITE_REALTIME_ENABLED=false
-ARG VITE_REALTIME_WS_URL=
-ARG VITE_GEOCODER_ENDPOINT=
+# The defaults are the app's own (src/config/app-config.ts). For a network
+# with no way out: VITE_ALLOW_REMOTE_BASEMAPS=false and an empty
+# VITE_GEOCODER_ENDPOINT.
+ARG VITE_ALLOW_REMOTE_BASEMAPS=true
+ARG VITE_GEOCODER_ENDPOINT=https://photon.komoot.io
 # Extra origins the page may connect to (tile layers on other servers),
 # space-separated. See src/lib/contentSecurityPolicy.ts.
 ARG VITE_CSP_CONNECT_SRC=
@@ -16,25 +15,14 @@ ARG VITE_CSP_CONNECT_SRC=
 # The build stage runs on the builder's own platform: its output is static
 # files, so a multi-platform build needs no emulated Node.
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /repo/code
 COPY code/ ./
 RUN yarn install --immutable
-ARG VITE_BUILD_TARGET
-ARG VITE_STORAGE_BASE_URL
-ARG VITE_PMTILES_PATH
-ARG VITE_REALTIME_ENABLED
-ARG VITE_REALTIME_WS_URL
+ARG VITE_ALLOW_REMOTE_BASEMAPS
 ARG VITE_GEOCODER_ENDPOINT
 ARG VITE_CSP_CONNECT_SRC
-ENV VITE_BUILD_TARGET=$VITE_BUILD_TARGET
-ENV VITE_STORAGE_BASE_URL=$VITE_STORAGE_BASE_URL
-ENV VITE_PMTILES_PATH=$VITE_PMTILES_PATH
-ENV VITE_REALTIME_ENABLED=$VITE_REALTIME_ENABLED
-ENV VITE_REALTIME_WS_URL=$VITE_REALTIME_WS_URL
+ENV VITE_ALLOW_REMOTE_BASEMAPS=$VITE_ALLOW_REMOTE_BASEMAPS
 ENV VITE_GEOCODER_ENDPOINT=$VITE_GEOCODER_ENDPOINT
 ENV VITE_CSP_CONNECT_SRC=$VITE_CSP_CONNECT_SRC
 RUN yarn workspace @atlasdraw/atlas-app build

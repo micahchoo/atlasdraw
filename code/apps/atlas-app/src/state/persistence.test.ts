@@ -147,98 +147,6 @@ describe("createPersistenceStore — one slot per document", () => {
     raw.close();
     await store.close();
   });
-
-  it("tells remoteSave which document the bytes are", async () => {
-    const remoteSave = vi.fn(async () => {});
-    const store = createPersistenceStore({ dbName: freshDb(), remoteSave });
-
-    await store.save(makeDoc(undefined, OTHER));
-
-    expect(remoteSave).toHaveBeenCalledWith(expect.any(Blob), OTHER);
-    await store.close();
-  });
-});
-
-describe("createPersistenceStore — remoteSave callback (T13)", () => {
-  it("fires remoteSave after the IDB write resolves", async () => {
-    const calls: string[] = [];
-    const remoteSave: (blob: Blob, documentId: string) => Promise<void> = vi.fn(
-      async (_blob: Blob, _documentId: string) => {
-        calls.push("remote");
-      },
-    );
-    const store = createPersistenceStore({
-      dbName: freshDb(),
-      remoteSave,
-    });
-    // Hook into the IDB write by reloading immediately — the load() succeeds
-    // only after the put() resolves, so its position in the call log tells
-    // us the IDB write happened before remoteSave.
-    const doc = makeDoc();
-    await store.save(doc);
-    calls.push("post-save");
-
-    expect(remoteSave).toHaveBeenCalledTimes(1);
-    // First argument is a Blob.
-    const mockedRemote = remoteSave as unknown as ReturnType<typeof vi.fn>;
-    const arg = mockedRemote.mock.calls[0]?.[0];
-    expect(arg).toBeInstanceOf(Blob);
-    // remoteSave must have been awaited before save() resolved.
-    expect(calls).toEqual(["remote", "post-save"]);
-    // And the local round-trip still works.
-    const loaded = await store.load();
-    expect(loaded?.manifest.id).toBe(ULID);
-
-    await store.close();
-  });
-
-  it("swallows remoteSave failures — save() resolves", async () => {
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const remoteSave = vi.fn(async () => {
-      throw new Error("network down");
-    });
-    const store = createPersistenceStore({
-      dbName: freshDb(),
-      remoteSave,
-    });
-    const doc = makeDoc();
-    // The promise must NOT reject.
-    await expect(store.save(doc)).resolves.toEqual({
-      kind: "saved",
-      revision: 1,
-    });
-    expect(remoteSave).toHaveBeenCalledTimes(1);
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringContaining("remoteSave failed"),
-      expect.any(Error),
-    );
-
-    errSpy.mockRestore();
-    await store.close();
-  });
-
-  it("tells onRemoteSaveFailed the error, the bytes and the document, so the owner can answer", async () => {
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const refused = new Error("refused");
-    const onRemoteSaveFailed = vi.fn();
-    const store = createPersistenceStore({
-      dbName: freshDb(),
-      remoteSave: vi.fn(async () => {
-        throw refused;
-      }),
-      onRemoteSaveFailed,
-    });
-
-    await store.save(makeDoc());
-
-    expect(onRemoteSaveFailed).toHaveBeenCalledWith(
-      refused,
-      expect.any(Blob),
-      ULID,
-    );
-    errSpy.mockRestore();
-    await store.close();
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -353,7 +261,7 @@ describe("startAutoSave — driven by the history", () => {
     autosave.stop();
   });
 
-  it("nothing to save here (a room): no save, and the history stays dirty", async () => {
+  it("nothing to save here (a viewer): no save, and the history stays dirty", async () => {
     const onSaved = vi.fn();
     const autosave = startAutoSave(store, history, () => null, { onSaved });
 
@@ -514,9 +422,8 @@ describe("createPersistenceStore — the stored copy is never replaced by an old
   // makeDoc's createdAt is 2026-05-06.
   const OLDER = "2026-05-10T00:00:00.000Z";
 
-  it("an older copy that was not read from the slot is refused, and nothing reaches the server", async () => {
+  it("an older copy that was not read from the slot is refused", async () => {
     const dbName = freshDb();
-    const remoteSave = vi.fn(async () => {});
     const tab = createPersistenceStore({ dbName });
     const edited = makeDoc(NEWER);
     await tab.save({
@@ -526,14 +433,13 @@ describe("createPersistenceStore — the stored copy is never replaced by an old
     await tab.close();
 
     // A store that never read the slot: an opened file of the same map.
-    const other = createPersistenceStore({ dbName, remoteSave });
+    const other = createPersistenceStore({ dbName });
     const result = await other.save(makeDoc(OLDER));
 
     expect(result).toEqual({
       kind: "conflict",
       stored: { revision: 1, updatedAt: NEWER },
     });
-    expect(remoteSave).not.toHaveBeenCalled();
     expect((await other.load())?.manifest.title).toBe("Week of edits");
     await other.close();
   });

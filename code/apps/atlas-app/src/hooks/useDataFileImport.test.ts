@@ -107,6 +107,8 @@ const {
 vi.mock("@atlasdraw/data", async (importActual) => ({
   prepareForMap: (await importActual<typeof import("@atlasdraw/data")>())
     .prepareForMap,
+  LIMITS: (await importActual<typeof import("@atlasdraw/data")>()).LIMITS,
+  sizeText: (await importActual<typeof import("@atlasdraw/data")>()).sizeText,
   CoordinateError: (await importActual<typeof import("@atlasdraw/data")>())
     .CoordinateError,
   parseKML: parseKMLMock,
@@ -241,10 +243,14 @@ function Harness({
     registerDataLayer,
     onImported,
     registerRasterLayer as never,
+    askMock,
   );
   lastImportFile = importFile;
   return React.createElement("div", { ref: rootRef, "data-testid": "root" });
 }
+
+/** The editor's question dialog: the answer the test gives. */
+const askMock = vi.fn(async (_question: { body: string }) => false);
 
 function renderHarness(
   registerDataLayer = vi.fn(),
@@ -276,12 +282,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   lastImportFile = null;
   getAppConfigMock.mockReturnValue({ geocoder: undefined });
+  askMock.mockReset();
   parseMock.mockResolvedValue(POLY_FC);
 });
 
 afterEach(() => {
   cleanup();
 });
+
+/** Let the promises that are already resolved run. */
+const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("useDataFileImport — drag-and-drop", () => {
   it("dragover always calls preventDefault, regardless of file type", () => {
@@ -371,39 +381,6 @@ describe("useDataFileImport — drag-and-drop", () => {
     });
   });
 
-  it("CSV path with no geocoder configured calls parseCSV without geocoder options", async () => {
-    parseCSVMock.mockResolvedValue(POLY_FC);
-    const { root, registerDataLayer } = renderHarness();
-    fireEvent.drop(root, { dataTransfer: { files: [makeFile("pts.csv")] } });
-
-    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
-    // Options are always passed (the hook needs `onStats` to record how many
-    // rows the parse dropped), but `geocoder` must stay absent so the reader
-    // makes no network calls (docs/architecture/adr/0006-telemetry.md,
-    // 0011-hosted-mode-telemetry.md).
-    const [, csvOpts] = parseCSVMock.mock.calls[0];
-    expect(csvOpts.geocoder).toBeUndefined();
-    expect(photonGeocoderCtor).not.toHaveBeenCalled();
-  });
-
-  it("CSV path with a configured geocoder passes a PhotonGeocoder to parseCSV", async () => {
-    getAppConfigMock.mockReturnValue({
-      geocoder: { endpoint: "https://photon.example.test" },
-    });
-    parseCSVMock.mockResolvedValue(POLY_FC);
-    const { root, registerDataLayer } = renderHarness();
-    fireEvent.drop(root, {
-      dataTransfer: { files: [makeFile("addresses.csv")] },
-    });
-
-    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
-    expect(photonGeocoderCtor).toHaveBeenCalledWith({
-      endpoint: "https://photon.example.test",
-    });
-    const [, opts] = parseCSVMock.mock.calls[0];
-    expect(opts).toMatchObject({ geocoder: expect.anything() });
-  });
-
   it("Shapefile path: drops a .zip, parses via parseShapefile, registers the data layer", async () => {
     parseShapefileMock.mockResolvedValue(POLY_FC);
     const { root, registerDataLayer } = renderHarness();
@@ -429,25 +406,6 @@ describe("useDataFileImport — drag-and-drop", () => {
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toMatch(/GeoJSON import failed/);
     expect(toast.textContent).toMatch(/bad geometry at feature 2/);
-    expect(registerDataLayer).not.toHaveBeenCalled();
-  });
-
-  it("CSV NO_COORD_COLUMNS without a geocoder appends the geocoder hint to the toast", async () => {
-    parseCSVMock.mockRejectedValue(
-      new FakeCSVParseError(
-        "NO_COORD_COLUMNS",
-        "Could not identify latitude and longitude columns.",
-      ),
-    );
-    getAppConfigMock.mockReturnValue({ geocoder: undefined });
-    const { root, registerDataLayer, findByTestId } = renderHarness();
-    fireEvent.drop(root, {
-      dataTransfer: { files: [makeFile("addresses.csv")] },
-    });
-
-    const toast = await findByTestId("toast-error");
-    expect(toast.textContent).toMatch(/CSV import failed/);
-    expect(toast.textContent).toMatch(/geocoder/);
     expect(registerDataLayer).not.toHaveBeenCalled();
   });
 
@@ -483,26 +441,6 @@ describe("useDataFileImport — drag-and-drop", () => {
     expect(parseMock).not.toHaveBeenCalled();
   });
 
-  it("CSV NO_COORD_COLUMNS WITH a geocoder configured omits the geocoder hint", async () => {
-    parseCSVMock.mockRejectedValue(
-      new FakeCSVParseError(
-        "NO_COORD_COLUMNS",
-        "Could not identify latitude and longitude columns.",
-      ),
-    );
-    getAppConfigMock.mockReturnValue({
-      geocoder: { endpoint: "https://photon.example.test" },
-    });
-    const { root, findByTestId } = renderHarness();
-    fireEvent.drop(root, {
-      dataTransfer: { files: [makeFile("addresses.csv")] },
-    });
-
-    const toast = await findByTestId("toast-error");
-    expect(toast.textContent).toMatch(/CSV import failed/);
-    expect(toast.textContent).not.toMatch(/geocoder/);
-  });
-
   it("does nothing when the root ref never attaches to a DOM node", () => {
     // Harness that calls the hook but never renders the ref'd element —
     // exercises the `if (!root) return;` guard inside the effect.
@@ -521,6 +459,60 @@ describe("useDataFileImport — drag-and-drop", () => {
         ),
       ),
     ).not.toThrow();
+  });
+});
+
+describe("useDataFileImport — a CSV with addresses and no coordinates", () => {
+  const SERVICE = { geocoder: { endpoint: "https://photon.example.test" } };
+
+  beforeEach(() => {
+    // The parser: it can place the rows only with a geocoder.
+    parseCSVMock.mockImplementation(async (_file, opts) => {
+      if (!opts.geocoder) {
+        throw new FakeCSVParseError("ONLY_ADDRESSES", "It has addresses.");
+      }
+      return POLY_FC;
+    });
+  });
+
+  const dropCsv = (root: HTMLElement) =>
+    fireEvent.drop(root, {
+      dataTransfer: { files: [makeFile("clients.csv")] },
+    });
+
+  it("asks before it sends an address to another host, and names the host", async () => {
+    getAppConfigMock.mockReturnValue(SERVICE);
+    askMock.mockResolvedValue(false);
+    const { root, registerDataLayer } = renderHarness();
+    dropCsv(root);
+
+    await waitFor(() => expect(askMock).toHaveBeenCalledTimes(1));
+    expect(askMock.mock.calls[0][0].body).toContain("photon.example.test");
+    await settle();
+    expect(photonGeocoderCtor).not.toHaveBeenCalled();
+    expect(registerDataLayer).not.toHaveBeenCalled();
+  });
+
+  it("looks the addresses up after a yes", async () => {
+    getAppConfigMock.mockReturnValue(SERVICE);
+    askMock.mockResolvedValue(true);
+    const { root, registerDataLayer } = renderHarness();
+    dropCsv(root);
+
+    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
+    expect(photonGeocoderCtor).toHaveBeenCalledWith({
+      endpoint: "https://photon.example.test",
+    });
+  });
+
+  it("with no search service, says what the file lacks", async () => {
+    const { root, findByTestId } = renderHarness();
+    dropCsv(root);
+
+    expect((await findByTestId("toast-error")).textContent).toMatch(
+      /CSV import failed — It has addresses/,
+    );
+    expect(askMock).not.toHaveBeenCalled();
   });
 });
 

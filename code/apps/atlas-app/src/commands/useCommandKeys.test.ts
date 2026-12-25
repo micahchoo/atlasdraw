@@ -80,7 +80,7 @@ describe("a key runs its command", () => {
     const editor = vi.fn();
     drawing.addEventListener("keydown", editor);
 
-    // Copy, copy styles, copy as PNG: the drawing's, not the comment mode's.
+    // Copy, copy styles, copy as PNG: the drawing's.
     for (const init of [
       { key: "c", ctrlKey: true },
       { key: "c", metaKey: true, altKey: true },
@@ -210,12 +210,10 @@ describe("the editor's commands on their keys", () => {
     return map;
   }
 
-  it("? opens the shortcuts, c toggles comment mode, m the Measure tool, Ctrl+K the palette", () => {
+  it("? opens the shortcuts, m toggles the Measure tool, Ctrl+K the palette", () => {
     renderHook(() => useCommandKeys(session));
     const view = () => session.view.getState();
 
-    fireKey({ key: "c" });
-    expect(view().commentMode).toBe(true);
     fireKey({ key: "m" });
     expect(view().measuring).toBe(true);
     fireKey({ key: "?", shiftKey: true });
@@ -239,15 +237,6 @@ describe("the editor's commands on their keys", () => {
 });
 
 describe("Escape", () => {
-  it("leaves comment mode", () => {
-    renderHook(() => useCommandKeys(session));
-    session.view.getState().setCommentMode(true);
-
-    fireKey({ key: "Escape" });
-
-    expect(session.view.getState().commentMode).toBe(false);
-  });
-
   it("cancels the Pin tool (its hint promises it)", () => {
     renderHook(() => useCommandKeys(session));
     act(() => session.view.getState().setAtlasTool(PinTool));
@@ -272,14 +261,14 @@ describe("Escape", () => {
     expect(session.view.getState().atlasTool).toBe(PinTool);
   });
 
-  it("with a dialog open, leaves the mode alone: the dialog takes its own Escape", () => {
+  it("with a dialog open, leaves the tool on: the dialog takes its own Escape", () => {
     renderHook(() => useCommandKeys(session));
-    session.view.getState().setCommentMode(true);
+    act(() => session.view.getState().setAtlasTool(PinTool));
     session.view.getState().openDialog({ kind: "shortcuts" });
 
     fireKey({ key: "Escape" });
 
-    expect(session.view.getState().commentMode).toBe(true);
+    expect(session.view.getState().atlasTool).toBe(PinTool);
   });
 
   describe("with focus in the drawing", () => {
@@ -296,18 +285,18 @@ describe("Escape", () => {
       return { layer, canvas, excalidraw };
     }
 
-    it("leaves comment mode before the drawing sees it", () => {
+    it("cancels the Pin tool before the drawing sees it", () => {
       const { canvas, excalidraw } = drawing();
       renderHook(() => useCommandKeys(session));
-      session.view.getState().setCommentMode(true);
+      act(() => session.view.getState().setAtlasTool(PinTool));
 
       fireKey({ key: "Escape" }, canvas);
 
-      expect(session.view.getState().commentMode).toBe(false);
+      expect(session.view.getState().atlasTool).toBeNull();
       expect(excalidraw).not.toHaveBeenCalled();
     });
 
-    it("goes to the drawing when comment mode is off", () => {
+    it("goes to the drawing when no map tool is on", () => {
       const { canvas, excalidraw } = drawing();
       renderHook(() => useCommandKeys(session));
 
@@ -323,12 +312,12 @@ describe("Escape", () => {
       const typed = vi.fn();
       textarea.addEventListener("keydown", typed);
       renderHook(() => useCommandKeys(session));
-      session.view.getState().setCommentMode(true);
+      act(() => session.view.getState().setAtlasTool(PinTool));
 
       fireKey({ key: "Escape" }, textarea);
 
       expect(typed).toHaveBeenCalledTimes(1);
-      expect(session.view.getState().commentMode).toBe(true);
+      expect(session.view.getState().atlasTool).toBe(PinTool);
     });
   });
 });

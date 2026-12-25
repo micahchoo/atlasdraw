@@ -4,7 +4,7 @@ Atlasdraw — Wildfire Icons asset library
 SPDX-License-Identifier: MIT
 
 Source: hand-drawn in-house by the atlasdraw project (no third-party assets).
-URL:    https://github.com/atlasdraw/atlasdraw
+URL:    https://github.com/micahchoo/atlasdraw
 
 The Excalidraw element JSON in `wildfire-icons.excalidrawlib` was authored
 from scratch using simple geometric primitives (rectangles, ellipses, lines,

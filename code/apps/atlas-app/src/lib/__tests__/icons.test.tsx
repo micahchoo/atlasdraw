@@ -38,7 +38,6 @@ describe("icons", () => {
       .filter((f) => readFileSync(path.join(SRC, f), "utf8").includes("<svg"))
       .sort();
     expect(drawsSvg).toEqual([
-      "components/CursorOverlay.tsx",
       "components/MapCompass.tsx",
       "components/MeasureLayer.tsx",
       "lib/icons.tsx",

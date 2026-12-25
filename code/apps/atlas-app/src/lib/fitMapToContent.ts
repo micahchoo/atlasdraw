@@ -52,7 +52,7 @@ export interface FitBoundsSurface {
  * into the Gulf of Guinea.
  *
  * GeometryCollection is walked recursively even though an import divides it
- * by kind: layers also arrive by conversion and collaboration, and silently
+ * by kind: layers also arrive by conversion, and silently
  * framing nothing is worse than handling the case.
  */
 export function computeFeatureCollectionBounds(

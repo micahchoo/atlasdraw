@@ -2,24 +2,25 @@
 //
 // The page's content security policy. The production build writes it into
 // index.html as the first element of <head> (vite.config.ts#cspPlugin), so
-// every host (nginx, Caddy, Vercel, GitHub Pages, `vite preview`) serves the
-// same policy, made from the same configuration as the bundle.
+// every host (nginx, GitHub Pages, `vite preview`) serves the same
+// policy, made from the same configuration as the bundle.
 //
-// The page holds every map's write key, so a script that runs here can
-// rewrite or delete the user's maps. The policy runs only the page's own
+// The page holds every map of the user, so a script that runs here can
+// change or delete them. The policy runs only the page's own
 // scripts (and its inline boot script, by hash), and the page talks only to
 // its own origin and the hosts the build names: the built-in basemaps, the
-// configured storage, relay and geocoder, the suggested tile layers, and
-// what the operator lists in VITE_CSP_CONNECT_SRC.
+// street search, the suggested tile layers, and what the operator lists in
+// VITE_CSP_CONNECT_SRC.
 //
-// A <meta> policy cannot set frame-ancestors. The servers send that header,
-// per path: /embed/* may be framed (EMBED_FRAME_ANCESTORS), other pages
-// only by the page's own origin. See nginx.conf, infra/caddy/Caddyfile and
-// vercel.json.
+// A <meta> policy cannot set frame-ancestors. nginx.conf sends that header,
+// per path: /embed may be framed (EMBED_FRAME_ANCESTORS), other pages only
+// by the page's own origin. GitHub Pages sends none.
 //
 // Pure: the caller reads the files and the environment.
 
 import { createHash } from "node:crypto";
+
+import { DEFAULT_GEOCODER } from "../config/app-config";
 
 import { SUGGESTED_TILE_LAYERS } from "./tileLayers";
 
@@ -100,9 +101,7 @@ export function contentSecurityPolicy({
   const remote = unique([
     ...styleOrigins(styles),
     ...SUGGESTED_TILE_LAYERS.map((t) => originOf(t.url)),
-    originOf(env.VITE_STORAGE_BASE_URL ?? ""),
-    originOf(env.VITE_REALTIME_WS_URL ?? ""),
-    originOf(env.VITE_GEOCODER_ENDPOINT ?? ""),
+    originOf(env.VITE_GEOCODER_ENDPOINT ?? DEFAULT_GEOCODER),
     ...operatorOrigins(env.VITE_CSP_CONNECT_SRC),
   ]);
   const directives: Array<[string, string[]]> = [

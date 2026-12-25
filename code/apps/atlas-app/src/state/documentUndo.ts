@@ -6,11 +6,7 @@
 // its undo is the inverse command, read off the state before it. A layer
 // command's inverse puts the layer's entry and payload back as they were
 // (`put-layer`), so the entry keeps its place, its style and its identity.
-// Comment edits are steps too (CommentsLayer.trackUndo).
-//
-// A collaborator's change is no step: a room dispatches it with origin
-// "remote", and its comments arrive with the relay as their origin. Opening
-// another document resets the history, so opening is not an edit.
+// Opening another document resets the history, so opening is not an edit.
 
 import type { EditorHistory } from "../session/history";
 import type {
@@ -25,15 +21,12 @@ import type {
 export function inverseOf(
   command: DocumentCommand,
   before: DocumentState,
-): DocumentCommand | null {
+): DocumentCommand {
   switch (command.type) {
     case "rename-document":
       return { type: "rename-document", title: before.title };
     case "set-basemap":
       return { type: "set-basemap", id: before.basemap };
-    case "replace-content":
-      // A room's whole-content update is never the user's own step.
-      return null;
     case "add-data-layer":
     case "add-raster-layer":
     case "add-tile-layer":
@@ -83,31 +76,18 @@ export function mergeKeyOf(command: DocumentCommand): string | undefined {
   }
 }
 
-/** Record the document's local commands and comment edits. */
+/** Record the document's commands. */
 function recordSteps(doc: Document, history: EditorHistory): () => void {
-  const stopCommands = doc.onCommand(
-    ({ command, before, origin }: AppliedCommand) => {
-      if (origin !== "local") {
-        return;
-      }
-      const inverse = inverseOf(command, before);
-      if (!inverse) {
-        return;
-      }
-      history.record(
-        {
-          undo: () => void doc.dispatch(inverse),
-          redo: () => void doc.dispatch(command),
-        },
-        { merge: mergeKeyOf(command) },
-      );
-    },
-  );
-  const stopComments = doc.comments.trackUndo((step) => history.record(step));
-  return () => {
-    stopCommands();
-    stopComments();
-  };
+  return doc.onCommand(({ command, before }: AppliedCommand) => {
+    const inverse = inverseOf(command, before);
+    history.record(
+      {
+        undo: () => void doc.dispatch(inverse),
+        redo: () => void doc.dispatch(command),
+      },
+      { merge: mergeKeyOf(command) },
+    );
+  });
 }
 
 /**

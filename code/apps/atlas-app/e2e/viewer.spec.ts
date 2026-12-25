@@ -2,7 +2,7 @@
  * The read-only viewer on a share link (/m): the map, the drawing in place,
  * the map's title, and "Open in Atlasdraw", which opens a copy in the editor.
  * A small map takes hash mode (`/m#v2:<base64url>`), which needs no storage
- * server; unit tests cover upload links.
+ * server.
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -12,20 +12,16 @@ import {
   getRectangle,
   openEditor,
   setTool,
+  shareLink,
   type AtlasdrawHook,
 } from "./helpers/atlas";
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
-async function shareLink(page: Page): Promise<string> {
+async function shareRectangle(page: Page): Promise<string> {
   await openEditor(page);
   await drawRectangle(page, RECT);
   await setTool(page, "selection");
-  await page.getByTestId("main-menu-trigger").click();
-  await page.getByTestId("main-menu-share").click();
-  await page.getByTestId("share-dialog-pick-readonly").click();
-  const url = await page.getByTestId("share-dialog-url").inputValue();
-  expect(url, "small map takes hash mode").toContain("/m#v2:");
-  return url;
+  return shareLink(page);
 }
 
 /** The painted box on Excalidraw's static canvas, in CSS pixels; null if blank. */
@@ -72,7 +68,7 @@ async function paintedBox(page: Page) {
 test("a share link shows the map, the drawing and the map's title", async ({
   page,
 }) => {
-  const url = await shareLink(page);
+  const url = await shareRectangle(page);
   const viewer = await page.context().newPage();
   await viewer.goto(url.slice(url.indexOf("/m#")));
 
@@ -95,7 +91,7 @@ test("a share link shows the map, the drawing and the map's title", async ({
 test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
   page,
 }) => {
-  const url = await shareLink(page);
+  const url = await shareRectangle(page);
   const visitor = await page.context().browser()!.newContext();
   const viewer = await visitor.newPage();
   await viewer.goto(new URL(url).pathname + new URL(url).hash);
@@ -119,7 +115,7 @@ test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
 test("? opens no help in the viewer: it has no editor keys to explain", async ({
   page,
 }) => {
-  const url = await shareLink(page);
+  const url = await shareRectangle(page);
   const viewer = await page.context().newPage();
   for (const path of ["/m", "/embed"]) {
     await viewer.goto(path + url.slice(url.indexOf("#")));

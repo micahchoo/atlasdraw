@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The document gate: every document from outside this tab (a file, a share
-// link, a server copy, a room snapshot) enters through admit(). Run on real
+// link) enters through admit(). Run on real
 // archive bytes made by the format's own writer.
 
 import { readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { write, type AtlasdrawDocument, type Manifest } from "@atlasdraw/data";
 import { defaultLayerStyle } from "@atlasdraw/basemap";
-import { LIMITS } from "@atlasdraw/protocol";
+import { LIMITS } from "@atlasdraw/data";
 
 import { admit, droppedMessage, type Admitted } from "../documentGate";
 
@@ -178,7 +178,7 @@ describe("admit: what is dropped and counted", () => {
     expect(droppedMessage(result)).toMatch(/5 drawing elements/);
   });
 
-  it("repairs a wrong style field of an element, as a room does", async () => {
+  it("repairs a wrong style field of an element", async () => {
     const scene = [element("a", { strokeWidth: -3, opacity: 900 })];
     const result = admitted(
       await admit(await bytesOf(document({ scene: scene as never })), "file"),
@@ -310,7 +310,7 @@ describe("admit: what is dropped and counted", () => {
     const files = new Map<string, Blob>([
       ["ok", new Blob([PNG_BYTES])],
       ["script", new Blob(["<script>alert(1)</script>"])],
-      ["huge", new Blob([PNG_BYTES, new Uint8Array(LIMITS.record.image)])],
+      ["huge", new Blob([PNG_BYTES, new Uint8Array(LIMITS.image)])],
     ]);
     const scene = ["ok", "script", "huge"].map((fileId) =>
       element(`img-${fileId}`, { type: "image", fileId, status: "saved" }),
@@ -382,10 +382,10 @@ describe("admit: what is refused", () => {
   });
 
   it("refuses a map larger than its source may send, and names the cap", async () => {
-    const big = new Blob([new Uint8Array(LIMITS.upload + 1)]);
+    const big = new Blob([new Uint8Array(LIMITS.link + 1)]);
     const result = await admit(big, "share");
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.reason).toContain("50.0 MB");
+    expect(!result.ok && result.reason).toContain("at most 4.0 MB");
   });
 
   it("refuses a map with no world frame: the drawing cannot be placed", async () => {

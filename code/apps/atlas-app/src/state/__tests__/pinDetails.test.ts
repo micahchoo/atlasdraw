@@ -22,7 +22,7 @@ import {
   setPinDetails,
   withPinDetails,
 } from "../pinDetails";
-import { checkElement } from "../roomValidation";
+import { checkElement } from "../recordChecks";
 
 import { makeFakeExcalidraw } from "./fixtures/documentWorld";
 
@@ -208,18 +208,18 @@ describe("the gate repairs a pin from a stranger", () => {
   });
 
   it("drops a script link and keeps the title", () => {
-    const el = checkElement("p1", record({ title: "Well", link: SCRIPT_LINK }));
+    const el = checkElement(record({ title: "Well", link: SCRIPT_LINK }));
     expect(el?.customData).toEqual({ tool: "pin", pin: { title: "Well" } });
   });
 
   it("removes a pin record with nothing valid in it", () => {
-    const el = checkElement("p1", record({ link: 5 }));
+    const el = checkElement(record({ link: 5 }));
     expect(el?.customData).toEqual({ tool: "pin" });
   });
 
   it("keeps a valid pin record as it is", () => {
     const details = { title: "Well", link: "https://example.org/" };
-    expect(checkElement("p1", record(details))?.customData).toEqual({
+    expect(checkElement(record(details))?.customData).toEqual({
       tool: "pin",
       pin: details,
     });

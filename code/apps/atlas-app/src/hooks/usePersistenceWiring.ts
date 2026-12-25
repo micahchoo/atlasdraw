@@ -5,9 +5,9 @@
 // and start the autosave.
 //
 // What needs a save is the session's history (session/history.ts): its
-// position against the last save. Opening a map, loading a share, joining
-// or leaving a room and a collaborator's change are no step in it. A map
-// that is new to this browser (a copy of a shared map) is saved at once.
+// position against the last save. Opening a map or loading a share is no step
+// in it. A map that is new to this browser (a copy of a shared map) is saved
+// at once.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 
@@ -28,20 +28,7 @@ import {
   toFile,
 } from "../state/documentIO";
 import { admit, type Admitted } from "../state/documentGate";
-import { isRoomDocument } from "../state/room";
-import { getAppConfig } from "../config/app-config";
-import { createHttpStorageClient } from "../services/createHttpStorageClient";
-import {
-  buildRemoteSaveCallback,
-  replaceServerVersion,
-  saveAsNewServerCopy,
-  ServerMapChangedError,
-  ServerMapRefusedError,
-} from "../state/remoteMapIdCache";
-import {
-  loadShareDocument,
-  type ShareLoadResult,
-} from "../state/loadShareDocument";
+import { loadShareDocument } from "../state/loadShareDocument";
 import { copyOfSharedMap } from "../state/myMaps";
 import { answerConflict, holdOpenMaps } from "../session/mapOwnership";
 import { buildRoute, type SharedMap } from "../routes";
@@ -56,20 +43,6 @@ export interface PersistenceWiringNotify {
   success?: (msg: string) => void;
 }
 
-/** Why a shared map did not load, as the end of a sentence. */
-function shareFailure(result: Exclude<ShareLoadResult, { kind: "ready" }>) {
-  switch (result.kind) {
-    case "not-found":
-      return "the link does not point to a map.";
-    case "expired":
-      return "the link has expired.";
-    case "error":
-      return result.message
-        .replace(/\.?$/, ".")
-        .replace(/^./, (c) => c.toLowerCase());
-  }
-}
-
 /** What the wiring needs of the editor's session. */
 export type PersistenceSession = Pick<
   EditorSession,
@@ -78,8 +51,7 @@ export type PersistenceSession = Pick<
 
 /**
  * Wires the persistence lifecycle to `excalidrawAPI`: constructs the
- * PersistenceStore (with optional backend remote-save), loads and opens the
- * last autosaved document, starts auto-save, and mirrors dirty/drain state
+ * PersistenceStore, loads and opens the last autosaved document, starts auto-save, and mirrors dirty/drain state
  * into the session's persistence state. A save reads the camera from the
  * session's map; a load moves it.
  */
@@ -127,95 +99,15 @@ export function usePersistenceWiring(
       return;
     }
 
-    // A build that saves to a server pushes each save there too. The first
-    // push of a map creates it (POST /maps); later pushes update it
-    // (PUT /maps/:id). The id and write key are kept in IndexedDB
-    // (state/remoteMapIdCache.ts), so a reload goes on updating the same map.
-    const cfg = getAppConfig();
-    const client = cfg.enableBackendPersistence
-      ? createHttpStorageClient({ baseUrl: cfg.storageBaseUrl })
-      : null;
-    const remoteSave = client ? buildRemoteSaveCallback(client) : undefined;
-    // A server that refuses the map, or holds another browser's newer save,
-    // gets one question; the cache sends nothing more until it is answered
-    // (state/remoteMapIdCache.ts). Nothing is chosen for the owner.
-    const answerRefusal = async (
-      err: ServerMapRefusedError | ServerMapChangedError,
-      blob: Blob,
-      documentId: string,
-    ) => {
-      const refused = err instanceof ServerMapRefusedError;
-      const yes = await view.getState().ask(
-        refused
-          ? {
-              title: "The server refused this map",
-              body: err.message,
-              confirmLabel: "Save a new server copy",
-              cancelLabel: "Not now",
-            }
-          : {
-              title: "Another browser saved this map",
-              body: `${err.message} Save your version over it, or open Server versions… to see the other one. The server keeps the version you replace.`,
-              confirmLabel: "Save my version",
-              cancelLabel: "Not now",
-            },
-      );
-      if (!yes || !client) {
-        return;
-      }
-      try {
-        await (refused ? saveAsNewServerCopy : replaceServerVersion)(
-          client,
-          blob,
-          documentId,
-        );
-        persistence.getState().setRemoteSaveFailed(false);
-        documentNotify.success?.(
-          refused
-            ? "Saved a new server copy. Links you shared before show the old copy."
-            : "Saved your version on the server.",
-        );
-      } catch (saveErr) {
-        documentNotify.error(
-          `The server did not take the map${
-            saveErr instanceof Error ? `: ${saveErr.message}` : "."
-          }`,
-        );
-      }
-    };
-    const store = createPersistenceStore({
-      remoteSave,
-      onRemoteSaveFailed: (err, blob, documentId) => {
-        // Edge-triggered: tell the owner once on the ok->failed transition,
-        // not on every later autosave tick while the server stays down (that
-        // would show a toast every debounce cycle).
-        const wasFailed = persistence.getState().remoteSaveFailed;
-        persistence.getState().setRemoteSaveFailed(true);
-        if (wasFailed) {
-          return;
-        }
-        if (
-          err instanceof ServerMapRefusedError ||
-          err instanceof ServerMapChangedError
-        ) {
-          void answerRefusal(err, blob, documentId);
-          return;
-        }
-        documentNotify.error(
-          "Couldn't sync to the server — your changes are saved locally but not backed up",
-        );
-      },
-    });
+    const store = createPersistenceStore();
     persistence.getState().setPersistenceStore(store);
 
-    // `forceSave` saves now, past the autosave delay: My maps and a room
-    // call it before the open map leaves the editor. A room's document is the
-    // relay's to keep (docs/architecture/adr/0018-rooms-persist-in-relay-sqlite.md):
-    // the autosave writes only the user's own maps. A tab that does not hold
-    // the map (session/mapOwnership.ts) writes nothing either.
+    // `forceSave` saves now, past the autosave delay: My maps calls it before
+    // the open map leaves the editor. A tab that does not hold the map
+    // (session/mapOwnership.ts) writes nothing.
     const getDoc = () => {
       const doc = currentDocument();
-      return isRoomDocument(doc) || persistence.getState().readOnly
+      return persistence.getState().readOnly
         ? null
         : toFile(doc, undefined, liveCamera(view.getState().map));
     };
@@ -247,8 +139,7 @@ export function usePersistenceWiring(
       return answering;
     };
     const unholdMaps = holdOpenMaps(ownership, store);
-    // The maps and the write keys of their server maps live only in this
-    // site's storage, which a browser may evict when space is low (and
+    // The maps live only in this site's storage, which a browser may evict when space is low (and
     // WebKit after seven days without a visit). Ask once, after the first
     // save, that it be kept: there is something to keep, and a browser
     // grants this more readily to a site the user works in. A refusal
@@ -278,9 +169,6 @@ export function usePersistenceWiring(
       onSaved: () => {
         askToKeepStorage();
         persistence.getState().setLastSavedAt(Date.now());
-        if (!store.remoteSaveFailed()) {
-          persistence.getState().setRemoteSaveFailed(false);
-        }
       },
       onSaveError: () => {
         // The store already logged the error; the user just needs to know
@@ -316,7 +204,6 @@ export function usePersistenceWiring(
     let cancelled = false;
     const abort = new AbortController();
     let unsubCamera: () => void = () => {};
-    persistence.getState().setOwnMapLoaded(false);
     // A copy of a shared map, or null when there is none or it did not load.
     const sharedCopy = async (): Promise<Admitted | null> => {
       const link = openRef.current;
@@ -326,9 +213,7 @@ export function usePersistenceWiring(
       }
       const shared = await loadShareDocument(link);
       if (shared.kind !== "ready") {
-        documentNotify.error(
-          `Couldn't open the shared map: ${shareFailure(shared)}`,
-        );
+        documentNotify.error(shared.message);
         return null;
       }
       // A new id and new dates; the content is what the gate admitted.
@@ -363,8 +248,7 @@ export function usePersistenceWiring(
           );
           return;
         }
-        // A room joined while the autosave was read: the room stays open.
-        if (admitted && loaded && !isRoomDocument(currentDocument())) {
+        if (admitted && loaded) {
           const opened = await loadDocument(admitted, excalidrawAPI, {
             signal: abort.signal,
             map: view.getState().map,
@@ -380,7 +264,7 @@ export function usePersistenceWiring(
             window.history.replaceState(
               window.history.state,
               "",
-              buildRoute({ kind: "editor", room: null, open: null }),
+              buildRoute({ kind: "editor", open: null }),
             );
             documentNotify.success?.(
               `Opened a copy of "${copy.doc.manifest.title}"`,
@@ -410,8 +294,6 @@ export function usePersistenceWiring(
             ? "A newer version of Atlasdraw saved your last map. It is kept in My maps; update Atlasdraw to open it."
             : "Couldn't load your saved map — starting from a blank canvas",
         );
-      } finally {
-        persistence.getState().setOwnMapLoaded(true);
       }
     })();
 
@@ -445,7 +327,6 @@ export function usePersistenceWiring(
       window.removeEventListener("pagehide", onPageHide);
       unsubCamera();
       unholdMaps();
-      persistence.getState().setOwnMapLoaded(true);
       autosave.stop();
       flushRef.current = null;
       persistence.getState().setPersistenceStore(null);

@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The document gate: the one door for a document that comes from outside
-// this tab. A file the user opens, a share link, a server copy, the
-// browser's own saved copy and a room's frame all pass here before the
-// editor, the Document or the map sees them.
+// this tab. A file the user opens, a share link and the browser's own saved
+// copy all pass here before the editor, the Document or the map sees them.
 //
 //   admit(input, from)   Admitted { doc, dropped, repaired } | Refused { reason }
 //
 // What it refuses, with a reason that names the limit or the field:
-//   - bytes over the cap for their source (protocol LIMITS)
+//   - bytes over the cap for their source (LIMITS)
 //   - an archive that expands past LIMITS.archive (the zip reader counts)
 //   - bytes that are not a map, a manifest that fails its schema, a map a
 //     newer Atlasdraw wrote
@@ -17,26 +16,28 @@
 //     frame, so no guess can place the drawing
 //
 // What it drops and counts, so the rest of the map opens:
-//   - elements: an element roomValidation#checkElement refuses (an embedded
+//   - elements: an element recordChecks#checkElement refuses (an embedded
 //     web page, a wrong type, no geometry). A wrong style field is repaired.
 //   - layers: a data layer with no GeoJSON, GeoJSON that is not JSON or not
 //     RFC 7946; a raster with no image; a tile layer whose address the user
-//     could not add; an entry roomValidation#checkOverlay refuses
+//     could not add; an entry recordChecks#checkOverlay refuses
 //   - files: a drawing file that is not an image, or is over the image cap
 //
 // What it repairs, and says so:
 //   - a data layer's style the map cannot draw (lib/layerStyle.ts) is
 //     replaced by the default style. The layer and its data stay.
 //
-// The record checks are roomValidation's: a room checks each record as it
-// arrives with the same functions, so each rule has one copy.
+// What it converts: the comments of an older file become pins
+// (commentPins.ts), so the rest of the app never meets a comment.
 
 import {
   AtlasdrawFormatError,
+  LIMITS,
   SavedCommentSchema,
   geometryKindOf,
   parseManifest,
   read,
+  sizeText,
   type AtlasdrawDocument,
   type Manifest,
   type SavedComment,
@@ -45,13 +46,13 @@ import {
 } from "@atlasdraw/data";
 import { defaultLayerStyle } from "@atlasdraw/basemap";
 import { REFERENCE_ZOOM } from "@atlasdraw/geo";
-import { LIMITS, sizeText } from "@atlasdraw/protocol";
 
 import type { WorldFrameData } from "@atlasdraw/data";
 
 import { validateLayerStyle } from "../lib/layerStyle";
 import { validateTileTemplate } from "../lib/tileLayers";
 
+import { commentPins } from "./commentPins";
 import { elementFileIds } from "./pinDetails";
 import {
   checkElement,
@@ -59,12 +60,12 @@ import {
   checkOverlay,
   checkWorld,
   isImageType,
-} from "./roomValidation";
+} from "./recordChecks";
 
 import type { FeatureCollection } from "geojson";
 
 /** Where a document comes from. */
-export type GateSource = "file" | "share" | "room";
+export type GateSource = "file" | "share";
 
 export interface Dropped {
   /** Drawing elements left out. */
@@ -103,8 +104,7 @@ export interface Refused {
 /** The largest input each source may send, in bytes. */
 const SOURCE_CAP: Readonly<Record<GateSource, number>> = {
   file: LIMITS.archive.totalBytes,
-  share: LIMITS.upload,
-  room: LIMITS.room,
+  share: LIMITS.link,
 };
 
 function refused(reason: string): Refused {
@@ -264,7 +264,7 @@ async function sniffImageType(blob: Blob): Promise<string | null> {
   return null;
 }
 
-/** The raster image types a raster layer may hold (roomValidation's set). */
+/** The raster image types a raster layer may hold (recordChecks's set). */
 const RASTER_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 // ---------------------------------------------------------------------------
@@ -289,7 +289,7 @@ export async function admit(
       if (bytes.size > cap) {
         return refused(
           `This map is ${sizeText(bytes.size)}; a map from ${
-            from === "file" ? "a file" : from === "share" ? "a link" : "a room"
+            from === "file" ? "a file" : "a link"
           } may be at most ${sizeText(cap)}.`,
         );
       }
@@ -326,17 +326,14 @@ async function admitContent(
 
   const scene: SceneElement[] = [];
   for (const raw of file.scene as readonly unknown[]) {
-    const key =
-      typeof raw === "object" && raw !== null && "id" in raw
-        ? String((raw as { id: unknown }).id)
-        : "";
-    const el = checkElement(key, raw);
+    const el = checkElement(raw);
     if (el) {
       scene.push(el as unknown as SceneElement);
     } else {
       dropped.elements += 1;
     }
   }
+  scene.push(...commentPins(file.comments, scene, file.manifest));
 
   const keptFiles = new Map<string, Blob>();
   const layers = new Map<string, FeatureCollection>();
@@ -349,7 +346,7 @@ async function admitContent(
         !image ||
         !type ||
         !RASTER_TYPES.has(type) ||
-        !checkOverlay(entry.id, { ...entry, order: 0 })
+        !checkOverlay({ ...entry, order: 0 })
       ) {
         dropped.layers += 1;
         continue;
@@ -358,11 +355,7 @@ async function admitContent(
       manifestLayers.push(entry);
       continue;
     }
-    const fc = checkFeatures(
-      entry.id,
-      file.layers.get(entry.id),
-      Number.POSITIVE_INFINITY,
-    );
+    const fc = checkFeatures(file.layers.get(entry.id));
     if (!fc) {
       dropped.layers += 1;
       continue;
@@ -375,7 +368,7 @@ async function admitContent(
     }
     const checked = { ...entry, geometryKind, style };
     if (
-      !checkOverlay(entry.id, {
+      !checkOverlay({
         ...checked,
         order: 0,
         featureCount: fc.features.length,
@@ -391,10 +384,7 @@ async function admitContent(
   const tileLayers: TileLayerEntry[] = [];
   for (const entry of file.manifest.tileLayers ?? []) {
     const check = validateTileTemplate(entry.url);
-    if (
-      !check.ok ||
-      !checkOverlay(entry.id, { ...entry, url: check.url, order: 0 })
-    ) {
+    if (!check.ok || !checkOverlay({ ...entry, url: check.url, order: 0 })) {
       dropped.layers += 1;
       continue;
     }
@@ -410,8 +400,7 @@ async function admitContent(
     if (!blob || keptFiles.has(fileId)) {
       continue;
     }
-    const type =
-      blob.size <= LIMITS.record.image ? await sniffImageType(blob) : null;
+    const type = blob.size <= LIMITS.image ? await sniffImageType(blob) : null;
     if (!type || !isImageType(type)) {
       dropped.files += 1;
       continue;
@@ -430,7 +419,6 @@ async function admitContent(
     layers,
     styleRef: file.styleRef,
     files: keptFiles,
-    ...(file.comments.length > 0 ? { comments: file.comments } : {}),
   };
   return { ok: true, doc, dropped, repaired } as unknown as Admitted;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// My maps: what the editor does when the user opens, starts, deletes or
-// restores a map, or opens an earlier server version of it. The maps are the PersistenceStore's `doc:<id>` slots; the
+// My maps: what the editor does when the user opens, starts or deletes a
+// map. The maps are the PersistenceStore's `doc:<id>` slots; the
 // MyMapsDialog shows them and calls these.
 //
 // The open map is kept before another one replaces it: its pending changes
@@ -31,15 +31,9 @@ import {
   type CameraSource,
 } from "./documentIO";
 import { isNewerBuildError } from "./persistence";
-import {
-  deleteServerMap,
-  readServerVersion,
-  saveRestoredVersion,
-} from "./remoteMapIdCache";
 
 import type { PersistenceStateStore } from "./persistenceState";
 import type { History } from "../session/history";
-import type { StorageClient } from "../services/createHttpStorageClient";
 import type * as maplibregl from "maplibre-gl";
 
 export interface MapActionContext {
@@ -124,8 +118,7 @@ export async function openSavedMap(
 }
 
 /**
- * Save the map that was just opened: it is new to this browser (a blank
- * map, a server version). Opening is no edit, so the history does not ask
+ * Save the blank map that was just opened: it is new to this browser. Opening is no edit, so the history does not ask
  * for this save.
  */
 async function saveOpened(ctx: MapActionContext): Promise<void> {
@@ -235,34 +228,19 @@ export async function startNewMap(ctx: MapActionContext): Promise<boolean> {
 }
 
 /**
- * Delete a saved map from this browser, and with `server`, its server copy:
- * every link and embed made from it stops working. The server copy goes
- * first; if it cannot, nothing is deleted, so the user can try again.
- * Deleting the open map first opens a new one, so the deleted map cannot be
+ * Delete a saved map from this browser. Links made from it still work: a
+ * link holds its own copy. Deleting the open map first opens a new one, so the deleted map cannot be
  * saved again.
  */
 export async function deleteSavedMap(
   ctx: MapActionContext,
   id: string,
-  opts: { server?: StorageClient } = {},
 ): Promise<void> {
   const store = ctx.persistence.getState().persistenceStore;
   if (!store) {
     return;
   }
   const title = (await store.list()).find((m) => m.id === id)?.title;
-  const name = title ? `"${title}"` : "the map";
-  if (opts.server) {
-    try {
-      await deleteServerMap(opts.server, id);
-    } catch (err) {
-      console.warn("[atlasdraw] could not delete a server map", err);
-      ctx.notify?.error(
-        `The server copy of ${name} could not be deleted, so nothing was deleted. Try again later.`,
-      );
-      return;
-    }
-  }
   if (id === currentDocument().id) {
     // Its changes go with it: nothing to keep, nothing to ask.
     const opened = await openBlank(ctx);
@@ -278,118 +256,5 @@ export async function deleteSavedMap(
     ctx.notify?.error("The map could not be deleted.");
     return;
   }
-  if (opts.server) {
-    ctx.notify?.success(`Deleted ${name} and its server copy`);
-  } else {
-    ctx.notify?.success(title ? `Deleted ${name}` : "Map deleted");
-  }
-}
-
-export interface VersionContext extends MapActionContext {
-  client: StorageClient;
-}
-
-export interface RestoreContext extends VersionContext {
-  /** Asked before the version replaces the open map. */
-  confirm: () => Promise<boolean>;
-}
-
-/**
- * One server version of the open map, admitted by the gate; null after the
- * user was told why not.
- */
-async function serverVersion(ctx: VersionContext, revision: number) {
-  let bytes: Uint8Array | null;
-  try {
-    bytes = await readServerVersion(ctx.client, currentDocument().id, revision);
-  } catch (err) {
-    console.warn("[atlasdraw] server version read failed", err);
-    ctx.notify?.error(
-      "Could not get this version from the server. Your map did not change.",
-    );
-    return null;
-  }
-  if (!bytes) {
-    ctx.notify?.error("This map has no server copy.");
-    return null;
-  }
-  const decoded = await admit(new Blob([bytes as BlobPart]), "share");
-  if (!decoded.ok) {
-    ctx.notify?.error(
-      `This version cannot open: ${decoded.reason} Your map did not change.`,
-    );
-    return null;
-  }
-  return { bytes, decoded };
-}
-
-/**
- * Replace the open map with one of its server versions, after a yes. The
- * server saves the version as a new revision and keeps the one it replaces
- * (docs/architecture/adr/0020-server-version-history.md), so a restore is
- * never final. The restored map is then saved here too.
- */
-export async function restoreServerVersion(
-  ctx: RestoreContext,
-  revision: number,
-): Promise<void> {
-  const id = currentDocument().id;
-  if (!(await ctx.confirm())) {
-    return;
-  }
-  const version = await serverVersion(ctx, revision);
-  if (!version) {
-    return;
-  }
-  try {
-    await saveRestoredVersion(ctx.client, version.bytes, id);
-  } catch (err) {
-    console.warn("[atlasdraw] server version restore failed", err);
-    ctx.notify?.error(
-      `The server did not take the restore${
-        err instanceof Error ? `: ${err.message}` : "."
-      } Your map did not change.`,
-    );
-    return;
-  }
-  const opened = await loadDocument(version.decoded, ctx.api, {
-    map: ctx.map,
-    onDropped: (message) => ctx.notify?.error(message),
-  });
-  if (!opened) {
-    return;
-  }
-  await saveOpened(ctx);
-  ctx.notify?.success(
-    `Restored an earlier version of "${version.decoded.doc.manifest.title}"`,
-  );
-}
-
-/**
- * Open one server version of the open map as a new map of its own: a look at
- * an old version that changes neither the open map nor the server.
- */
-export async function openServerVersionCopy(
-  ctx: VersionContext,
-  revision: number,
-): Promise<void> {
-  const version = await serverVersion(ctx, revision);
-  if (!version || !(await keepOpenMap(ctx))) {
-    return;
-  }
-  const copy = {
-    ...version.decoded,
-    doc: copyOfSharedMap(version.decoded.doc),
-  };
-  const opened = await loadDocument(copy, ctx.api, {
-    map: ctx.map,
-    onDropped: (message) => ctx.notify?.error(message),
-  });
-  if (!opened) {
-    return;
-  }
-  await saveOpened(ctx);
-  ctx.notify?.success(
-    `Opened a copy of an earlier version of "${copy.doc.manifest.title}"`,
-  );
+  ctx.notify?.success(title ? `Deleted "${title}"` : "Map deleted");
 }

@@ -200,7 +200,6 @@ test("a shape's menu keeps the drawing's own items and adds the registry's", asy
     "Cut",
     "Copy",
     "Delete",
-    "Comment mode",
     "Zoom to selection",
     "Convert selection to data layer",
   ]) {

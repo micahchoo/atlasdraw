@@ -66,13 +66,11 @@ describe("contentSecurityPolicy", () => {
     expect(connect).not.toContain("*");
   });
 
-  it("adds the configured storage, relay and geocoder hosts", () => {
+  it("adds the configured geocoder and tile hosts", () => {
     const connect = directive(
       contentSecurityPolicy({
         ...BASE,
         env: {
-          VITE_STORAGE_BASE_URL: "https://store.example.org/api",
-          VITE_REALTIME_WS_URL: "wss://relay.example.org",
           VITE_GEOCODER_ENDPOINT: "https://photon.example.org/api",
           VITE_CSP_CONNECT_SRC: "https://tiles.example.net https://a.example",
         },
@@ -82,24 +80,11 @@ describe("contentSecurityPolicy", () => {
     expect(connect).toEqual(
       expect.arrayContaining([
         "'self'",
-        "https://store.example.org",
-        "wss://relay.example.org",
         "https://photon.example.org",
         "https://tiles.example.net",
         "https://a.example",
       ]),
     );
-  });
-
-  it("takes a relative storage path as the page's own origin", () => {
-    const connect = directive(
-      contentSecurityPolicy({
-        ...BASE,
-        env: { VITE_STORAGE_BASE_URL: "/api" },
-      }),
-      "connect-src",
-    );
-    expect(connect.filter((s) => s.includes("/api"))).toEqual([]);
   });
 
   it("loads fonts from the page and data URLs only, with no CDN", () => {

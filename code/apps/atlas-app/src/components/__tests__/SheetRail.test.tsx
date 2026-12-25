@@ -330,8 +330,8 @@ describe("SheetRail — keyboard + ARIA", () => {
     expect(container.querySelector("[role=tablist]")).toBe(null);
     expect(container.querySelector("[role=tab]")).toBe(null);
 
-    // Every rail item is a `tab` item — comment mode is on the drawing-tools
-    // toolbar (see CommentModeButton.test.tsx). The selector stays scoped so
+    // Every rail item is a `tab` item — Measure is on the drawing-tools
+    // toolbar. The selector stays scoped so
     // a future non-tab occupant fails loudly rather than silently inheriting
     // the disclosure contract asserted below.
     const buttons = Array.from(

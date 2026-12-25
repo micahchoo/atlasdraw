@@ -9,7 +9,7 @@ import "fake-indexeddb/auto";
 import { beforeEach } from "vitest";
 
 // Before any module that reaches the basemap barrel (state/document does,
-// through the room checks).
+// through the document checks).
 import "./test-url-stub";
 
 import { createDocument, openDocument } from "./state/document";

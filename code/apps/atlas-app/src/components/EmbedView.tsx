@@ -83,8 +83,6 @@ export interface EmbedViewProps {
   chrome: ViewerChrome;
   /** The map the link names; null when the link is damaged (routes.ts). */
   map: SharedMap | null;
-  /** Test seam — override the HTTP client. */
-  client?: Parameters<typeof loadShareDocument>[1];
   /** Test seam — the URL's query string. */
   search?: string;
 }
@@ -92,7 +90,6 @@ export interface EmbedViewProps {
 export const EmbedView: React.FC<EmbedViewProps> = ({
   chrome,
   map,
-  client,
   search,
 }) => {
   const [state, setState] = useState<ViewState>({ kind: "loading" });
@@ -100,7 +97,7 @@ export const EmbedView: React.FC<EmbedViewProps> = ({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await loadShareDocument(map, client);
+      const result = await loadShareDocument(map);
       if (!cancelled) {
         setState(result);
       }
@@ -108,7 +105,7 @@ export const EmbedView: React.FC<EmbedViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [client, map]);
+  }, [map]);
 
   const options = useMemo(
     () => parseEmbedOptions(search ?? window.location.search, chrome),
@@ -118,29 +115,11 @@ export const EmbedView: React.FC<EmbedViewProps> = ({
   if (state.kind === "loading") {
     return <ViewerMessage testid="viewer-loading" title="Loading map…" />;
   }
-  if (state.kind === "not-found") {
-    return (
-      <ViewerMessage
-        testid="viewer-not-found"
-        title="Map not found"
-        body="The link does not point to a map. The owner may have stopped sharing it."
-      />
-    );
-  }
-  if (state.kind === "expired") {
-    return (
-      <ViewerMessage
-        testid="viewer-expired"
-        title="This link has expired"
-        body="Ask the owner for a new link."
-      />
-    );
-  }
   if (state.kind === "error") {
     return (
       <ViewerMessage
         testid="viewer-error"
-        title="Couldn't load map"
+        title="This link does not open"
         body={state.message}
       />
     );
@@ -160,7 +139,7 @@ export const EmbedView: React.FC<EmbedViewProps> = ({
         <span className={styles.spacer} />
         <a
           className={styles.open}
-          href={buildRoute({ kind: "editor", room: null, open: map })}
+          href={buildRoute({ kind: "editor", open: map })}
         >
           Open in Atlasdraw
         </a>

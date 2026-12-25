@@ -1,9 +1,7 @@
 /* MapCompass — bottom-left of the plate.
  *
- * Placement: the plate's other furniture is bottom-centre (.commentModeHint),
- * top-centre (.collabRoomError) and top-right (PresenceList). Bottom-left is
- * the one corner nothing else claims, and it is where a printed sheet puts
- * its compass rose anyway.
+ * Bottom-left is the one corner nothing else claims, and it is where a
+ * printed sheet puts its compass rose anyway.
  *
  * --ad-z-overlay. It has to sit above .atlasToolOverlay
  * (--ad-z-tool-overlay), which covers the whole plate whenever an atlas tool

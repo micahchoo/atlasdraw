@@ -1,8 +1,3 @@
-import { execFileSync } from "child_process";
-import { mkdtempSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
-
 import { defineConfig } from "@playwright/test";
 
 // E2E_PORT lets a run sit beside other checkouts' dev servers. When it is set,
@@ -10,33 +5,6 @@ import { defineConfig } from "@playwright/test";
 // it can never attach to, or fall through to, another tree's server.
 const PORT = Number(process.env.E2E_PORT ?? 5174);
 const BASE_URL = `http://localhost:${PORT}`;
-
-/** A port no process listens on now, from the OS. */
-function freePort(): number {
-  return Number(
-    execFileSync(process.execPath, [
-      "-e",
-      "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})",
-    ])
-      .toString()
-      .trim(),
-  );
-}
-
-// Collaboration specs (e2e/collab.spec.ts) need a relay and an editor built
-// to use it: a second dev server on its own port, a hosted build with rooms
-// on. The relay keeps its rooms in a fresh temporary folder. The ports and
-// URL reach the specs through the environment, which the workers inherit.
-// Workers load this file again; the first load's values stand.
-const RELAY_PORT = Number((process.env.E2E_RELAY_PORT ??= String(freePort())));
-const COLLAB_PORT = Number(
-  (process.env.E2E_COLLAB_PORT ??= String(freePort())),
-);
-process.env.E2E_COLLAB_URL = `http://localhost:${COLLAB_PORT}`;
-const ROOMS_DB = (process.env.E2E_ROOMS_DB ??= join(
-  mkdtempSync(join(tmpdir(), "atlasdraw-rooms-")),
-  "rooms.sqlite",
-));
 
 /**
  * Playwright config for atlas-app E2E tests.
@@ -97,28 +65,6 @@ export default defineConfig({
       url: BASE_URL,
       timeout: 60_000,
       reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: "yarn workspace @atlasdraw/realtime dev",
-      url: `http://localhost:${RELAY_PORT}/health`,
-      env: { PORT: String(RELAY_PORT), ROOMS_DB },
-      timeout: 60_000,
-      reuseExistingServer: false,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: `yarn workspace @atlasdraw/atlas-app dev --port ${COLLAB_PORT} --strictPort`,
-      url: process.env.E2E_COLLAB_URL,
-      env: {
-        VITE_BUILD_TARGET: "hosted",
-        VITE_REALTIME_ENABLED: "true",
-        VITE_REALTIME_WS_URL: `ws://localhost:${RELAY_PORT}`,
-      },
-      timeout: 60_000,
-      reuseExistingServer: false,
       stdout: "ignore",
       stderr: "pipe",
     },

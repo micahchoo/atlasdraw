@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
 
-import { roomFragment, type RoomLink } from "@atlasdraw/protocol";
-
 import {
   buildRoute,
   normalizeBase,
@@ -10,12 +8,6 @@ import {
   toEmbedUrl,
   type Route,
 } from "./routes";
-
-const TOKEN = "abcdefghij_klmnop-qrs";
-const ROOM: RoomLink = {
-  roomId: "0f8fad5b-d9cb-469f-a165-70867728950e",
-  secret: "A".repeat(43),
-};
 
 function at(pathname: string, hash = "", base = "/"): Route {
   return parseRoute({ pathname, hash }, base);
@@ -40,7 +32,6 @@ describe.each([
   it("opens the editor at the base", () => {
     expect(at(base, "", base)).toEqual({
       kind: "editor",
-      room: null,
       open: null,
     });
   });
@@ -49,65 +40,33 @@ describe.each([
     expect(at(base.replace(/\/$/, "") || "/", "", base).kind).toBe("editor");
   });
 
-  it("joins a room from a #room: link on the editor", () => {
-    expect(at(base, roomFragment(ROOM), base)).toEqual({
-      kind: "editor",
-      room: ROOM,
-      open: null,
-    });
-  });
-
   it("reads a hash share on /m", () => {
     expect(at(p("m"), "#v2:AAAA", base)).toEqual({
       kind: "share",
-      map: { hash: "v2:AAAA" },
+      map: "v2:AAAA",
     });
     expect(at(p("m"), "#v1:BBBB", base)).toEqual({
       kind: "share",
-      map: { hash: "v1:BBBB" },
-    });
-  });
-
-  it("reads an upload share on /m/<token>", () => {
-    expect(at(p(`m/${TOKEN}`), "", base)).toEqual({
-      kind: "share",
-      map: { token: TOKEN },
+      map: "v1:BBBB",
     });
   });
 
   it("keeps a bad /m link on the viewer, which says it is bad", () => {
     expect(at(p("m"), "#nonsense", base)).toEqual({ kind: "share", map: null });
-    expect(at(p("m/short"), "", base)).toEqual({ kind: "share", map: null });
+    expect(at(p("m"), "", base)).toEqual({ kind: "share", map: null });
   });
 
-  it("never joins a room from /m", () => {
-    expect(at(p("m"), roomFragment(ROOM), base)).toEqual({
-      kind: "share",
-      map: null,
-    });
-  });
-
-  it("reads /embed links of both kinds", () => {
+  it("reads /embed links", () => {
     expect(at(p("embed"), "#v2:AAAA", base)).toEqual({
       kind: "embed",
-      map: { hash: "v2:AAAA" },
-    });
-    expect(at(p(`embed/${TOKEN}`), "", base)).toEqual({
-      kind: "embed",
-      map: { token: TOKEN },
+      map: "v2:AAAA",
     });
   });
 
   it("opens a copy of a shared map in the editor", () => {
     expect(at(base, "#open:v2:AAAA", base)).toEqual({
       kind: "editor",
-      room: null,
-      open: { hash: "v2:AAAA" },
-    });
-    expect(at(base, `#open:token:${TOKEN}`, base)).toEqual({
-      kind: "editor",
-      room: null,
-      open: { token: TOKEN },
+      open: "v2:AAAA",
     });
   });
 
@@ -117,14 +76,10 @@ describe.each([
 
   it("round-trips every route through buildRoute", () => {
     const routes: Route[] = [
-      { kind: "editor", room: null, open: null },
-      { kind: "editor", room: ROOM, open: null },
-      { kind: "editor", room: null, open: { hash: "v2:AAAA" } },
-      { kind: "editor", room: null, open: { token: TOKEN } },
-      { kind: "share", map: { hash: "v2:AAAA" } },
-      { kind: "share", map: { token: TOKEN } },
-      { kind: "embed", map: { hash: "v1:CCCC" } },
-      { kind: "embed", map: { token: TOKEN } },
+      { kind: "editor", open: null },
+      { kind: "editor", open: "v2:AAAA" },
+      { kind: "share", map: "v2:AAAA" },
+      { kind: "embed", map: "v1:CCCC" },
     ];
     for (const route of routes) {
       const href = buildRoute(route, base);
@@ -137,15 +92,10 @@ describe.each([
 
 describe("buildRoute", () => {
   it("puts every link under the base", () => {
-    expect(buildRoute({ kind: "share", map: { hash: "v2:A" } }, "/")).toBe(
-      "/m#v2:A",
+    expect(buildRoute({ kind: "share", map: "v2:A" }, "/")).toBe("/m#v2:A");
+    expect(buildRoute({ kind: "editor", open: "v2:A" }, "/atlasdraw/")).toBe(
+      "/atlasdraw/#open:v2:A",
     );
-    expect(
-      buildRoute({ kind: "share", map: { token: TOKEN } }, "/atlasdraw/"),
-    ).toBe(`/atlasdraw/m/${TOKEN}`);
-    expect(
-      buildRoute({ kind: "editor", room: ROOM, open: null }, "/atlasdraw/"),
-    ).toBe(`/atlasdraw/${roomFragment(ROOM)}`);
   });
 });
 
@@ -154,9 +104,9 @@ describe("toEmbedUrl", () => {
     expect(toEmbedUrl("https://x.test/m#v2:AAA", "/")).toBe(
       "https://x.test/embed#v2:AAA",
     );
-    expect(
-      toEmbedUrl(`https://x.test/atlasdraw/m/${TOKEN}`, "/atlasdraw/"),
-    ).toBe(`https://x.test/atlasdraw/embed/${TOKEN}`);
+    expect(toEmbedUrl("https://x.test/atlasdraw/m#v2:AAA", "/atlasdraw/")).toBe(
+      "https://x.test/atlasdraw/embed#v2:AAA",
+    );
   });
 
   it("gives back a URL that is not a share unchanged", () => {

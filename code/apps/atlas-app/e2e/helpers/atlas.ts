@@ -147,3 +147,12 @@ export async function rectangleGeography(
     return { west: nw.lng, north: nw.lat, east: se.lng, south: se.lat };
   });
 }
+
+/** Open the Share dialog from the main menu and return the link it made. */
+export async function shareLink(page: Page): Promise<string> {
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("main-menu-share").click();
+  const url = page.getByTestId("share-dialog-url");
+  await url.waitFor();
+  return url.inputValue();
+}

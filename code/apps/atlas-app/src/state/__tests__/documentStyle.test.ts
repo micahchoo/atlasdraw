@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A style the map cannot draw is refused at dispatch, whoever sends it: the
-// style panel, the layer panel's width box, a room, an import. The check is
+// style panel, the layer panel's width box, an import. The check is
 // the style panel's own (lib/layerStyle.ts#validateLayerStyle).
 
 import { describe, expect, it } from "vitest";
@@ -94,20 +94,6 @@ describe("style commands", () => {
     expect(doc.snapshot().overlays).toEqual([]);
   });
 
-  it("refuses content from a room that carries a style the map cannot draw", () => {
-    const doc = withLayer();
-    const entry = roads(doc);
-    const result = doc.dispatch({
-      type: "replace-content",
-      title: "Shared",
-      overlays: [{ ...entry, style: { strokeWidth: -1 } }],
-      featureCollections: doc.snapshot().featureCollections,
-      images: {},
-    });
-    expect(result.ok).toBe(false);
-    expect(roads(doc).style.strokeWidth).toBe(2);
-  });
-
   it("refuses clusters, a heatmap or a size on a line layer", () => {
     const doc = withLayer();
     for (const patch of [
@@ -124,7 +110,7 @@ describe("style commands", () => {
     expect(roads(doc).style).toEqual({ strokeColor: "#333", strokeWidth: 2 });
   });
 
-  it("refuses a point display or a size the map cannot draw, from a room too", () => {
+  it("refuses a point display or a size the map cannot draw", () => {
     const doc = createDocument();
     doc.dispatch({
       type: "add-data-layer",
@@ -142,10 +128,6 @@ describe("style commands", () => {
       label: "Wells",
       style: {},
     });
-    const wells = () =>
-      doc
-        .snapshot()
-        .overlays.find((e) => e.id === "dl:wells") as DataLayerEntry;
     expect(
       doc.dispatch({
         type: "restyle",
@@ -157,11 +139,9 @@ describe("style commands", () => {
     ).toBe(false);
     expect(
       doc.dispatch({
-        type: "replace-content",
-        title: "Shared",
-        overlays: [{ ...wells(), style: { points: "hexbins" as never } }],
-        featureCollections: doc.snapshot().featureCollections,
-        images: {},
+        type: "restyle",
+        id: "dl:wells",
+        patch: { points: "hexbins" as never },
       }).ok,
     ).toBe(false);
     expect(

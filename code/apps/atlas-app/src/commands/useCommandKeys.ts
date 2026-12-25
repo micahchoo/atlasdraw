@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The editor's keys: the commands, as the base of the session's key-scope
-// stack (keyScopes.ts), and the two tools whose state is in the view.
+// stack (keyScopes.ts), and the Pin.
 //
 // The stack listens on the window in the capture phase, so it hears a key
 // before the drawing does. The drawing stops the keys it handles at its own
@@ -22,10 +22,9 @@
 // a dialog that is still loading (a lazy chunk) already keeps the keys from
 // the commands and the tools. The dialog's own Modal goes above it.
 //
-// The tools. Escape leaves comment mode, and Escape cancels the Pin. The
-// Measure tool keeps its own scope (MeasureLayer). A tool hears no key typed
-// into a field or pressed in a menu or a popup: there Escape closes the
-// popup, not the tool.
+// The Pin. Escape cancels it. The Measure tool keeps its own scope
+// (MeasureLayer). A tool hears no key typed into a field or pressed in a menu
+// or a popup: there Escape closes the popup, not the tool.
 
 import { useEffect } from "react";
 
@@ -84,19 +83,13 @@ export function useCommandKeys(
     };
 
     const tools: KeyScope = {
-      name: "comment mode and the Pin",
+      name: "the Pin",
       layer: "tool",
       onKey: (e) => {
         if (e.key !== "Escape" || !isToolKey(e)) {
           return false;
         }
         const state = view.getState();
-        if (state.commentMode) {
-          // Leaving comment mode restores the atlas tool it dropped
-          // (useCommentModeTool). The drawing's tool is never touched.
-          state.setCommentMode(false);
-          return true;
-        }
         if (state.atlasTool) {
           state.setAtlasTool(null);
           return true;

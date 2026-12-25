@@ -30,7 +30,6 @@ import {
   type PersistenceStore,
 } from "../../state/persistence";
 import { sceneOf } from "../../state/scene";
-import { buildRemoteSaveCallback } from "../../state/remoteMapIdCache";
 import {
   createPersistenceState,
   type PersistenceStateStore,
@@ -40,8 +39,6 @@ import {
   makeFakeExcalidraw,
   type FakeExcalidraw,
 } from "../../state/__tests__/fixtures/documentWorld";
-
-import type { StorageClient } from "../../services/createHttpStorageClient";
 
 const A = "01J0000000000000000000000A";
 const B = "01J0000000000000000000000B";
@@ -97,7 +94,7 @@ afterEach(async () => {
   await store.close();
 });
 
-function renderDialog(server: StorageClient | null = null) {
+function renderDialog() {
   const onClose = vi.fn();
   const notify = { success: vi.fn(), error: vi.fn() };
   render(
@@ -108,23 +105,9 @@ function renderDialog(server: StorageClient | null = null) {
       notify={notify}
       onClose={onClose}
       now={() => NOW}
-      server={server}
     />,
   );
   return { onClose, notify };
-}
-
-/** A storage server that holds a copy of map `id`. */
-async function serverWithCopyOf(id: string) {
-  const server = {
-    createMap: vi.fn(async () => ({
-      map: { id: "map000000000000000001" },
-      writeKey: "key-1",
-    })),
-    deleteMap: vi.fn(async () => {}),
-  } as unknown as StorageClient & { deleteMap: ReturnType<typeof vi.fn> };
-  await buildRemoteSaveCallback(server)(new Blob(["x"]), id);
-  return server;
 }
 
 async function seedTwoMaps() {
@@ -245,52 +228,6 @@ describe("MyMapsDialog", () => {
     expect(
       screen.getByTestId("confirm-dialog-confirm").getAttribute("data-tone"),
     ).toBe("destructive");
-    expect(screen.queryByRole("checkbox")).toBeNull();
-  });
-
-  it("offers to delete the server copy too when there is one", async () => {
-    await seedTwoMaps();
-    const server = await serverWithCopyOf(B);
-    renderDialog(server);
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Delete Field sites" }),
-    );
-    const also = await screen.findByRole("checkbox", {
-      name: /also delete the server copy/i,
-    });
-    expect((also as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(also);
-    fireEvent.click(screen.getByRole("button", { name: "Delete map" }));
-
-    await waitFor(() =>
-      expect(server.deleteMap).toHaveBeenCalledWith(
-        "map000000000000000001",
-        "key-1",
-      ),
-    );
-    await waitFor(async () =>
-      expect((await store.list()).map((m) => m.id)).toEqual([A]),
-    );
-  });
-
-  it("keeps the server copy unless asked", async () => {
-    await seedTwoMaps();
-    const server = await serverWithCopyOf(B);
-    renderDialog(server);
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Delete Field sites" }),
-    );
-    await screen.findByRole("checkbox", {
-      name: /also delete the server copy/i,
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Delete map" }));
-
-    await waitFor(async () =>
-      expect((await store.list()).map((m) => m.id)).toEqual([A]),
-    );
-    expect(server.deleteMap).not.toHaveBeenCalled();
   });
 
   it("keeps the map when the confirm is cancelled", async () => {
@@ -361,7 +298,7 @@ describe("MyMapsDialog", () => {
     expect(await screen.findByText("Fresh work")).toBeTruthy();
   });
 
-  it("Back up my maps downloads one file with the maps and says it holds the keys", async () => {
+  it("Back up my maps downloads one file with the maps", async () => {
     await seedTwoMaps();
     const download = vi
       .spyOn(downloadModule, "downloadBlob")
@@ -374,7 +311,7 @@ describe("MyMapsDialog", () => {
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(download.mock.calls[0]![1]).toMatch(/^atlasdraw-backup-.*\.json$/);
     expect(notify.success).toHaveBeenCalledWith(
-      expect.stringMatching(/2 maps.*keep the file private/i),
+      expect.stringMatching(/2 maps/i),
     );
   });
 

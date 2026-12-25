@@ -229,14 +229,6 @@ export const COMMANDS: readonly Command[] = [
     run: (s) => s.view.getState().openDialog({ kind: "my-maps" }),
   },
   {
-    id: "file.server-versions",
-    label: "Server versions…",
-    group: "File",
-    keywords: ["server", "backup", "restore", "history", "revision"],
-    available: (s) => hasDrawing(s) && s.view.getState().backupAvailable,
-    run: (s) => s.view.getState().openDialog({ kind: "server-versions" }),
-  },
-  {
     id: "file.import",
     label: "Import data…",
     group: "File",
@@ -421,18 +413,6 @@ export const COMMANDS: readonly Command[] = [
     available: always,
     run: (s) => s.view.getState().toggleMeasuring(),
   },
-  {
-    id: "tools.comment",
-    label: "Comment mode",
-    group: "Tools",
-    keys: [{ key: "c" }],
-    keywords: ["comment", "threads", "annotate", "review"],
-    // It arms the mode; the next click on the shape anchors the thread.
-    contexts: ["element"],
-    available: always,
-    run: (s) => s.view.getState().toggleCommentMode(),
-  },
-
   // --- View ---
   {
     id: "view.layers",
@@ -574,14 +554,6 @@ export const COMMANDS: readonly Command[] = [
     run: (s) => s.view.getState().toggleDialog("palette"),
   },
   {
-    id: "app.settings",
-    label: "Settings…",
-    group: "Help",
-    keywords: ["storage", "server", "collaboration"],
-    available: always,
-    run: (s) => s.view.getState().openDialog({ kind: "settings" }),
-  },
-  {
     id: "help.shortcuts",
     label: "Keyboard shortcuts",
     group: "Help",
@@ -611,7 +583,6 @@ export const MAIN_MENU: readonly string[] = [
   "file.open",
   "file.save",
   "file.my-maps",
-  "file.server-versions",
   "file.import",
   "file.export",
   "file.share",
@@ -620,7 +591,6 @@ export const MAIN_MENU: readonly string[] = [
   "edit.redo",
   "edit.clear",
   "---",
-  "app.settings",
   "help.shortcuts",
   "help.about",
   "view.theme",

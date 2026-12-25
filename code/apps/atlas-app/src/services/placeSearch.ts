@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Place-search backends for the toolbar geo-search control.
+// The two sources of the place search (hooks/useGeocoderSearch.ts):
 //
-// The DEFAULT source is LocalPlaceIndex: a fully offline, zero-call-home search
-// over public/data/places-index.json, which is prebuilt from the bundled world
-// basemap pmtiles (see scripts/build-place-index.mjs). When an operator has
-// configured a Photon endpoint (VITE_GEOCODER_ENDPOINT), PhotonSource is used
-// instead for richer/address geocoding — an explicit opt-in to calling out.
+// LocalPlaceIndex searches countries, regions and cities in
+// public/data/places-index.json, built from the bundled world basemap
+// (scripts/build-place-index.mjs). Nothing leaves the browser.
 //
-// Both implement PlaceSearchSource so the hook/UI don't care which is active.
+// PhotonSource searches streets and addresses on a Photon server. It is
+// asked only when the user chooses to.
 
 import { PhotonGeocoder } from "@atlasdraw/data";
 
@@ -25,8 +24,15 @@ export interface PlaceHit {
 }
 
 export interface PlaceSearchSource {
-  /** Return up to `limit` candidates, best first. Rejects on transport failure. */
-  search(query: string, limit: number): Promise<PlaceHit[]>;
+  /**
+   * Return up to `limit` candidates, best first; places around `near` come
+   * first where the source can tell. Rejects on transport failure.
+   */
+  search(
+    query: string,
+    limit: number,
+    near?: { lng: number; lat: number },
+  ): Promise<PlaceHit[]>;
 }
 
 /** Shape of an entry in places-index.json (short keys keep the asset small). */
@@ -150,7 +156,7 @@ export class LocalPlaceIndex implements PlaceSearchSource {
   }
 }
 
-/** Photon-backed search (calls out). Used only when an endpoint is configured. */
+/** Streets and addresses, from a Photon server. Calls out. */
 export class PhotonSource implements PlaceSearchSource {
   private readonly geocoder: PhotonGeocoder;
 
@@ -158,8 +164,12 @@ export class PhotonSource implements PlaceSearchSource {
     this.geocoder = new PhotonGeocoder({ endpoint });
   }
 
-  async search(query: string, limit: number): Promise<PlaceHit[]> {
-    const results = await this.geocoder.geocodeCandidates(query, limit);
+  async search(
+    query: string,
+    limit: number,
+    near?: { lng: number; lat: number },
+  ): Promise<PlaceHit[]> {
+    const results = await this.geocoder.geocodeCandidates(query, limit, near);
     return results.map((r) => ({
       lng: r.lng,
       lat: r.lat,

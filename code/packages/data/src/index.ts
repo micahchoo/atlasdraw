@@ -55,6 +55,10 @@ export type {
   SceneElement,
 } from "./manifest-schema";
 
+// Size caps.
+export { LIMITS, sizeText } from "./limits";
+export type { ArchiveLimits } from "./limits";
+
 // Format migrations: every reader brings an older file to the current version.
 export {
   CURRENT_MANIFEST_VERSION,
@@ -73,9 +77,6 @@ export {
   AtlasdrawFormatError,
   AtlasdrawWriteCache,
 } from "./atlasdraw";
-
-// Pure-JSON variant (.atlasdraw.json).
-export { writeJSON, readJSON, AtlasdrawJSONError } from "./atlasdraw-json";
 
 // CSV → GeoJSON parser, with an optional Photon geocoder hook
 // (`CsvReadOptions.geocoder`).
@@ -108,9 +109,7 @@ export type {
   XmlExportOptions,
 } from "./export";
 
-// Photon-compatible geocoder client + LRU cache. Operator-configured; no
-// default endpoint (docs/architecture/adr/0006-telemetry.md and
-// 0011-hosted-mode-telemetry.md).
+// Photon-compatible geocoder client + LRU cache. The caller gives the server.
 export {
   PhotonGeocoder,
   GeocoderNetworkError,

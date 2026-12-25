@@ -29,7 +29,6 @@ function editor(elements: Array<Record<string, unknown>> = []) {
   const s = createSession({
     store: useDocumentStore,
     scene: editorScene,
-    transport: null,
     notify: { success: vi.fn(), error: vi.fn() },
   });
   const fx = makeFakeExcalidraw(elements as never);
@@ -147,11 +146,10 @@ describe("what each menu shows", () => {
     ]);
   });
 
-  it("a shape's menu: Convert, Comment mode and Zoom to selection", () => {
+  it("a shape's menu: Convert and Zoom to selection", () => {
     const { api, items } = editor([rect]);
     api.updateScene({ appState: { selectedElementIds: { r: true } } });
     expect(shown(items, "element")).toEqual([
-      "Comment mode",
       "Zoom to selection",
       "Convert selection to data layer",
     ]);

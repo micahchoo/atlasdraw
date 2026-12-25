@@ -16,11 +16,6 @@
 // file.
 
 import { ulid } from "ulid";
-import {
-  COMMENT_SCHEMA_VERSION,
-  normalizeAnchor,
-  type CommentAnchor,
-} from "@atlasdraw/protocol";
 
 import { CaptureUpdateAction, syncInvalidIndices } from "@atlasdraw/element";
 import {
@@ -219,7 +214,6 @@ export function toFile(
     layers,
     styleRef: {},
     files,
-    comments: doc.comments.comments,
   };
 }
 
@@ -263,9 +257,7 @@ export function markSavedToFile(
  */
 export function hasUnsavedWork(doc: Document): boolean {
   const blank =
-    doc.scene.elements().length === 0 &&
-    doc.snapshot().overlays.length === 0 &&
-    doc.comments.comments.length === 0;
+    doc.scene.elements().length === 0 && doc.snapshot().overlays.length === 0;
   return !blank && fileKeys.get(doc) !== contentKey(doc);
 }
 
@@ -341,11 +333,6 @@ export function fromFile({ doc: file }: Admitted): DocumentInit {
     overlays,
     featureCollections,
     images,
-    comments: (file.comments ?? []).map((c) => ({
-      ...c,
-      anchor: normalizeAnchor(c.anchor as unknown as CommentAnchor),
-      schemaVersion: COMMENT_SCHEMA_VERSION,
-    })),
   };
 }
 
@@ -399,8 +386,7 @@ async function blobToDataURL(blob: Blob): Promise<string> {
  * The new Document settles on the loaded content, so a save with no edit
  * keeps the file's updatedAt. The result is null, and nothing changes, when
  * the open is overtaken while the files are read: `signal` was aborted, a
- * later loadDocument started, or another document was opened (a room that
- * joined meanwhile must not be replaced by an older request).
+ * later loadDocument started, or another document was opened.
  */
 export async function loadDocument(
   admitted: Admitted,

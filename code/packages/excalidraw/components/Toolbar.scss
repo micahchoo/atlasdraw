@@ -61,7 +61,7 @@
     z-index: 1;
   }
 
-  // --- Atlasdraw Collar shell (code/decisions/0010-own-the-fork.md)
+  // --- Atlasdraw Collar shell (docs/architecture/adr/0010-own-the-fork.md)
   // --------------------------------- Portal hosts re-establish the .excalidraw
   // scope inside the app's collar frame (the hosts live OUTSIDE the editor
   // container). Chrome sits flush in the frame: no Island, no shadow — the

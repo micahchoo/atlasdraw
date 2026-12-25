@@ -83,7 +83,7 @@ type MeasureMap = Pick<
 export interface MeasureLayerProps {
   map: maplibregl.Map | null;
   excalidrawAPI: ExcalidrawImperativeAPI | null;
-  /** True while the Pin tool or comment mode owns the click. */
+  /** True while the Pin tool owns the click. */
   otherToolActive: boolean;
   /** Called when the Measure tool turns on: drop the other atlas tool. */
   onStart: () => void;
@@ -461,7 +461,6 @@ export function MeasureLayer({
   onStartRef.current = onStart;
   useEffect(() => {
     if (active) {
-      view.getState().setCommentMode(false);
       onStartRef.current();
     }
   }, [active, view]);

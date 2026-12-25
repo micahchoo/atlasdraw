@@ -11,13 +11,9 @@ import { drawRectangle, openEditor, setTool } from "./helpers/atlas";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
-async function commentModeOn(page: Page): Promise<boolean> {
-  return (
-    (await page
-      .getByTestId("map-editor-root")
-      .getAttribute("data-comment-mode")) === "on"
-  );
-}
+/** The Measure tool on the toolbar, as a screen reader hears it. */
+const measureButton = (page: Page) =>
+  page.getByRole("button", { name: /measure/i }).first();
 
 /** Put the focus in the drawing, as a user does by clicking it. */
 async function focusDrawing(page: Page): Promise<void> {
@@ -34,11 +30,11 @@ test("the palette opens with Ctrl+K and runs the picked command", async ({
   await page.keyboard.press(`${MOD}+k`);
   await expect(page.getByTestId("quick-actions-panel")).toBeVisible();
 
-  await page.getByTestId("quick-actions-search").fill("comment");
+  await page.getByTestId("quick-actions-search").fill("measure");
   await page.keyboard.press("Enter");
 
   await expect(page.getByTestId("quick-actions-panel")).toHaveCount(0);
-  expect(await commentModeOn(page)).toBe(true);
+  await expect(measureButton(page)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Ctrl+K opens the palette even with a shape selected (the drawing's link key loses)", async ({
@@ -59,17 +55,17 @@ test("a command's key works from the drawing, and the shortcuts panel lists it",
   await openEditor(page);
   await focusDrawing(page);
 
-  await page.keyboard.press("c");
-  expect(await commentModeOn(page)).toBe(true);
+  await page.keyboard.press("m");
+  await expect(measureButton(page)).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
-  expect(await commentModeOn(page)).toBe(false);
+  await expect(measureButton(page)).toHaveAttribute("aria-pressed", "false");
 
   await page.keyboard.press("Shift+?");
   const panel = page.getByTestId("keyboard-shortcuts-panel");
   await expect(panel).toBeVisible();
-  await expect(panel.getByTestId("shortcut-row-Comment mode")).toContainText(
-    "C",
-  );
+  await expect(
+    panel.getByTestId("shortcut-row-Measure distance"),
+  ).toContainText("M");
   await expect(panel.getByTestId("shortcut-row-Command palette")).toContainText(
     "K",
   );

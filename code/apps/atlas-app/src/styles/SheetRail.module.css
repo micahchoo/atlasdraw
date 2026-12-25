@@ -90,7 +90,7 @@
    * private to it and cap at --ad-z-drawing in the shared context this
    * tooltip resolves against (nothing between .slot and <body> is a stacking
    * context). So the band that matters is --ad-z-overlay — the same one
-   * .collabRoomError uses to sit over plate content. Verified topmost with the
+   * the banners use to sit over plate content. Verified topmost with the
    * sidebar closed, docked, and undocked. */
   right: calc(100% + var(--ad-space-1));
   z-index: var(--ad-z-overlay);

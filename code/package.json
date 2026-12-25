@@ -1,12 +1,12 @@
 {
   "private": true,
   "name": "atlasdraw-monorepo",
-  "description": "Atlasdraw — collaborative web map studio (Excalidraw + MapLibre fork)",
+  "description": "Atlasdraw — draw on a map and send the link (Excalidraw + MapLibre)",
   "author": "Atlasdraw contributors",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/atlasdraw/atlasdraw.git"
+    "url": "https://github.com/micahchoo/atlasdraw.git"
   },
   "packageManager": "yarn@4.15.0",
   "workspaces": [
@@ -63,7 +63,7 @@
     "test:falsifiable": "node scripts/find-unfalsifiable-tests.mjs",
     "test:code": "eslint --max-warnings=0 .",
     "test:other": "yarn prettier --list-different",
-    "test:typecheck": "yarn build:types && tsc -b && tsc -p packages/tsconfig.fork-tests.json && yarn --cwd ./apps/atlas-app test:typecheck && yarn --cwd ./apps/storage test:typecheck && yarn --cwd ./apps/realtime test:typecheck && yarn --cwd ./packages/protocol test:typecheck && yarn --cwd ./bench test:typecheck",
+    "test:typecheck": "yarn build:types && tsc -b && tsc -p packages/tsconfig.fork-tests.json && yarn --cwd ./apps/atlas-app test:typecheck && yarn --cwd ./bench test:typecheck",
     "test:update": "yarn test:app --update --watch=false",
     "test": "yarn test:app",
     "test:coverage": "vitest --coverage",
@@ -90,7 +90,6 @@
     "ws@^8.13.0": "^8.21.1",
     "ws@~8.17.1": "^8.21.1",
     "ws@~8.18.3": "^8.21.1",
-    "ws@8.5.0": "^8.21.1",
-    "find-my-way@^9.0.0": "^9.7.0"
+    "ws@8.5.0": "^8.21.1"
   }
 }

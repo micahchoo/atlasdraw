@@ -13,7 +13,12 @@
 
 import { expect, test, type Frame, type Page } from "@playwright/test";
 
-import { drawRectangle, getRectangle, openEditor } from "./helpers/atlas";
+import {
+  drawRectangle,
+  getRectangle,
+  openEditor,
+  shareLink,
+} from "./helpers/atlas";
 
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
@@ -36,9 +41,8 @@ async function snippetFor(
     ).__atlasdraw__.map.panBy([2500, 0], { duration: 0 }),
   );
   await page.waitForTimeout(300);
-  await page.getByTestId("main-menu-trigger").click();
-  await page.getByTestId("main-menu-share").click();
-  await page.getByTestId("share-dialog-pick-readonly").click();
+  await shareLink(page);
+  await page.getByText("Put it on a web page").click();
   await expect(page.getByTestId("embed-snippet")).toBeVisible();
   if (choices.legend) {
     await page.getByTestId("embed-legend-toggle").check();

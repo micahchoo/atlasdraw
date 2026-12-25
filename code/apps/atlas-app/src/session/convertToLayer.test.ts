@@ -85,7 +85,6 @@ function sessionWith(api: ExcalidrawImperativeAPI) {
   const s = createSession({
     store,
     scene: editorScene,
-    transport: null,
     notify,
   });
   s.view.getState().setApi(api);

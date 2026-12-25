@@ -7,16 +7,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import LZString from "lz-string";
 
-import { write } from "@atlasdraw/data";
-
-import {
-  savedDocument,
-  savedManifest,
-} from "../state/__tests__/fixtures/documentWorld";
-import {
-  ShareExpiredError,
-  type HttpStorageClient,
-} from "../services/createHttpStorageClient";
+import { savedManifest } from "../state/__tests__/fixtures/documentWorld";
 import { buildRoute, type SharedMap } from "../routes";
 
 import { EmbedView } from "./EmbedView";
@@ -45,11 +36,8 @@ vi.mock("@atlasdraw/basemap", async () => ({
 
 afterEach(cleanup);
 
-const TOKEN = "abcdefghij1234567890K";
-
-const hashMap = (doc: unknown): SharedMap => ({
-  hash: `v1:${LZString.compressToBase64(JSON.stringify(doc))}`,
-});
+const hashMap = (doc: unknown): SharedMap =>
+  `v1:${LZString.compressToBase64(JSON.stringify(doc))}`;
 
 // A link made before v2: the manifest and the drawing, as JSON.
 const mapDoc = {
@@ -61,12 +49,6 @@ const mapDoc = {
   }),
   scene: [],
 };
-
-function stubClient(
-  getShareBlob: HttpStorageClient["getShareBlob"],
-): HttpStorageClient {
-  return { getShareBlob } as unknown as HttpStorageClient;
-}
 
 describe("EmbedView", () => {
   it("says a damaged link is invalid", async () => {
@@ -134,57 +116,8 @@ describe("EmbedView", () => {
     );
     const open = screen.getByRole("link", { name: "Open in Atlasdraw" });
     expect(open.getAttribute("href")).toBe(
-      buildRoute({ kind: "editor", room: null, open: map }),
+      buildRoute({ kind: "editor", open: map }),
     );
-  });
-
-  it("reads an upload link through the storage client's share-blob route", async () => {
-    const blob = await write(savedDocument({ manifest: mapDoc.manifest }));
-    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as ArrayBuffer);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsArrayBuffer(blob);
-    });
-    const getShareBlob = vi.fn(async () => bytes);
-    render(
-      <EmbedView
-        chrome="share"
-        map={{ token: TOKEN }}
-        client={stubClient(getShareBlob)}
-      />,
-    );
-    expect(await screen.findByTestId("viewer-canvas")).toBeTruthy();
-    expect(getShareBlob).toHaveBeenCalledWith(TOKEN);
-    expect(
-      screen
-        .getByRole("link", { name: "Open in Atlasdraw" })
-        .getAttribute("href"),
-    ).toBe(buildRoute({ kind: "editor", room: null, open: { token: TOKEN } }));
-  });
-
-  it("says when an upload link points at nothing", async () => {
-    render(
-      <EmbedView
-        chrome="share"
-        map={{ token: TOKEN }}
-        client={stubClient(async () => null)}
-      />,
-    );
-    expect(await screen.findByTestId("viewer-not-found")).toBeTruthy();
-  });
-
-  it("says when an upload link has expired", async () => {
-    render(
-      <EmbedView
-        chrome="share"
-        map={{ token: TOKEN }}
-        client={stubClient(async () => {
-          throw new ShareExpiredError();
-        })}
-      />,
-    );
-    expect(await screen.findByTestId("viewer-expired")).toBeTruthy();
   });
 
   it("dispatches with ?lock=1 without error", async () => {

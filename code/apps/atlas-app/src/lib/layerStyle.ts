@@ -2,7 +2,7 @@
 //
 // Can the map draw this data-layer style? One answer for every path that
 // sets a style: the style panel before it commits, the document reducer at
-// dispatch, the room's record check and the document gate. The answer is
+// dispatch and the document gate. The answer is
 // MapLibre's own validator, run on the layers the style compiles to.
 //
 // Pure: no map, no document. The reducer imports it, so it must not import

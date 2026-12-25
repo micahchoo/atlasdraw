@@ -62,7 +62,6 @@ function editorSession(): {
   const session = createSession({
     store: useDocumentStore,
     scene: editorScene,
-    transport: null,
     notify: { success: () => {}, error: () => {} },
   });
   const fx = makeFakeExcalidraw();

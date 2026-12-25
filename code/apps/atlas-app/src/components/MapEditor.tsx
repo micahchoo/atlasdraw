@@ -44,8 +44,6 @@ import { useBasemapStyle } from "../hooks/useBasemapStyle";
 import { useBrowserTabTitle } from "../hooks/useBrowserTabTitle";
 import { useCameraBridge } from "../hooks/useCameraBridge";
 import { useCameraRotation } from "../hooks/useCameraRotation";
-import { useCommentModeTool } from "../hooks/useCommentModeTool";
-import { useCommentSearchSources } from "../hooks/useCommentSearchSources";
 import { useDevHandles } from "../hooks/useDevHandles";
 import { useEditorHistory } from "../hooks/useEditorHistory";
 import { useThemeAttribute } from "../hooks/useThemeAttribute";
@@ -54,11 +52,8 @@ import { useMapOverlays } from "../hooks/useMapOverlays";
 import { useMapRef } from "../hooks/useMapRef";
 import { useMapSelect } from "../hooks/useMapSelect";
 import { useMapWheelRouter } from "../hooks/useMapWheelRouter";
-import { useOpenThreadCountFor } from "../hooks/useOpenThreadCount";
 import { usePersistenceWiring } from "../hooks/usePersistenceWiring";
-import { roomConnection, roomProblem, useRoom } from "../hooks/useRoom";
 import { useSelectionSync } from "../hooks/useSelectionSync";
-import { useServerBackup } from "../hooks/useServerBackup";
 import { useSessionImport } from "../hooks/useSessionImport";
 import { useToolState } from "../hooks/useToolState";
 import { LayersIcon } from "../lib/icons";
@@ -67,16 +62,12 @@ import { historyHost } from "../session/history";
 import { SessionProvider } from "../session/SessionContext";
 import { openSceneFile } from "../session/fileActions";
 import { useDocument, useDocumentStore } from "../state/document";
-import { configuredTransport, isRoomDocument } from "../state/room";
 import { editorScene, useSceneBinding } from "../state/scene";
 import styles from "../styles/MapEditor.module.css";
 
 import { useAnnounce } from "./AriaAnnouncer";
 import { Button } from "./Button";
 import { CollarShell } from "./CollarShell";
-import { CommentAnchorsOverlay } from "./CommentAnchorsOverlay";
-import { CommentModeButton } from "./CommentModeButton";
-import { CursorOverlay } from "./CursorOverlay";
 import { EditorDialogs } from "./EditorDialogs";
 import { EditorMenu } from "./EditorMenu";
 import { FeaturePopup } from "./FeaturePopup";
@@ -86,7 +77,6 @@ import { MapCompass } from "./MapCompass";
 import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
 import { PinToolButton } from "./PinToolButton";
-import { PresenceList } from "./PresenceList";
 import { SheetNameField } from "./SheetNameField";
 import { SheetPanelResizer } from "./SheetPanelResizer";
 import { SheetRail } from "./SheetRail";
@@ -141,7 +131,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
     createSession({
       store: useDocumentStore,
       scene: editorScene,
-      transport: configuredTransport(),
       notify: { success: toast.success, error: toast.error },
     }),
   );
@@ -190,15 +179,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   );
 
   const { bridge, onZoomAction } = useCameraBridge(map, api, drawingLayer);
-  const room = useRoom(api, map, session);
-  useEffect(() => {
-    if (room.status === "joined") {
-      toast.success(
-        "You are in a shared map. Your own map stays saved and unchanged.",
-      );
-    }
-  }, [room.status, toast]);
-
   useBrowserTabTitle();
   useSelectionSync(view, api);
   const popup = useMapSelect(session, map, api);
@@ -217,7 +197,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   useMapWheelRouter(rootRef.current, map);
   // The only writer of the overlay part of the map style.
   useMapOverlays(map);
-  useServerBackup(session);
   useSessionImport(session, rootRef, api, panel.open);
   useCommandMenus(session, api);
   useCommandKeys(session);
@@ -235,28 +214,10 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
 
   const { activeAtlasTool, setActiveAtlasTool, dispatchPointerDown } =
     useAtlasdrawTool(view, map, api);
-  const commentMode = useStore(view, (s) => s.commentMode);
-  useCommentModeTool({
-    view,
-    atlasTool: activeAtlasTool,
-    setAtlasTool: setActiveAtlasTool,
-  });
-  const comments = useDocumentStore((s) => s.doc.comments);
-  const openThreadCount = useOpenThreadCountFor(comments);
-  // Memoized in the hook: an unstable array would render the editor again.
-  const searchSources = useCommentSearchSources({
-    commentsLayer: comments,
-    map,
-    excalidrawAPI: api,
-  });
-  // A room's map is the relay's to keep (ADR-0018): its edits are never
-  // "unsaved" here.
-  const unsaved = useSyncExternalStore(
+  const isDirty = useSyncExternalStore(
     session.history.subscribe,
     () => session.history.dirty,
   );
-  const inRoom = useDocumentStore((s) => isRoomDocument(s.doc));
-  const isDirty = unsaved && !inRoom;
   // Another tab holds the open map (session/mapOwnership.ts).
   const readOnly = useStore(session.persistence, (s) => s.readOnly);
   const announce = useAnnounce();
@@ -284,8 +245,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
     [api],
   );
 
-  const problem = roomProblem(room);
-
   return (
     <SessionProvider session={session}>
       <CollarShell
@@ -311,12 +270,9 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
       >
         <div
           ref={rootRef}
-          className={[styles.root, commentMode ? styles.commentMode : ""]
-            .filter(Boolean)
-            .join(" ")}
+          className={styles.root}
           style={{ backgroundColor: mapBackground }}
           data-testid="map-editor-root"
-          data-comment-mode={commentMode ? "on" : undefined}
           // The drawing gate as state a test can read.
           data-drawing-blocked={drawingBlocked ? "true" : undefined}
         >
@@ -375,7 +331,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               UIOptions={EXCALIDRAW_UI_OPTIONS}
               collarToolbarTarget={toolStripHost}
               collarMenuTarget={menuHost}
-              searchSources={searchSources}
               // SheetRail is the sidebar's one trigger surface.
               hideDefaultSidebarTabTriggers
               rightSidebarWidth={sheetPanelWidth}
@@ -387,11 +342,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
                     onToggle={() => commandById("tools.pin")!.run(session)}
                   />
                   <MeasureToolButton />
-                  <CommentModeButton
-                    active={commentMode}
-                    onToggle={view.getState().toggleCommentMode}
-                    openThreadCount={openThreadCount}
-                  />
                 </>
               )}
             >
@@ -400,7 +350,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
           </div>
 
           <FeaturePopup popup={popup.popup} onClose={popup.close} />
-          <CommentAnchorsOverlay map={map} excalidrawAPI={api} />
           {/* Always mounted: it is the one mouse gesture that turns the map. */}
           <MapCompass map={map} rotation={rotation} />
 
@@ -419,38 +368,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
                 Reset north
               </Button>
             </div>
-          )}
-
-          {commentMode && (
-            <div
-              className={styles.commentModeHint}
-              role="status"
-              data-testid="comment-mode-hint"
-            >
-              Click the map or an element to start a thread
-              <span className={styles.commentModeHintKey}>Esc</span>
-              to exit
-            </div>
-          )}
-
-          {room.room && (
-            <>
-              <CursorOverlay map={map} peers={room.peers} />
-              <PresenceList
-                peers={room.peers}
-                self={room.self}
-                onRename={room.rename}
-                connection={roomConnection(room)}
-                onGoTo={(camera) =>
-                  map?.jumpTo({
-                    center: camera.center,
-                    zoom: camera.zoom,
-                    bearing: camera.bearing,
-                    pitch: camera.pitch,
-                  })
-                }
-              />
-            </>
           )}
 
           {/* The handle sits at the panel's edge, which exists only while the
@@ -494,21 +411,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
           <MeasureLayer
             map={map}
             excalidrawAPI={api}
-            otherToolActive={activeAtlasTool !== null || commentMode}
+            otherToolActive={activeAtlasTool !== null}
             onStart={() => setActiveAtlasTool(null)}
           />
 
-          <EditorDialogs startRoom={room.available ? room.start : null} />
-
-          {problem && (
-            <div
-              data-testid="collab-room-error"
-              role="alert"
-              className={styles.collabRoomError}
-            >
-              {problem}
-            </div>
-          )}
+          <EditorDialogs />
         </div>
       </CollarShell>
     </SessionProvider>

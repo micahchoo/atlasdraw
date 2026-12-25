@@ -77,11 +77,8 @@ const pmtilesNotFoundPlugin = {
   },
 };
 
-// GH Pages project sites serve from `https://<user>.github.io/<repo>/`. When
-// `VITE_BUILD_TARGET=pages`, emit asset URLs under that prefix; otherwise `/`.
-// `process.env` here (Node-side config) — not `import.meta.env` (browser-side).
-const BUILD_TARGET = process.env.VITE_BUILD_TARGET;
-const BASE = BUILD_TARGET === "pages" ? "/atlasdraw/" : "/";
+// The path the site is served under: `/`, or `/<repo>/` on GitHub Pages.
+const BASE = process.env.BASE_PATH ?? "/";
 
 // Local-only archives (e.g. india.pmtiles ~4.9 GB) live in `public/data/`
 // for dev convenience but must NOT ship in production builds. Vite's own
@@ -139,15 +136,11 @@ const copyPublicAssetsPlugin = {
 };
 
 // Rank 1 of docs/performance/boot-payload-audit.md. The nginx runtime stage
-// serves these siblings with `gzip_static on` — a client that reaches nginx
-// without Caddy in front used to download the 4.3 MB entry chunk RAW.
+// serves these siblings with `gzip_static on`.
 //
 // gzip only, deliberately. Brotli-11 would save a further ~270 KB on the
 // entry chunk, but nothing in this repo can serve a `.br`: nginx:alpine has
-// no ngx_brotli, Caddy reverse-proxies rather than serving files, and Vercel
-// and GitHub Pages compress on their own and ignore siblings. Emitting `.br`
-// today would be building for no consumer. Revisit if static serving moves
-// to Caddy's file_server.
+// no ngx_brotli, and GitHub Pages compresses on its own and ignores siblings.
 //
 // Runs in closeBundle AFTER copyPublicAssetsPlugin, so it also catches
 // places-index.json. Binary archives never match EXTENSIONS, which is what
@@ -210,18 +203,14 @@ const precompressPlugin = {
 // GitHub Pages serves 404.html for a path with no file, such as a share link
 // `/atlasdraw/m#v2:…`. A copy of index.html there boots the app on every
 // route; routes.ts then reads the path.
-const pagesFallbackPlugin = {
-  name: "atlasdraw-pages-fallback",
+const fallbackPagePlugin = {
+  name: "atlasdraw-fallback-page",
   apply: "build" as const,
-  closeBundle() {
-    if (BUILD_TARGET !== "pages") {
-      return;
-    }
-    const distDir = path.resolve(__dirname, "dist");
-    fs.copyFileSync(
-      path.join(distDir, "index.html"),
-      path.join(distDir, "404.html"),
-    );
+  // Not closeBundle: that also runs after a failed build, and an error here
+  // would hide the one that broke it.
+  writeBundle({ dir }: { dir?: string }) {
+    const dist = dir ?? path.resolve(__dirname, "dist");
+    fs.copyFileSync(path.join(dist, "index.html"), path.join(dist, "404.html"));
   },
 };
 
@@ -272,7 +261,7 @@ export default defineConfig({
     pmtilesNotFoundPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
-    pagesFallbackPlugin,
+    fallbackPagePlugin,
     precompressPlugin,
   ] as any,
   // The import worker (src/lib/import.worker.ts) imports the parsers, which
@@ -283,19 +272,6 @@ export default defineConfig({
     // public/ copy that dragged a 4.9 GB local archive through dist/.
     copyPublicDir: false,
   },
-  // PREVIEW_API_PROXY: `vite preview` sends /api/* to this storage server
-  // with the prefix stripped, as nginx.conf does. The production e2e sets it
-  // (playwright.build.config.ts); nothing else does.
-  preview: process.env.PREVIEW_API_PROXY
-    ? {
-        proxy: {
-          "/api": {
-            target: process.env.PREVIEW_API_PROXY,
-            rewrite: (p: string) => p.replace(/^\/api/, ""),
-          },
-        },
-      }
-    : undefined,
   server: {
     port: 5174,
     fs: {

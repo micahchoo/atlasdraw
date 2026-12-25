@@ -25,12 +25,6 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** "destructive": the confirm button is red. */
   tone?: "default" | "destructive";
-  /** A checkbox that goes with the answer, below the body. */
-  option?: {
-    label: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-  };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -41,7 +35,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmLabel,
   cancelLabel = "Cancel",
   tone = "default",
-  option,
   onConfirm,
   onCancel,
 }) => {
@@ -62,17 +55,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <p id={`${id}-body`} className={styles.body}>
         {body}
       </p>
-      {option && (
-        <label className={styles.option}>
-          <input
-            type="checkbox"
-            checked={option.checked}
-            onChange={(e) => option.onChange(e.target.checked)}
-            data-testid="confirm-dialog-option"
-          />
-          <span>{option.label}</span>
-        </label>
-      )}
       <div className={styles.actions}>
         <Button
           onClick={onCancel}

@@ -1,175 +1,85 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// ShareDialog — share the map read-only, or make it a shared room.
-//
-// Mirrors AboutDialog: inline styles, root-level mount, no @excalidraw/Dialog
-// dependency, fully testable in jsdom outside the Excalidraw provider tree.
-//
-// The dialog opens to a mode picker — "Share read-only" vs "Collaborate".
-// Read-only keeps the hash/upload choice inside useShareLink (the user picks
-// the capability; hash vs upload is decided by the size and the expiry). An
-// upload link reads the document's server map, so a save updates the link
-// and every embed; it lasts until the owner stops it, unless the owner chose
-// an expiry. A chosen expiry always makes an upload link: a hash link holds
-// the map itself and never expires, and its hint says so. Collaborate makes a room from the open map (hooks/useRoom.ts) and
-// shows its link; in a room it shows the link of that room.
-//
-// The dialog is a Modal: it closes on Escape and on a press on its backdrop
-// (tested at mousedown on the backdrop itself; a document-level click test
-// is wrong here, because the picker button unmounts while React handles its
-// click). "Stop sharing this link?" is a Modal inside it: Escape answers the
-// question and leaves the dialog open.
-//
-// A `#room:` link lets anyone who has it edit; the room id alone grants
-// nothing (docs/architecture/adr/0014-collab-trust-model.md). Read-only links (`/m#v2:`, `/m#v1:`, `/m/<token>`) stay
-// read-only. The hint in the collab success state says so.
+// ShareDialog: the link to this map. The dialog makes it at once and offers
+// one act, Copy. The link holds the whole map (lib/shareLink.ts), so a map
+// that is too big for a link gets the other way to send it: the file.
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
-import { useShareLink, type ShareMode } from "../hooks/useShareLink";
 import { embedSnippet, type EmbedChoices } from "../lib/embed";
+import { makeShareLink, type ShareLink } from "../lib/shareLink";
 
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
-
-import type { HttpStorageClient } from "../services/createHttpStorageClient";
 
 export interface ShareDialogProps {
   onCloseRequest: () => void;
   getDoc: () => AtlasdrawDocument;
-  /** Null: this build has no server (hooks/useShareLink.ts). */
-  client: HttpStorageClient | null;
-  /**
-   * Make a room from the open map, or keep the editor's room; resolves with
-   * its URL. Null when the editor offers no rooms: Collaborate is not shown.
-   */
-  startRoom: (() => Promise<string>) | null;
+  /** Save the map to a file, for a map too big for a link. */
+  onSaveFile: () => void;
 }
 
-type DialogView =
-  | { kind: "picker" }
-  | { kind: "readonly-loading" }
-  | {
-      kind: "readonly-success";
-      url: string;
-      mode: ShareMode;
-      token: string | null;
-      expiresAt: string | null;
-      frozen: boolean;
+type LinkState =
+  | { kind: "making" }
+  | ({ kind: "ready" } & ShareLink)
+  | { kind: "too-big" }
+  | { kind: "failed" };
+
+/** Copy text, and say for a moment that it is copied. */
+function useCopy(): [boolean, (text: string) => Promise<boolean>] {
+  const [copied, setCopied] = useState(false);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+      return true;
+    } catch {
+      // The browser refused: the field can be selected and copied by hand.
+      return false;
     }
-  | { kind: "revoked" }
-  | { kind: "collab-loading" }
-  | { kind: "collab-success"; url: string }
-  /** `message` null: the share hook's own error says what went wrong. */
-  | { kind: "error"; message: string | null };
-
-/** The read-only link's lifetime, as the picker offers it. "" is none. */
-const EXPIRY_CHOICES: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "", label: "Until you stop it" },
-  { value: "7", label: "7 days" },
-  { value: "30", label: "30 days" },
-];
-
-const HASH_HINT =
-  "This link holds a copy of the map. Later edits do not change it, and it never expires.";
-
-/** What the read-only link shows, as the picker offers it. */
-const SHOWS_CHOICES: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "latest", label: "Each new save" },
-  { value: "frozen", label: "This version only" },
-];
-
-/** What an upload link does when the map changes, and how long it works. */
-function uploadHint(expiresAt: string | null, frozen: boolean): string {
-  const updates = frozen
-    ? "It shows the map as it is now; later saves do not change it."
-    : "Each save updates this link and every embed made from it.";
-  const lasts =
-    expiresAt === null
-      ? "It works until you stop it."
-      : `It stops working on ${new Date(expiresAt).toLocaleDateString()}.`;
-  return `Anyone with this link can view the map. ${updates} ${lasts}`;
+  };
+  return [copied, copy];
 }
 
-// The capability of a room link, said to the person who shares it.
-const COLLAB_HINT = "Collaborative — anyone with this link can edit.";
+const hint: React.CSSProperties = {
+  margin: "0 0 0.75rem 0",
+  fontSize: "0.8125rem",
+  color: "var(--ad-ink-secondary, #495057)",
+};
 
 export const ShareDialog: React.FC<ShareDialogProps> = ({
   onCloseRequest,
   getDoc,
-  client,
-  startRoom,
+  onSaveFile,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<DialogView>({ kind: "picker" });
-  /** The link the user is asked about stopping; null when not asked. */
-  const [confirmStop, setConfirmStop] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [expiry, setExpiry] = useState("");
-  const [shows, setShows] = useState("latest");
-  const {
-    generate,
-    revoke,
-    error: shareError,
-  } = useShareLink({
-    getDoc,
-    client,
-  });
+  const [link, setLink] = useState<LinkState>({ kind: "making" });
+  const [copied, copy] = useCopy();
 
-  const startReadonly = async () => {
-    setView({ kind: "readonly-loading" });
-    const link = await generate(expiry === "" ? null : Number(expiry), {
-      frozen: shows === "frozen",
-    });
-    if (link === null) {
-      setView({ kind: "error", message: null });
-      return;
-    }
-    setView({ kind: "readonly-success", ...link });
-  };
-
-  const stopSharing = async (token: string) => {
-    setConfirmStop(null);
-    if (await revoke(token)) {
-      setView({ kind: "revoked" });
-    } else {
-      setView({ kind: "error", message: null });
-    }
-  };
-
-  const startCollab = async () => {
-    setView({ kind: "collab-loading" });
-    try {
-      if (!startRoom) {
-        throw new Error("Shared maps are not available here.");
-      }
-      setView({ kind: "collab-success", url: await startRoom() });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to start collaboration.";
-      setView({ kind: "error", message });
-    }
-  };
-
-  const currentUrl =
-    view.kind === "readonly-success" || view.kind === "collab-success"
-      ? view.url
-      : null;
-
-  const handleCopy = async () => {
-    if (!currentUrl) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(currentUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      inputRef.current?.select();
-    }
-  };
+  // The map as it is when the dialog opens; the dialog covers it after that.
+  const getDocRef = useRef(getDoc);
+  useEffect(() => {
+    let gone = false;
+    void makeShareLink(getDocRef.current())
+      .then(
+        (made): LinkState =>
+          made ? { kind: "ready", ...made } : { kind: "too-big" },
+      )
+      .catch((err): LinkState => {
+        console.warn("[share] could not make the link", err);
+        return { kind: "failed" };
+      })
+      .then((next) => {
+        if (!gone) {
+          setLink(next);
+        }
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   return (
     <Modal
@@ -192,6 +102,8 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
         padding: "1.25rem 1.5rem",
         maxWidth: "480px",
         width: "calc(100% - 2rem)",
+        maxHeight: "calc(100% - 2rem)",
+        overflowY: "auto",
         boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
         color: "var(--ad-ink, #212529)",
         fontSize: "0.875rem",
@@ -201,189 +113,58 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
       <h2
         id="share-dialog-title"
         style={{
-          margin: "0 0 0.75rem 0",
+          margin: "0 0 0.5rem 0",
           fontSize: "1.125rem",
           fontWeight: 600,
         }}
       >
-        Share map
+        Share this map
       </h2>
 
-      {view.kind === "picker" && (
-        <div
-          data-testid="share-dialog-mode-picker"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-            margin: "0 0 0.75rem 0",
-          }}
-        >
-          <button
-            type="button"
-            onClick={startReadonly}
-            data-testid="share-dialog-pick-readonly"
-            style={{
-              padding: "10px 14px",
-              border: "1px solid #adb5bd",
-              borderRadius: "4px",
-              background: "var(--ad-surface-raised, #ffffff)",
-              color: "var(--ad-ink, #212529)",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              cursor: "pointer",
-              textAlign: "left",
-            }}
-          >
-            Share read-only
-            <div
-              style={{
-                fontSize: "0.75rem",
-                fontWeight: 400,
-                color: "var(--ad-ink-secondary, #495057)",
-                marginTop: "2px",
-              }}
-            >
-              Recipients can view the map, not edit it.
-            </div>
-          </button>
-          {client && (
-            <>
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  fontSize: "0.75rem",
-                  color: "var(--ad-ink-secondary, #495057)",
-                }}
-              >
-                Read-only link works
-                <select
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
-                  data-testid="share-dialog-expiry"
-                  style={{ fontSize: "0.75rem" }}
-                >
-                  {EXPIRY_CHOICES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  fontSize: "0.75rem",
-                  color: "var(--ad-ink-secondary, #495057)",
-                }}
-              >
-                Read-only link shows
-                <select
-                  value={shows}
-                  onChange={(e) => setShows(e.target.value)}
-                  data-testid="share-dialog-shows"
-                  style={{ fontSize: "0.75rem" }}
-                >
-                  {SHOWS_CHOICES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-          {startRoom && (
-            <button
-              type="button"
-              onClick={startCollab}
-              data-testid="share-dialog-pick-collab"
-              style={{
-                padding: "10px 14px",
-                border: "1px solid var(--ad-accent, #1971c2)",
-                borderRadius: "4px",
-                background: "var(--ad-accent, #1971c2)",
-                color: "var(--ad-ink-inverse, #ffffff)",
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                textAlign: "left",
-              }}
-            >
-              Collaborate
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  fontWeight: 400,
-                  color: "#dbeafe",
-                  marginTop: "2px",
-                }}
-              >
-                Live editing — anyone with the link can edit.
-              </div>
-            </button>
-          )}
-        </div>
-      )}
-
-      {(view.kind === "readonly-loading" || view.kind === "collab-loading") && (
-        <div data-testid="share-dialog-loading" style={{ padding: "0.5rem 0" }}>
-          {view.kind === "collab-loading"
-            ? "Starting collaboration…"
-            : "Generating share link…"}
-        </div>
-      )}
-
-      {view.kind === "revoked" && (
-        <p
-          data-testid="share-dialog-revoked"
-          role="status"
-          style={{ margin: "0 0 0.75rem 0" }}
-        >
-          This link no longer works. Embeds made from it are blank.
+      {link.kind === "making" && (
+        <p data-testid="share-dialog-loading" role="status" style={hint}>
+          Making the link…
         </p>
       )}
 
-      {view.kind === "error" && (
-        <div
-          data-testid="share-dialog-error"
-          role="alert"
-          style={{
-            background: "#fff5f5",
-            border: "1px solid #ffc9c9",
-            color: "#c92a2a",
-            padding: "0.5rem 0.75rem",
-            borderRadius: "4px",
-            margin: "0 0 0.75rem 0",
-            fontSize: "0.8125rem",
-          }}
-        >
-          {view.message ?? shareError ?? "Failed to generate share link."}
+      {(link.kind === "too-big" || link.kind === "failed") && (
+        <div data-testid="share-dialog-error" role="alert">
+          <p style={hint}>
+            {link.kind === "too-big"
+              ? "This map is too big for a link. Save it as a file and send the file. The other person opens it here with Open."
+              : "The link could not be made. Save the map as a file and send the file."}
+          </p>
+          <Button
+            variant="primary"
+            onClick={onSaveFile}
+            data-testid="share-dialog-save-file"
+            style={{ margin: "0 0 0.75rem 0" }}
+          >
+            Save the file
+          </Button>
         </div>
       )}
 
-      {currentUrl && (
+      {link.kind === "ready" && (
         <>
+          <p style={hint}>
+            Anyone with the link can see the map as it is now. If you change the
+            map, send a new link.
+          </p>
           <div
-            style={{
-              display: "flex",
-              gap: "0.5rem",
-              marginBottom: "0.5rem",
-            }}
+            style={{ display: "flex", gap: "0.5rem", margin: "0 0 0.75rem 0" }}
           >
             <input
               ref={inputRef}
               type="text"
               readOnly
-              value={currentUrl}
+              value={link.url}
+              aria-label="Link to this map"
               data-testid="share-dialog-url"
               onFocus={(e) => e.currentTarget.select()}
               style={{
                 flex: 1,
+                minWidth: 0,
                 padding: "6px 8px",
                 border: "1px solid #ced4da",
                 borderRadius: "4px",
@@ -395,54 +176,48 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
             />
             <Button
               variant="primary"
-              onClick={handleCopy}
+              onClick={() =>
+                void copy(link.url).then((ok) => {
+                  if (!ok) {
+                    inputRef.current?.select();
+                  }
+                })
+              }
               data-testid="share-dialog-copy"
             >
               {copied ? "Copied" : "Copy link"}
             </Button>
           </div>
-          {view.kind === "readonly-success" && (
-            <p
-              data-testid="share-dialog-mode-hint"
-              data-mode={view.mode}
-              style={{
-                margin: "0 0 0.75rem 0",
-                fontSize: "0.75rem",
-                color: "var(--ad-ink-secondary, #495057)",
-              }}
-            >
-              {view.mode === "hash"
-                ? HASH_HINT
-                : uploadHint(view.expiresAt, view.frozen)}
+          {link.long && (
+            <p data-testid="share-dialog-long" style={hint}>
+              This is a long link ({link.url.length.toLocaleString()}{" "}
+              characters). Some chat and mail apps cut long links. Send it to
+              yourself first, or{" "}
+              <button
+                type="button"
+                onClick={onSaveFile}
+                data-testid="share-dialog-save-file"
+                style={{
+                  padding: 0,
+                  border: 0,
+                  background: "none",
+                  font: "inherit",
+                  color: "var(--ad-accent, #1971c2)",
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                }}
+              >
+                send the file
+              </button>
+              .
             </p>
           )}
-          {view.kind === "readonly-success" && view.token !== null && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setConfirmStop(view.token)}
-              data-testid="share-dialog-revoke"
-              style={{ margin: "0 0 0.75rem 0" }}
-            >
-              Stop sharing this link
-            </Button>
-          )}
-          {view.kind === "readonly-success" && (
-            <EmbedSnippet shareUrl={currentUrl} />
-          )}
-          {view.kind === "collab-success" && (
-            <p
-              data-testid="share-dialog-mode-hint"
-              data-mode="collab"
-              style={{
-                margin: "0 0 0.75rem 0",
-                fontSize: "0.75rem",
-                color: "var(--ad-ink-secondary, #495057)",
-              }}
-            >
-              {COLLAB_HINT}
-            </p>
-          )}
+          <details data-testid="embed-disclosure">
+            <summary style={{ cursor: "pointer", fontSize: "0.8125rem" }}>
+              Put it on a web page
+            </summary>
+            <EmbedSnippet shareUrl={link.url} />
+          </details>
         </>
       )}
 
@@ -451,16 +226,6 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
           Close
         </Button>
       </div>
-      {confirmStop !== null && (
-        <ConfirmDialog
-          title="Stop sharing this link?"
-          body="Everyone who has the link, and every embed made from it, loses the map. You cannot undo this."
-          confirmLabel="Stop sharing"
-          tone="destructive"
-          onConfirm={() => void stopSharing(confirmStop)}
-          onCancel={() => setConfirmStop(null)}
-        />
-      )}
     </Modal>
   );
 };
@@ -490,7 +255,7 @@ function heightOf(text: string): number | null {
 }
 
 const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopy();
   const [legend, setLegend] = useState(false);
   const [view, setView] = useState<EmbedChoices["view"]>("fit");
   const [height, setHeight] = useState("");
@@ -500,18 +265,8 @@ const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
     height: heightOf(height),
   });
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked — the textarea is selectable as a manual fallback.
-    }
-  };
-
   return (
-    <div data-testid="embed-snippet-section" style={{ marginTop: "0.25rem" }}>
+    <div data-testid="embed-snippet-section" style={{ marginTop: "0.5rem" }}>
       <label
         htmlFor="embed-snippet"
         style={{
@@ -601,7 +356,7 @@ const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
       </p>
       <Button
         size="sm"
-        onClick={copy}
+        onClick={() => void copy(snippet)}
         data-testid="embed-snippet-copy"
         style={{ marginTop: "0.375rem" }}
       >

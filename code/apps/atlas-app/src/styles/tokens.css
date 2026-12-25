@@ -111,11 +111,10 @@
    * on this ladder. */
   --ad-z-map: 0; /* MapLibre */
   --ad-z-drawing: 1; /* Excalidraw, with its toolbar and sidebar inside */
-  --ad-z-cursor: 2; /* the room's cursors */
   --ad-z-legend: 3; /* the map's legend and credit in the embed */
   --ad-z-tool-overlay: 5; /* an atlas tool's capture layer, measure lines */
   --ad-z-neatline: 6; /* the collar's inner neatline, printed over the map */
-  --ad-z-overlay: 10; /* hints, banners, popups, presence, compass, handles */
+  --ad-z-overlay: 10; /* hints, banners, popups, compass, handles */
   --ad-z-toast: 50; /* the toasts and their live regions */
   /* A popover portaled to <body>, and a dialog's scrim. One band: the later
    * one in the DOM paints on top. */

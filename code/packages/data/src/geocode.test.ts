@@ -43,7 +43,7 @@ function okResponse(body: unknown): Response {
 }
 
 describe("PhotonGeocoder — construction", () => {
-  it("requires an endpoint (zero-call-home; ADR-0006 / ADR-0011)", () => {
+  it("requires an endpoint", () => {
     // @ts-expect-error — exercising the runtime guard.
     expect(() => new PhotonGeocoder({})).toThrow(/endpoint is required/);
     expect(() => new PhotonGeocoder({ endpoint: "" })).toThrow(
@@ -307,8 +307,45 @@ describe("PhotonGeocoder.geocodeCandidates — multi-result place search", () =>
     expect(results).toHaveLength(2);
     expect(results[0]).toMatchObject({ lng: -122.68, lat: 45.52 });
     expect(results[1]).toMatchObject({ lng: -70.26, lat: 43.66 });
-    expect(results[0].displayName).toBe("Portland, Portland, USA");
+    expect(results[0].displayName).toBe("Portland, USA");
     expect(results[0].confidence).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("names a street address by its number and street", async () => {
+    const body = {
+      type: "FeatureCollection",
+      features: [
+        {
+          geometry: { type: "Point", coordinates: [77.6, 12.97] },
+          properties: {
+            housenumber: "12",
+            street: "Church Street",
+            city: "Bengaluru",
+            state: "Karnataka",
+            country: "India",
+          },
+        },
+      ],
+    };
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      (async () => okResponse(body)) as unknown as typeof fetch,
+    );
+    expect((await g.geocodeCandidates("12 church st"))[0].displayName).toBe(
+      "12 Church Street, Bengaluru, Karnataka, India",
+    );
+  });
+
+  it("asks for the places around `near` first", async () => {
+    const fetchMock = vi.fn(async (_url: string) => okResponse(photonFC([])));
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      fetchMock as unknown as typeof fetch,
+    );
+    await g.geocodeCandidates("mg road", 5, { lng: 77.6, lat: 13 });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://photon.example/api?q=mg%20road&limit=5&lat=13&lon=77.6",
+    );
   });
 
   it("uses the passed limit (not limitPerQuery) in the request URL", async () => {

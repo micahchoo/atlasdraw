@@ -9,17 +9,14 @@
 //
 // Covered cases:
 //   1. write → read (zip path) preserves manifest/scene/layers/files/styleRef.
-//   2. writeJSON → readJSON (JSON path) preserves manifest/scene/layers/styleRef.
-//   3. writeJSON rejects with HAS_BINARY_ATTACHMENTS when files non-empty.
-//   4. read rejects with INVALID_MANIFEST on tampered manifest.json.
-//   5. Empty-doc round-trip (empty layers, empty files, minimal scene).
+//   2. read rejects with INVALID_MANIFEST on tampered manifest.json.
+//   3. Empty-doc round-trip (empty layers, empty files, minimal scene).
 
 import JSZip from "jszip";
 
 import { describe, expect, it } from "vitest";
 
 import { AtlasdrawFormatError, read, write } from "./atlasdraw.js";
-import { AtlasdrawJSONError, readJSON, writeJSON } from "./atlasdraw-json.js";
 import {
   ManifestSchema,
   type AtlasdrawDocument,
@@ -299,71 +296,11 @@ describe("round-trip — data-layer import provenance", () => {
       back.manifest.layers.find((l) => l.id === POLY_LAYER_ID),
     ).not.toHaveProperty("provenance");
   });
-
-  it("survives writeJSON → readJSON with its values intact", async () => {
-    const fileless: AtlasdrawDocument = {
-      ...buildSyntheticDoc(),
-      files: new Map<string, Blob>(),
-    };
-
-    const back = await readJSON(await writeJSON(fileless));
-
-    expect(
-      back.manifest.layers.find((l) => l.id === POINTS_LAYER_ID),
-    ).toMatchObject({ provenance: POINTS_PROVENANCE });
-  });
-});
-
-describe("round-trip — writeJSON → readJSON", () => {
-  it("preserves manifest, scene, layers, and styleRef for a no-binary doc", async () => {
-    // JSON variant cannot carry binaries — strip files for this case.
-    const fileless: AtlasdrawDocument = {
-      ...buildSyntheticDoc(),
-      files: new Map<string, Blob>(),
-    };
-
-    const jsonBlob = await writeJSON(fileless);
-    expect(jsonBlob).toBeInstanceOf(Blob);
-
-    const back = await readJSON(jsonBlob);
-
-    expect(back.manifest).toEqual(fileless.manifest);
-
-    expect(JSON.parse(JSON.stringify(back.scene))).toEqual(
-      JSON.parse(JSON.stringify(fileless.scene)),
-    );
-
-    expect(back.layers.size).toBe(2);
-    expect(mapAsSortedEntries(back.layers)).toEqual(
-      mapAsSortedEntries(fileless.layers),
-    );
-
-    expect(back.styleRef).toEqual(fileless.styleRef);
-
-    // readJSON always returns an empty files Map — JSON cannot carry binaries.
-    expect(back.files.size).toBe(0);
-  });
-});
-
-describe("writeJSON rejects when files non-empty", () => {
-  it("throws AtlasdrawJSONError with code HAS_BINARY_ATTACHMENTS", async () => {
-    const doc = buildSyntheticDoc(); // has 1 file
-    expect(doc.files.size).toBeGreaterThan(0);
-
-    try {
-      await writeJSON(doc);
-      throw new Error("expected writeJSON to reject");
-    } catch (err) {
-      expect(err).toBeInstanceOf(AtlasdrawJSONError);
-      expect((err as AtlasdrawJSONError).code).toBe("HAS_BINARY_ATTACHMENTS");
-    }
-  });
 });
 
 describe("read rejects on tampered manifest.json", () => {
   it("throws AtlasdrawFormatError with code UNSUPPORTED_VERSION for a newer manifest version", async () => {
     // Start from a real, valid blob then mutate manifest.json in-place via JSZip
-    // (the CLI lint test uses the same surgery).
     const doc = buildSyntheticDoc();
     const blob = await write(doc);
 
@@ -397,23 +334,7 @@ describe("empty-doc round-trip", () => {
     expect(back.layers.size).toBe(0);
     expect(back.files.size).toBe(0);
 
-    // styleRef diverges between the two paths:
-    //   - zip writer:  JSON.stringify(doc.styleRef ?? {}) → null becomes `{}`
-    //   - JSON writer: doc.styleRef ?? null               → null stays `null`
-    // Same source `null` produces different round-trip values across the two
-    // writers. Documented here so consumers don't assume parity.
+    // The writer stores `styleRef ?? {}`, so null comes back as {}.
     expect(back.styleRef).toEqual({});
-  });
-
-  it("writeJSON → readJSON survives empty layers/files/scene", async () => {
-    const doc = buildEmptyDoc();
-    const jsonBlob = await writeJSON(doc);
-    const back = await readJSON(jsonBlob);
-
-    expect(back.manifest).toEqual(doc.manifest);
-    expect(back.scene).toEqual([]);
-    expect(back.layers.size).toBe(0);
-    expect(back.files.size).toBe(0);
-    expect(back.styleRef).toBeNull();
   });
 });

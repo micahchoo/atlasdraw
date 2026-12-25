@@ -532,16 +532,16 @@ describe("loadDocument", () => {
     expect(fx.api.getSceneElements()).toEqual([]);
   });
 
-  it("leaves a document that opened while the files were read, such as a room", async () => {
+  it("leaves a document that opened while the files were read", async () => {
     const fx = makeFakeExcalidraw();
 
     const file = await admittedOf(savedDocument());
     const pending = loadDocument(file, fx.api);
-    const room = createDocument({ title: "Shared survey" });
-    openDocument(room);
+    const other = createDocument({ title: "Shared survey" });
+    openDocument(other);
 
     expect(await pending).toBeNull();
-    expect(currentDocument()).toBe(room);
+    expect(currentDocument()).toBe(other);
     expect(fx.api.getSceneElements()).toEqual([]);
   });
 
@@ -639,36 +639,5 @@ describe("unsaved work", () => {
     const fx = makeFakeExcalidraw();
     const doc = await loadDocument(await admittedOf(savedDocument()), fx.api);
     expect(doc && hasUnsavedWork(doc)).toBe(true);
-  });
-});
-
-describe("comments in the file", () => {
-  it("a comment is saved with the document and comes back on open", async () => {
-    const doc = createDocument({ title: "With a comment" });
-    doc.comments.addComment({
-      text: "survey marker is 2 m east",
-      anchor: { kind: "map", lng: 13.4, lat: 52.5 },
-      authorId: "u1",
-      authorName: "Ada",
-    });
-
-    const reopened = createDocument(
-      fromFile(await admittedOf(await encode(doc))),
-    );
-
-    expect(reopened.comments.comments).toEqual(doc.comments.comments);
-  });
-
-  it("a comment change is unsaved work", () => {
-    const doc = createDocument();
-    markSavedToFile(doc);
-    doc.comments.addComment({
-      text: "late note",
-      anchor: { kind: "map", lng: 0, lat: 0 },
-      authorId: "u1",
-      authorName: "Ada",
-    });
-
-    expect(hasUnsavedWork(doc)).toBe(true);
   });
 });

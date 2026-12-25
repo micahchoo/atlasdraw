@@ -1,5 +1,5 @@
 // Serve dist/ the way GitHub Pages serves the project site, for the
-// production e2e (playwright.build.config.ts, E2E_TARGET=pages).
+// production e2e (playwright.build.config.ts).
 //
 //   node e2e-build/serve-pages.mjs <dist> <port>
 //

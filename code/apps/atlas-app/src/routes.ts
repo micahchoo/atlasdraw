@@ -5,35 +5,23 @@
 // works under the build's base path (`/atlasdraw/` on GitHub Pages).
 //
 //   <base>                    the editor
-//   <base>#room:<id>,<secret> the editor, in a room (protocol/room-link.ts)
 //   <base>#open:<shared>      the editor, with a copy of a shared map
 //   <base>m#v2:<bytes>        the read-only viewer, map in the link
-//   <base>m/<token>           the read-only viewer, map on the server
-//   <base>embed…              the same two, without the viewer's chrome
+//   <base>embed#v2:<bytes>    the same, without the viewer's chrome
 //
-// Any other path opens the editor. A `/m` link never joins a room.
+// Any other path opens the editor.
 
-import {
-  parseRoomLink,
-  roomFragment,
-  type RoomLink,
-} from "@atlasdraw/protocol";
-
-/**
- * A shared map: the map's bytes in the link (`v1:` or `v2:`, without `#`),
- * or the server token that names them.
- */
-export type SharedMap = { hash: string } | { token: string };
+/** A shared map: its bytes as the link holds them (`v1:…` or `v2:…`). */
+export type SharedMap = string;
 
 export type Route =
-  | { kind: "editor"; room: RoomLink | null; open: SharedMap | null }
+  | { kind: "editor"; open: SharedMap | null }
   /** The read-only viewer. `map` is null when the link is damaged. */
   | { kind: "share"; map: SharedMap | null }
   | { kind: "embed"; map: SharedMap | null };
 
-const TOKEN = /^[A-Za-z0-9_-]{21}$/;
 const OPEN = "open:";
-const OPEN_TOKEN = "token:";
+const PAGES = { m: "share", embed: "embed" } as const;
 
 /** The base with one slash at each end: "" and "/" → "/". */
 export function normalizeBase(base: string): string {
@@ -46,23 +34,8 @@ export function appBase(): string {
   return normalizeBase(import.meta.env.BASE_URL ?? "/");
 }
 
-function hashMap(fragment: string): SharedMap | null {
-  return fragment.startsWith("v1:") || fragment.startsWith("v2:")
-    ? { hash: fragment }
-    : null;
-}
-
-/** A viewer's map: from the hash on `<page>`, or the token on `<page>/<t>`. */
-function viewerMap(rest: string, page: string, hash: string): SharedMap | null {
-  if (rest === page) {
-    return hashMap(hash);
-  }
-  const token = rest.slice(page.length + 1).replace(/\/$/, "");
-  return TOKEN.test(token) ? { token } : null;
-}
-
-function isPage(rest: string, page: string): boolean {
-  return rest === page || rest.startsWith(`${page}/`);
+function sharedMap(fragment: string): SharedMap | null {
+  return /^v[12]:/.test(fragment) ? fragment : null;
 }
 
 /** What a location opens. `base` is the build's base path. */
@@ -71,61 +44,27 @@ export function parseRoute(
   base: string = appBase(),
 ): Route {
   const root = normalizeBase(base);
-  const path = location.pathname;
-  const hash = location.hash.startsWith("#")
-    ? location.hash.slice(1)
-    : location.hash;
-  const rest = path.startsWith(root)
-    ? path.slice(root.length)
-    : `${path}/` === root
-    ? ""
-    : null;
-
-  if (rest !== null && isPage(rest, "m")) {
-    return { kind: "share", map: viewerMap(rest, "m", hash) };
+  const hash = location.hash.replace(/^#/, "");
+  const page = location.pathname.startsWith(root)
+    ? location.pathname.slice(root.length).split("/")[0]
+    : "";
+  if (page === "m" || page === "embed") {
+    return { kind: PAGES[page], map: sharedMap(hash) };
   }
-  if (rest !== null && isPage(rest, "embed")) {
-    return { kind: "embed", map: viewerMap(rest, "embed", hash) };
-  }
-  let open: SharedMap | null = null;
-  if (hash.startsWith(OPEN)) {
-    const shared = hash.slice(OPEN.length);
-    if (shared.startsWith(OPEN_TOKEN)) {
-      const token = shared.slice(OPEN_TOKEN.length);
-      open = TOKEN.test(token) ? { token } : null;
-    } else {
-      open = hashMap(shared);
-    }
-  }
-  return { kind: "editor", room: parseRoomLink(hash), open };
-}
-
-function viewerPath(page: string, map: SharedMap | null): string {
-  if (!map) {
-    return page;
-  }
-  return "token" in map ? `${page}/${map.token}` : `${page}#${map.hash}`;
+  return {
+    kind: "editor",
+    open: hash.startsWith(OPEN) ? sharedMap(hash.slice(OPEN.length)) : null,
+  };
 }
 
 /** The path and fragment of a route, under `base`. */
 export function buildRoute(route: Route, base: string = appBase()): string {
   const root = normalizeBase(base);
-  switch (route.kind) {
-    case "share":
-      return `${root}${viewerPath("m", route.map)}`;
-    case "embed":
-      return `${root}${viewerPath("embed", route.map)}`;
-    case "editor":
-      if (route.room) {
-        return `${root}${roomFragment(route.room)}`;
-      }
-      if (route.open) {
-        return "token" in route.open
-          ? `${root}#${OPEN}${OPEN_TOKEN}${route.open.token}`
-          : `${root}#${OPEN}${route.open.hash}`;
-      }
-      return root;
+  if (route.kind === "editor") {
+    return route.open ? `${root}#${OPEN}${route.open}` : root;
   }
+  const page = route.kind === "share" ? "m" : "embed";
+  return `${root}${page}${route.map ? `#${route.map}` : ""}`;
 }
 
 /** A route as a full URL on this page's origin. */

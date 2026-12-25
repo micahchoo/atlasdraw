@@ -2,7 +2,7 @@ import { Excalidraw } from "../index";
 
 import { render } from "./test-utils";
 
-// Atlasdraw addition (code/decisions/0010-own-the-fork.md): the
+// Atlasdraw addition (docs/architecture/adr/0010-own-the-fork.md): the
 // `renderToolbarExtras` prop injects app-provided content INSIDE the shapes
 // toolbar Island, after the tool buttons. The atlas app uses it to place its
 // geo-search control on the same toolbar as the drawing tools. This pins the

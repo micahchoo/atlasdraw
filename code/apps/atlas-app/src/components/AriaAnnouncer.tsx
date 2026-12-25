@@ -3,7 +3,7 @@
 //
 // One hidden aria-live region rendered near the root. Surfaces use a Zustand
 // store via `useAnnounce()` to publish polite text into it: layer-visibility
-// toggles, incoming comments, selection changes, etc.
+// toggles, selection changes, etc.
 //
 // References (WAI-ARIA Authoring Practices — live regions):
 //   https://www.w3.org/WAI/ARIA/apg/practices/structural-roles/#live_regions

@@ -56,16 +56,6 @@ describe("embedUrl", () => {
       embedUrl(SHARE, { ...DEFAULTS, legend: true, view: "saved" }, "/"),
     ).toBe("https://maps.example.org/embed?legend=1&view=saved#v2:abc");
   });
-
-  it("works for a token link too", () => {
-    expect(
-      embedUrl(
-        "https://maps.example.org/m/abcdefghij1234567890K",
-        { ...DEFAULTS, legend: true },
-        "/",
-      ),
-    ).toBe("https://maps.example.org/embed/abcdefghij1234567890K?legend=1");
-  });
 });
 
 describe("embedSnippet", () => {

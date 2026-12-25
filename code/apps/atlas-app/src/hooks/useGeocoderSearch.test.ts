@@ -10,14 +10,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 
-import { useGeocoderSearch } from "./useGeocoderSearch";
+import { useGeocoderSearch, type PlaceSources } from "./useGeocoderSearch";
 
 import type * as maplibregl from "maplibre-gl";
 
-import type { PlaceHit, PlaceSearchSource } from "../services/placeSearch";
+import type { PlaceHit } from "../services/placeSearch";
 
 function makeMap(): maplibregl.Map {
-  return { flyTo: vi.fn() } as unknown as maplibregl.Map;
+  return {
+    flyTo: vi.fn(),
+    getCenter: () => ({ lng: 77.5946, lat: 12.9716 }),
+  } as unknown as maplibregl.Map;
 }
 
 const hit = (over: Partial<PlaceHit> = {}): PlaceHit => ({
@@ -30,24 +33,17 @@ const hit = (over: Partial<PlaceHit> = {}): PlaceHit => ({
 });
 
 let search: ReturnType<typeof vi.fn>;
-let source: PlaceSearchSource;
+let source: PlaceSources;
 
 beforeEach(() => {
   vi.useFakeTimers();
   search = vi.fn();
-  source = { search };
+  source = { places: { search }, streets: null };
 });
 
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
-});
-
-describe("useGeocoderSearch — availability", () => {
-  it("is always enabled (offline local search needs no endpoint)", () => {
-    const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-    expect(result.current.enabled).toBe(true);
-  });
 });
 
 describe("useGeocoderSearch — query lifecycle", () => {
@@ -149,7 +145,64 @@ describe("useGeocoderSearch — flyTo", () => {
 
   it("no-ops when the map is not ready (null)", () => {
     const { result } = renderHook(() => useGeocoderSearch(null, source));
-    act(() => result.current.flyTo(hit()));
-    expect(result.current.enabled).toBe(true);
+    expect(() => act(() => result.current.flyTo(hit()))).not.toThrow();
+  });
+});
+
+describe("useGeocoderSearch — streets", () => {
+  const street = hit({ label: "MG Road, Bengaluru", kind: undefined });
+  let streetSearch: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    streetSearch = vi.fn(async () => [street]);
+    source = {
+      places: { search },
+      streets: { source: { search: streetSearch }, host: "photon.test" },
+    };
+    search.mockResolvedValue([]);
+  });
+
+  it("typing never asks the server", async () => {
+    const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
+    act(() => result.current.setQuery("mg road"));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(streetSearch).not.toHaveBeenCalled();
+  });
+
+  it("searchStreets asks it once, with the area of the map to 0.1 degree", async () => {
+    const map = makeMap();
+    const { result } = renderHook(() => useGeocoderSearch(map, source));
+    act(() => result.current.setQuery("mg road"));
+    await act(() => vi.advanceTimersByTimeAsync(250));
+
+    await act(async () => result.current.searchStreets!());
+
+    expect(streetSearch.mock.calls).toEqual([
+      ["mg road", expect.any(Number), { lng: 77.6, lat: 13 }],
+    ]);
+    expect(result.current.results).toEqual([street]);
+    // The streets are on show: there is nothing more to search.
+    expect(result.current.searchStreets).toBeNull();
+  });
+
+  it("is offered again when the words change", async () => {
+    const map = makeMap();
+    const { result } = renderHook(() => useGeocoderSearch(map, source));
+    act(() => result.current.setQuery("mg road"));
+    await act(async () => result.current.searchStreets!());
+
+    act(() => result.current.setQuery("mg road pune"));
+
+    expect(result.current.searchStreets).not.toBeNull();
+  });
+
+  it("is not offered without a server", () => {
+    source = { places: { search }, streets: null };
+    const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
+    act(() => result.current.setQuery("mg road"));
+
+    expect(result.current.searchStreets).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import {
   readCamera,
   rectangleGeography,
   setTool,
+  shareLink,
   type AtlasdrawHook,
 } from "./helpers/atlas";
 
@@ -22,9 +23,8 @@ import {
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
 /**
- * Draw a rectangle in the editor, then take the read-only share link through
- * the real Share dialog. A small map takes hash mode (`/m#v2:<base64url>`), which
- * needs no storage server.
+ * Draw a rectangle in the editor, then take the link through the real Share
+ * dialog.
  */
 async function shareLinkWithRectangle(page: Page): Promise<string> {
   await openEditor(page);
@@ -32,12 +32,7 @@ async function shareLinkWithRectangle(page: Page): Promise<string> {
   expect(await getRectangle(page), "rectangle drawn").toBeDefined();
   await setTool(page, "selection");
 
-  await page.getByTestId("main-menu-trigger").click();
-  await page.getByTestId("main-menu-share").click();
-  await page.getByTestId("share-dialog-pick-readonly").click();
-  const url = await page.getByTestId("share-dialog-url").inputValue();
-  expect(url, "small map takes hash mode").toContain("/m#v2:");
-  return url;
+  return shareLink(page);
 }
 
 /** Count of painted pixels on Excalidraw's static (scene) canvas. */
