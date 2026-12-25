@@ -1,13 +1,17 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { reseed, resolvablePromise } from "@atlasdraw/common";
+import {
+  reseed,
+  resolvablePromise,
+  TOUCH_CTX_MENU_TIMEOUT,
+} from "@atlasdraw/common";
 
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { UI } from "./helpers/ui";
-import { fireEvent, GlobalTestState, render } from "./test-utils";
+import { act, fireEvent, GlobalTestState, render } from "./test-utils";
 
 import type { ExcalidrawImperativeAPI, ProjectContextMenuItem } from "../types";
 
@@ -201,5 +205,47 @@ describe("registered context-menu items", () => {
     fireEvent.focusOut(menu, { relatedTarget: elsewhere });
     expect(UI.queryContextMenu()).toBe(null);
     elsewhere.remove();
+  });
+});
+
+describe("the long press of a finger", () => {
+  const finger = (clientX: number) => ({
+    pointerType: "touch",
+    pointerId: 1,
+    clientX,
+    clientY: 50,
+  });
+
+  async function press() {
+    await editor();
+    vi.useFakeTimers();
+    fireEvent.pointerDown(GlobalTestState.interactiveCanvas, finger(40));
+  }
+
+  afterEach(() => {
+    fireEvent.pointerUp(GlobalTestState.interactiveCanvas, finger(40));
+    vi.useRealTimers();
+  });
+
+  it("opens the menu when the finger rests", async () => {
+    await press();
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+    });
+    expect(UI.queryContextMenu()).not.toBe(null);
+  });
+
+  // `act` holds React's commit back, as a slow phone does. The move then
+  // comes after the timer has asked for the menu and before it is drawn.
+  it.each([
+    ["opens no menu when the finger drags", 60, false],
+    ["opens the menu when the finger only trembles", 43, true],
+  ])("%s before the menu is drawn", async (_, x, opens) => {
+    await press();
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+      fireEvent.pointerMove(GlobalTestState.interactiveCanvas, finger(x));
+    });
+    expect(UI.queryContextMenu() !== null).toBe(opens);
   });
 });

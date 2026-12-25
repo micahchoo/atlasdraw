@@ -89,6 +89,11 @@ browser scrolled the whole drawing off the map to show it.
 for the first 15 px of a finger's move, so a slow drag opened the menu.
 `e2e/drawing-surface.spec.ts` shows both.
 
+`handleCanvasContextMenu` opens the menu after a React commit, so it asks
+twice if the finger has dragged: at the start, and again after the commit. A
+move between the two finds no menu to close, and later moves do not look
+again. `atlasContextMenuItems.test.tsx` holds the commit back to show it.
+
 Verify with `cd code && npx vitest run apps/atlas-app/src/commands
 packages/excalidraw/tests/atlasContextMenuItems.test.tsx`, then in
 `apps/atlas-app`: `E2E_PORT=5350 npx playwright test e2e/context-menus.spec.ts

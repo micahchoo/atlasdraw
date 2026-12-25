@@ -11235,12 +11235,13 @@ class App extends React.Component<AppProps, AppState> {
   ) => {
     event.preventDefault();
 
-    // Android sends its own `contextmenu` for a finger that moved a little.
-    if (
+    const fingerDragged = () =>
       "pointerType" in event.nativeEvent &&
       event.nativeEvent.pointerType === "touch" &&
-      invalidateContextMenu
-    ) {
+      invalidateContextMenu;
+
+    // Android sends its own `contextmenu` for a finger that moved a little.
+    if (fingerDragged()) {
       return;
     }
 
@@ -11304,6 +11305,11 @@ class App extends React.Component<AppProps, AppState> {
         showHyperlinkPopup: false,
       },
       () => {
+        // On a slow phone the finger can start to drag before this commit.
+        // The drag then found no menu to close, so do not open one now.
+        if (fingerDragged()) {
+          return;
+        }
         this.setState({
           contextMenu: {
             top,
