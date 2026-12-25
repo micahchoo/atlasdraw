@@ -1022,12 +1022,6 @@ function DataLayerCard({
             <ChevronRightIcon className={styles.icon} />
           )}
         </button>
-        <span
-          aria-label="Data layer"
-          className={joinClass(styles.kindBadge, styles.kindBadgeData)}
-        >
-          D
-        </span>
         <RejectedBadge id={id} />
         <div
           className={joinClass(styles.nameAndCount, filter && styles.filtered)}
@@ -1093,7 +1087,7 @@ function RejectedBadge({ id }: { id: string }) {
       role="img"
       aria-label={`Not drawn: ${outcome.reason}`}
       title={`Not drawn: ${outcome.reason}`}
-      className={joinClass(styles.kindBadge, styles.kindBadgeRejected)}
+      className={styles.rejectedBadge}
       data-testid={`layer-rejected-${id}`}
     >
       !
@@ -1134,7 +1128,7 @@ function AnnotationLayerRow({
       >
         <Button
           variant="ghost-icon"
-          aria-label={visible ? "Hide annotation" : "Show annotation"}
+          aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
@@ -1148,12 +1142,6 @@ function AnnotationLayerRow({
             <EyeClosedIcon className={styles.icon} />
           )}
         </Button>
-        <span
-          aria-label="Annotation"
-          className={joinClass(styles.kindBadge, styles.kindBadgeAnnotation)}
-        >
-          A
-        </span>
         <LayerNameField
           id={id}
           label={label}
@@ -1213,7 +1201,7 @@ function RasterLayerRow({
       >
         <Button
           variant="ghost-icon"
-          aria-label={visible ? "Hide image" : "Show image"}
+          aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
@@ -1227,12 +1215,6 @@ function RasterLayerRow({
             <EyeClosedIcon className={styles.icon} />
           )}
         </Button>
-        <span
-          aria-label="Image"
-          className={joinClass(styles.kindBadge, styles.kindBadgeAnnotation)}
-        >
-          I
-        </span>
         <RejectedBadge id={id} />
         <LayerNameField
           id={id}
@@ -1325,12 +1307,6 @@ function TileLayerRow({
             <EyeClosedIcon className={styles.icon} />
           )}
         </Button>
-        <span
-          aria-label="Tile layer"
-          className={joinClass(styles.kindBadge, styles.kindBadgeAnnotation)}
-        >
-          T
-        </span>
         <RejectedBadge id={id} />
         <LayerNameField
           id={id}
@@ -1352,7 +1328,7 @@ function TileLayerRow({
 /**
  * Tile layers: XYZ map tiles (aerial imagery, historic maps). The bottom
  * band of the overlays, so the section sits just above the basemap. Always
- * shown, because "Add tile layer…" is here.
+ * shown, because "Add map tiles…" is here.
  */
 function TileLayersSection({
   tiles,
@@ -1370,8 +1346,8 @@ function TileLayersSection({
   const [adding, setAdding] = useState(false);
   const tileIds = tiles.map((e) => e.id);
   return (
-    <section aria-label="Tile layers" className={styles.section}>
-      <h3 className={styles.heading}>Tile layers</h3>
+    <section aria-label="Map tiles" className={styles.section}>
+      <h3 className={styles.heading}>Map tiles</h3>
       {tiles.map((entry) => (
         <TileLayerRow
           key={entry.id}
@@ -1392,7 +1368,7 @@ function TileLayersSection({
             data-testid="tile-add-open"
             onClick={() => setAdding(true)}
           >
-            Add tile layer…
+            Add map tiles…
           </Button>
         </div>
       )}
@@ -1414,8 +1390,8 @@ function BasemapSection() {
   const active = getBasemap(activeBasemapId);
 
   return (
-    <section aria-label="Basemap" className={styles.section}>
-      <h3 className={styles.heading}>Basemap</h3>
+    <section aria-label="Background map" className={styles.section}>
+      <h3 className={styles.heading}>Background map</h3>
       <div className={styles.basemapRow} data-testid="layer-basemap-row">
         <button
           type="button"
@@ -1423,7 +1399,7 @@ function BasemapSection() {
           onClick={() => setPickerOpen((p) => !p)}
           aria-expanded={pickerOpen}
           data-testid="layer-basemap-toggle"
-          title={pickerOpen ? "Hide basemap choices" : "Change basemap"}
+          title={pickerOpen ? "Hide the choices" : "Change the background map"}
         >
           <span className={styles.basemapName}>
             {active?.label ?? activeBasemapId}
@@ -1431,7 +1407,11 @@ function BasemapSection() {
         </button>
       </div>
       {pickerOpen && (
-        <div className={styles.basemapOptions} role="listbox">
+        <div
+          className={styles.basemapOptions}
+          role="listbox"
+          aria-label="Background map"
+        >
           {BASEMAPS.map((b) => {
             const isActive = b.id === activeBasemapId;
             return (
@@ -1662,8 +1642,8 @@ export function LayerPanel() {
 
   return (
     <div data-testid="layer-panel-body" className={styles.body}>
-      <section aria-label="Annotations" className={styles.section}>
-        <h3 className={styles.heading}>Annotations</h3>
+      <section aria-label="Drawing" className={styles.section}>
+        <h3 className={styles.heading}>Drawing</h3>
         {annotations.length === 0 ? (
           <p className={styles.empty}>
             Nothing drawn yet. Choose a tool, then draw on the map.
@@ -1682,8 +1662,8 @@ export function LayerPanel() {
           ))
         )}
       </section>
-      <section aria-label="Data layers" className={styles.section}>
-        <h3 className={styles.heading}>Data layers</h3>
+      <section aria-label="Data" className={styles.section}>
+        <h3 className={styles.heading}>Data</h3>
         {showFilter && (
           <div className={styles.filterRow}>
             <label htmlFor="layer-filter" className={styles.srOnly}>

@@ -3,14 +3,14 @@
  * Bottom-left is the one corner nothing else claims, and it is where a
  * printed sheet puts its compass rose anyway.
  *
- * --ad-z-overlay: above the drawing and above the capture layer of an armed
- * Pin or Measure; below those it would be visible and unclickable. */
+ * MapEditor.module.css .floating holds it, above the drawing and above the
+ * capture layer of an armed Pin or Measure; below those it would be visible
+ * and unclickable. */
 
 .compass {
   position: absolute;
   bottom: 16px;
   left: 16px;
-  z-index: var(--ad-z-overlay);
 
   width: 40px;
   height: 40px;
@@ -87,13 +87,5 @@
 @media (prefers-reduced-motion: reduce) {
   .dial {
     transition: none;
-  }
-}
-
-/* A phone has the drawing's toolbar along the bottom of the plate, and the
- * selected shape's actions in a row over it. */
-@media (max-width: 599px) {
-  .compass {
-    bottom: 112px;
   }
 }

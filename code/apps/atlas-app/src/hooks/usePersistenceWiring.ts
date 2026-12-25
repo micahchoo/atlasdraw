@@ -31,6 +31,9 @@ import { admit, type Admitted } from "../state/documentGate";
 import { loadShareDocument } from "../state/loadShareDocument";
 import { copyOfSharedMap } from "../state/myMaps";
 import { answerConflict, holdOpenMaps } from "../session/mapOwnership";
+import { contentBox } from "../lib/embed";
+import { showAllOf } from "../lib/fitMapToContent";
+import { pinPlaces } from "../lib/pinPlaces";
 import { buildRoute, type SharedMap } from "../routes";
 import { trackSave } from "../state/lastSave";
 
@@ -257,10 +260,24 @@ export function usePersistenceWiring(
           if (!opened) {
             return;
           }
+          // A copy opens on the area that the shared view showed. After that
+          // it is this person's map, and the camera saved with it is theirs.
+          const frameAndSave = () => {
+            const map = view.getState().map;
+            if (map) {
+              const doc = opened.snapshot();
+              const elements = excalidrawAPI.getSceneElements();
+              const box = contentBox(doc, elements);
+              if (box) {
+                showAllOf(map, box, pinPlaces(elements, doc.world).features);
+              }
+            }
+            saveNewMap();
+          };
           if (copy) {
             // The copy is a new map: save it, and drop the link so a reload
             // opens the copy, not another one.
-            saveNewMap();
+            frameAndSave();
             window.history.replaceState(
               window.history.state,
               "",
@@ -277,6 +294,9 @@ export function usePersistenceWiring(
             unsubCamera = view.subscribe((state) => {
               if (restoreCamera(state.map, loaded.manifest.camera)) {
                 unsubCamera();
+                if (copy) {
+                  frameAndSave();
+                }
               }
             });
           }

@@ -52,6 +52,10 @@
  * affordance is hover only; a permanent box next to the wordmark would be a
  * floating island in a frame that has none. */
 .sheetName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 2px 5px;
   margin: 0;
   border: 1px solid transparent;
@@ -78,6 +82,7 @@
 /* Same box as .sheetName so committing the edit doesn't shift the head bar.
  * Width is set inline — it tracks the text length (see SheetNameField). */
 .sheetNameInput {
+  min-width: 0;
   padding: 2px 5px;
   margin: 0;
   border: 1px solid var(--ad-emphasis);
@@ -147,6 +152,9 @@
 .plate {
   grid-area: map;
   position: relative;
+  /* What lies over the map stays under the dialogs and popovers of <body>
+   * (tokens.css, the z-index ladder). */
+  isolation: isolate;
   background: var(--ad-surface-inset);
   border: 1.5px solid var(--ad-neatline);
 }
@@ -182,24 +190,39 @@
   border-top: 1px solid var(--ad-rule);
 }
 
-/* --- phone (editorInterface.ts#MQ_MAX_MOBILE) ----------------------------- */
+/* --- phone ----------------------------------------------------------------
+ * The drawing editor chooses its phone layout from the size of the PLATE:
+ * up to 599px wide, or under 1000px wide and under 500px high
+ * (editorInterface.ts#isMobileBreakpoint). The frame takes 89px of the
+ * width and, without the tool strip, 95px of the height. So these are the
+ * same limits in the window. index.html and MapEditor.module.css have the
+ * same numbers. */
 
-@media (max-width: 599px) {
+@media (max-width: 688px), (max-width: 1088px) and (max-height: 594px) {
   .shell {
     grid-template-rows: 40px 0 18px 1fr 34px;
   }
 
-  /* The drawing tools are at the bottom of the plate on a phone. */
+  /* The drawing tools and the menu are over the plate on a phone. */
   .tools,
+  .menuHost {
+    display: none;
+  }
+
+  /* 40px wide, for a finger. */
+  .tabs {
+    padding-left: 0;
+  }
+}
+
+/* An upright phone has room for the map's name or ours. */
+@media (max-width: 599px) {
   .wordmark,
   .sheetSeparator {
     display: none;
   }
 
-  .sheetName {
-    max-width: 7em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .head {
+    gap: var(--ad-space-2);
   }
 }

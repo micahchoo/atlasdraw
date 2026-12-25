@@ -113,7 +113,8 @@ export const MobileMenu = ({
         app={app}
         onHandToolToggle={onHandToolToggle}
         setAppState={setAppState}
-        extras={renderToolbarExtras?.(true, appState)}
+        extras={renderToolbarExtras?.("phone", appState)}
+        menuExtras={renderToolbarExtras?.("phone-menu", appState)}
       />
     );
   };

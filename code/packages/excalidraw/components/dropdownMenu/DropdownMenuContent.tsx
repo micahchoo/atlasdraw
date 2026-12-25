@@ -7,7 +7,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 import { useOutsideClick } from "../../hooks/useOutsideClick";
 import { useStable } from "../../hooks/useStable";
-import { useEditorInterface } from "../App";
+import { useEditorInterface, useExcalidrawContainer } from "../App";
 import { Island } from "../Island";
 import Stack from "../Stack";
 
@@ -34,6 +34,7 @@ const MenuContent = ({
   align?: "start" | "center" | "end";
 }) => {
   const editorInterface = useEditorInterface();
+  const { container } = useExcalidrawContainer();
   const menuRef = useRef<HTMLDivElement>(null);
 
   const callbacksRef = useStable({ onClickOutside });
@@ -91,6 +92,11 @@ const MenuContent = ({
         data-testid="dropdown-menu"
         align={align}
         sideOffset={8}
+        // A phone's menus open inside the editor, which cuts what goes past
+        // its edge. A larger screen's may open in the app's frame around it.
+        collisionBoundary={
+          editorInterface.formFactor === "phone" ? container : null
+        }
         onCloseAutoFocus={(event: Event) => event.preventDefault()}
       >
         {/* the zIndex ensures this menu has higher stacking order,

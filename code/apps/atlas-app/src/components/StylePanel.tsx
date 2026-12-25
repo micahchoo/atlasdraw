@@ -584,8 +584,8 @@ function LabelSection({ entry, columns, restyle }: SectionProps) {
       <h5 className={styles.sectionHeading}>Labels</h5>
       {labelFont === null && (
         <p className={styles.note} data-testid="label-no-glyphs">
-          This basemap has no font for labels. Labels show on a basemap that has
-          place names, for example Light or Dark.
+          This background map has no font for labels. Labels show on one that
+          has place names, for example Light or Dark.
         </p>
       )}
       <ColumnField

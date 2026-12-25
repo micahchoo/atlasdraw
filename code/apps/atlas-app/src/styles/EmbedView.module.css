@@ -28,18 +28,37 @@
   display: none !important;
 }
 
-/* The map's credit line (basemap and tile layers), where MapLibre puts its
- * own control. Above the drawing layer; selectable, so a credit can be
- * copied. */
-.credit {
+/* The bottom edge, above the drawing layer: the scale at the left, the
+ * credit at the right. One row, so a narrow frame wraps the credit and never
+ * lays it over the scale. */
+.foot {
   position: absolute;
   right: 0;
   bottom: 0;
+  left: 0;
   z-index: var(--ad-z-legend);
-  max-width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--ad-space-2);
+  pointer-events: none;
+}
+
+.scale {
+  padding: 5px 6px;
+  border-top-right-radius: var(--ad-radius-sm);
+  background: var(--ad-surface);
+  opacity: 0.9;
+}
+
+/* The map's credit line (basemap and tile layers), where MapLibre puts its
+ * own control. Selectable, so a credit can be copied. */
+.credit {
+  margin-left: auto;
   padding: 2px 6px;
   border-top-left-radius: var(--ad-radius-sm);
   background: var(--ad-surface);
+  pointer-events: auto;
   color: var(--ad-ink-secondary);
   font-family: var(--ad-font-sans);
   font-size: var(--ad-text-xs);

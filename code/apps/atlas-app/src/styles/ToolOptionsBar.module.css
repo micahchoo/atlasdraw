@@ -5,7 +5,8 @@
 .bar {
   position: absolute;
   top: 52px; /* below Excalidraw's native toolbar (~44px + 8px gap) */
-  left: 50%;
+  /* The middle of the map, which a docked sheet panel makes narrower. */
+  left: calc((100% - var(--ad-sheet-panel-inset, 0px)) / 2);
   transform: translateX(-50%);
   z-index: var(--ad-z-overlay);
   display: flex;
@@ -14,7 +15,7 @@
   justify-content: center;
   gap: var(--ad-space-2);
   width: max-content;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - var(--ad-sheet-panel-inset, 0px) - 16px);
   padding: 6px var(--ad-space-3);
   background: var(--ad-surface-raised);
   border: 1px solid var(--ad-rule);

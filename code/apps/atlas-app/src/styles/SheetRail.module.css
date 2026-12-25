@@ -5,9 +5,9 @@
  * Sheet-edge treatment: a raised paper edge peeking from under the plate,
  * hairline elevation, no drop shadow.
  *
- * Z-index: the rail itself is unpositioned and needs no band. .tooltip does:
- * it opens leftward, over the plate, so it has to out-rank everything the
- * plate paints. See the .tooltip rule for why the band is 10.
+ * Z-index: the rail itself is unpositioned and needs no band. .tooltip opens
+ * leftward, over the plate; the plate is one stacking context (CollarShell),
+ * so --ad-z-overlay beside it is over all that the plate holds.
  */
 
 .rail {
@@ -83,15 +83,6 @@
 .tooltip {
   position: absolute;
   top: 50%;
-  /* Opens leftward, i.e. over the map plate — and over the right sidebar when
-   * it is open. Both the sidebar (--zIndex-ui-library: 120) and the collar
-   * legend (4) live inside .excalidrawLayer, which is `position: absolute`
-   * with a z-index and therefore a stacking context: their high z-indices are
-   * private to it and cap at --ad-z-drawing in the shared context this
-   * tooltip resolves against (nothing between .slot and <body> is a stacking
-   * context). So the band that matters is --ad-z-overlay — the same one
-   * the banners use to sit over plate content. Verified topmost with the
-   * sidebar closed, docked, and undocked. */
   right: calc(100% + var(--ad-space-1));
   z-index: var(--ad-z-overlay);
   transform: translateY(-50%);
@@ -110,8 +101,24 @@
   pointer-events: none;
 }
 
-.slot:hover .tooltip,
-.trigger:focus-visible ~ .tooltip {
+/* Not for the open tab: its panel has the name on it, and the label would lie
+ * over the panel's close button. A finger does not hover, but it leaves the
+ * hover state behind. */
+@media (hover: hover) {
+  .slot:hover .trigger:not(.triggerOpen) ~ .tooltip {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+.trigger:focus-visible:not(.triggerOpen) ~ .tooltip {
   opacity: 1;
   visibility: visible;
+}
+
+/* A finger needs 40px. */
+@media (pointer: coarse) {
+  .trigger {
+    height: 40px;
+  }
 }

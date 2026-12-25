@@ -421,7 +421,7 @@ export const COMMANDS: readonly Command[] = [
     id: "view.layers",
     label: "Layers panel",
     group: "View",
-    keywords: ["sidebar", "data", "basemap"],
+    keywords: ["sidebar", "data", "background map", "basemap"],
     contexts: ["canvas"],
     available: hasDrawing,
     run: (s) => openTab(s, "layers"),

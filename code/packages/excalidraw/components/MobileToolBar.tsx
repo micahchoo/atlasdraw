@@ -120,6 +120,8 @@ type MobileToolBarProps = {
   setAppState: React.Component<any, UIAppState>["setState"];
   /** The host's own tool, one TOOL_SIZE button (`renderToolbarExtras`). */
   extras?: React.ReactNode;
+  /** The host's tools for the overflow menu, as menu items. */
+  menuExtras?: React.ReactNode;
 };
 
 export const MobileToolBar = ({
@@ -127,6 +129,7 @@ export const MobileToolBar = ({
   onHandToolToggle,
   setAppState,
   extras,
+  menuExtras,
 }: MobileToolBarProps) => {
   const activeTool = app.state.activeTool;
   const [isOtherShapesMenuOpen, setIsOtherShapesMenuOpen] = useState(false);
@@ -175,10 +178,9 @@ export const MobileToolBar = ({
 
   const alwaysShown = extras ? 4 : 3;
   const room = Math.floor(toolbarWidth / TOOL_SIZE) - alwaysShown;
-  const shownCount =
-    room >= COLLAPSIBLE_TOOLS.length
-      ? COLLAPSIBLE_TOOLS.length
-      : Math.max(0, room - 1); // the overflow's own button
+  const hasMenu = !!menuExtras || room < COLLAPSIBLE_TOOLS.length;
+  // The menu's own button takes the room of one tool.
+  const shownCount = Math.max(0, hasMenu ? room - 1 : room);
   const shown = new Set<string>(
     COLLAPSIBLE_TOOLS.slice(0, shownCount).flatMap((tools) =>
       tools.map((tool) => tool.type),
@@ -369,7 +371,7 @@ export const MobileToolBar = ({
       )}
 
       {/* Other Shapes */}
-      {extraTools.length > 0 && (
+      {hasMenu && (
         <DropdownMenu open={isOtherShapesMenuOpen}>
           <DropdownMenu.Trigger
             className={clsx(
@@ -411,6 +413,7 @@ export const MobileToolBar = ({
                 {title}
               </DropdownMenu.Item>
             ))}
+            {menuExtras}
           </DropdownMenu.Content>
         </DropdownMenu>
       )}

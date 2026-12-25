@@ -120,6 +120,15 @@ export const canChangeBackgroundColor = (
   );
 };
 
+const showLineEditorAction = (
+  appState: UIAppState,
+  targetElements: ExcalidrawElement[],
+) =>
+  !appState.selectedLinearElement?.isEditing &&
+  targetElements.length === 1 &&
+  isLinearElement(targetElements[0]) &&
+  !isElbowArrow(targetElements[0]);
+
 export const SelectedShapeActions = ({
   appState,
   elementsMap,
@@ -157,12 +166,6 @@ export const SelectedShapeActions = ({
 
   const showLinkIcon =
     targetElements.length === 1 || isSingleElementBoundContainer;
-
-  const showLineEditorAction =
-    !appState.selectedLinearElement?.isEditing &&
-    targetElements.length === 1 &&
-    isLinearElement(targetElements[0]) &&
-    !isElbowArrow(targetElements[0]);
 
   const showCropEditorAction =
     !appState.croppingElementId &&
@@ -293,7 +296,8 @@ export const SelectedShapeActions = ({
             {renderAction("ungroup")}
             {showLinkIcon && renderAction("hyperlink")}
             {showCropEditorAction && renderAction("cropEditor")}
-            {showLineEditorAction && renderAction("toggleLinearEditor")}
+            {showLineEditorAction(appState, targetElements) &&
+              renderAction("toggleLinearEditor")}
           </div>
         </fieldset>
       )}
@@ -598,8 +602,7 @@ const CombinedExtraActions = ({
   setAppState,
   container,
   app,
-  showDuplicate,
-  showDelete,
+  isMobile,
 }: {
   appState: UIAppState;
   targetElements: ExcalidrawElement[];
@@ -607,8 +610,8 @@ const CombinedExtraActions = ({
   setAppState: React.Component<any, AppState>["setState"];
   container: HTMLDivElement | null;
   app: AppClassProperties;
-  showDuplicate?: boolean;
-  showDelete?: boolean;
+  /** A phone's row has no room for the less used actions beside this menu. */
+  isMobile?: boolean;
 }) => {
   const isEditingTextOrNewElement = Boolean(
     appState.editingTextElement || appState.newElement,
@@ -732,40 +735,16 @@ const CombinedExtraActions = ({
                   {renderAction("ungroup")}
                   {showLinkIcon && renderAction("hyperlink")}
                   {showCropEditorAction && renderAction("cropEditor")}
-                  {showDuplicate && renderAction("duplicateSelection")}
-                  {showDelete && renderAction("deleteSelectedElements")}
+                  {isMobile && renderAction("duplicateSelection")}
+                  {isMobile &&
+                    showLineEditorAction(appState, targetElements) &&
+                    renderAction("toggleLinearEditor")}
                 </div>
               </fieldset>
             </div>
           </PropertiesPopover>
         )}
       </Popover.Root>
-    </div>
-  );
-};
-
-const LinearEditorAction = ({
-  appState,
-  renderAction,
-  targetElements,
-}: {
-  appState: UIAppState;
-  targetElements: ExcalidrawElement[];
-  renderAction: ActionManager["renderAction"];
-}) => {
-  const showLineEditorAction =
-    !appState.selectedLinearElement?.isEditing &&
-    targetElements.length === 1 &&
-    isLinearElement(targetElements[0]) &&
-    !isElbowArrow(targetElements[0]);
-
-  if (!showLineEditorAction) {
-    return null;
-  }
-
-  return (
-    <div className="compact-action-item">
-      {renderAction("toggleLinearEditor")}
     </div>
   );
 };
@@ -789,12 +768,6 @@ export const CompactShapeActions = ({
   const isEditingTextOrNewElement = Boolean(
     appState.editingTextElement || appState.newElement,
   );
-
-  const showLineEditorAction =
-    !appState.selectedLinearElement?.isEditing &&
-    targetElements.length === 1 &&
-    isLinearElement(targetElements[0]) &&
-    !isElbowArrow(targetElements[0]);
 
   return (
     <div className="compact-shape-actions">
@@ -829,7 +802,7 @@ export const CompactShapeActions = ({
         app={app}
       />
       {/* Linear Editor */}
-      {showLineEditorAction && (
+      {showLineEditorAction(appState, targetElements) && (
         <div className="compact-action-item">
           {renderAction("toggleLinearEditor")}
         </div>
@@ -894,50 +867,10 @@ export const MobileShapeActions = ({
 }) => {
   const targetElements = getTargetElements(elementsMap, appState);
   const { container } = useExcalidrawContainer();
-  const mobileActionsRef = useRef<HTMLDivElement>(null);
-
-  const ACTIONS_WIDTH =
-    mobileActionsRef.current?.getBoundingClientRect()?.width ?? 0;
-
-  // 7 actions + 2 for undo/redo
-  const MIN_ACTIONS = 9;
-
-  const GAP = 6;
-  const WIDTH = 32;
-
-  const MIN_WIDTH = MIN_ACTIONS * WIDTH + (MIN_ACTIONS - 1) * GAP;
-
-  const ADDITIONAL_WIDTH = WIDTH + GAP;
-
-  const showDeleteOutside = ACTIONS_WIDTH >= MIN_WIDTH + ADDITIONAL_WIDTH;
-  const showDuplicateOutside =
-    ACTIONS_WIDTH >= MIN_WIDTH + 2 * ADDITIONAL_WIDTH;
 
   return (
-    <Island
-      className="compact-shape-actions mobile-shape-actions"
-      style={{
-        flexDirection: "row",
-        boxShadow: "none",
-        padding: 0,
-        zIndex: 2,
-        backgroundColor: "transparent",
-        height: WIDTH * 1.35,
-        marginBottom: 4,
-        alignItems: "center",
-        gap: GAP,
-        pointerEvents: "none",
-      }}
-      ref={mobileActionsRef}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "row",
-          gap: GAP,
-          flex: 1,
-        }}
-      >
+    <Island className="compact-shape-actions mobile-shape-actions">
+      <div className="mobile-shape-actions__group">
         {canChangeStrokeColor(appState, targetElements) && (
           <div className={clsx("compact-action-item")}>
             {renderAction("changeStrokeColor")}
@@ -963,12 +896,6 @@ export const MobileShapeActions = ({
           targetElements={targetElements}
           container={container}
           app={app}
-        />
-        {/* Linear Editor */}
-        <LinearEditorAction
-          appState={appState}
-          renderAction={renderAction}
-          targetElements={targetElements}
         />
         {/* Text Properties */}
         {(appState.activeTool.type === "text" ||
@@ -996,25 +923,13 @@ export const MobileShapeActions = ({
           setAppState={setAppState}
           container={container}
           app={app}
-          showDuplicate={!showDuplicateOutside}
-          showDelete={!showDeleteOutside}
+          isMobile
         />
       </div>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "row",
-          gap: GAP,
-        }}
-      >
+      <div className="mobile-shape-actions__group">
         <div className="compact-action-item">{renderAction("undo")}</div>
         <div className="compact-action-item">{renderAction("redo")}</div>
-        {showDuplicateOutside && (
-          <div className="compact-action-item">
-            {renderAction("duplicateSelection")}
-          </div>
-        )}
-        {showDeleteOutside && (
+        {targetElements.length > 0 && !appState.editingTextElement && (
           <div className="compact-action-item">
             {renderAction("deleteSelectedElements")}
           </div>

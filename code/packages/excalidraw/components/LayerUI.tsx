@@ -288,11 +288,15 @@ const LayerUI = ({
           <Island
             className={CLASSES.SHAPE_ACTIONS_MENU}
             padding={2}
-            style={{
-              // we want to make sure this doesn't overflow so subtracting the
-              // approximate height of hamburgerMenu + footer
-              maxHeight: `${appState.height - 166}px`,
-            }}
+            style={
+              collarMode
+                ? undefined // .App-collar-legend is as high as it can be
+                : {
+                    // we want to make sure this doesn't overflow so subtracting
+                    // the approximate height of hamburgerMenu + footer
+                    maxHeight: `${appState.height - 166}px`,
+                  }
+            }
           >
             <SelectedShapeActions
               appState={appState}
@@ -311,9 +315,8 @@ const LayerUI = ({
   // (renderCollarToolbar). Single home for tool ORDERING: pen mode, lock,
   // divider, shapes switcher, then the atlas-app renderToolbarExtras slot
   // (geo-search / pin). Undo/redo differ in wrapping between the two hosts,
-  // so they stay in each caller. `isMobile` is the first arg passed to
-  // renderToolbarExtras (always false in collar mode — desktop/tablet only).
-  const renderToolbarToolButtons = (isMobile: boolean) => (
+  // so they stay in each caller.
+  const renderToolbarToolButtons = () => (
     <>
       <PenModeButton
         zenModeEnabled={appState.zenModeEnabled}
@@ -340,7 +343,7 @@ const LayerUI = ({
       {renderToolbarExtras && (
         <>
           <div className="App-toolbar__divider" />
-          {renderToolbarExtras(isMobile, appState)}
+          {renderToolbarExtras("toolbar", appState)}
         </>
       )}
     </>
@@ -415,9 +418,7 @@ const LayerUI = ({
                         />
                         {heading}
                         <Stack.Row gap={spacing.toolbarInnerRowGap}>
-                          {renderToolbarToolButtons(
-                            editorInterface.formFactor === "phone",
-                          )}
+                          {renderToolbarToolButtons()}
                         </Stack.Row>
                       </Island>
                     </Stack.Row>
@@ -523,8 +524,7 @@ const LayerUI = ({
               )}
             >
               {heading}
-              {/* collar mode is desktop/tablet only — isMobile is false */}
-              {renderToolbarToolButtons(false)}
+              {renderToolbarToolButtons()}
               {/* Undo/redo live in the collar near the tools — the floating
                 bottom-left Footer cluster is not rendered in collar mode. */}
               <UndoRedoActions

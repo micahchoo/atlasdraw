@@ -44,7 +44,7 @@ function hostOf(url: string): string {
   try {
     return new URL(url.replace(/\{[a-z]\}/g, "0")).host;
   } catch {
-    return "Tile layer";
+    return "Map tiles";
   }
 }
 
@@ -91,7 +91,7 @@ export function AddTileLayerForm({ onDone }: { onDone: () => void }) {
     <form
       className={styles.form}
       onSubmit={submit}
-      aria-label="Add tile layer"
+      aria-label="Add map tiles"
       data-testid="tile-add-form"
       noValidate
     >

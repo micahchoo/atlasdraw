@@ -98,7 +98,7 @@ describe("StylePanel — labels", () => {
 
     act(() => useOverlayReport.setState({ labelFont: null }));
     expect(screen.getByTestId("label-no-glyphs").textContent).toMatch(
-      /basemap has no font/i,
+      /background map has no font/i,
     );
   });
 });

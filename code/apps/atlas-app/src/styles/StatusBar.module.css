@@ -56,36 +56,6 @@
   white-space: nowrap;
 }
 
-/* --- segmented scale bar (printed quad style) --------------------------- */
-
-.scalebar {
-  display: flex;
-  align-items: center;
-  gap: var(--ad-space-compact);
-}
-
-.scalebarBar {
-  display: flex;
-  height: 5px;
-  border: 1px solid var(--ad-ink);
-  border-radius: var(--ad-radius-xs);
-  overflow: hidden;
-}
-
-.scalebarBar i {
-  display: block;
-  height: 100%;
-  width: 25%;
-}
-
-.scalebarBar i:nth-child(odd) {
-  background: var(--ad-ink);
-}
-
-.scalebarBar i:nth-child(even) {
-  background: var(--ad-surface-raised);
-}
-
 /* --- attribution (sans, quieter) ---------------------------------------- */
 
 .attrib {

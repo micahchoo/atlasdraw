@@ -24,10 +24,10 @@ import { disableCameraRotation } from "@atlasdraw/basemap";
 
 import type { LngLatBox } from "@atlasdraw/geo";
 
-import { fitMapToBox } from "../lib/fitMapToContent";
-import { titleReach, type PinPlace } from "../lib/pinPlaces";
+import { fitWithTitles, showAllOf } from "../lib/fitMapToContent";
 
 import type { EmbedOptions } from "../lib/embed";
+import type { PinPlace } from "../lib/pinPlaces";
 import type { Feature, Point } from "geojson";
 import type * as maplibregl from "maplibre-gl";
 
@@ -52,23 +52,6 @@ export type EmbedMap = Pick<
 >;
 
 const NO_PINS: readonly Feature<Point, PinPlace>[] = [];
-
-/** How far the pins' titles go past the right edge of the map, in px. */
-function titleOverflow(
-  map: EmbedMap,
-  pins: readonly Feature<Point, PinPlace>[],
-): number {
-  const width = pins.length > 0 ? map.getContainer().clientWidth : 0;
-  return Math.max(
-    0,
-    ...pins.map(
-      ({ geometry, properties }) =>
-        map.project(geometry.coordinates as [number, number]).x +
-        titleReach(properties, map.getZoom()) -
-        width,
-    ),
-  );
-}
 
 export function useEmbedCamera(
   map: EmbedMap | null,
@@ -122,47 +105,11 @@ export function useEmbedCamera(
       if (readerMoved) {
         return;
       }
-      // A title keeps its size when the map zooms out, so each try gives it
-      // the room it lacks. Half the map is the most the titles may take.
-      const fitWithTitles = (maxZoom?: number) => {
-        fitMapToBox(map, box, { animate: false, maxZoom });
-        let roomRight = 0;
-        for (let tries = 0; tries < 8; tries++) {
-          const lacks = titleOverflow(map, pins);
-          if (lacks === 0) {
-            return;
-          }
-          roomRight = Math.min(
-            roomRight + lacks,
-            map.getContainer().clientWidth / 2,
-          );
-          fitMapToBox(map, box, { animate: false, maxZoom, roomRight });
-        }
-      };
       if (view === "fit") {
-        fitWithTitles();
-        return;
+        fitWithTitles(map, box, pins);
+      } else {
+        showAllOf(map, box, pins);
       }
-      const seen = map.getBounds();
-      const [west, east] = [seen.getWest(), seen.getEast()];
-      const [south, north] = [seen.getSouth(), seen.getNorth()];
-      if (
-        box.west >= west &&
-        box.east <= east &&
-        box.south >= south &&
-        box.north <= north &&
-        titleOverflow(map, pins) === 0
-      ) {
-        return;
-      }
-      // When the author's view shows a part, a fit goes no closer than it:
-      // a small shape at the edge must not lose the streets around it.
-      const showsPart =
-        box.west < east &&
-        box.east > west &&
-        box.south < north &&
-        box.north > south;
-      fitWithTitles(showsPart ? map.getZoom() : undefined);
     };
     const onMoveStart = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) {

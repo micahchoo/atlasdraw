@@ -13,6 +13,13 @@
   pointer-events: none;
 }
 
+/* A phone's bars: the status bar, the toolbar and the row of actions. */
+@media (max-width: 688px), (max-width: 1088px) and (max-height: 594px) {
+  .container {
+    bottom: 140px;
+  }
+}
+
 /* A live region: the polite one, and above it the alert one. */
 .region {
   display: flex;

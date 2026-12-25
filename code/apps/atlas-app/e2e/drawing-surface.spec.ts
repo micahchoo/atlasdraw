@@ -177,7 +177,7 @@ test.describe("touch", () => {
       await openEditor(page);
       await page.getByTestId("pin-tool-button").tap();
       await page.touchscreen.tap(200, 350);
-      await page.getByTestId("pin-details-cancel").tap();
+      await page.getByTestId("pin-details-save").tap();
       const [from] = await elements(page);
       const cdp = await page.context().newCDPSession(page);
       const at = (x: number) => [{ x, y: 350 }];

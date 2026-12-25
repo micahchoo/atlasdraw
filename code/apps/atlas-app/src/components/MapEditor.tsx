@@ -31,7 +31,7 @@ import { useStore } from "zustand";
 
 import { MapCanvas } from "@atlasdraw/basemap";
 import { atlasStampNewElements } from "@atlasdraw/element";
-import { Excalidraw } from "@atlasdraw/excalidraw";
+import { Excalidraw, MainMenu } from "@atlasdraw/excalidraw";
 
 import type { MapCanvasInitialView } from "@atlasdraw/basemap";
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
@@ -56,7 +56,7 @@ import { usePersistenceWiring } from "../hooks/usePersistenceWiring";
 import { useSelectionSync } from "../hooks/useSelectionSync";
 import { useSessionImport } from "../hooks/useSessionImport";
 import { useToolState } from "../hooks/useToolState";
-import { LayersIcon } from "../lib/icons";
+import { LayersIcon, MeasureIcon } from "../lib/icons";
 import { pressMap } from "../lib/pressMap";
 import { createSession } from "../session/EditorSession";
 import { historyHost } from "../session/history";
@@ -371,15 +371,27 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               hideDefaultSidebarTabTriggers
               rightSidebarWidth={sheetPanelWidth}
               onSidebarLayoutChange={onSidebarLayoutChange}
-              renderToolbarExtras={(isMobile) => (
+              renderToolbarExtras={(place) => (
                 <>
-                  <PinToolButton
-                    active={activeAtlasTool?.id === "pin"}
-                    onToggle={() => commandById("tools.pin")!.run(session)}
-                  />
-                  {/* A phone's toolbar has room for one extra. Measure is in
-                  the menu a long press on the map opens. */}
-                  {!isMobile && <MeasureToolButton />}
+                  {place !== "phone-menu" && (
+                    <PinToolButton
+                      active={activeAtlasTool?.id === "pin"}
+                      onToggle={() => commandById("tools.pin")!.run(session)}
+                    />
+                  )}
+                  {place === "toolbar" && <MeasureToolButton />}
+                  {place === "phone-menu" && (
+                    <MainMenu.Item
+                      icon={<MeasureIcon />}
+                      selected={measuring}
+                      onSelect={() =>
+                        commandById("tools.measure")!.run(session)
+                      }
+                      data-testid="measure-tool-item"
+                    >
+                      {commandById("tools.measure")!.label}
+                    </MainMenu.Item>
+                  )}
                 </>
               )}
             >
@@ -387,45 +399,47 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             </Excalidraw>
           </div>
 
-          {/* Always mounted: it is the one mouse gesture that turns the map. */}
-          <MapCompass map={map} rotation={rotation} />
-          {/* On a phone the open sheet panel lies over the map. */}
-          {(!panel.open || panel.collar) && (
-            <>
-              <WhereIAmButton />
-              <PlaceMark onLeave={focusDrawing} />
-            </>
-          )}
-          {/* After the compass, which would paint over its words. */}
-          <FeaturePopup
-            popup={popup.popup}
-            onClose={popup.close}
-            onEditPin={
-              readOnly
-                ? undefined
-                : (pinId) => {
-                    focusDrawing();
-                    askPinDetails(view)(pinId);
-                  }
-            }
-          />
+          <div className={styles.floating}>
+            {/* Always mounted: it is the one mouse gesture that turns the map. */}
+            <MapCompass map={map} rotation={rotation} />
+            {/* On a phone the open sheet panel lies over the map. */}
+            {(!panel.open || panel.collar) && (
+              <>
+                <WhereIAmButton />
+                <PlaceMark onLeave={focusDrawing} />
+              </>
+            )}
+            {/* After the compass, which would paint over its words. */}
+            <FeaturePopup
+              popup={popup.popup}
+              onClose={popup.close}
+              onEditPin={
+                readOnly
+                  ? undefined
+                  : (pinId) => {
+                      focusDrawing();
+                      askPinDetails(view)(pinId);
+                    }
+              }
+            />
 
-          {drawingBlocked && toolWantsToDraw && !activeAtlasTool && (
-            <div
-              className={styles.drawBlockedHint}
-              role="status"
-              data-testid="draw-blocked-hint"
-            >
-              Drawing is off while the map is turned
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => map?.resetNorth()}
+            {drawingBlocked && toolWantsToDraw && !activeAtlasTool && (
+              <div
+                className={styles.drawBlockedHint}
+                role="status"
+                data-testid="draw-blocked-hint"
               >
-                Reset north
-              </Button>
-            </div>
-          )}
+                Drawing is off while the map is turned
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => map?.resetNorth()}
+                >
+                  Reset north
+                </Button>
+              </div>
+            )}
+          </div>
 
           {/* The handle sits at the panel's edge, which exists only while the
           panel is open, and only under the collar: on a phone the sidebar
@@ -482,10 +496,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             otherToolActive={activeAtlasTool !== null}
             onStart={() => setActiveAtlasTool(null)}
           />
-
-          <EditorDialogs />
         </div>
       </CollarShell>
+      {/* Outside the plate, whose stacking context would put a dialog under
+      the frame around it. */}
+      <EditorDialogs />
     </SessionProvider>
   );
 }

@@ -394,7 +394,7 @@ export function ExportDialog({
               >
                 The map is an image at {PRINT_DPI} dpi, not vector shapes. The
                 page also has a legend, a scale bar, a north arrow and the
-                basemap credit.
+                credit of the background map.
               </span>
             </div>
             {error && (
@@ -437,8 +437,8 @@ export function ExportDialog({
                   <span className={styles.settingHint}>
                     Adds all features of all data layers, also hidden layers.
                     Each feature keeps its properties and gets a "layer"
-                    property with the layer name. Raster and tile layers are not
-                    vector data and are not included.
+                    property with the layer name. Images and map tiles are not
+                    included.
                   </span>
                 </div>
               </>
@@ -451,7 +451,7 @@ export function ExportDialog({
               <span className={styles.settingLabel}>Content</span>
               <span className={styles.settingHint}>
                 The whole map in one file: the drawing, the data layers and the
-                basemap
+                background map
               </span>
             </div>
           </>

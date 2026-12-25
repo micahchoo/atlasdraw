@@ -65,7 +65,9 @@
 
       box-shadow: var(--box-shadow, var(--shadow-island));
 
-      max-height: calc(100svh - var(--editor-container-padding) * 2 - 2.25rem);
+      // From the trigger to the edge of the screen or, on a phone, of the
+      // editor: a longer menu scrolls.
+      max-height: var(--radix-dropdown-menu-content-available-height);
 
       @at-root .excalidraw.theme--dark#{&} {
         box-shadow: var(--box-shadow, var(--shadow-island)),

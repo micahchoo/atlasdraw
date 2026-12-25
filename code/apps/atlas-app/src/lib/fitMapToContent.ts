@@ -13,7 +13,9 @@ import { computeSceneBounds } from "@atlasdraw/geo";
 
 import type { LngLatBox, WorldFrame } from "@atlasdraw/geo";
 
-import type { FeatureCollection, Position } from "geojson";
+import { titleReach, type PinPlace } from "./pinPlaces";
+
+import type { Feature, FeatureCollection, Point, Position } from "geojson";
 
 /** Padding (px) around the framed content, and the closest zoom fitBounds may pick. */
 const FIT_PADDING = 64;
@@ -152,6 +154,90 @@ function onGlobe(box: LngLatBox): boolean {
     west >= -360 &&
     east <= 360
   );
+}
+
+type PinFeature = Feature<Point, PinPlace>;
+
+/** What the first look at a shared map needs of the map. */
+export interface FirstLookSurface extends FitBoundsSurface {
+  project(lngLat: [number, number]): { x: number };
+  getContainer(): { clientWidth: number };
+  getZoom(): number;
+  getBounds(): {
+    getWest(): number;
+    getSouth(): number;
+    getEast(): number;
+    getNorth(): number;
+  };
+}
+
+/** How far the pins' titles go past the right edge of the map, in px. */
+function titleOverflow(
+  map: FirstLookSurface,
+  pins: readonly PinFeature[],
+): number {
+  const width = pins.length > 0 ? map.getContainer().clientWidth : 0;
+  return Math.max(
+    0,
+    ...pins.map(
+      ({ geometry, properties }) =>
+        map.project(geometry.coordinates as [number, number]).x +
+        titleReach(properties, map.getZoom()) -
+        width,
+    ),
+  );
+}
+
+/** Fit `box` with room for the titles of the pins in it, at once. */
+export function fitWithTitles(
+  map: FirstLookSurface,
+  box: LngLatBox,
+  pins: readonly PinFeature[],
+  maxZoom?: number,
+): void {
+  fitMapToBox(map, box, { animate: false, maxZoom });
+  // A title keeps its size when the map zooms out, so each try gives it the
+  // room it lacks. Half the map is the most the titles may take.
+  let roomRight = 0;
+  for (let tries = 0; tries < 8; tries++) {
+    const lacks = titleOverflow(map, pins);
+    if (lacks === 0) {
+      return;
+    }
+    roomRight = Math.min(roomRight + lacks, map.getContainer().clientWidth / 2);
+    fitMapToBox(map, box, { animate: false, maxZoom, roomRight });
+  }
+}
+
+/**
+ * The first look at a map from a link, in the viewer and in the editor: the
+ * author's view if it shows all of `box` and the pins' titles on this screen, or else a fit. When
+ * the author's view shows a part, the fit goes no closer than it: a small
+ * shape at the edge must not lose the streets around it.
+ */
+export function showAllOf(
+  map: FirstLookSurface,
+  box: LngLatBox,
+  pins: readonly PinFeature[],
+): void {
+  const seen = map.getBounds();
+  const [west, east] = [seen.getWest(), seen.getEast()];
+  const [south, north] = [seen.getSouth(), seen.getNorth()];
+  if (
+    box.west >= west &&
+    box.east <= east &&
+    box.south >= south &&
+    box.north <= north &&
+    titleOverflow(map, pins) === 0
+  ) {
+    return;
+  }
+  const showsPart =
+    box.west < east &&
+    box.east > west &&
+    box.south < north &&
+    box.north > south;
+  fitWithTitles(map, box, pins, showsPart ? map.getZoom() : undefined);
 }
 
 /**

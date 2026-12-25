@@ -12,14 +12,9 @@
  * styles/__tests__/tokens.test.ts refuses a literal z-index. To add a band,
  * add a token between two others and say what paints above and below it.
  *
- * Two facts the tokens cannot show:
- * - .excalidrawLayer is `position: absolute` with a z-index, so it is a
- *   stacking context. Excalidraw's own high z-indices (the sidebar's
- *   --zIndex-ui-library is 120) stay inside it and resolve at
- *   --ad-z-drawing out here. A control that must paint over the sidebar
- *   (the sheet-panel handle, the rail tooltip) needs only --ad-z-overlay.
- * - The fork's .App-collar-legend (packages/excalidraw/components/
- *   LayerUI.scss) paints at 4, inside that same stacking context.
+ * .excalidrawLayer has no z-index on purpose. With one it is a stacking
+ * context, and the drawing editor's menus and sidebar cannot rise over the
+ * bars that lie over its canvas.
  */
 
 .root {
@@ -63,7 +58,6 @@
 .excalidrawLayer {
   position: absolute;
   inset: 0;
-  z-index: var(--ad-z-drawing);
   pointer-events: none;
 }
 
@@ -115,6 +109,29 @@
   touch-action: none;
   /* No background — the map and Excalidraw show through. */
 }
+
+/* The part of the plate that is free for the compass, a pin's note and the
+ * hints: not under a docked sheet panel, and over a phone's tools. */
+.floating {
+  position: absolute;
+  inset: 0;
+  right: var(--ad-sheet-panel-inset, 0px);
+  z-index: var(--ad-z-overlay);
+  pointer-events: none;
+}
+
+.floating > * {
+  pointer-events: auto;
+}
+
+/* A phone (CollarShell.module.css says why these numbers): its toolbar and
+ * the row of actions over it. */
+@media (max-width: 688px), (max-width: 1088px) and (max-height: 594px) {
+  .floating {
+    bottom: 104px;
+  }
+}
+
 /* "Drawing is off while the map is turned".
  *
  * Bottom-centre of the plate, shown while a drawing tool is selected. It
@@ -124,7 +141,6 @@
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: var(--ad-z-overlay);
   display: flex;
   align-items: center;
   gap: var(--ad-space-2);

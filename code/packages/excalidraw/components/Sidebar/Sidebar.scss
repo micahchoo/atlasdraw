@@ -75,6 +75,12 @@
     }
   }
 
+  .sidebar__title {
+    margin: 0;
+    font-size: var(--ad-text-lg);
+    font-weight: 600;
+  }
+
   .sidebar__header__buttons {
     gap: 0;
     display: flex;

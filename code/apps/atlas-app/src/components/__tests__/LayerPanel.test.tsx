@@ -10,7 +10,13 @@
 // are added with document commands and annotations with a seeded scene.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 
 import { LayerPanel } from "../LayerPanel";
 import {
@@ -60,10 +66,17 @@ function seedTwo() {
 }
 
 describe("LayerPanel", () => {
-  it("renders both Data layers and Annotations sections", () => {
+  it("names its sections in plain words", () => {
     render(withSession(<LayerPanel />));
-    expect(screen.getByLabelText("Data layers")).toBeTruthy();
-    expect(screen.getByLabelText("Annotations")).toBeTruthy();
+    const headings = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual([
+      "Drawing",
+      "Data",
+      "Map tiles",
+      "Background map",
+    ]);
   });
 
   it("says what to do in plain words when it is empty", () => {
@@ -73,7 +86,7 @@ describe("LayerPanel", () => {
     expect(words).not.toMatch(/excalidraw|geojson|local|remote/i);
   });
 
-  it("renders a DataLayerRow with the 'Data layer' badge", () => {
+  it("lists a data layer under Data", () => {
     currentDocument().dispatch({
       type: "add-data-layer",
       id: "dl:test-1",
@@ -84,17 +97,18 @@ describe("LayerPanel", () => {
 
     render(withSession(<LayerPanel />));
 
-    expect(screen.getByLabelText("Data layer")).toBeTruthy();
-    expect(screen.getByText("Roads")).toBeTruthy();
+    const data = within(screen.getByRole("region", { name: "Data" }));
+    expect(data.getByText("Roads")).toBeTruthy();
   });
 
-  it("renders an AnnotationLayerRow with the 'Annotation' badge", () => {
+  it("lists a shape under Drawing, and its eye button names it", () => {
     seedScene(["el-1", "MyShape"]);
 
     render(withSession(<LayerPanel />));
 
-    expect(screen.getByLabelText("Annotation")).toBeTruthy();
-    expect(screen.getByText("MyShape")).toBeTruthy();
+    const drawing = within(screen.getByRole("region", { name: "Drawing" }));
+    expect(drawing.getByText("MyShape")).toBeTruthy();
+    expect(drawing.getByRole("button", { name: "Hide MyShape" })).toBeTruthy();
   });
 
   it("clicking the eye toggle on a data row flips visible in the store", () => {
@@ -625,10 +639,10 @@ describe("LayerPanel — raster layers", () => {
     expect(currentDocument().snapshot().overlays).toHaveLength(0);
   });
 
-  it("renders layers in map stacking order: Annotations above Data layers above Images", () => {
+  it("renders layers in map stacking order: Drawing above Data above Images", () => {
     // The panel mirrors the map's Z-order top-to-bottom:
-    // Annotations (topmost) → Data layers (vectors) → Images (rasters)
-    // → Basemap (foundation).
+    // Drawing (topmost) → Data (vectors) → Images (rasters)
+    // → Background map (foundation).
     seedRaster();
     seedScene(["el-1", "Note"]);
     currentDocument().dispatch({
@@ -643,11 +657,9 @@ describe("LayerPanel — raster layers", () => {
     const headings = screen
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
-    expect(headings.indexOf("Annotations")).toBeLessThan(
-      headings.indexOf("Data layers"),
-    );
+    expect(headings.indexOf("Drawing")).toBeLessThan(headings.indexOf("Data"));
     expect(headings.indexOf("Images")).toBeGreaterThan(
-      headings.indexOf("Data layers"),
+      headings.indexOf("Data"),
     );
   });
 

@@ -12,10 +12,11 @@
 
 import { useEffect, useState } from "react";
 
-import { creditText, documentCredits, metersPerPixel } from "../lib/mapView";
-import { scaleBar } from "../lib/scaleBar";
+import { creditText, documentCredits } from "../lib/mapView";
 import { useDocument } from "../state/document";
 import styles from "../styles/StatusBar.module.css";
+
+import { ScaleBar } from "./ScaleBar";
 
 import type { UnitSystem } from "@atlasdraw/tools";
 import type * as maplibregl from "maplibre-gl";
@@ -38,12 +39,6 @@ function fmtZoom(zoom: number): string {
   return zoom.toFixed(1);
 }
 
-/**
- * The longest bar, in px, that the footer has room for. On a phone the map
- * credit needs the rest: a longer bar pushes its last line off the screen.
- */
-const scaleBarMaxPx = () => Math.min(150, window.innerWidth / 5);
-
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -59,7 +54,6 @@ interface StatusBarProps {
 interface Readout {
   center: { lng: number; lat: number };
   zoom: number;
-  metersPerPixel: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -85,11 +79,9 @@ export function StatusBar({
 
     const update = () => {
       const c = map.getCenter();
-      const zoom = map.getZoom();
       setReadout({
         center: { lng: c.lng, lat: c.lat },
-        zoom,
-        metersPerPixel: metersPerPixel(c.lat, zoom),
+        zoom: map.getZoom(),
       });
     };
 
@@ -112,26 +104,11 @@ export function StatusBar({
     };
   }, []);
 
-  const scale =
-    readout && scaleBar(readout.metersPerPixel, scaleBarMaxPx(), units);
-
   return (
     <div className={styles.bar} data-testid="status-bar">
-      {readout && scale ? (
+      {map && readout ? (
         <>
-          <span className={styles.scalebar} data-testid="status-bar-scalebar">
-            <span
-              className={styles.scalebarBar}
-              style={{ width: scale.length }}
-              aria-hidden="true"
-            >
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className={styles.value}>{scale.label}</span>
-          </span>
+          <ScaleBar map={map} units={units} testId="status-bar-scalebar" />
           <span className={styles.coord} data-testid="status-bar-coords">
             {fmtLat(readout.center.lat)}&ensp;{fmtLng(readout.center.lng)}
           </span>

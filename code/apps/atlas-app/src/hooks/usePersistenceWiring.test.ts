@@ -18,6 +18,7 @@ import type { AtlasdrawDocument } from "@atlasdraw/data";
 import { testSession } from "../session/__tests__/sessionFixture";
 
 import * as persistenceModule from "../state/persistence";
+import { createDocument } from "../state/document";
 import * as documentIO from "../state/documentIO";
 import * as shareModule from "../state/loadShareDocument";
 import { savedDocument } from "../state/__tests__/fixtures/documentWorld";
@@ -27,6 +28,7 @@ import { usePersistenceWiring } from "./usePersistenceWiring";
 import type { Admitted } from "../state/documentGate";
 
 import type { PersistenceStore } from "../state/persistence";
+import type * as maplibregl from "maplibre-gl";
 
 const FAKE_DOC: AtlasdrawDocument = savedDocument();
 
@@ -262,6 +264,96 @@ describe("usePersistenceWiring", () => {
       expect(window.location.hash).toBe("");
       expect(notify.success).toHaveBeenCalledWith('Opened a copy of "Wells"');
     });
+
+    it.each([
+      ["the map is ready", true],
+      ["the map comes after the drawing", false],
+    ])(
+      "opens the copy on all of its content, as the shared view did (%s)",
+      async (_when, ready) => {
+        const store = makeFakeStore();
+        vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+          store,
+        );
+        const autosave = fakeAutoSave();
+        vi.spyOn(persistenceModule, "startAutoSave").mockReturnValue(autosave);
+        vi.spyOn(shareModule, "loadShareDocument").mockResolvedValue({
+          kind: "ready",
+          admitted: {
+            ok: true,
+            doc: FAKE_DOC,
+            dropped: { elements: 0, layers: 0, files: 0 },
+            repaired: { styles: 0 },
+          } as unknown as Admitted,
+        });
+        // One layer, wider than the author's view shows on this screen.
+        const doc = createDocument();
+        doc.dispatch({
+          type: "add-data-layer",
+          id: "dl:walk",
+          label: "Walk",
+          style: {},
+          fc: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                properties: {},
+                geometry: {
+                  type: "LineString",
+                  coordinates: [
+                    [-9, 38],
+                    [-8, 39],
+                  ],
+                },
+              },
+            ],
+          },
+        });
+        vi.spyOn(documentIO, "loadDocument").mockResolvedValue(doc);
+        const fitBounds = vi.fn();
+        const map = {
+          jumpTo: vi.fn(),
+          fitBounds,
+          getZoom: () => 12,
+          getBounds: () => ({
+            getWest: () => -8.6,
+            getEast: () => -8.4,
+            getSouth: () => 38.4,
+            getNorth: () => 38.6,
+          }),
+        } as unknown as maplibregl.Map;
+        if (ready) {
+          session.view.setState({ map });
+        }
+
+        renderHook(() =>
+          usePersistenceWiring(
+            session,
+            {
+              getSceneElements: () => [],
+            } as unknown as ExcalidrawImperativeAPI,
+            { error: vi.fn(), success: vi.fn() },
+            "v2:AAAA",
+          ),
+        );
+        await waitFor(() => expect(autosave.saveNow).toHaveBeenCalled());
+        if (!ready) {
+          autosave.saveNow.mockClear();
+          session.view.setState({ map });
+        }
+
+        expect(fitBounds).toHaveBeenCalledTimes(1);
+        expect(fitBounds.mock.calls[0][0]).toEqual([
+          [-9, 38],
+          [-8, 39],
+        ]);
+        // Saved after the fit, so a reload opens on the same area.
+        expect(
+          autosave.saveNow.mock.invocationCallOrder.at(-1),
+        ).toBeGreaterThan(fitBounds.mock.invocationCallOrder[0]);
+      },
+    );
 
     it("says so and opens the autosave when the shared map cannot load", async () => {
       const store = makeFakeStore({ load: vi.fn(async () => FAKE_DOC) });

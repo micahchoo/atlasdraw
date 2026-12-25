@@ -47,6 +47,7 @@ import {
 } from "../lib/embed";
 import { currentDocument } from "../state/document";
 import { fromFile, loadDocument } from "../state/documentIO";
+import { loadUnitSystem } from "../state/measure";
 import { PIN_FINGER_REACH_PX, pinAtPoint } from "../state/pinDetails";
 
 import { getAppConfig } from "../config/app-config";
@@ -60,6 +61,7 @@ import styles from "../styles/EmbedView.module.css";
 
 import { EmbedLegend } from "./EmbedLegend";
 import { FeaturePopup } from "./FeaturePopup";
+import { ScaleBar } from "./ScaleBar";
 
 import type { Admitted } from "../state/documentGate";
 
@@ -180,6 +182,8 @@ const EmbedCanvas: React.FC<{
     [admitted, basemapId],
   );
 
+  const [units] = useState(() => loadUnitSystem());
+
   // Excalidraw's viewport follows the map camera.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const { bridge, onZoomAction } = useCameraBridge(map, api, layer);
@@ -273,11 +277,18 @@ const EmbedCanvas: React.FC<{
       </div>
       <FeaturePopup popup={featurePopup.popup} onClose={featurePopup.close} />
       {options.legend && <EmbedLegend map={map} api={api} />}
-      {credit && (
-        <div className={styles.credit} data-testid="viewer-credit">
-          {credit}
-        </div>
-      )}
+      <div className={styles.foot}>
+        {map && (
+          <div className={styles.scale}>
+            <ScaleBar map={map} units={units} />
+          </div>
+        )}
+        {credit && (
+          <div className={styles.credit} data-testid="viewer-credit">
+            {credit}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

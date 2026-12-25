@@ -368,30 +368,17 @@
   border-top: 1px solid var(--ad-hairline);
 }
 
-.kindBadge {
+/* The map did not draw this overlay. The reason is in the title. */
+.rejectedBadge {
   display: inline-block;
   min-width: 16px;
   padding: 0 4px;
   border-radius: var(--ad-radius-xs);
+  background: var(--ad-danger);
+  color: var(--ad-ink-inverse);
   font-size: var(--ad-text-2xs);
   font-weight: 700;
   text-align: center;
-}
-
-.kindBadgeData {
-  background: var(--ad-info-subtle);
-  color: var(--ad-info-ink);
-}
-
-.kindBadgeAnnotation {
-  background: var(--ad-caution-subtle);
-  color: var(--ad-caution-ink);
-}
-
-/* The map did not draw this overlay. The reason is in the title. */
-.kindBadgeRejected {
-  background: var(--ad-danger);
-  color: var(--ad-ink-inverse);
 }
 
 /* --- Data layer detail accordion ------------------------------------------ */

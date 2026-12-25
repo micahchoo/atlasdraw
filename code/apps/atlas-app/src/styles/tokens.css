@@ -99,20 +99,23 @@
   --ad-text-xl: 16px; /* a dialog title */
   --ad-text-2xl: 20px; /* a page message title, a large glyph */
 
-  /* Z-index ladder. These are the stacking bands of the editor root
-   * (MapEditor.module.css .root) and of <body>, where fixed and portaled
-   * surfaces paint. A z-index inside a component's own stacking context
-   * does not reach this ladder; it uses the local steps below.
+  /* Z-index ladder. Two contexts use it. The plate (CollarShell.module.css
+   * .plate) holds the map and all that lies over it. <body> holds the toasts,
+   * the popovers and the dialogs, which cover the whole plate. A z-index
+   * inside a component's own stacking context does not reach this ladder; it
+   * uses the local steps below.
    *
-   * Excalidraw's collar legend (.App-collar-legend, LayerUI.scss in the fork)
-   * paints at 4 inside the drawing layer's own stacking context, so it is not
-   * on this ladder. */
+   * The drawing editor's parts stand on the plate's ladder too, at the
+   * --zIndex-* values of the fork (packages/excalidraw/css/styles.scss):
+   * canvases 1 and 2, the shape panel 4, a phone's tools 60, the right-click
+   * menu 90, a phone's main menu 100, the sidebar 120. So a menu or a panel
+   * covers the bars and the compass, which are at --ad-z-overlay. */
   --ad-z-map: 0; /* MapLibre */
-  --ad-z-drawing: 1; /* Excalidraw, with its toolbar and sidebar inside */
-  --ad-z-legend: 3; /* the map's legend and credit in the embed */
+  --ad-z-legend: 3; /* the map's legend, scale and credit in the embed */
   --ad-z-neatline: 6; /* the collar's inner neatline, printed over the map */
-  --ad-z-overlay: 10; /* hints, banners, popups, compass, handles */
+  --ad-z-overlay: 10; /* hints, banners, popups, compass */
   --ad-z-toast: 50; /* the toasts and their live regions */
+  --ad-z-panel-edge: 121; /* the resize handle on the sidebar's edge */
   /* A popover portaled to <body>, and a dialog's scrim. One band: the later
    * one in the DOM paints on top. */
   --ad-z-popover: 100;

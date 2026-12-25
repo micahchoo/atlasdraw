@@ -117,6 +117,13 @@ export const DefaultSidebar = Object.assign(
         >
           <Sidebar.Tabs>
             <Sidebar.Header>
+              {hideDefaultSidebarTabTriggers && (
+                <h2 className="sidebar__title">
+                  {projectTabs.find(
+                    (tab) => tab.name === appState.openSidebar?.tab,
+                  )?.label ?? stockLabel(appState.openSidebar?.tab ?? "")}
+                </h2>
+              )}
               {!hideDefaultSidebarTabTriggers && (
                 <Sidebar.TabTriggers>
                   {/* Stock triggers are generated from the same constant

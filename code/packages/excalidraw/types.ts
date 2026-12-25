@@ -659,11 +659,12 @@ export interface ExcalidrawProps {
    * render custom content INSIDE the shapes toolbar Island, appended after the
    * tool buttons (see LayerUI). The atlas app mounts its geo-search control
    * here so it sits on the same toolbar as the drawing tools. Mirrors the
-   * renderTopLeftUI / renderTopRightUI render-prop pattern. A phone
-   * (`isMobile`) has room for one button, right after the selection tool.
+   * renderTopLeftUI / renderTopRightUI render-prop pattern. A phone has
+   * room for one button ("phone"), right after the selection tool; the rest
+   * are `MainMenu.Item`s in the toolbar's menu ("phone-menu").
    */
   renderToolbarExtras?: (
-    isMobile: boolean,
+    place: "toolbar" | "phone" | "phone-menu",
     appState: UIAppState,
   ) => JSX.Element | null;
   /**

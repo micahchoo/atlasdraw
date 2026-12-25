@@ -143,6 +143,9 @@
     right: 8px;
     z-index: 4;
     width: 232px;
+    max-height: calc(100% - 16px);
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
     padding: 12px;
     background: var(--ad-surface-raised, var(--island-bg-color));
@@ -152,10 +155,9 @@
     pointer-events: var(--ui-pointerEvents);
 
     // An UNDOCKED (overlay) right sidebar owns `right: 0` and a higher
-    // stacking context (--zIndex-ui-library: 120 vs the legend's 4), so at
+    // z-index (--zIndex-ui-library: 120 vs the legend's 4), so at
     // `right: 8px` the legend was hidden *behind* the sidebar. Step inboard of
-    // it instead of raising z-index — the legend must stay under the host
-    // app's tool overlay (5) so tool pointer capture still wins.
+    // it.
     //
     // Undocked only: a DOCKED sidebar narrows `.layer-ui__wrapper` (above),
     // which already puts everything inside it — this legend included — inboard
@@ -178,14 +180,45 @@
     }
 
     // Neutralize the floating-island treatment — the legend card is the
-    // surface now. Positioning/width comes from the legend wrapper.
+    // surface now. Positioning/width comes from the legend wrapper, and so
+    // does the height: only the controls scroll, under the header.
+    > section {
+      min-height: 0;
+    }
+
     .Island {
       position: static;
       width: 100%;
+      min-height: 0;
       padding: 0;
       background: transparent;
       box-shadow: none;
       border: 0;
+    }
+
+    // Two short groups share a row, so that every control of a line or an
+    // arrow is in view on a 768px high laptop.
+    .App-menu__left > .selected-shape-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 8px;
+
+      > * {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+
+      > fieldset:not(
+          :has(.buttonList > :nth-child(4), .FontPicker__container)
+        ) {
+        --default-button-size: 28px;
+
+        grid-column: auto;
+      }
+
+      .buttonList {
+        gap: 6px;
+      }
     }
   }
 

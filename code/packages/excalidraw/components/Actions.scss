@@ -183,18 +183,44 @@
   overflow-x: hidden;
 }
 
-.mobile-shape-actions {
-  z-index: 999;
-  display: flex;
+.excalidraw .App-bottom-bar > .mobile-shape-actions.Island {
+  // A finger's size.
+  --mobile-action-button-size: 40px;
+
   flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  width: 100%;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 0;
   background: transparent;
-  border-radius: var(--border-radius-lg);
   box-shadow: none;
-  overflow: none;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow: visible;
+  pointer-events: none;
+
+  .mobile-shape-actions__group {
+    display: flex;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  // Eight actions of a text are more than a narrow phone is wide: each gives
+  // up a part of its width.
+  .compact-action-item {
+    width: 40px;
+    min-width: 0;
+
+    > div,
+    > div > div {
+      width: 100%;
+      padding: 0;
+    }
+
+    button {
+      width: 100%;
+      height: var(--mobile-action-button-size);
+    }
+  }
 }
 
 .shape-actions-theme-scope {

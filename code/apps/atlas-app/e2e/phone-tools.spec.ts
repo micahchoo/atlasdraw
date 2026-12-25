@@ -225,8 +225,9 @@ test("844x390: the compass does not cover a pin's words", async ({
   browser,
 }) => {
   const page = await phone(browser, SIZES[2]);
-  const plate = (await page.getByTestId("map-editor-root").boundingBox())!;
-  const at = { x: plate.x + 20, y: plate.y + plate.height * 0.55 };
+  const compass = (await page.getByTestId("map-compass").boundingBox())!;
+  // Just under the compass: the words open over the pin.
+  const at = { x: compass.x + 8, y: compass.y + compass.height + 16 };
   await page.getByTestId("pin-tool-button").tap();
   await page.touchscreen.tap(at.x, at.y);
   await page.getByTestId("pin-details-title").fill("Gate 3");
@@ -237,7 +238,6 @@ test("844x390: the compass does not cover a pin's words", async ({
   const popup = page.getByTestId("feature-popup");
   await expect(popup).toBeVisible();
   const box = (await popup.boundingBox())!;
-  const compass = (await page.getByTestId("map-compass").boundingBox())!;
   const x = Math.max(box.x, compass.x) + 8;
   const y =
     (Math.max(box.y, compass.y) +

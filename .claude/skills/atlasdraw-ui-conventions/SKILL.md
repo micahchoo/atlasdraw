@@ -54,8 +54,8 @@ in an existing surface instead.
 ## Z-Index Ladder
 
 The ladder is the `--ad-z-*` tokens in `src/styles/tokens.css`, named by
-role: map, drawing, cursor, legend, tool overlay, neatline, overlay (hints,
-banners, popups, presence, compass, handles), toast, popover and dialog.
+role: map, legend, neatline, overlay (hints, banners, popups, compass), toast,
+panel edge, popover and dialog.
 `styles/__tests__/tokens.test.ts` refuses a literal z-index in a module.
 
 - New atlas-side chrome over the plate is `var(--ad-z-overlay)`.
@@ -63,8 +63,9 @@ banners, popups, presence, compass, handles), toast, popover and dialog.
   `--ad-z-pinned`, and `calc()` for "one over that".
 - A new band is a new token between two others, with a comment in
   tokens.css that says what paints above and below it.
-- `.excalidrawLayer` is a stacking context: Excalidraw's own z-indices (the
-  sidebar's 120, the collar legend's 4) stay inside it.
+- `.plate` (CollarShell) is the stacking context of the map. `.excalidrawLayer`
+  has no z-index, so Excalidraw's own z-indices (the sidebar's 120, the menus)
+  are on the same ladder: a menu or a panel is over the bars and the compass.
 
 ---
 
@@ -373,14 +374,14 @@ Everything else goes in a CSS module.
   <div className={styles.mapLayer}>                 ← --ad-z-map — MapLibre GL
     <MapCanvas />
   </div>
-  <div className={styles.excalidrawLayer [+ Active]}> ← --ad-z-drawing — Excalidraw + its UI
+  <div className={styles.excalidrawLayer [+ Active]}> ← no z-index — Excalidraw + its UI
     <Excalidraw ... />
   </div>
   {activeAtlasTool && (
     <div className={styles.atlasToolOverlay} />     ← --ad-z-map, after the map — events only
   )}
-  <EditorDialogs />                                  ← --ad-z-dialog — the one dialog (Modal)
 </div>
+<EditorDialogs />                                    ← --ad-z-dialog — the one dialog (Modal)
 ```
 
 Atlas tool toggles are not in this stack: they render into the drawing's

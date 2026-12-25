@@ -131,11 +131,14 @@ function OpenFeaturePopup({
     if (!el || !parent) {
       return;
     }
+    // `parent` ends over a phone's bars. The plate, around it, goes on under
+    // them, and a point there is still in view.
+    const plate = parent.offsetParent ?? parent;
     if (
       popup.x < 0 ||
       popup.y < 0 ||
       popup.x > parent.clientWidth ||
-      popup.y > parent.clientHeight
+      popup.y > plate.clientHeight
     ) {
       setShift({ x: GAP, y: GAP });
       return;
