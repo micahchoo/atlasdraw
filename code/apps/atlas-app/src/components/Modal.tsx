@@ -183,6 +183,8 @@ export function Modal({
           data-testid={scrimTestId}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
+              // The press must not take the focus that closing gives back.
+              e.preventDefault();
               onCloseRef.current();
             }
           }}

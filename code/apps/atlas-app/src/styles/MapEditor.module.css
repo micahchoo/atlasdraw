@@ -93,15 +93,19 @@
 /* --- Atlas-tool overlay -----------------------------------------------------
  *
  * .atlasToolOverlay  — full-bleed div mounted only when an atlas-tool is active.
- *                      At --ad-z-tool-overlay, above .excalidrawLayer, so its
- *                      pointerdown handler runs first; cursor is set inline from tool.cursor.
+ *                      Over the map and under .excalidrawLayer, which is then
+ *                      not active: the canvases let the click through, and the
+ *                      phone's toolbar over the map still answers. cursor is
+ *                      set inline from tool.cursor.
  */
 
 .atlasToolOverlay {
   position: absolute;
   inset: 0;
-  z-index: var(--ad-z-tool-overlay);
+  z-index: var(--ad-z-map);
   pointer-events: auto;
+  /* A pinch here would zoom the page and push the toolbar off the screen. */
+  touch-action: none;
   /* No background — the map and Excalidraw show through. */
 }
 /* "Drawing is off while the map is turned".

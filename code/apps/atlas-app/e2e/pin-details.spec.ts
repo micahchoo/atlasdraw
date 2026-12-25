@@ -10,7 +10,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { openEditor, setTool } from "./helpers/atlas";
+import { openEditor, setTool, type AtlasdrawHook } from "./helpers/atlas";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -108,8 +108,54 @@ for (const tool of ["selection", "hand"]) {
     await expect
       .poll(async () => (await pins(page)).map((p) => p.title))
       .toEqual(["Gate 4"]);
+
+    // The keys are the drawing's again, though the Edit button is gone.
+    await page.keyboard.press(`${MOD}+z`);
+    await expect
+      .poll(async () => (await pins(page)).map((p) => p.title))
+      .toEqual(["Gate 3"]);
   });
 }
+
+test("a press beside the dialog keeps the bare pin, and undo still works", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.mouse.click(120, 700);
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+  await expect.poll(() => pins(page)).toHaveLength(1);
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => pins(page)).toEqual([]);
+});
+
+test("a pin's popup goes when the pin moves, and leaves the plate with its place", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.press("Escape");
+  await setTool(page, "selection");
+  const popup = page.getByTestId("feature-popup");
+  const panBy = (x: number) =>
+    page.evaluate(
+      (dx) =>
+        (
+          window as unknown as { __atlasdraw__: AtlasdrawHook }
+        ).__atlasdraw__.map.panBy([dx, 0], { duration: 0 }),
+      x,
+    );
+  await page.mouse.click(640, 400);
+  await expect(popup).toBeInViewport();
+
+  await panBy(2000);
+  await expect(popup).not.toBeInViewport();
+  await panBy(-2000);
+  await expect(popup).toBeInViewport();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(popup).toHaveCount(0);
+});
 
 test("a clicked pin is still selected: Delete removes it, and its words go", async ({
   page,
@@ -122,6 +168,19 @@ test("a clicked pin is still selected: Delete removes it, and its words go", asy
   await page.keyboard.press("Delete");
   await expect.poll(() => pins(page)).toEqual([]);
   await expect(page.getByTestId("feature-popup")).toHaveCount(0);
+});
+
+test("Delete removes a clicked pin after its popup is closed", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.press("Escape");
+  await setTool(page, "selection");
+  await page.mouse.click(640, 400);
+  await page.getByTestId("feature-popup-close").click();
+  await page.keyboard.press("Delete");
+  await expect.poll(() => pins(page)).toEqual([]);
 });
 
 test("edit a pin's details from the palette; undo takes the edit back", async ({

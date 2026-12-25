@@ -1,6 +1,6 @@
 /* MeasureLayer — the Measure tool's overlay and path, and the values it puts
  * in the tool-options bar. The overlay is in the atlas-tool band
- * (--ad-z-tool-overlay, as .atlasToolOverlay); the bar is ToolOptionsBar's
+ * (--ad-z-tool-overlay); the bar is ToolOptionsBar's
  * (--ad-z-overlay). No new band. */
 
 .overlay {

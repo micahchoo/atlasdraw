@@ -377,7 +377,7 @@ Everything else goes in a CSS module.
     <Excalidraw ... />
   </div>
   {activeAtlasTool && (
-    <div className={styles.atlasToolOverlay} />     ← --ad-z-tool-overlay — events only
+    <div className={styles.atlasToolOverlay} />     ← --ad-z-map, after the map — events only
   )}
   <EditorDialogs />                                  ← --ad-z-dialog — the one dialog (Modal)
 </div>

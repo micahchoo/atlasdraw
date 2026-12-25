@@ -37,6 +37,8 @@ not write.
 - **A dropped pin opens its details at once** (`useAtlasdrawTool.ts`). The
   overlay places on `click`, never `pointerdown`: after a tap, the late mouse
   events would press the new dialog's scrim and close it.
+  It lies under the drawing (`MapEditor.module.css`): above it, it covers the
+  phone's toolbar, and a second tap on Pin places a pin there.
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/state
 apps/atlas-app/src/components`, then in `apps/atlas-app`:

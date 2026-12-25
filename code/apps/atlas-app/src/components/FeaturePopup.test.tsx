@@ -293,6 +293,18 @@ describe("a pin's details", () => {
     expect(img.getAttribute("alt")).toBe("<b>Well</b>");
   });
 
+  it("does not call a pin with only a title empty", () => {
+    const titled: PinHit = {
+      ...pin,
+      details: { title: "Gate 3" },
+      photoUrl: null,
+    };
+    const { map } = setup({}, true, at(titled));
+    map.clickAt(40, -30);
+    expect(screen.getByText("Gate 3")).toBeTruthy();
+    expect(screen.queryByText("This pin has no details.")).toBeNull();
+  });
+
   it("offers no Edit where the map is only read", () => {
     const { map } = setup({}, true, at(pin));
     map.clickAt(40, -30);

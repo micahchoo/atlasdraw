@@ -36,6 +36,11 @@
   border-bottom: 1px solid var(--ad-rule, #adb5bd);
 }
 
+/* A pin with only a title. */
+.header:last-child {
+  border-bottom: 0;
+}
+
 .title {
   flex: 1;
   min-width: 0;

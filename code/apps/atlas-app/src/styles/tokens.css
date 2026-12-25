@@ -112,7 +112,7 @@
   --ad-z-map: 0; /* MapLibre */
   --ad-z-drawing: 1; /* Excalidraw, with its toolbar and sidebar inside */
   --ad-z-legend: 3; /* the map's legend and credit in the embed */
-  --ad-z-tool-overlay: 5; /* an atlas tool's capture layer, measure lines */
+  --ad-z-tool-overlay: 5; /* the Measure tool's capture layer and lines */
   --ad-z-neatline: 6; /* the collar's inner neatline, printed over the map */
   --ad-z-overlay: 10; /* hints, banners, popups, compass, handles */
   --ad-z-toast: 50; /* the toasts and their live regions */

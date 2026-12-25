@@ -110,13 +110,13 @@ export function useMapSelect(
   );
 
   // With the selection tool the drawing takes a press on a pin and selects
-  // it. The popup then lives as long as that selection: Delete, undo and
-  // Escape end both.
+  // it. The popup then lives until the pin is deselected or changes: Delete,
+  // undo and Escape end it, and so does a nudge, which leaves its place.
   useEffect(() => {
     if (!api || typeof api.onPointerUp !== "function") {
       return;
     }
-    let shown: string | null = null;
+    let shown: { id: string; version: number } | null = null;
     const stops = [
       api.onPointerUp((tool, state) => {
         const el = state.hit.element;
@@ -127,16 +127,19 @@ export function useMapSelect(
           !state.drag.hasOccurred &&
           !state.boxSelection.hasOccurred
         ) {
-          shown = el.id;
+          shown = { id: el.id, version: el.version };
           showPin(el, false);
         }
       }),
       api.onChange((elements, appState) => {
+        if (!shown) {
+          return;
+        }
+        const { id, version } = shown;
         if (
-          shown &&
-          !(
-            appState.selectedElementIds[shown] &&
-            elements.some((e) => e.id === shown && !e.isDeleted)
+          !appState.selectedElementIds[id] ||
+          !elements.some(
+            (e) => e.id === id && e.version === version && !e.isDeleted,
           )
         ) {
           shown = null;

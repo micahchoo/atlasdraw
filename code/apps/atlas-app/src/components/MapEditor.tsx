@@ -222,6 +222,10 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
 
   const { activeAtlasTool, setActiveAtlasTool, dispatchPointerDown } =
     useAtlasdrawTool(view, map, api);
+  // As a press on the drawing does: the undo keys are the drawing's, and a
+  // dialog that opens now gives focus back here.
+  const focusDrawing = () =>
+    drawingLayer?.querySelector<HTMLElement>(".excalidraw-container")?.focus();
   const isDirty = useSyncExternalStore(
     session.history.subscribe,
     () => session.history.dirty,
@@ -301,7 +305,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             ref={setDrawingLayer}
             className={[
               styles.excalidrawLayer,
-              isDrawingMode ? styles.excalidrawLayerActive : "",
+              // An atlas tool's overlay is under the drawing, so that a
+              // phone's toolbar, drawn over the map, still answers.
+              isDrawingMode && !activeAtlasTool
+                ? styles.excalidrawLayerActive
+                : "",
             ]
               .filter(Boolean)
               .join(" ")}
@@ -360,13 +368,21 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             </Excalidraw>
           </div>
 
+          {/* Always mounted: it is the one mouse gesture that turns the map. */}
+          <MapCompass map={map} rotation={rotation} />
+          {/* After the compass, which would paint over its words. */}
           <FeaturePopup
             popup={popup.popup}
             onClose={popup.close}
-            onEditPin={readOnly ? undefined : askPinDetails(view)}
+            onEditPin={
+              readOnly
+                ? undefined
+                : (pinId) => {
+                    focusDrawing();
+                    askPinDetails(view)(pinId);
+                  }
+            }
           />
-          {/* Always mounted: it is the one mouse gesture that turns the map. */}
-          <MapCompass map={map} rotation={rotation} />
 
           {drawingBlocked && toolWantsToDraw && (
             <div
@@ -396,8 +412,9 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             />
           )}
 
-          {/* Above the drawing while an atlas tool is active: the click goes
-          to the tool, not to Excalidraw's selection. */}
+          {/* Over the map while an atlas tool is active, and the drawing lets
+          presses through: the click goes to the tool, not to Excalidraw's
+          selection. */}
           {activeAtlasTool && (
             <>
               <div
@@ -406,11 +423,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
                 // A click, so a pinch or a swipe with the tool armed places
                 // nothing, and a phone opens its keyboard for the title.
                 onClick={(e) => {
-                  // As a press on the drawing does: the undo keys are the
-                  // drawing's, and the pin's dialog gives focus back here.
-                  drawingLayer
-                    ?.querySelector<HTMLElement>(".excalidraw-container")
-                    ?.focus();
+                  focusDrawing();
                   dispatchPointerDown({
                     clientX: e.clientX,
                     clientY: e.clientY,

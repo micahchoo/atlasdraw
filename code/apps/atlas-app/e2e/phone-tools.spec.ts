@@ -170,3 +170,88 @@ test("tap Pin, tap the map, type: the pin has its title, and a tap shows it with
   await expect(title).toHaveValue("Gate 3");
   await page.context().close();
 });
+
+test("with the Pin on, the toolbar still answers, and a pinch or a swipe places nothing", async ({
+  browser,
+}) => {
+  const page = await phone(browser, SIZES[1]);
+  const at = await plateCentre(page);
+  const pin = page.getByTestId("pin-tool-button");
+  const overlay = page.getByTestId("atlas-tool-overlay");
+  const dialog = page.getByTestId("pin-details-dialog");
+
+  // A phone has no Escape: a second tap turns the Pin off.
+  await pin.tap();
+  await expect(overlay).toBeVisible();
+  const box = (await pin.boundingBox())!;
+  await page.touchscreen.tap(box.x + 20, box.y + 20);
+  await expect(overlay).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+
+  await pin.tap();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    points: [number, number][],
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  const gesture = async (points: (step: number) => [number, number][]) => {
+    await touch("touchStart", points(0));
+    for (let step = 1; step <= 8; step++) {
+      await touch("touchMove", points(step));
+    }
+    await touch("touchEnd", []);
+  };
+  await gesture((step) => [
+    [at.x - 20 - step * 8, at.y],
+    [at.x + 20 + step * 8, at.y],
+  ]);
+  await gesture((step) => [[at.x, at.y + step * 8]]);
+  await page.waitForTimeout(400);
+  // The page itself did not zoom: that would push the toolbar off the screen.
+  expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
+  await expect(dialog).toHaveCount(0);
+  await expect(overlay).toBeVisible();
+
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.getByTestId("pin-details-title")).toBeFocused();
+  await page.context().close();
+});
+
+test("844x390: the compass does not cover a pin's words", async ({
+  browser,
+}) => {
+  const page = await phone(browser, SIZES[2]);
+  const plate = (await page.getByTestId("map-editor-root").boundingBox())!;
+  const at = { x: plate.x + 20, y: plate.y + plate.height * 0.55 };
+  await page.getByTestId("pin-tool-button").tap();
+  await page.touchscreen.tap(at.x, at.y);
+  await page.getByTestId("pin-details-title").fill("Gate 3");
+  await page.getByTestId("pin-details-description").fill("Open until nine");
+  await page.getByTestId("pin-details-save").tap();
+  await page.touchscreen.tap(at.x, at.y);
+
+  const popup = page.getByTestId("feature-popup");
+  await expect(popup).toBeVisible();
+  const box = (await popup.boundingBox())!;
+  const compass = (await page.getByTestId("map-compass").boundingBox())!;
+  const x = Math.max(box.x, compass.x) + 8;
+  const y =
+    (Math.max(box.y, compass.y) +
+      Math.min(box.y + box.height, compass.y + compass.height)) /
+    2;
+  // They do meet here, or the check below says nothing.
+  expect(y).toBeLessThan(box.y + box.height);
+  expect(y).toBeGreaterThan(compass.y);
+  expect(x).toBeLessThan(compass.x + compass.width);
+  expect(
+    await popup.evaluate(
+      (el, [px, py]) => el.contains(document.elementFromPoint(px, py)),
+      [x, y],
+    ),
+  ).toBe(true);
+  await page.context().close();
+});

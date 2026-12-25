@@ -82,19 +82,20 @@ function OpenFeaturePopup({
   const titleId = `feature-popup-title-${hitId(hit)}`;
   const title = "kind" in hit ? hit.details.title ?? "Pin" : hit.label;
 
-  // Focus moves in on open and goes back on close.
+  // Focus moves in on open. On close it goes back, unless something else has
+  // it by then: one of the popup's buttons had it, and is gone.
   const { takesFocus } = popup;
   useEffect(() => {
-    if (!takesFocus) {
-      return;
-    }
     const before =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    ref.current?.focus();
+    if (takesFocus) {
+      ref.current?.focus();
+    }
     return () => {
-      if (before?.isConnected) {
+      const free = document.activeElement === document.body;
+      if (free && before?.isConnected) {
         before.focus();
       }
     };
@@ -122,10 +123,21 @@ function OpenFeaturePopup({
 
   // Below the point, or above it when there is no room below. A phone's plate
   // is often too narrow for either side, so left to right it is kept inside.
+  // A point that left the plate takes the popup with it: at the edge it would
+  // point at nothing.
   useLayoutEffect(() => {
     const el = ref.current;
     const parent = el?.offsetParent as HTMLElement | null;
     if (!el || !parent) {
+      return;
+    }
+    if (
+      popup.x < 0 ||
+      popup.y < 0 ||
+      popup.x > parent.clientWidth ||
+      popup.y > parent.clientHeight
+    ) {
+      setShift({ x: GAP, y: GAP });
       return;
     }
     const inside = (v: number, max: number) => Math.max(GAP, Math.min(v, max));
@@ -218,7 +230,9 @@ function PinBody({ pin }: { pin: PinHit }) {
   const href = link ? safeLink(link) : null;
   const photo = pin.photoUrl?.startsWith("data:image/") ? pin.photoUrl : null;
   if (!description && !href && !photo) {
-    return <p className={styles.empty}>This pin has no details.</p>;
+    return title ? null : (
+      <p className={styles.empty}>This pin has no details.</p>
+    );
   }
   return (
     <div className={[styles.scroll, styles.pin].join(" ")}>
