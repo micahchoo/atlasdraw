@@ -13,8 +13,9 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { useGeocoderSearch, type PlaceSources } from "./useGeocoderSearch";
 
 import type * as maplibregl from "maplibre-gl";
+import type { Mock } from "vitest";
 
-import type { PlaceHit } from "../services/placeSearch";
+import type { PlaceHit, PlaceSearchSource } from "../services/placeSearch";
 
 function makeMap(): maplibregl.Map {
   return {
@@ -32,7 +33,7 @@ const hit = (over: Partial<PlaceHit> = {}): PlaceHit => ({
   ...over,
 });
 
-let search: ReturnType<typeof vi.fn>;
+let search: Mock<PlaceSearchSource["search"]>;
 let source: PlaceSources;
 
 beforeEach(() => {
@@ -131,7 +132,7 @@ describe("useGeocoderSearch — error handling", () => {
 
 describe("useGeocoderSearch — streets", () => {
   const street = hit({ label: "MG Road, Bengaluru", kind: undefined });
-  let streetSearch: ReturnType<typeof vi.fn>;
+  let streetSearch: Mock<PlaceSearchSource["search"]>;
 
   beforeEach(() => {
     streetSearch = vi.fn(async () => [street]);

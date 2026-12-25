@@ -49,6 +49,34 @@ export default defineConfig({
   },
   //@ts-ignore
   test: {
+    // Each package runs under its own vitest.config.ts (environment, setup
+    // files, aliases). The fork's packages share this file: its jsdom and
+    // setupTests replace the global Blob and URL, which breaks the zip round
+    // trips and the maplibre import of the others.
+    //
+    // bench/ is NOT here: it is timing work, not a test, and runs on its own
+    // (`yarn workspace @atlasdraw/bench bench`, and the A/B gate `ab`;
+    // bench/README.md).
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "engine",
+          include: [
+            "packages/excalidraw/**/*.test.{ts,tsx}",
+            "packages/element/**/*.test.{ts,tsx}",
+            "packages/common/**/*.test.{ts,tsx}",
+            "packages/math/**/*.test.{ts,tsx}",
+            "packages/utils/**/*.test.{ts,tsx}",
+          ],
+        },
+      },
+      "apps/atlas-app/vitest.config.ts",
+      "packages/data/vitest.config.ts",
+      "packages/geo/vitest.config.ts",
+      "packages/tools/vitest.config.ts",
+      "packages/basemap/vitest.config.ts",
+    ],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {

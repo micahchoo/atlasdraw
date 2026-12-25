@@ -21,6 +21,4 @@ feature. Ask them the three questions there.
 - Pins keep a size in the world, so a pin dropped from far out can be wider
   than the others. One fixed screen size needs a change in the drawing layer.
 - The fork can still draw a dark theme, which nothing turns on.
-- `vitest` 3 has two critical alerts (tinypool). It never ships. The fix is
-  the next major version.
 - Raster layers have no reprojection, no band choice and no colour ramp.

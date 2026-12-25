@@ -5,7 +5,15 @@
 // an element below the window with its own keydown listener.
 
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
 
 import { PinTool } from "@atlasdraw/tools";
 
@@ -34,7 +42,7 @@ function command(
   id: string,
   keys: Command["keys"],
   available = () => true,
-): Command & { run: ReturnType<typeof vi.fn> } {
+): Command & { run: Mock<Command["run"]> } {
   return { id, label: id, group: "Tools", keys, available, run: vi.fn() };
 }
 
