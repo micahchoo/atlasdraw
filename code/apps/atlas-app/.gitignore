@@ -4,4 +4,6 @@
 # build. Production self-host volume-mounts at /data/*.pmtiles independently.
 public/data/*
 !public/data/world-low-zoom.pmtiles
+# The place search index, built from that archive (yarn build:place-index).
+!public/data/places-index.json
 test-results/

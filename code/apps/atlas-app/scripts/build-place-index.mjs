@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { VectorTile } from "@mapbox/vector-tile";
-import Pbf from "pbf";
+import { PbfReader } from "pbf";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = join(here, "..", "public", "data");
@@ -55,7 +55,7 @@ for (let z = header.minZoom; z <= header.maxZoom; z++) {
       }
       let vt;
       try {
-        vt = new VectorTile(new Pbf(new Uint8Array(tile.data)));
+        vt = new VectorTile(new PbfReader(new Uint8Array(tile.data)));
       } catch {
         continue;
       }
@@ -77,7 +77,11 @@ for (let z = header.minZoom; z <= header.maxZoom; z++) {
         const [lng, lat] = gj.geometry.coordinates;
         const rank =
           typeof props.population_rank === "number" ? props.population_rank : 0;
-        const key = `${name.toLowerCase()}|${lng.toFixed(2)},${lat.toFixed(2)}`;
+        // A country's label moves between zooms, so its position is no key.
+        const key =
+          props.kind === "country"
+            ? `${name.toLowerCase()}|country`
+            : `${name.toLowerCase()}|${lng.toFixed(2)},${lat.toFixed(2)}`;
         const prev = byKey.get(key);
         if (!prev || rank > prev.r) {
           byKey.set(key, {

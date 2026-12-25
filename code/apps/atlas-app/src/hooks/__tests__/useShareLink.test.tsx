@@ -159,7 +159,7 @@ function Harness({
   onCapture,
 }: {
   getDoc: () => AtlasdrawDocument;
-  client: HttpStorageClient;
+  client: HttpStorageClient | null;
   onCapture: (s: Captured) => void;
 }): React.ReactElement {
   const { generate, revoke, mode, error } = useShareLink({ getDoc, client });
@@ -171,7 +171,7 @@ function Harness({
 
 async function share(
   d: AtlasdrawDocument,
-  client: HttpStorageClient,
+  client: HttpStorageClient | null,
   expiresInDays: number | null = null,
   options: { frozen?: boolean } = {},
 ): Promise<{
@@ -333,5 +333,16 @@ describe("useShareLink", () => {
     expect(url).toBeNull();
     expect(captured().mode).toBeNull();
     expect(captured().error).toMatch(/too large/i);
+    // The server's own words are not for the user.
+    expect(captured().error).not.toMatch(/failed|<html|storage-http/i);
+  });
+
+  it("with no server, a small map still gets a link and a big one is told to send the file", async () => {
+    const small = await share(doc(new Map()), null);
+    expect(small.url).toMatch(/m#v2:/);
+
+    const big = await share(doc(new Map([["img-1", noise(64 * 1024)]])), null);
+    expect(big.url).toBeNull();
+    expect(big.captured().error).toMatch(/send the file/i);
   });
 });

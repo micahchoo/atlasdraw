@@ -132,7 +132,7 @@ const excalidrawAPI = {
 
 let disposed = 0;
 
-/** Renders like MapLibre: floor(css × ratio), capped at `maxPixels` a side. */
+/** Renders like MapLibre: round(css × ratio), capped at `maxPixels` a side. */
 function mapRenderer(maxPixels = Infinity): MapRenderer {
   return async (_map, view, pixelRatio) => {
     const { width: clientWidth, height: clientHeight } = view.size;
@@ -143,8 +143,8 @@ function mapRenderer(maxPixels = Infinity): MapRenderer {
     );
     return {
       canvas: {
-        width: Math.floor(clientWidth * pixelRatio * cap),
-        height: Math.floor(clientHeight * pixelRatio * cap),
+        width: Math.round(clientWidth * pixelRatio * cap),
+        height: Math.round(clientHeight * pixelRatio * cap),
         label: "map",
       } as unknown as HTMLCanvasElement,
       dispose: () => {
@@ -304,11 +304,11 @@ describe("exportPNG", () => {
 });
 
 describe("exportSize", () => {
-  it("is the CSS view times the ratio, rounded down as MapLibre sizes its canvas", async () => {
-    const { exportSize } = await import("../export");
+  it("is the CSS view times the ratio, rounded as MapLibre sizes its canvas", async () => {
+    const { exportSize } = await import("../mapView");
     expect(exportSize({ width: 1441, height: 901 }, 1.5)).toEqual({
-      width: 2161,
-      height: 1351,
+      width: 2162,
+      height: 1352,
     });
   });
 });

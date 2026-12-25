@@ -18,11 +18,7 @@
 
 import { useState } from "react";
 
-import {
-  PNG_PIXEL_RATIOS,
-  exportSize,
-  type PngPixelRatio,
-} from "../lib/export";
+import { PNG_PIXEL_RATIOS, type PngPixelRatio } from "../lib/export";
 import {
   PRINT_DPI,
   exportPDF,
@@ -43,7 +39,7 @@ import styles from "../styles/ExportDialog.module.css";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
-import type { MapView } from "../lib/mapView";
+import { exportSize, type MapView } from "../lib/mapView";
 
 import type { GeoJsonExportOptions } from "../lib/dataLayerExport";
 

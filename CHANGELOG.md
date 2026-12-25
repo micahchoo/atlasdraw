@@ -228,6 +228,20 @@ A script that calls the storage API must now keep the `write_key` from
 
 ### Changed
 
+- **A drawing is saved 1 second after you stop, not 5** (and at least every
+  5 seconds, not 30). A reload used to lose everything since the last save.
+- **Place search works on a fresh build.** Its index was not in the
+  repository and the script that builds it did not run. The build now fails
+  when the index is missing.
+- **The PDF exports at every window size.** MapLibre 6.11 rounds its canvas
+  size; the export rounded down and refused the page.
+- **The scale bar fits the footer at every zoom.**
+- **A new map starts on a basemap with streets** (Bright, from OpenFreeMap).
+  It falls back to the bundled Light when OpenFreeMap does not answer. Build
+  with `VITE_ALLOW_REMOTE_BASEMAPS=false` to keep Light as the start.
+- **Share is a button in the head bar.** A build with no server no longer
+  offers an expiry or a live link, and says to send the file when a map is
+  too big for a link.
 - **A refused save no longer makes a new server map by itself.** When the
   server answers 401, 403 or 404 for a document's map, the save stops and
   the user is told. A new map would have left every share link and embed on
@@ -281,6 +295,9 @@ A script that calls the storage API must now keep the `write_key` from
 
 ### Removed
 
+- **The first-run tour.** It covered the map, and its text was wrong.
+- `registerTool`, `getTool`, `listTools`, `registerBasemap` and
+  `listBasemaps`: nothing called them from outside their own packages.
 - **Managed (hosted) mode** (ADR-0013): workspaces, quotas, Stripe billing,
   `/api/workspaces`, `/api/billing/*`, the `X-Workspace-ID` header, the
   workspace switcher and the `/billing` page. No managed-mode flow worked end

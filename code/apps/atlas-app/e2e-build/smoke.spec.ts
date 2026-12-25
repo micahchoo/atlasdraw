@@ -12,8 +12,6 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { skipOnboarding } from "../e2e/helpers/onboarding";
-
 const TARGET = process.env.E2E_TARGET === "pages" ? "pages" : "hosted";
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
@@ -87,7 +85,6 @@ async function expectClean(page: Page, seen: Seen): Promise<void> {
 
 /** Open the editor at the base path and wait for the map and the canvas. */
 async function openEditor(page: Page): Promise<void> {
-  await skipOnboarding(page);
   await page.goto("./");
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
   await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
@@ -267,4 +264,13 @@ test("text takes the drawing font from the page's own origin", async ({
   expect(fonts.length, "a font was fetched").toBeGreaterThan(0);
   expect(fonts.filter((f) => !f.startsWith(own))).toEqual([]);
   await expectClean(page, seen);
+});
+
+test("place search finds a city in the shipped build", async ({ page }) => {
+  await openEditor(page);
+  await page.getByTestId("geo-search-button").click();
+  await page.getByTestId("geo-search-input").fill("Bengaluru");
+  await expect(page.getByTestId("geo-search-result").first()).toContainText(
+    /Bengaluru/i,
+  );
 });

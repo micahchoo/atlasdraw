@@ -39,6 +39,7 @@ import type { LayerStyle } from "@atlasdraw/basemap";
 
 import type { AtlasGeometryKind, Camera } from "@atlasdraw/data";
 
+import { getAppConfig } from "../config/app-config";
 import { validateLayerStyle } from "../lib/layerStyle";
 
 import { CommentsLayer, seedComments, type Comment } from "./comments";
@@ -50,8 +51,16 @@ export type { LayerStyle };
 
 export const DEFAULT_DOCUMENT_TITLE = "Untitled map";
 
-/** The basemap of a new document: a registry id (packages/basemap). */
-export const DEFAULT_BASEMAP_ID = "protomaps-light";
+/**
+ * The basemap of a new document: a registry id (packages/basemap). The
+ * bundled archive has no streets, so a map at street level would be blank
+ * on it: it is the default only where remote tiles are off or out of reach.
+ */
+function defaultBasemapId(): string {
+  return getAppConfig().allowRemoteBasemaps && navigator.onLine
+    ? "openfreemap-bright"
+    : "protomaps-light";
+}
 
 /** Where a document opens when nothing better is known. */
 export const DEFAULT_CAMERA: Camera = {
@@ -723,7 +732,7 @@ export function createDocument(
     createdAt,
     updatedAt: initial.updatedAt ?? createdAt,
     title: initial.title?.trim() || DEFAULT_DOCUMENT_TITLE,
-    basemap: initial.basemap ?? DEFAULT_BASEMAP_ID,
+    basemap: initial.basemap ?? defaultBasemapId(),
     camera: initial.camera ?? DEFAULT_CAMERA,
     world:
       initial.world ??

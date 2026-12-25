@@ -24,7 +24,7 @@ import {
   openDocument,
 } from "../../state/document";
 
-import { exportSize } from "../../lib/export";
+import { exportSize } from "../../lib/mapView";
 import { jpegOfSize, readPdf } from "../../lib/__tests__/fixtures/print";
 
 import type { LayerLegendEntry } from "../../lib/print-pdf";

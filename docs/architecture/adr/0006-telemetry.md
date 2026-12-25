@@ -46,6 +46,10 @@ The remote-basemap gate (`VITE_ALLOW_REMOTE_BASEMAPS` / `[basemap.allow_remote]`
 
 The AboutDialog "No call-home" claim is unaffected: it concerns telemetry/analytics/crash-reporting to the *project*, not user-selected tile providers.
 
+## Update (2026-12-24, user decision)
+
+A new map starts on Bright (OpenFreeMap) where remote basemaps are allowed. The bundled archive has no streets: at zoom 15 the default map was blank. The cost is that OpenFreeMap sees the IP address and the map view of each person who opens a new map, before that person chooses a basemap. This replaces "Light/Dark remain the initial default" above. `VITE_ALLOW_REMOTE_BASEMAPS=false` restores it. When OpenFreeMap does not answer, the app draws Light.
+
 ## Consequences
 
 **Positive:**

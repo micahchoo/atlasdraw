@@ -58,7 +58,8 @@ export interface GenerateOptions {
 
 export interface UseShareLinkOptions {
   getDoc: () => AtlasdrawDocument;
-  client: HttpStorageClient;
+  /** Null: this build has no server, and a link must hold the map itself. */
+  client: HttpStorageClient | null;
 }
 
 export interface UseShareLinkState {
@@ -147,6 +148,13 @@ export function useShareLink(opts: UseShareLinkOptions): UseShareLinkState {
           };
         }
 
+        if (client === null) {
+          setError(
+            "This map is too big to fit in a link. Save the map and send the file instead.",
+          );
+          return null;
+        }
+
         try {
           const share = await shareDocument(
             client,
@@ -164,13 +172,14 @@ export function useShareLink(opts: UseShareLinkOptions): UseShareLinkState {
             frozen: share.revision !== null,
           };
         } catch (err) {
-          const reason = err instanceof Error ? ` (${err.message})` : "";
+          // The message is for the user; the server's answer is for the log.
+          console.warn("[share] the server could not store the map", err);
           setError(
             frozen
-              ? `A link that shows only this version is kept on the server, and the server could not store it${reason}. Try again.`
+              ? `A link that shows only this version is kept on the server, and the server could not store it. Try again.`
               : bytes.byteLength <= HASH_BYTE_LIMIT
-              ? `A link that expires is kept on the server, and the server could not store it${reason}. Try again, or choose "Until you stop it" for a link that holds the map itself.`
-              : `This map is too large for a link on its own, and the server could not store it${reason}. Try again, or save the file and send it.`,
+              ? `A link that expires is kept on the server, and the server could not store it. Try again, or choose "Until you stop it" for a link that holds the map itself.`
+              : `This map is too large for a link on its own, and the server could not store it. Try again, or save the file and send it.`,
           );
           return null;
         }
@@ -188,6 +197,9 @@ export function useShareLink(opts: UseShareLinkOptions): UseShareLinkState {
 
   const revoke = useCallback(
     async (token: string): Promise<boolean> => {
+      if (client === null) {
+        return false;
+      }
       try {
         await revokeShare(client, getDoc().manifest.id, token);
         return true;

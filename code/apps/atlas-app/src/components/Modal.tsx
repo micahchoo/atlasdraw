@@ -93,8 +93,6 @@ export interface ModalProps {
   describedBy?: string;
   /** "alertdialog": a question that interrupts the user. */
   role?: "dialog" | "alertdialog";
-  /** False: a press on the scrim does nothing (onboarding). */
-  scrimCloses?: boolean;
   /**
    * The commands whose keys still run while this dialog is on top: its own
    * toggle (⌘K closes the palette). Every other command waits.
@@ -116,7 +114,6 @@ export function Modal({
   labelledBy,
   describedBy,
   role = "dialog",
-  scrimCloses = true,
   commands,
   scrimClassName,
   scrimStyle,
@@ -185,7 +182,7 @@ export function Modal({
           style={scrimStyle}
           data-testid={scrimTestId}
           onMouseDown={(e) => {
-            if (scrimCloses && e.target === e.currentTarget) {
+            if (e.target === e.currentTarget) {
               onCloseRef.current();
             }
           }}

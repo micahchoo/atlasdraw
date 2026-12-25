@@ -197,3 +197,25 @@
   position: relative;
   border-top: 1px solid var(--ad-rule);
 }
+
+/* --- phone (editorInterface.ts#MQ_MAX_MOBILE) ----------------------------- */
+
+@media (max-width: 599px) {
+  .shell {
+    grid-template-rows: 40px 0 18px 1fr 34px;
+  }
+
+  /* The drawing tools are at the bottom of the plate on a phone. */
+  .tools,
+  .wordmark,
+  .sheetSeparator {
+    display: none;
+  }
+
+  .sheetName {
+    max-width: 7em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

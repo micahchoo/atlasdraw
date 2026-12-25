@@ -19,6 +19,36 @@ import "../lib/maplibreWorker";
 
 import type * as maplibregl from "maplibre-gl";
 
+/** The basemap this build carries, for when a remote one is out of reach. */
+const BUNDLED_BASEMAP_ID = "protomaps-light";
+
+/**
+ * Whether every tile index the style names by URL answers. MapLibre only
+ * logs an index that fails, and then draws an empty map.
+ */
+async function isReachable(
+  style: maplibregl.StyleSpecification,
+): Promise<boolean> {
+  const indexes = Object.values(style.sources).flatMap((source) =>
+    "url" in source && source.url?.startsWith("https:") ? [source.url] : [],
+  );
+  try {
+    // The body is read too: a Wi-Fi login page answers 200 with no index.
+    await Promise.all(
+      indexes.map(async (url) => {
+        const answer = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!answer.ok) {
+          throw new Error(`HTTP ${answer.status}`);
+        }
+        await answer.json();
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function useBasemapStyle(
   map: maplibregl.Map | null,
   activeBasemapId: string,
@@ -38,13 +68,20 @@ export function useBasemapStyle(
       let style;
       try {
         const { pmtilesPath, basemapAssetsPath } = getAppConfig();
-        style = await resolveStyle(activeBasemapId, {
+        const options = {
           allowRemote,
           pmtilesPath,
           // MapLibre refuses a relative sprite URL ("must be absolute") and
           // then draws no icons, so the folder is resolved against the page.
           assetsPath: new URL(basemapAssetsPath, window.location.href).href,
-        });
+        };
+        style = await resolveStyle(activeBasemapId, options);
+        if (!(await isReachable(style))) {
+          console.warn(
+            `[basemap] '${activeBasemapId}' does not answer; drawing the bundled basemap`,
+          );
+          style = await resolveStyle(BUNDLED_BASEMAP_ID, options);
+        }
       } catch (err) {
         if (err instanceof BasemapRemoteGatedError) {
           console.warn(

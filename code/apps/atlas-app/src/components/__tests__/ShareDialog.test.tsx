@@ -462,6 +462,20 @@ describe("ShareDialog", () => {
     expect(hint.textContent).toMatch(/anyone with this link can edit/i);
   });
 
+  it("with no server, offers no choice that only a server can keep", () => {
+    render(
+      <ShareDialog
+        onCloseRequest={() => {}}
+        getDoc={tinyDoc}
+        client={null}
+        startRoom={null}
+      />,
+    );
+    expect(screen.getByTestId("share-dialog-pick-readonly")).toBeTruthy();
+    expect(screen.queryByTestId("share-dialog-expiry")).toBeNull();
+    expect(screen.queryByTestId("share-dialog-shows")).toBeNull();
+  });
+
   it("offers no Collaborate when the editor has no rooms", () => {
     render(
       <ShareDialog

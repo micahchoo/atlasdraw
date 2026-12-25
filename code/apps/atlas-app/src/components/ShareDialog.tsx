@@ -27,7 +27,6 @@ import React, { useRef, useState } from "react";
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
-import { getAppConfig } from "../config/app-config";
 import { useShareLink, type ShareMode } from "../hooks/useShareLink";
 import { embedSnippet, type EmbedChoices } from "../lib/embed";
 
@@ -40,7 +39,8 @@ import type { HttpStorageClient } from "../services/createHttpStorageClient";
 export interface ShareDialogProps {
   onCloseRequest: () => void;
   getDoc: () => AtlasdrawDocument;
-  client: HttpStorageClient;
+  /** Null: this build has no server (hooks/useShareLink.ts). */
+  client: HttpStorageClient | null;
   /**
    * Make a room from the open map, or keep the editor's room; resolves with
    * its URL. Null when the editor offers no rooms: Collaborate is not shown.
@@ -85,9 +85,7 @@ const SHOWS_CHOICES: ReadonlyArray<{ value: string; label: string }> = [
 function uploadHint(expiresAt: string | null, frozen: boolean): string {
   const updates = frozen
     ? "It shows the map as it is now; later saves do not change it."
-    : getAppConfig().enableBackendPersistence
-    ? "Each save updates this link and every embed made from it."
-    : "Share again to update this link and every embed made from it.";
+    : "Each save updates this link and every embed made from it.";
   const lasts =
     expiresAt === null
       ? "It works until you stop it."
@@ -249,52 +247,56 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
               Recipients can view the map, not edit it.
             </div>
           </button>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              fontSize: "0.75rem",
-              color: "var(--ad-ink-secondary, #495057)",
-            }}
-          >
-            Read-only link works
-            <select
-              value={expiry}
-              onChange={(e) => setExpiry(e.target.value)}
-              data-testid="share-dialog-expiry"
-              style={{ fontSize: "0.75rem" }}
-            >
-              {EXPIRY_CHOICES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              fontSize: "0.75rem",
-              color: "var(--ad-ink-secondary, #495057)",
-            }}
-          >
-            Read-only link shows
-            <select
-              value={shows}
-              onChange={(e) => setShows(e.target.value)}
-              data-testid="share-dialog-shows"
-              style={{ fontSize: "0.75rem" }}
-            >
-              {SHOWS_CHOICES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {client && (
+            <>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  fontSize: "0.75rem",
+                  color: "var(--ad-ink-secondary, #495057)",
+                }}
+              >
+                Read-only link works
+                <select
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                  data-testid="share-dialog-expiry"
+                  style={{ fontSize: "0.75rem" }}
+                >
+                  {EXPIRY_CHOICES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  fontSize: "0.75rem",
+                  color: "var(--ad-ink-secondary, #495057)",
+                }}
+              >
+                Read-only link shows
+                <select
+                  value={shows}
+                  onChange={(e) => setShows(e.target.value)}
+                  data-testid="share-dialog-shows"
+                  style={{ fontSize: "0.75rem" }}
+                >
+                  {SHOWS_CHOICES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           {startRoom && (
             <button
               type="button"

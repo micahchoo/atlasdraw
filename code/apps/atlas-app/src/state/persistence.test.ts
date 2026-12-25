@@ -319,7 +319,7 @@ describe("startAutoSave — driven by the history", () => {
     const autosave = startAutoSave(store, history, () => doc);
 
     edit();
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(500);
     autosave.stop();
     await vi.advanceTimersByTimeAsync(60000);
 

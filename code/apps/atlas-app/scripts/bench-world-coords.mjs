@@ -49,9 +49,6 @@ async function open(browser) {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() =>
-    localStorage.setItem("atlasdraw-onboarding-dismissed", "1"),
-  );
   await page.goto(BASE);
   await page.waitForFunction(
     () =>

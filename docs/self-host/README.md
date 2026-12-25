@@ -49,7 +49,7 @@ Open <http://localhost:3000>.
 ## What to try
 
 1. **Draw something.** Pick a tool and draw on the map. The browser saves
-   your map to IndexedDB about 5 seconds after you stop, and also backs it up
+   your map to IndexedDB about 1 second after you stop, and also backs it up
    to the storage server.
 2. **Share it.** Open the main menu and choose **Share map**, then **Share
    read-only**.

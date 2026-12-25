@@ -118,22 +118,6 @@ describe("a modal dialog", () => {
     fireEvent.mouseDown(screen.getByTestId("scrim"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-
-  it("can refuse the scrim (onboarding: Skip is the way out)", () => {
-    const onClose = vi.fn();
-    render(
-      <Modal
-        label="Welcome"
-        onClose={onClose}
-        scrimCloses={false}
-        scrimTestId="scrim"
-      >
-        <Buttons />
-      </Modal>,
-    );
-    fireEvent.mouseDown(screen.getByTestId("scrim"));
-    expect(onClose).not.toHaveBeenCalled();
-  });
 });
 
 describe("the page behind it", () => {

@@ -21,8 +21,6 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { skipOnboarding } from "./helpers/onboarding";
-
 interface AtlasdrawWindow {
   __atlasdraw__?: {
     map: {
@@ -194,10 +192,6 @@ async function dragRectangle(page: Page): Promise<void> {
 }
 
 test.describe("geo foundation stays glued", () => {
-  test.beforeEach(async ({ page }) => {
-    await skipOnboarding(page);
-  });
-
   test("pin stays glued during pan", async ({ page }) => {
     await page.goto("/");
 

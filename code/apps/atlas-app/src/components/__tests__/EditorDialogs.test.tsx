@@ -128,20 +128,3 @@ describe("the palette for a screen reader", () => {
     );
   });
 });
-
-describe("the first-run tour", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("is a dialog in the slot, named by its step, and Escape ends it for good", () => {
-    act(() => session.view.getState().openDialog({ kind: "onboarding" }));
-    renderDialogs();
-
-    const tour = screen.getByRole("dialog", { name: "Welcome to Atlasdraw" });
-    expect(tour.contains(document.activeElement)).toBe(true);
-
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-
-    expect(session.view.getState().dialog).toBeNull();
-    expect(localStorage.getItem("atlasdraw-onboarding-dismissed")).toBe("1");
-  });
-});

@@ -79,6 +79,15 @@
         grid-area: foot;
         border-top: 1px solid rgba(0, 0, 0, 0.11);
       }
+      /* A phone has no tool strip: its tools are over the map. */
+      @media (max-width: 599px) {
+        #boot-shell {
+          grid-template-rows: 40px 0 18px 1fr 34px;
+        }
+        #boot-shell .tools {
+          display: none;
+        }
+      }
       /* The share viewer (/m) has a head bar over the map; the embed has
          the map only (src/styles/EmbedView.module.css). */
       [data-boot="viewer"] #boot-shell {

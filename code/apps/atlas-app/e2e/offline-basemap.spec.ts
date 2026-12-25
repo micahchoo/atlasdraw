@@ -1,6 +1,7 @@
 /**
- * Offline means offline: the default basemap draws its labels with every
- * request to another host refused.
+ * With every other host refused, a new map draws the bundled basemap and its
+ * labels. The app asks once whether the remote basemap answers, and nothing
+ * else leaves this origin.
  *
  * MapLibre places a label only when the glyphs of its text have loaded, so
  * a rendered symbol feature proves the glyphs came from this origin. When
@@ -19,7 +20,7 @@ interface LabelMap {
   queryRenderedFeatures(o: { layers: string[] }): unknown[];
 }
 
-test("the default basemap draws labels with no other host reachable", async ({
+test("a new map draws labels with no other host reachable", async ({
   page,
 }) => {
   const own = new URL(test.info().project.use.baseURL ?? "").origin;
@@ -58,5 +59,7 @@ test("the default basemap draws labels with no other host reachable", async ({
   expect(labels).toBeGreaterThan(0);
   expect(glyphs.length).toBeGreaterThan(0);
   expect(glyphs.every((s) => s === 200 || s === 304)).toBe(true);
-  expect(refused).toEqual([]);
+  expect(new Set(refused)).toEqual(
+    new Set(["https://tiles.openfreemap.org/planet"]),
+  );
 });

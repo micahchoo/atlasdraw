@@ -52,8 +52,7 @@ export type SimpleDialog =
   | "share"
   | "my-maps"
   | "server-versions"
-  | "asset-library"
-  | "onboarding";
+  | "asset-library";
 
 /**
  * The editor's dialogs. Only one is open at a time. A question that loses

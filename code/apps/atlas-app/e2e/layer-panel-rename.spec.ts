@@ -73,14 +73,7 @@ function rectangleAt(x: number, y: number) {
 }
 
 async function waitForApp(page: import("@playwright/test").Page) {
-  // A fresh profile gets the first-run onboarding, whose scrim covers the
-  // sidebar and swallows every click in it. Set the flag OnboardingTips reads
-  // (its STORAGE_KEY) before the app boots, not after.
-  await page.addInitScript(() => {
-    localStorage.setItem("atlasdraw-onboarding-dismissed", "1");
-  });
   await page.goto("/");
-  await expect(page.getByTestId("onboarding-scrim")).toHaveCount(0);
   await page.waitForSelector(".maplibregl-canvas-container", {
     state: "attached",
     timeout: 30_000,

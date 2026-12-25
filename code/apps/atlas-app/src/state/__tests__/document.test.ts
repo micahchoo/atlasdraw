@@ -2,11 +2,10 @@
 //
 // The Document interface: identity, revision and the updatedAt stamp.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createDocument,
-  DEFAULT_BASEMAP_ID,
   DEFAULT_DOCUMENT_TITLE,
   openDocument,
   type Document,
@@ -233,8 +232,14 @@ describe("layer commands", () => {
 });
 
 describe("basemap", () => {
+  it("a new map starts on the bundled basemap when the browser is offline", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect(createDocument().snapshot().basemap).toBe("protomaps-light");
+    vi.restoreAllMocks();
+  });
+
   it("a new document has the default basemap; a loaded one keeps its own", () => {
-    expect(createDocument().snapshot().basemap).toBe(DEFAULT_BASEMAP_ID);
+    expect(createDocument().snapshot().basemap).toBe("openfreemap-bright");
     expect(
       createDocument({ basemap: "protomaps-dark" }).snapshot().basemap,
     ).toBe("protomaps-dark");
@@ -254,7 +259,7 @@ describe("basemap", () => {
     const own = createDocument();
     const room = createDocument();
     room.dispatch({ type: "set-basemap", id: "protomaps-dark" });
-    expect(own.snapshot().basemap).toBe(DEFAULT_BASEMAP_ID);
+    expect(own.snapshot().basemap).toBe("openfreemap-bright");
   });
 });
 

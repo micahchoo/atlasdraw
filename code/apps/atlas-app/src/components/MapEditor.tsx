@@ -85,7 +85,6 @@ import { LayerPanel } from "./LayerPanel";
 import { MapCompass } from "./MapCompass";
 import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
-import { shouldShowOnboarding } from "./OnboardingTips";
 import { PinToolButton } from "./PinToolButton";
 import { PresenceList } from "./PresenceList";
 import { SheetNameField } from "./SheetNameField";
@@ -260,12 +259,6 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   const isDirty = unsaved && !inRoom;
   // Another tab holds the open map (session/mapOwnership.ts).
   const readOnly = useStore(session.persistence, (s) => s.readOnly);
-  // The first-run tour is a dialog in the slot: the commands wait for it.
-  useEffect(() => {
-    if (shouldShowOnboarding()) {
-      view.getState().openDialog({ kind: "onboarding" });
-    }
-  }, [view]);
   const announce = useAnnounce();
   const onDrawingChange = useExcalidrawChangeHandler({
     excalidrawAPI: api,
@@ -298,7 +291,18 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
       <CollarShell
         map={map}
         sheetName={<SheetNameField />}
-        headExtras={<GeoSearchControl map={map} variant="collar" />}
+        headExtras={
+          <>
+            <GeoSearchControl map={map} variant="collar" />
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => commandById("file.share")!.run(session)}
+            >
+              Share
+            </Button>
+          </>
+        }
         toolStripHostRef={setToolStripHost}
         menuHostRef={setMenuHost}
         tabs={<SheetRail excalidrawAPI={api} />}

@@ -63,11 +63,6 @@ async function waitForApp(page: Page) {
     { timeout: 30_000 },
   );
   await page.waitForTimeout(2000);
-  // The onboarding scrim covers the app and swallows clicks.
-  const skip = page.locator('[data-testid="onboarding-skip"]');
-  if (await skip.count()) {
-    await skip.click();
-  }
 }
 
 async function dropLayer(page: Page, name: string, body: string) {

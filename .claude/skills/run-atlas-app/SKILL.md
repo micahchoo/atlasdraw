@@ -81,8 +81,6 @@ persistence specifically.
    choice will fail with a daemon error otherwise.
 
    Then, minimum interaction to prove the app is live and not a blank frame:
-   - `playwright-cli snapshot` — find the onboarding modal's Skip button
-     (`getByTestId('onboarding-skip')`) and click it.
    - Select a drawing tool (e.g. Rectangle) and drag on the map canvas
      (`mousemove` → `mousedown` → `mousemove` → `mouseup`) to draw a shape.
    - `playwright-cli screenshot` and **look at the image** — confirm the
@@ -94,8 +92,7 @@ persistence specifically.
    wired up in dev. Don't treat it as a failure signal.
 
    `[eval: actually-interactive]` The verification includes a drawn,
-   rendered shape on the map — not just a page-loaded screenshot of the
-   onboarding modal.
+   rendered shape on the map — not just a page-loaded screenshot.
 
 ## Input / Output Contract
 

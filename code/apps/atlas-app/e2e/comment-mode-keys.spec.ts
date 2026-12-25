@@ -24,11 +24,7 @@ interface AtlasdrawWindow {
 }
 
 async function waitForApp(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem("atlasdraw-onboarding-dismissed", "1");
-  });
   await page.goto("/");
-  await expect(page.getByTestId("onboarding-scrim")).toHaveCount(0);
   await page.waitForSelector(".maplibregl-canvas-container", {
     state: "attached",
     timeout: 30_000,

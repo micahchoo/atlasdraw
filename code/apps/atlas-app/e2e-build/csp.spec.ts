@@ -9,8 +9,6 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { skipOnboarding } from "../e2e/helpers/onboarding";
-
 interface Violation {
   directive: string;
   blocked: string;
@@ -62,7 +60,6 @@ test.describe("content security policy", () => {
   }) => {
     await watchViolations(page);
     await answerOtherHosts(page);
-    await skipOnboarding(page);
     await page.goto("./");
 
     const policy = await page
@@ -115,7 +112,6 @@ test.describe("content security policy", () => {
   test("a script injected into the page does not run", async ({ page }) => {
     await watchViolations(page);
     await answerOtherHosts(page);
-    await skipOnboarding(page);
     await page.goto("./");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
 

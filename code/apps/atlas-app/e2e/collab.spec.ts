@@ -158,9 +158,6 @@ test.describe("a room between two browsers", () => {
     await a.getByTestId("share-dialog-close").click();
 
     // B opens the link and finds A's drawing.
-    await b.addInitScript(() =>
-      localStorage.setItem("atlasdraw-onboarding-dismissed", "1"),
-    );
     await b.goto(url);
     await b.waitForFunction(
       () =>
@@ -222,9 +219,6 @@ test.describe("a room between two browsers", () => {
 
     // A third person joins last and finds everything.
     const c = await person(browser);
-    await c.addInitScript(() =>
-      localStorage.setItem("atlasdraw-onboarding-dismissed", "1"),
-    );
     await c.goto(url);
     await expect
       .poll(async () => (await elementIds(c)).length, {

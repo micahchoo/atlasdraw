@@ -91,10 +91,9 @@ const BASE = BUILD_TARGET === "pages" ? "/atlasdraw/" : "/";
 // below) and this plugin places `public/` into `dist/` itself, skipping
 // `data/` entries that are not allowlisted.
 //
-// Everything in this allowlist is a runtime-fetched production asset; a
-// `data/` file missing from it never reaches the deployed site. (That is
-// how offline geo-search shipped broken: places-index.json was generated,
-// fetched by useGeocoderSearch, and silently pruned here.)
+// Everything in this allowlist is a runtime-fetched production asset. The
+// build fails when one is missing: place search shipped broken twice, once
+// pruned here and once never committed.
 const ALLOWED_DATA_FILES = new Set<string>([
   "world-low-zoom.pmtiles",
   "places-index.json",
@@ -131,6 +130,11 @@ const copyPublicAssetsPlugin = {
       }
     };
     copyTree(publicDir, distDir, false);
+    for (const name of ALLOWED_DATA_FILES) {
+      if (!fs.existsSync(path.join(distDir, "data", name))) {
+        throw new Error(`public/data/${name} is missing from the build`);
+      }
+    }
   },
 };
 

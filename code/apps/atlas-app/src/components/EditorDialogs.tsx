@@ -38,7 +38,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { ReturnFocusContext } from "./Modal";
 import { MyMapsDialog } from "./MyMapsDialog";
-import { OnboardingTips } from "./OnboardingTips";
 import { PinDetailsDialog } from "./PinDetailsDialog";
 import { QuickActions, type QuickAction } from "./QuickActions";
 import { ServerVersionsDialog } from "./ServerVersionsDialog";
@@ -173,8 +172,6 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
       return null;
     }
     switch (dialog.kind) {
-      case "onboarding":
-        return <OnboardingTips onDismiss={close} />;
       case "palette":
         return <QuickActions actions={paletteActions()} onClose={close} />;
       case "shortcuts":
@@ -276,7 +273,7 @@ export function EditorDialogs({ startRoom }: EditorDialogsProps) {
             getDoc={() =>
               toFile(session.store.getState().doc, undefined, liveCamera(map))
             }
-            client={storage}
+            client={getAppConfig().enableBackendPersistence ? storage : null}
             startRoom={startRoom}
           />
         ) : null;

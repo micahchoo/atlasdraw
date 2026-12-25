@@ -111,6 +111,34 @@ describe("useBasemapStyle", () => {
     expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
   });
 
+  it("draws the bundled basemap when a remote one cannot be reached", async () => {
+    const remote = {
+      ...FAKE_STYLE,
+      sources: { tiles: { type: "vector", url: "https://tiles.test/planet" } },
+    };
+    resolveStyleMock.mockImplementation(async (id: string) =>
+      id === "openfreemap-bright" ? remote : FAKE_STYLE,
+    );
+    // A Wi-Fi login page: status 200, but not a tile index.
+    const fetchMock = vi.fn(async () => new Response("<html>"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const map = makeMockMap();
+      renderHook(() => useBasemapStyle(map, "openfreemap-bright", true));
+      await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalledTimes(1));
+      expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
+
+      fetchMock.mockImplementation(async () => new Response("{}"));
+      const reachable = makeMockMap();
+      renderHook(() => useBasemapStyle(reachable, "openfreemap-bright", true));
+      await vi.waitFor(() =>
+        expect(reachable.setStyle).toHaveBeenCalledWith(remote),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("passes allowRemote through to resolveStyle", async () => {
     const map = makeMockMap();
     renderHook(() => useBasemapStyle(map, "openfreemap-bright", false));

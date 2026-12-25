@@ -32,3 +32,17 @@ describe("StatusBar zoom", () => {
     expect(screen.getByTestId("status-bar-zoom").textContent).toBe("z 12.3");
   });
 });
+
+describe("StatusBar scale bar", () => {
+  it("fits its place in the footer at every zoom", () => {
+    for (let zoom = 0; zoom <= 22; zoom += 0.1) {
+      render(<StatusBar map={mapAt(zoom)} />);
+      const bar = screen.getByTestId("status-bar-scalebar")
+        .firstElementChild as HTMLElement;
+      const width = parseFloat(bar.style.width);
+      expect(width, `zoom ${zoom.toFixed(1)}`).toBeGreaterThan(30);
+      expect(width, `zoom ${zoom.toFixed(1)}`).toBeLessThanOrEqual(150);
+      cleanup();
+    }
+  });
+});

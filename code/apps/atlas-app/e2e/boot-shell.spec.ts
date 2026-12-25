@@ -50,6 +50,23 @@ test("the boot shell paints the collar the editor then draws", async ({
   }
 });
 
+test("on a phone neither the shell nor the editor has a tool strip", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page);
+  await expect(page.getByTestId("collar-tools")).toBeHidden();
+  const tabs = await boxOf(page, '[data-testid="collar-tabs"]');
+
+  const shell = await page.context().newPage();
+  await shell.setViewportSize({ width: 390, height: 844 });
+  await shell.route(/\.(tsx?|jsx?)(\?.*)?$/, (route) => route.abort());
+  await shell.goto("/");
+  await expect(shell.locator("#boot-shell .tools")).toBeHidden();
+  const boot = await boxOf(shell, "#boot-shell .tabs");
+  expect(Math.abs(boot.y - tabs.y)).toBeLessThanOrEqual(2);
+});
+
 test("the viewer's boot shell has no editor collar: a head bar on /m, nothing on /embed", async ({
   page,
 }) => {

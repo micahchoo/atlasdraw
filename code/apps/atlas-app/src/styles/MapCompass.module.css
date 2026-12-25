@@ -92,3 +92,10 @@
     transition: none;
   }
 }
+
+/* A phone has the drawing's toolbar along the bottom of the plate. */
+@media (max-width: 599px) {
+  .compass {
+    bottom: 80px;
+  }
+}

@@ -2,7 +2,7 @@
  * StatusBar — the Collar's bottom marginalia (map-sheet margin readouts).
  *
  * Printed in the collar foot row: segmented scale bar, live center
- * coordinates, datum/projection, basemap attribution, live zoom and the
+ * coordinates, basemap attribution, live zoom and the
  * 1:ratio representative fraction. Subscribes to map move events.
  *
  * Design: printed marginalia, not chrome — mono for data, quiet labels,
@@ -35,22 +35,15 @@ function fmtZoom(zoom: number): string {
   return zoom.toFixed(1);
 }
 
-/** Pick a round scale-bar length that renders between 64 and 150 px.
- * Steps extend beyond the prototype's table so continental zoom levels
- * still get a real bar (prototype launched at z14 and never hit them). */
-const SCALE_STEPS = [
-  50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000,
-  500000, 1000000, 2000000, 5000000,
-] as const;
+/** The longest bar, in px, that the footer has room for. */
+const SCALE_BAR_MAX_PX = 150;
 
+/** The largest of 1, 2 or 5 times a power of ten whose bar fits. */
 function niceScale(mpp: number): { meters: number; px: number } {
-  for (const meters of SCALE_STEPS) {
-    const px = meters / mpp;
-    if (px >= 64 && px <= 150) {
-      return { meters, px };
-    }
-  }
-  return { meters: 1000, px: 1000 / mpp };
+  const longest = SCALE_BAR_MAX_PX * mpp;
+  const decade = 10 ** Math.floor(Math.log10(longest));
+  const meters = [5, 2, 1].find((n) => n * decade <= longest)! * decade;
+  return { meters, px: meters / mpp };
 }
 
 function fmtScaleLabel(meters: number): string {
@@ -166,10 +159,6 @@ export function StatusBar({ map, dirty = false }: StatusBarProps) {
       ) : (
         <span className={styles.label}>--</span>
       )}
-
-      <span className={styles.value} data-testid="status-bar-datum">
-        WGS 84 · EPSG:3857
-      </span>
 
       <span className={styles.spacer} />
 

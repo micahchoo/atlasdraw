@@ -7,7 +7,7 @@
 //     enhancement; Firefox/Safari fall through to a download anchor / file
 //     input which is the *intended* path for those browsers, not a fallback)
 //
-// Autosave timing: a 5 s trailing-edge debounce with a 30 s ceiling (see
+// Autosave timing: a 1 s trailing-edge debounce with a 5 s ceiling (see
 // `startAutoSave`). What needs a save is the editor's history's to say
 // (session/history.ts#dirty); this module keeps no dirty flag of its own.
 
@@ -708,7 +708,10 @@ export interface AutoSave {
 }
 
 export interface AutoSaveOptions {
-  /** Trailing-edge debounce after the last edit. */
+  /**
+   * Trailing-edge debounce after the last edit. Short, because a reload
+   * loses what is not yet written: the page ends before a save can.
+   */
   intervalMs?: number;
   /** The longest an edit waits while edits keep coming. */
   maxFlushMs?: number;
@@ -746,8 +749,8 @@ export function startAutoSave(
   options: AutoSaveOptions = {},
 ): AutoSave {
   const {
-    intervalMs = 5000,
-    maxFlushMs = 30000,
+    intervalMs = 1000,
+    maxFlushMs = 5000,
     onSaved,
     onSaveError,
     onConflict,

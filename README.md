@@ -28,7 +28,7 @@ pins.
   keeps a room between sessions.
 - **Open files.** Export PNG (1x, 2x, 3x), PDF, GeoJSON, CSV, KML, GPX and
   the `.atlasdraw` bundle (zipped JSON and GeoJSON).
-- **Self-host.** No telemetry. The default basemap is a file on your own
+- **Self-host.** No telemetry. One setting keeps every map tile on your own
   server.
 
 ## Quick start
@@ -56,10 +56,11 @@ Two Docker Compose stacks are in [`infra/`](infra/):
 First run: [`docs/self-host/README.md`](docs/self-host/README.md).
 Production: [`docs/self-host/production.md`](docs/self-host/production.md).
 
-The default basemaps ("Light" and "Dark") make no request to another
-server: the tiles, label fonts and icons are in the image. The "Bright" and
-"OSM" basemaps and the tile layers that a user adds load from their own
-servers. The self-host guide tells you how to turn these off.
+A new map starts on "Bright", whose tiles come from OpenFreeMap: it has
+streets. "Light" and "Dark" make no request to another server, because their
+tiles, label fonts and icons are in the image, but that archive has no
+streets. Set `VITE_ALLOW_REMOTE_BASEMAPS=false` at build time to start on
+"Light" and to turn off every remote tile.
 
 ## Architecture
 

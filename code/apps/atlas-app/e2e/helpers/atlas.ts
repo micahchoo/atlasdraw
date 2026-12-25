@@ -1,7 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 
-import { skipOnboarding } from "./onboarding";
-
 /**
  * Shape of the dev-only `window.__atlasdraw__` hook that MapEditor sets
  * (`src/components/MapEditor.tsx`, guarded by `import.meta.env.DEV`). Only the
@@ -56,11 +54,9 @@ export interface Camera {
   lat: number;
 }
 
-/** Boot the editor at `/` with onboarding dismissed; wait for map + Excalidraw. */
+/** Boot the editor at `/`; wait for map + Excalidraw. */
 export async function openEditor(page: Page): Promise<void> {
-  await skipOnboarding(page);
   await page.goto("/");
-  await expect(page.getByTestId("onboarding-scrim")).toHaveCount(0);
   await page.waitForFunction(
     () => {
       const w = window as unknown as { __atlasdraw__?: AtlasdrawHook };

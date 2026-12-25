@@ -14,8 +14,6 @@ import {
   setTool,
   type AtlasdrawHook,
 } from "./helpers/atlas";
-import { skipOnboarding } from "./helpers/onboarding";
-
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
 async function shareLink(page: Page): Promise<string> {
@@ -100,7 +98,6 @@ test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
   const url = await shareLink(page);
   const visitor = await page.context().browser()!.newContext();
   const viewer = await visitor.newPage();
-  await skipOnboarding(viewer);
   await viewer.goto(new URL(url).pathname + new URL(url).hash);
   await viewer.getByRole("link", { name: "Open in Atlasdraw" }).click();
 

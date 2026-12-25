@@ -157,6 +157,21 @@ export interface DrawingScene {
 }
 
 /**
+ * Output size for a CSS-pixel view at `pixelRatio`. Rounded because that is
+ * how MapLibre sizes its canvas (`_resizeCanvas`), and the map and drawing
+ * layers must fill the output exactly.
+ */
+export function exportSize(
+  view: { width: number; height: number },
+  pixelRatio: number,
+): { width: number; height: number } {
+  return {
+    width: Math.round(view.width * pixelRatio),
+    height: Math.round(view.height * pixelRatio),
+  };
+}
+
+/**
  * The drawing for `view`, at `pixelRatio` output px per CSS px, on a
  * transparent canvas the size of the view's export.
  *
@@ -170,8 +185,7 @@ export async function renderDrawing(
   scene: DrawingScene,
   pixelRatio: number,
 ): Promise<OffscreenCanvas> {
-  const width = Math.floor(view.size.width * pixelRatio);
-  const height = Math.floor(view.size.height * pixelRatio);
+  const { width, height } = exportSize(view.size, pixelRatio);
   const cover = drawingCover(view.size, view.bearing);
   const viewport = viewportFor(view.frame, {
     center: view.center,

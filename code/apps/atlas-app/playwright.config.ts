@@ -67,6 +67,9 @@ export default defineConfig({
     baseURL: BASE_URL,
     headless: true,
     viewport: { width: 1280, height: 800 },
+    // No test talks to another host: a request to one fails at once, unless
+    // the test answers it (page.route). The map then draws the bundled tiles.
+    proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
     video: "retain-on-failure",
     trace: "retain-on-failure",
   },

@@ -19,7 +19,7 @@ import * as maplibregl from "maplibre-gl";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
-import { creditText, renderDrawing, type MapView } from "./mapView";
+import { creditText, exportSize, renderDrawing, type MapView } from "./mapView";
 
 /** The PNG sizes the dialog offers, as multiples of the view. */
 export const PNG_PIXEL_RATIOS = [1, 2, 3] as const;
@@ -60,21 +60,6 @@ export type CompositeImageOpts = ExportOpts & {
   /** Encoder quality for lossy types. Default 0.92. */
   quality?: number;
 };
-
-/**
- * Output size for a CSS-pixel view at `pixelRatio`. Rounded down because
- * that is how MapLibre sizes its canvas (`Math.floor(pixelRatio * width)`),
- * and the map layer must fill the output exactly.
- */
-export function exportSize(
-  view: { width: number; height: number },
-  pixelRatio: number,
-): { width: number; height: number } {
-  return {
-    width: Math.floor(view.width * pixelRatio),
-    height: Math.floor(view.height * pixelRatio),
-  };
-}
 
 /** Longest the offscreen map may take to load tiles, glyphs and sprites. */
 const OFFSCREEN_TIMEOUT_MS = 30_000;

@@ -108,3 +108,28 @@
 .dotOff {
   background: var(--ad-ink-tertiary);
 }
+
+/* A phone has room for the scale and the map credit. The credit is a licence
+ * term of every basemap, so it is never the part that is cut off. */
+@media (max-width: 599px) {
+  .bar {
+    gap: var(--ad-space-2);
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .coord,
+  .zoom,
+  .zoom + .value {
+    display: none;
+  }
+
+  .attrib {
+    flex: 1;
+    white-space: normal;
+    text-align: right;
+    line-height: 1.2;
+  }
+}
