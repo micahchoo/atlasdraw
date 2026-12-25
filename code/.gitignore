@@ -37,7 +37,6 @@ packages/excalidraw/**/*.d.ts
 !packages/utils/global.d.ts
 !packages/excalidraw/css.d.ts
 !packages/excalidraw/global.d.ts
-!packages/excalidraw/pwacompat.d.ts
 !packages/excalidraw/react-app-env.d.ts
 !packages/excalidraw/vite-env.d.ts
 coverage

@@ -215,7 +215,7 @@ export const SavedCommentSchema = z.object({
   text: z.string(),
   createdAt: z.number(),
   resolved: z.boolean(),
-  anchor: z.record(z.unknown()),
+  anchor: z.record(z.string(), z.unknown()),
   schemaVersion: z.number(),
 });
 
