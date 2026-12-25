@@ -213,7 +213,7 @@ export interface PinPhoto {
 /**
  * Write `details` onto the pin `pinId`, as one step of the drawing's
  * history. A new `photo` is added as a file of the drawing and named on the
- * pin. Nothing happens when `pinId` is no live pin.
+ * pin. Nothing happens when `pinId` is no live pin, or when nothing changed.
  */
 export function setPinDetails(
   api: Pick<
@@ -242,13 +242,18 @@ export function setPinDetails(
     ]);
     next = { ...details, photo: id };
   }
+  const customData = withPinDetails(target.customData, next);
+  // Saved with nothing changed (a bare pin the user did not name): a step
+  // here would make the next undo look like it does nothing.
+  if (
+    JSON.stringify(readPinDetails(customData)) ===
+    JSON.stringify(readPinDetails(target.customData))
+  ) {
+    return;
+  }
   api.updateScene({
     elements: all.map((e) =>
-      e.id === pinId
-        ? newElementWith(e, {
-            customData: withPinDetails(e.customData, next),
-          })
-        : e,
+      e.id === pinId ? newElementWith(e, { customData }) : e,
     ),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });

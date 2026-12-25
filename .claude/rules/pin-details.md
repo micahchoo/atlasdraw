@@ -33,6 +33,10 @@ not write.
 - **An edit is one step of the drawing's history**: `setPinDetails` uses
   `newElementWith` and `CaptureUpdateAction.IMMEDIATELY`. With `NEVER`, the
   e2e shows that Ctrl+Z skips the edit and removes the pin.
+  A save that changes nothing makes no step.
+- **A dropped pin opens its details at once** (`useAtlasdrawTool.ts`). The
+  overlay places on `click`, never `pointerdown`: after a tap, the late mouse
+  events would press the new dialog's scrim and close it.
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/state
 apps/atlas-app/src/components`, then in `apps/atlas-app`:

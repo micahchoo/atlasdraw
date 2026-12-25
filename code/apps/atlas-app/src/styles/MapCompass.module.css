@@ -91,9 +91,10 @@
   }
 }
 
-/* A phone has the drawing's toolbar along the bottom of the plate. */
+/* A phone has the drawing's toolbar along the bottom of the plate, and the
+ * selected shape's actions in a row over it. */
 @media (max-width: 599px) {
   .compass {
-    bottom: 80px;
+    bottom: 112px;
   }
 }

@@ -42,6 +42,7 @@ type MobileMenuProps = {
     isMobile: boolean,
     appState: UIAppState,
   ) => JSX.Element | null;
+  renderToolbarExtras?: AppProps["renderToolbarExtras"];
   renderSidebars: () => JSX.Element | null;
   renderWelcomeScreen: boolean;
   UIOptions: AppProps["UIOptions"];
@@ -56,6 +57,7 @@ export const MobileMenu = ({
   onHandToolToggle,
   renderTopLeftUI,
   renderTopRightUI,
+  renderToolbarExtras,
   renderSidebars,
   renderWelcomeScreen,
   UIOptions,
@@ -121,6 +123,7 @@ export const MobileMenu = ({
         app={app}
         onHandToolToggle={onHandToolToggle}
         setAppState={setAppState}
+        extras={renderToolbarExtras?.(true, appState)}
       />
     );
   };

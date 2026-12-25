@@ -33,6 +33,7 @@ import {
   convertSelection,
 } from "../session/convertToLayer";
 import { openMap, saveMap } from "../session/fileActions";
+import { askPinDetails } from "../session/view";
 import { selectedPin } from "../state/pinDetails";
 
 import { keyLabels, keyText, type KeyBinding } from "./keys";
@@ -375,6 +376,7 @@ export const COMMANDS: readonly Command[] = [
           buildToolContext(
             map,
             api,
+            askPinDetails(s.view),
             () => s.store.getState().doc.snapshot().world,
           ),
         );

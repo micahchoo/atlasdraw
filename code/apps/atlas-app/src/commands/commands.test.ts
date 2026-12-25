@@ -377,7 +377,7 @@ const at = (context: MenuTarget["context"], x = 110, y = 70): MenuTarget => ({
 });
 
 describe("what a command does from a right-click menu", () => {
-  it("Pin to map, from the canvas menu, places a pin at the menu's point and arms nothing", () => {
+  it("Pin to map, from the canvas menu, places a pin at the menu's point, arms nothing and asks for its details", () => {
     const { s, all } = session();
     s.view.getState().setMap(pointingMap() as unknown as maplibregl.Map);
 
@@ -386,6 +386,10 @@ describe("what a command does from a right-click menu", () => {
     expect(s.view.getState().atlasTool).toBeNull();
     const pins = all().filter((e) => e.id !== "a" && e.id !== "b");
     expect(pins).toHaveLength(1);
+    expect(s.view.getState().dialog).toEqual({
+      kind: "pin-details",
+      pinId: pins[0].id,
+    });
     expect(commandById("tools.pin")!.menuLabel?.canvas).toBe("Pin here");
   });
 

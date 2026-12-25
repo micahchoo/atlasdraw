@@ -63,6 +63,7 @@ import { createSession } from "../session/EditorSession";
 import { historyHost } from "../session/history";
 import { SessionProvider } from "../session/SessionContext";
 import { openSceneFile } from "../session/fileActions";
+import { askPinDetails } from "../session/view";
 import { useDocument, useDocumentStore } from "../state/document";
 import { editorScene, useSceneBinding } from "../state/scene";
 import styles from "../styles/MapEditor.module.css";
@@ -343,13 +344,15 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               hideDefaultSidebarTabTriggers
               rightSidebarWidth={sheetPanelWidth}
               onSidebarLayoutChange={onSidebarLayoutChange}
-              renderToolbarExtras={() => (
+              renderToolbarExtras={(isMobile) => (
                 <>
                   <PinToolButton
                     active={activeAtlasTool?.id === "pin"}
                     onToggle={() => commandById("tools.pin")!.run(session)}
                   />
-                  <MeasureToolButton />
+                  {/* A phone's toolbar has room for one extra. Measure is in
+                  the menu a long press on the map opens. */}
+                  {!isMobile && <MeasureToolButton />}
                 </>
               )}
             >
@@ -357,7 +360,11 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
             </Excalidraw>
           </div>
 
-          <FeaturePopup popup={popup.popup} onClose={popup.close} />
+          <FeaturePopup
+            popup={popup.popup}
+            onClose={popup.close}
+            onEditPin={readOnly ? undefined : askPinDetails(view)}
+          />
           {/* Always mounted: it is the one mouse gesture that turns the map. */}
           <MapCompass map={map} rotation={rotation} />
 
@@ -396,20 +403,26 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
               <div
                 className={styles.atlasToolOverlay}
                 data-testid="atlas-tool-overlay"
-                onPointerDown={(e) =>
+                // A click, so a pinch or a swipe with the tool armed places
+                // nothing, and a phone opens its keyboard for the title.
+                onClick={(e) => {
+                  // As a press on the drawing does: the undo keys are the
+                  // drawing's, and the pin's dialog gives focus back here.
+                  drawingLayer
+                    ?.querySelector<HTMLElement>(".excalidraw-container")
+                    ?.focus();
                   dispatchPointerDown({
                     clientX: e.clientX,
                     clientY: e.clientY,
-                    pointerId: e.pointerId,
-                    pointerType:
-                      (e.pointerType as "mouse" | "pen" | "touch") ?? "mouse",
+                    pointerId: 1,
+                    pointerType: "mouse",
                     button: e.button,
                     shiftKey: e.shiftKey,
                     altKey: e.altKey,
                     ctrlKey: e.ctrlKey,
                     metaKey: e.metaKey,
-                  })
-                }
+                  });
+                }}
                 style={{ cursor: activeAtlasTool.cursor }}
               />
               <ToolOptionsBar label={activeAtlasTool.label} showEscapeHint />

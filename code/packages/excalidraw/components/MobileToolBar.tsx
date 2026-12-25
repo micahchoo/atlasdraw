@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import clsx from "clsx";
 
-import { KEYS, capitalizeString } from "@atlasdraw/common";
+import { capitalizeString } from "@atlasdraw/common";
 
 import { trackEvent } from "../analytics";
 
@@ -74,16 +74,59 @@ const LINEAR_ELEMENT_TOOLS = [
   { type: "line", icon: LineIcon, title: capitalizeString(t("toolBar.line")) },
 ] as const;
 
+/**
+ * The tools a narrow phone moves to the overflow menu, the one it keeps
+ * longest first. Hand, selection, the host's extras and the arrow or line
+ * always stay on the bar.
+ */
+const COLLAPSIBLE_TOOLS = [
+  [
+    {
+      type: "freedraw",
+      icon: FreedrawIcon,
+      title: capitalizeString(t("toolBar.freedraw")),
+    },
+  ],
+  SHAPE_TOOLS,
+  [
+    {
+      type: "text",
+      icon: TextIcon,
+      title: capitalizeString(t("toolBar.text")),
+    },
+  ],
+  [
+    {
+      type: "eraser",
+      icon: EraserIcon,
+      title: capitalizeString(t("toolBar.eraser")),
+    },
+  ],
+  [
+    {
+      type: "image",
+      icon: ImageIcon,
+      title: capitalizeString(t("toolBar.image")),
+    },
+  ],
+] as const;
+
+/** One tool's width on the bar: a finger's (MobileToolBar.scss). */
+const TOOL_SIZE = 40;
+
 type MobileToolBarProps = {
   app: AppClassProperties;
   onHandToolToggle: () => void;
   setAppState: React.Component<any, UIAppState>["setState"];
+  /** The host's own tool, one TOOL_SIZE button (`renderToolbarExtras`). */
+  extras?: React.ReactNode;
 };
 
 export const MobileToolBar = ({
   app,
   onHandToolToggle,
   setAppState,
+  extras,
 }: MobileToolBarProps) => {
   const activeTool = app.state.activeTool;
   const [isOtherShapesMenuOpen, setIsOtherShapesMenuOpen] = useState(false);
@@ -130,28 +173,23 @@ export const MobileToolBar = ({
 
   const [toolbarWidth, setToolbarWidth] = useState(0);
 
-  const WIDTH = 36;
-  const GAP = 4;
-
-  // hand, selection, freedraw, eraser, rectangle, arrow, others
-  const MIN_TOOLS = 7;
-  const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP;
-  const ADDITIONAL_WIDTH = WIDTH + GAP;
-
-  const showTextToolOutside = toolbarWidth >= MIN_WIDTH + 1 * ADDITIONAL_WIDTH;
-  const showImageToolOutside = toolbarWidth >= MIN_WIDTH + 2 * ADDITIONAL_WIDTH;
-
-  const extraTools = ["text", "image"].filter(
-    (tool) =>
-      !(showTextToolOutside && tool === "text") &&
-      !(showImageToolOutside && tool === "image"),
+  const alwaysShown = extras ? 4 : 3;
+  const room = Math.floor(toolbarWidth / TOOL_SIZE) - alwaysShown;
+  const shownCount =
+    room >= COLLAPSIBLE_TOOLS.length
+      ? COLLAPSIBLE_TOOLS.length
+      : Math.max(0, room - 1); // the overflow's own button
+  const shown = new Set<string>(
+    COLLAPSIBLE_TOOLS.slice(0, shownCount).flatMap((tools) =>
+      tools.map((tool) => tool.type),
+    ),
   );
-  const extraToolSelected = extraTools.includes(activeTool.type);
-  const extraIcon = extraToolSelected
-    ? activeTool.type === "text"
-      ? TextIcon
-      : ImageIcon
-    : extraToolsIcon;
+  const extraTools = COLLAPSIBLE_TOOLS.slice(shownCount).flatMap((tools) => [
+    ...tools,
+  ]);
+  const selectedExtraTool = extraTools.find(
+    (tool) => tool.type === activeTool.type,
+  );
 
   return (
     <div
@@ -194,70 +232,61 @@ export const MobileToolBar = ({
         }
       />
 
-      {/* Free Draw */}
-      <ToolButton
-        className={clsx({
-          active: activeTool.type === "freedraw",
-        })}
-        type="radio"
-        icon={FreedrawIcon}
-        checked={activeTool.type === "freedraw"}
-        name="editor-current-shape"
-        title={`${capitalizeString(t("toolBar.freedraw"))}`}
-        aria-label={capitalizeString(t("toolBar.freedraw"))}
-        data-testid="toolbar-freedraw"
-        onChange={() => handleToolChange("freedraw")}
-      />
+      {extras}
 
-      {/* Eraser */}
-      <ToolButton
-        className={clsx({
-          active: activeTool.type === "eraser",
-        })}
-        type="radio"
-        icon={EraserIcon}
-        checked={activeTool.type === "eraser"}
-        name="editor-current-shape"
-        title={`${capitalizeString(t("toolBar.eraser"))}`}
-        aria-label={capitalizeString(t("toolBar.eraser"))}
-        data-testid="toolbar-eraser"
-        onChange={() => handleToolChange("eraser")}
-      />
+      {/* Free Draw */}
+      {shown.has("freedraw") && (
+        <ToolButton
+          className={clsx({
+            active: activeTool.type === "freedraw",
+          })}
+          type="radio"
+          icon={FreedrawIcon}
+          checked={activeTool.type === "freedraw"}
+          name="editor-current-shape"
+          title={`${capitalizeString(t("toolBar.freedraw"))}`}
+          aria-label={capitalizeString(t("toolBar.freedraw"))}
+          data-testid="toolbar-freedraw"
+          onChange={() => handleToolChange("freedraw")}
+        />
+      )}
 
       {/* Rectangle */}
-      <ToolPopover
-        app={app}
-        options={SHAPE_TOOLS}
-        activeTool={activeTool}
-        defaultOption={lastActiveGenericShape}
-        namePrefix="shapeType"
-        title={capitalizeString(
-          t(
-            lastActiveGenericShape === "rectangle"
-              ? "toolBar.rectangle"
-              : lastActiveGenericShape === "diamond"
-              ? "toolBar.diamond"
-              : lastActiveGenericShape === "ellipse"
-              ? "toolBar.ellipse"
-              : "toolBar.rectangle",
-          ),
-        )}
-        data-testid="toolbar-rectangle"
-        onToolChange={(type: string) => {
-          if (
-            type === "rectangle" ||
-            type === "diamond" ||
-            type === "ellipse"
-          ) {
-            setLastActiveGenericShape(type);
-            app.setActiveTool({ type });
+      {shown.has("rectangle") && (
+        <ToolPopover
+          app={app}
+          options={SHAPE_TOOLS}
+          activeTool={activeTool}
+          defaultOption={lastActiveGenericShape}
+          namePrefix="shapeType"
+          title={capitalizeString(
+            t(
+              lastActiveGenericShape === "rectangle"
+                ? "toolBar.rectangle"
+                : lastActiveGenericShape === "diamond"
+                ? "toolBar.diamond"
+                : lastActiveGenericShape === "ellipse"
+                ? "toolBar.ellipse"
+                : "toolBar.rectangle",
+            ),
+          )}
+          data-testid="toolbar-rectangle"
+          onToolChange={(type: string) => {
+            if (
+              type === "rectangle" ||
+              type === "diamond" ||
+              type === "ellipse"
+            ) {
+              setLastActiveGenericShape(type);
+              app.setActiveTool({ type });
+            }
+          }}
+          displayedOption={
+            SHAPE_TOOLS.find((tool) => tool.type === lastActiveGenericShape) ||
+            SHAPE_TOOLS[0]
           }
-        }}
-        displayedOption={
-          SHAPE_TOOLS.find((tool) => tool.type === lastActiveGenericShape) ||
-          SHAPE_TOOLS[0]
-        }
-      />
+        />
+      )}
 
       {/* Arrow/Line */}
       <ToolPopover
@@ -289,7 +318,7 @@ export const MobileToolBar = ({
       />
 
       {/* Text Tool */}
-      {showTextToolOutside && (
+      {shown.has("text") && (
         <ToolButton
           className={clsx({
             active: activeTool.type === "text",
@@ -305,8 +334,25 @@ export const MobileToolBar = ({
         />
       )}
 
+      {/* Eraser */}
+      {shown.has("eraser") && (
+        <ToolButton
+          className={clsx({
+            active: activeTool.type === "eraser",
+          })}
+          type="radio"
+          icon={EraserIcon}
+          checked={activeTool.type === "eraser"}
+          name="editor-current-shape"
+          title={`${capitalizeString(t("toolBar.eraser"))}`}
+          aria-label={capitalizeString(t("toolBar.eraser"))}
+          data-testid="toolbar-eraser"
+          onChange={() => handleToolChange("eraser")}
+        />
+      )}
+
       {/* Image */}
-      {showImageToolOutside && (
+      {shown.has("image") && (
         <ToolButton
           className={clsx({
             active: activeTool.type === "image",
@@ -330,7 +376,7 @@ export const MobileToolBar = ({
               "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile",
               {
                 "App-toolbar__extra-tools-trigger--selected":
-                  extraToolSelected || isOtherShapesMenuOpen,
+                  !!selectedExtraTool || isOtherShapesMenuOpen,
               },
             )}
             onToggle={() => {
@@ -339,43 +385,32 @@ export const MobileToolBar = ({
             }}
             title={t("toolBar.extraTools")}
             style={{
-              width: WIDTH,
-              height: WIDTH,
+              width: TOOL_SIZE,
+              height: TOOL_SIZE,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            {extraIcon}
+            {selectedExtraTool?.icon ?? extraToolsIcon}
           </DropdownMenu.Trigger>
           <DropdownMenu.Content
             onClickOutside={() => setIsOtherShapesMenuOpen(false)}
             onSelect={() => setIsOtherShapesMenuOpen(false)}
             className="App-toolbar__extra-tools-dropdown"
-            align="start"
+            align="end"
           >
-            {!showTextToolOutside && (
+            {extraTools.map(({ type, icon, title }) => (
               <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "text" })}
-                icon={TextIcon}
-                shortcut={KEYS.T.toLocaleUpperCase()}
-                data-testid="toolbar-text"
-                selected={activeTool.type === "text"}
+                key={type}
+                onSelect={() => handleToolChange(type)}
+                icon={icon}
+                data-testid={`toolbar-${type}`}
+                selected={activeTool.type === type}
               >
-                {t("toolBar.text")}
+                {title}
               </DropdownMenu.Item>
-            )}
-
-            {!showImageToolOutside && (
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "image" })}
-                icon={ImageIcon}
-                data-testid="toolbar-image"
-                selected={activeTool.type === "image"}
-              >
-                {t("toolBar.image")}
-              </DropdownMenu.Item>
-            )}
+            ))}
           </DropdownMenu.Content>
         </DropdownMenu>
       )}

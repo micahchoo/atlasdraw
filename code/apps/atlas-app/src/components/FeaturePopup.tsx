@@ -9,8 +9,9 @@
 // feature. The popup is a transient pop-over in the z-10 band (popups and
 // banners); it holds no state of its own except "show all".
 //
-// It also shows a pin's details (title, description, link, photo) in the
-// viewer and the embed: the same place-bound popup, with the same keyboard.
+// It also shows a pin's details (title, description, link, photo): the same
+// place-bound popup. In the editor it has an Edit button, because a phone has
+// no right-click menu; the viewer and the embed pass no `onEditPin`.
 //
 // Keys, values and a pin's fields are text nodes, never HTML: they come from
 // files the user did not write. A pin's link is shown only when it is http
@@ -20,7 +21,8 @@
 //
 // Keyboard: the popup takes the focus when it opens, Tab reaches its
 // buttons, and Escape closes it and gives the focus back to where it was. A
-// press anywhere outside it closes it.
+// press anywhere outside it closes it. A pin selected in the drawing keeps
+// the focus there (`takesFocus`), so Delete still removes it.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -37,12 +39,17 @@ import styles from "../styles/FeaturePopup.module.css";
 
 import { Button } from "./Button";
 
+/** Pixels between the popup and its point, and the plate's edge. */
+const GAP = 8;
+
 export interface FeaturePopupProps {
   popup: OpenPopup | null;
   onClose: () => void;
+  /** Edit a pin's details. Absent where the map is only read. */
+  onEditPin?: (pinId: string) => void;
 }
 
-export function FeaturePopup({ popup, onClose }: FeaturePopupProps) {
+export function FeaturePopup({ popup, onClose, onEditPin }: FeaturePopupProps) {
   if (!popup) {
     return null;
   }
@@ -52,6 +59,7 @@ export function FeaturePopup({ popup, onClose }: FeaturePopupProps) {
       key={`${hitId(popup.hit)} ${popup.lngLat.lng} ${popup.lngLat.lat}`}
       popup={popup}
       onClose={onClose}
+      onEditPin={onEditPin}
     />
   );
 }
@@ -63,13 +71,11 @@ function hitId(hit: FeatureHit | PinHit): string {
 function OpenFeaturePopup({
   popup,
   onClose,
-}: {
-  popup: OpenPopup;
-  onClose: () => void;
-}) {
+  onEditPin,
+}: FeaturePopupProps & { popup: OpenPopup }) {
   const ref = useRef<HTMLDivElement>(null);
   const [showAll, setShowAll] = useState(false);
-  const [flip, setFlip] = useState({ x: false, y: false });
+  const [shift, setShift] = useState({ x: GAP, y: GAP });
   const hit = popup.hit;
   const rows = "kind" in hit ? [] : attributeRows(hit.properties);
   const shown = showAll ? rows : rows.slice(0, POPUP_ROWS);
@@ -77,7 +83,11 @@ function OpenFeaturePopup({
   const title = "kind" in hit ? hit.details.title ?? "Pin" : hit.label;
 
   // Focus moves in on open and goes back on close.
+  const { takesFocus } = popup;
   useEffect(() => {
+    if (!takesFocus) {
+      return;
+    }
     const before =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -88,7 +98,7 @@ function OpenFeaturePopup({
         before.focus();
       }
     };
-  }, []);
+  }, [takesFocus]);
 
   // Escape, and a press outside, close it.
   useEffect(() => {
@@ -110,16 +120,22 @@ function OpenFeaturePopup({
     };
   }, [onClose]);
 
-  // Open toward the side that has room.
+  // Below the point, or above it when there is no room below. A phone's plate
+  // is often too narrow for either side, so left to right it is kept inside.
   useLayoutEffect(() => {
     const el = ref.current;
     const parent = el?.offsetParent as HTMLElement | null;
     if (!el || !parent) {
       return;
     }
-    setFlip({
-      x: popup.x + el.offsetWidth + 16 > parent.clientWidth,
-      y: popup.y + el.offsetHeight + 16 > parent.clientHeight,
+    const inside = (v: number, max: number) => Math.max(GAP, Math.min(v, max));
+    const below = popup.y + GAP;
+    const lowest = parent.clientHeight - el.offsetHeight - GAP;
+    const above = popup.y - el.offsetHeight - GAP;
+    const rightmost = parent.clientWidth - el.offsetWidth - GAP;
+    setShift({
+      x: inside(popup.x + GAP, rightmost) - popup.x,
+      y: inside(below > lowest ? above : below, lowest) - popup.y,
     });
   }, [popup.x, popup.y, showAll]);
 
@@ -129,20 +145,29 @@ function OpenFeaturePopup({
       role="dialog"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className={[
-        styles.popup,
-        flip.x ? styles.flipX : "",
-        flip.y ? styles.flipY : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      style={{ left: popup.x, top: popup.y }}
+      className={styles.popup}
+      style={{
+        left: popup.x,
+        top: popup.y,
+        transform: `translate(${shift.x}px, ${shift.y}px)`,
+      }}
       data-testid="feature-popup"
     >
       <div className={styles.header}>
         <span id={titleId} className={styles.title}>
           {title}
         </span>
+        {"kind" in hit && onEditPin && (
+          <Button
+            data-testid="feature-popup-edit"
+            onClick={() => {
+              onClose();
+              onEditPin(hit.id);
+            }}
+          >
+            Edit
+          </Button>
+        )}
         <Button
           variant="ghost-icon"
           aria-label="Close"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A click on the map selects the layer under it: the topmost visible data
+// A click on a pin shows its words (FeaturePopup, which has their Edit
+// button). Else a click on the map selects the layer under it: the topmost visible data
 // layer (and its feature's attributes open in a popup), else the topmost
 // visible raster, else nothing. The hand tool lets a click through to
 // MapLibre; with the selection tool the drawing takes the press, and a click
@@ -11,10 +12,15 @@ import { useCallback, useEffect } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 
+import { toLngLat } from "@atlasdraw/geo";
+
 import { featureAt } from "../lib/featureHit";
+import { isPin, pinAt } from "../state/pinDetails";
 
 import { useCanvasClickThrough } from "./useCanvasClickThrough";
-import { useFeaturePopup, type PopupMap } from "./useFeaturePopup";
+import { pinHitOf, useFeaturePopup, type PopupMap } from "./useFeaturePopup";
+
+import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 import type { EditorSession } from "../session/EditorSession";
 import type { RasterLayerEntry } from "../state/document";
@@ -49,13 +55,34 @@ export function useMapSelect(
   const popup = useFeaturePopup(map as unknown as PopupMap | null);
   const { show, close } = popup;
 
+  const showPin = useCallback(
+    (el: ExcalidrawElement, takesFocus: boolean) => {
+      if (!api) {
+        return;
+      }
+      const centre = toLngLat(session.store.getState().doc.snapshot().world, {
+        x: el.x + el.width / 2,
+        y: el.y + el.height / 2,
+      });
+      show(pinHitOf(api, el), centre, takesFocus);
+    },
+    [session, api, show],
+  );
+
   const onMapClick = useCallback(
     (point: maplibregl.Point, lngLat: maplibregl.LngLat) => {
       if (!map) {
         return;
       }
       const view = session.view.getState();
-      const overlays = session.store.getState().doc.snapshot().overlays;
+      const { overlays, world } = session.store.getState().doc.snapshot();
+      const pin =
+        api && pinAt(api.getSceneElements(), world, lngLat, map.getZoom());
+      if (pin) {
+        view.clearSelection();
+        showPin(pin, true);
+        return;
+      }
       const hit = featureAt(map, overlays, point);
       if (hit) {
         view.select(hit.overlayId);
@@ -79,8 +106,46 @@ export function useMapSelect(
       }
       view.clearSelection();
     },
-    [session, map, show, close],
+    [session, map, api, show, showPin, close],
   );
+
+  // With the selection tool the drawing takes a press on a pin and selects
+  // it. The popup then lives as long as that selection: Delete, undo and
+  // Escape end both.
+  useEffect(() => {
+    if (!api || typeof api.onPointerUp !== "function") {
+      return;
+    }
+    let shown: string | null = null;
+    const stops = [
+      api.onPointerUp((tool, state) => {
+        const el = state.hit.element;
+        if (
+          tool.type === "selection" &&
+          el &&
+          isPin(el) &&
+          !state.drag.hasOccurred &&
+          !state.boxSelection.hasOccurred
+        ) {
+          shown = el.id;
+          showPin(el, false);
+        }
+      }),
+      api.onChange((elements, appState) => {
+        if (
+          shown &&
+          !(
+            appState.selectedElementIds[shown] &&
+            elements.some((e) => e.id === shown && !e.isDeleted)
+          )
+        ) {
+          shown = null;
+          close();
+        }
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [api, showPin, close]);
 
   useEffect(() => {
     if (!map) {

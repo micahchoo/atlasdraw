@@ -169,6 +169,9 @@ test("Pin here places a pin where the menu opened", async ({ page }) => {
   await setTool(page, "selection");
   await page.mouse.click(640, 420, { button: "right" });
   await menu(page).getByText("Pin here").click();
+  // A new pin asks for its words; Escape keeps it bare.
+  await expect(page.getByTestId("pin-details-title")).toBeFocused();
+  await page.keyboard.press("Escape");
 
   await expect
     .poll(async () =>

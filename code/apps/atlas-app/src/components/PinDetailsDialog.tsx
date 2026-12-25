@@ -4,10 +4,10 @@
 //
 // Surface decision (atlasdraw-ui-conventions, Rule 0): four fields and a
 // file picker are a form, not a menu item, so it is a Modal like
-// ShareDialog. It opens from the command "Edit pin details…"
+// ShareDialog. It opens when a pin is dropped, from the Edit button of the
+// pin's popup (FeaturePopup), and from the command "Edit pin details…"
 // (commands.ts#tools.pin-details), which shows only while one pin is
-// selected. The viewer and the embed show the details on a click
-// (FeaturePopup); they do not edit them.
+// selected. The viewer and the embed show the details; they do not edit them.
 //
 // Save writes all fields as one step of the drawing's history
 // (state/pinDetails.ts#setPinDetails), so Ctrl+Z takes the edit back.
@@ -130,7 +130,7 @@ export function PinDetailsDialog({
         <textarea
           id={`${id}-description`}
           className={styles.input}
-          rows={4}
+          rows={3}
           maxLength={PIN_LIMITS.description}
           value={description}
           data-testid="pin-details-description"

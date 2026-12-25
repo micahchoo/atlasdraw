@@ -11,6 +11,7 @@
 //   user clicks Pin button   → setActiveAtlasTool(PinTool)
 //   user clicks map          → MapEditor's overlay calls dispatchPointerDown
 //                              → activeAtlasTool.onPointerDown(e, ctx)
+//                              → the new pin's details open, to be named
 //                              → setActiveAtlasTool(null)        // one-shot
 //   activeAtlasTool === null → overlay is unmounted, map gets pointer events
 //
@@ -36,8 +37,7 @@ import type {
 
 import { seedToElement } from "../tools/seedToElement";
 import { currentDocument } from "../state/document";
-
-import type { ViewStore } from "../session/view";
+import { askPinDetails, type ViewStore } from "../session/view";
 
 import type * as maplibregl from "maplibre-gl";
 
@@ -46,7 +46,12 @@ export interface UseAtlasdrawToolResult {
   activeAtlasTool: AtlasdrawTool | null;
   /** Setter — exposed so MapEditor's button can toggle. */
   setActiveAtlasTool: (t: AtlasdrawTool | null) => void;
-  /** Forwarded by the interaction overlay on pointerdown. No-op if either dep is null. */
+  /**
+   * Forwarded by the interaction overlay when a press ends, as a click. Not
+   * on pointerdown: the overlay goes and a dialog comes, so the mouse events
+   * that follow a tap would press the dialog's scrim and close it.
+   * No-op if either dep is null.
+   */
   dispatchPointerDown: (e: ToolPointerEvent) => void;
 }
 
@@ -57,6 +62,7 @@ export interface UseAtlasdrawToolResult {
  *
  * @param map           - MapLibre Map instance.
  * @param excalidrawAPI - Excalidraw imperative API.
+ * @param onPlaced      - Told the id of each element a tool places.
  * @param frame         - The open document's world frame, read per element.
  */
 export function buildToolContext(
@@ -65,6 +71,7 @@ export function buildToolContext(
     "project" | "unproject" | "getContainer" | "getZoom" | "getBounds"
   >,
   excalidrawAPI: ExcalidrawImperativeAPI,
+  onPlaced: (elementId: string) => void = () => {},
   frame: () => WorldFrame = () => currentDocument().snapshot().world,
 ): ToolContext {
   return {
@@ -107,6 +114,7 @@ export function buildToolContext(
           elements: nextElements,
           captureUpdate: CaptureUpdateAction.IMMEDIATELY,
         });
+        onPlaced(newEl.id);
         return newEl.id;
       },
       getActiveTool: () =>
@@ -149,8 +157,8 @@ export function useAtlasdrawTool(
     if (!map || !excalidrawAPI) {
       return null;
     }
-    return buildToolContext(map, excalidrawAPI);
-  }, [map, excalidrawAPI]);
+    return buildToolContext(map, excalidrawAPI, askPinDetails(view));
+  }, [map, excalidrawAPI, view]);
 
   const dispatchPointerDown = useCallback(
     (e: ToolPointerEvent) => {

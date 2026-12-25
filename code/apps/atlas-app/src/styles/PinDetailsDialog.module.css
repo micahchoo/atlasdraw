@@ -79,9 +79,29 @@
   color: var(--ad-danger);
 }
 
+/* A finger, so a phone's keyboard: it covers the lower half of the screen
+ * and does not move a fixed dialog, so the dialog sits at the top. A field
+ * under 16px makes the phone zoom the page into it. */
+@media (pointer: coarse) {
+  .scrim {
+    align-items: flex-start;
+    padding-top: var(--ad-space-2);
+  }
+
+  .input {
+    font-size: var(--ad-text-xl);
+  }
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--ad-space-2);
-  margin-top: var(--ad-space-4);
+  /* In view while the fields scroll: a phone on its side is 390px high. */
+  position: sticky;
+  /* The dialog's padding counts as out of view; the row covers it. */
+  bottom: calc(-1 * var(--ad-space-4));
+  margin: var(--ad-space-2) 0 calc(-1 * var(--ad-space-4));
+  padding: var(--ad-space-2) 0 var(--ad-space-4);
+  background: var(--ad-surface-raised);
 }

@@ -2,20 +2,16 @@
 
 .excalidraw {
   .mobile-toolbar {
+    // A finger's size, for the tools, the host's own button and the choices
+    // that open over a tool. MobileToolBar.tsx#TOOL_SIZE counts with it.
+    --default-button-size: 40px;
+
     display: flex;
     flex: 1;
     align-items: center;
     padding: 0px;
-    gap: 4px;
     border-radius: var(--space-factor);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
     justify-content: space-between;
-  }
-
-  .mobile-toolbar::-webkit-scrollbar {
-    display: none;
   }
 
   .mobile-toolbar .ToolIcon {
@@ -27,13 +23,8 @@
     justify-content: center;
     flex-shrink: 0;
 
-    .ToolIcon__icon {
-      width: 2.25rem;
-      height: 2.25rem;
-
-      &:hover {
-        background-color: transparent;
-      }
+    .ToolIcon__icon:hover {
+      background-color: transparent;
     }
 
     &.active {
@@ -53,6 +44,10 @@
   .mobile-toolbar .App-toolbar__extra-tools-dropdown {
     min-width: 160px;
     z-index: var(--zIndex-layerUI);
+
+    .dropdown-menu-item {
+      height: var(--default-button-size);
+    }
   }
 
   .mobile-toolbar-separator {

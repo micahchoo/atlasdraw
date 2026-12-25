@@ -47,6 +47,14 @@
   color: var(--ad-ink-tertiary);
 }
 
+/* A phone has no Escape key; a second tap on the tool cancels it. */
+@media (pointer: coarse) {
+  .hint,
+  .separator:has(+ .hint) {
+    display: none;
+  }
+}
+
 /* Style controls — stubbed for future stroke/fill */
 .styleButton {
   display: flex;

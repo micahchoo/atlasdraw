@@ -317,6 +317,14 @@ describe("setPinDetails", () => {
     expect(photoUrlOf({ photo }, api.getFiles())).toBe(PNG);
   });
 
+  it("makes no step when nothing changed, so undo never does nothing", () => {
+    const { api, all, captured } = setup();
+    const before = all();
+    setPinDetails(api, "p", { title: "", description: "" });
+    expect(all()).toBe(before);
+    expect(captured).toEqual([]);
+  });
+
   it("does nothing for an id that is no pin", () => {
     const { api, all, captured } = setup();
     const before = all();

@@ -109,3 +109,14 @@
   border-color: var(--ad-accent);
   color: var(--ad-accent);
 }
+
+/* A finger needs 40px. */
+@media (pointer: coarse) {
+  .md {
+    min-height: 40px;
+  }
+
+  .ghostIcon.md {
+    width: 40px;
+  }
+}

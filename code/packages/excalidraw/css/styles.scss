@@ -265,8 +265,8 @@ body.excalidraw-cursor-resize * {
 
   .App-bottom-bar {
     position: absolute;
-    // account for margins
-    width: calc(100% - 28px);
+    // Six 40px tools on a 360px phone, whose plate is 272px in the app's frame.
+    width: calc(100% - 8px);
     max-width: 450px;
     bottom: 0;
     left: 50%;

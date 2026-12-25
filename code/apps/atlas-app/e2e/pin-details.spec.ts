@@ -1,6 +1,7 @@
 /**
- * Pin details in a real editor: select a pin, edit its details from the
- * palette, and Ctrl+Z takes the edit back as one step while the pin stays.
+ * Pin details in a real editor: a dropped pin asks for its words, a click on
+ * a pin shows them with an Edit button, and Ctrl+Z takes an edit back as one
+ * step while the pin stays.
  *
  * The unit tests hold the write (state/pinDetails.ts) and the form
  * (PinDetailsDialog) against a fake. Only a browser shows that the edit
@@ -34,15 +35,102 @@ async function pins(page: Page) {
   );
 }
 
+/** Arm the Pin and drop one; its details open. */
+async function dropPin(page: Page, x = 640, y = 400) {
+  await page.getByTestId("pin-tool-button").click();
+  await expect(page.getByTestId("atlas-tool-overlay")).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(page.getByTestId("pin-details-title")).toBeFocused();
+}
+
+test("a dropped pin asks for its title; Enter saves it, and undo takes the title, then the pin", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  // The row with Save covers no field when the dialog has room.
+  const photo = await page.getByTestId("pin-details-photo-pick").boundingBox();
+  const save = await page.getByTestId("pin-details-save").boundingBox();
+  expect(save!.y).toBeGreaterThanOrEqual(photo!.y + photo!.height + 8);
+  await page.keyboard.type("Gate 3");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+  await expect
+    .poll(async () => (await pins(page)).map((p) => p.title))
+    .toEqual(["Gate 3"]);
+
+  await page.keyboard.press(`${MOD}+z`);
+  await expect
+    .poll(async () => (await pins(page)).map((p) => p.title))
+    .toEqual([null]);
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => pins(page)).toEqual([]);
+});
+
+for (const key of ["Escape", "Enter"]) {
+  test(`${key} with nothing typed keeps the bare pin, and one undo removes it`, async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await dropPin(page);
+    await page.keyboard.press(key);
+    await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+    await expect
+      .poll(async () => (await pins(page)).map((p) => p.title))
+      .toEqual([null]);
+
+    await page.keyboard.press(`${MOD}+z`);
+    await expect.poll(() => pins(page)).toEqual([]);
+  });
+}
+
+for (const tool of ["selection", "hand"]) {
+  test(`${tool} tool: a click on a pin shows its words, and Edit changes them`, async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await dropPin(page);
+    await page.keyboard.type("Gate 3");
+    await page.keyboard.press("Enter");
+
+    await setTool(page, tool);
+    await page.mouse.click(640, 400);
+    const popup = page.getByTestId("feature-popup");
+    await expect(popup).toContainText("Gate 3");
+
+    await popup.getByRole("button", { name: "Edit" }).click();
+    await expect(popup).toHaveCount(0);
+    const title = page.getByTestId("pin-details-title");
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("Gate 3");
+    await title.fill("Gate 4");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => (await pins(page)).map((p) => p.title))
+      .toEqual(["Gate 4"]);
+  });
+}
+
+test("a clicked pin is still selected: Delete removes it, and its words go", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.press("Escape");
+  await setTool(page, "selection");
+  await page.mouse.click(640, 400);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => pins(page)).toEqual([]);
+  await expect(page.getByTestId("feature-popup")).toHaveCount(0);
+});
+
 test("edit a pin's details from the palette; undo takes the edit back", async ({
   page,
 }) => {
   await openEditor(page);
 
-  await page.getByTestId("pin-tool-button").click();
-  await expect(page.getByTestId("atlas-tool-overlay")).toBeVisible();
-  await page.mouse.click(640, 400);
-  await expect(page.getByTestId("atlas-tool-overlay")).toBeHidden();
+  await dropPin(page);
+  await page.keyboard.press("Escape");
   await expect.poll(() => pins(page)).toHaveLength(1);
 
   // Select the pin as a user does: the selection tool, a click on it.

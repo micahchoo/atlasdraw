@@ -9,10 +9,9 @@
 //
 // usePopupOnClick — a map click opens the popup for the pin under the
 // pointer, else for the topmost data layer, and closes it on empty map. A
-// pin is drawn above every layer, so it wins. The editor does not use it:
-// its own click handler also selects the layer, and calls show/close, and a
-// pin's details are edited there (PinDetailsDialog). The viewer and embed
-// use it, and turn it off for a locked embed (?lock=1).
+// pin is drawn above every layer, so it wins. The viewer and embed use it,
+// and turn it off for a locked embed (?lock=1). The editor does not: its own
+// click handler (useMapSelect) also selects the layer, and calls show/close.
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -23,7 +22,14 @@ import {
 } from "../lib/featureHit";
 import { currentDocument } from "../state/document";
 
-import type { PinDetails } from "../state/pinDetails";
+import {
+  photoUrlOf,
+  readPinDetails,
+  type PinDetails,
+} from "../state/pinDetails";
+
+import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
+import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 /** How many rows the popup shows before "Show all". */
 export const POPUP_ROWS = 8;
@@ -48,17 +54,33 @@ export interface PinHit {
   photoUrl: string | null;
 }
 
+/** What a click on the pin `el` opens. */
+export function pinHitOf(
+  api: Pick<ExcalidrawImperativeAPI, "getFiles">,
+  el: ExcalidrawElement,
+): PinHit {
+  const details = readPinDetails(el.customData);
+  return {
+    kind: "pin",
+    id: el.id,
+    details,
+    photoUrl: photoUrlOf(details, api.getFiles()),
+  };
+}
+
 /** An open popup: what it shows, and where on screen its anchor is now. */
 export interface OpenPopup {
   hit: FeatureHit | PinHit;
   lngLat: LngLat;
   x: number;
   y: number;
+  /** False when the keys stay with the drawing: Delete on a selected pin. */
+  takesFocus: boolean;
 }
 
 export interface FeaturePopupControl {
   popup: OpenPopup | null;
-  show(hit: FeatureHit | PinHit, lngLat: LngLat): void;
+  show(hit: FeatureHit | PinHit, lngLat: LngLat, takesFocus?: boolean): void;
   close(): void;
 }
 
@@ -66,12 +88,12 @@ export function useFeaturePopup(map: PopupMap | null): FeaturePopupControl {
   const [popup, setPopup] = useState<OpenPopup | null>(null);
 
   const show = useCallback(
-    (hit: FeatureHit | PinHit, lngLat: LngLat) => {
+    (hit: FeatureHit | PinHit, lngLat: LngLat, takesFocus = true) => {
       if (!map) {
         return;
       }
       const { x, y } = map.project([lngLat.lng, lngLat.lat]);
-      setPopup({ hit, lngLat, x, y });
+      setPopup({ hit, lngLat, x, y, takesFocus });
     },
     [map],
   );

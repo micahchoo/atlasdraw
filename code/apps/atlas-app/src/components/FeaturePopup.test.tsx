@@ -293,6 +293,12 @@ describe("a pin's details", () => {
     expect(img.getAttribute("alt")).toBe("<b>Well</b>");
   });
 
+  it("offers no Edit where the map is only read", () => {
+    const { map } = setup({}, true, at(pin));
+    map.clickAt(40, -30);
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
   it("names an untitled pin, and a locked embed opens nothing", () => {
     const untitled: PinHit = { ...pin, details: {}, photoUrl: null };
     const { map } = setup({}, true, at(untitled));

@@ -3,13 +3,12 @@
  * --ad-z-overlay, the band of popups and banners (tokens.css). Above the
  * Excalidraw layer, the cursor overlay and the atlas tool overlay; a popover
  * or a dialog (--ad-z-popover, --ad-z-dialog) still covers it.
- * `left` / `top` are set inline from the click; the transform keeps the
- * popup clear of the point it describes. */
+ * `left` / `top` are set inline from the click; the inline transform keeps
+ * the popup clear of the point it describes, and inside the plate. */
 
 .popup {
   position: absolute;
   z-index: var(--ad-z-overlay);
-  transform: translate(8px, 8px);
   display: flex;
   flex-direction: column;
   width: max-content;
@@ -27,18 +26,6 @@
 .popup:focus-visible {
   outline: 2px solid var(--ad-focus-ring);
   outline-offset: 1px;
-}
-
-.flipX {
-  transform: translate(calc(-100% - 8px), 8px);
-}
-
-.flipY {
-  transform: translate(8px, calc(-100% - 8px));
-}
-
-.flipX.flipY {
-  transform: translate(calc(-100% - 8px), calc(-100% - 8px));
 }
 
 .header {

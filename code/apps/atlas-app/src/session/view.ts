@@ -235,3 +235,8 @@ export function createViewStore(
       }),
   }));
 }
+
+/** Open a pin's details: when it is dropped, and from its popup's Edit. */
+export function askPinDetails(view: ViewStore): (pinId: string) => void {
+  return (pinId) => view.getState().openDialog({ kind: "pin-details", pinId });
+}
