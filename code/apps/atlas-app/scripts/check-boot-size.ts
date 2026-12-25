@@ -45,11 +45,14 @@ const KB = 1024;
 // Lowered 2026-12-25: pako loads when a dropped image holds a scene, not at
 // boot. It is 14 KB, so each margin is smaller than that: editor 944 KB,
 // viewer 877 KB.
+// Lowered 2026-12-25: the fork's welcome screen, logo, command palette and
+// collaboration button are gone. No route showed them. Editor 944 KB to
+// 923 KB, viewer 877 KB to 855 KB. The margins stay under pako's 14 KB.
 // Lowered 2026-12-25: small font files are no longer inlined in the script.
-// Editor 944 KB to 932 KB, viewer 877 KB to 864 KB.
+// Editor 923 KB to 910 KB, viewer 855 KB to 843 KB.
 const BUDGETS: Record<string, number> = {
-  editor: 943 * KB,
-  viewer: 876 * KB,
+  editor: 921 * KB,
+  viewer: 854 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };

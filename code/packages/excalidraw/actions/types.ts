@@ -133,11 +133,8 @@ export type ActionName =
   | "autoResize"
   | "elementStats"
   | "searchMenu"
-  | "copyElementLink"
-  | "linkToElement"
   | "cropEditor"
   | "toggleLassoTool"
-  | "toggleShapeSwitch"
   | "togglePolygon";
 
 export type PanelComponentProps = {

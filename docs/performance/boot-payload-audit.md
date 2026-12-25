@@ -29,11 +29,14 @@ worker, each with every chunk it imports statically
 - Since 2026-12-25 the table of the CJK font (209 faces, 43 KB) loads when the
   browser is idle, or at once when the map holds CJK text. The editor went
   from 1,001 KB to 958 KB, the viewer from 934 KB to 891 KB.
+- Since 2026-12-25 the fork's welcome screen, logo, command palette and
+  collaboration button are deleted. No route showed them. The editor went from
+  944 KB to 923 KB, the viewer from 877 KB to 855 KB.
 - Since 2026-12-25 Vite never inlines a `.woff2` file. Six font parts for rare
   characters left the script and load when a map uses them. The editor went
-  from 944 KB to 932 KB, the viewer from 877 KB to 864 KB.
+  from 923 KB to 910 KB, the viewer from 855 KB to 843 KB.
 - The `boot-size` CI job fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 943 KB, viewer 876 KB).
+  (`scripts/check-boot-size.ts`: editor 921 KB, viewer 854 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork (about 1 MB raw) and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a
