@@ -1,6 +1,6 @@
 # ADR 0010: Own the Fork — Close Out Upstream Merge Policy
 
-**Status:** Accepted **Date:** 2026-07-04 **Supersedes:** ADR 0004 (Upstream Merge Policy)
+**Status:** Accepted **Date:** 2026-07-04 **Supersedes:** ADR 0004 (Upstream Merge Policy) and ADR 0001 (Fork vs Package), now only in `git log`
 
 ## Context
 
@@ -18,7 +18,7 @@ Meanwhile the product direction (Atlasdraw cohesion work, 2026-07) requires chan
 
 **Invoke ADR 0004's exit clause. The fork is permanent and fully owned.**
 
-1. Upstream Excalidraw is a one-time vendor. The last absorbed state is upstream v0.18.0. No further merges are planned. Critical upstream security fixes are backported manually, cherry-picked by hand.
+1. Upstream Excalidraw is a one-time vendor. The fork point is upstream master `2dfcc6f` (2026-05-02), see `VENDOR.md`. No further merges are planned. Critical upstream security fixes are backported manually, cherry-picked by hand.
 2. The five vendored packages are renamed from `@excalidraw/*` to `@atlasdraw/*` (`excalidraw`, `element`, `math`, `common`, `utils`) and marked `"private": true`. The old names carried `publishConfig.access: public`, which was a standing namespace-collision hazard against the real upstream npm packages.
 3. `decisions/upstream-patches.md` is closed. Divergence from upstream no longer needs per-patch bookkeeping — the fork is simply our code now. Deliberate design departures belong in ADRs like any other decision.
 4. The `check-patches.sh` CI step is retired.
@@ -40,3 +40,4 @@ Meanwhile the product direction (Atlasdraw cohesion work, 2026-07) requires chan
 
 - `LICENSE-EXCALIDRAW-UPSTREAM` and the README credits section remain — the rename changes ownership of maintenance, not attribution.
 - Small upstream rendering deps (`roughjs`, `points-on-curve`, `perfect-freehand`) are candidates for vendoring under the same rationale; tracked separately, decided per-package when a change actually needs to touch them.
+- 2026-12-24: the fork stays, and it stops growing. A map feature goes in `apps/atlas-app` or an Atlasdraw package; the fork changes only for a bug, or to remove something.

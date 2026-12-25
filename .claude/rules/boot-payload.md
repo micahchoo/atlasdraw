@@ -36,5 +36,4 @@ up. Each failed silently before it was found (2026-10-01).
 Verify with `vite build --manifest` and
 `node --experimental-strip-types scripts/check-boot-size.ts` in
 `code/apps/atlas-app`, and with
-`npx playwright test --config=playwright.build.config.ts` (hosted, then
-`E2E_TARGET=pages`).
+`npx playwright test --config=playwright.build.config.ts`.

@@ -8,7 +8,7 @@ This package is `private: true` and is not published; `npm install` cannot get i
 import /* … */ "@atlasdraw/common";
 ```
 
-Atlasdraw owns the fork outright (`code/decisions/0010-own-the-fork.md`). Nothing syncs from upstream; the fork point and how to port a security fix are in `VENDOR.md` at the repository root.
+Atlasdraw owns the fork outright (`docs/architecture/adr/0010-own-the-fork.md`). Nothing syncs from upstream; the fork point and how to port a security fix are in `VENDOR.md` at the repository root.
 
 The other packages read this one's built types, so run `yarn build:types` (or `yarn test:typecheck`, which runs it) from `code/` after a change.
 

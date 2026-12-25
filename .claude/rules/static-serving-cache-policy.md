@@ -1,7 +1,6 @@
 ---
 paths:
   - code/apps/atlas-app/nginx.conf
-  - code/vercel.json
   - code/apps/atlas-app/Dockerfile
   - .github/workflows/publish-docker.yml
 tags: [performance, caching, deploy]
@@ -9,23 +8,11 @@ priority: normal
 source: hand-written
 ---
 
-# One cache policy, three serving configs — change one, change the others
+# The cache policy of the web image
 
-atlas-app's `dist` is served by four surfaces through three configs that
-share no mechanism:
-
-| surface         | config                           | built by                                                             |
-| --------------- | -------------------------------- | -------------------------------------------------------------------- |
-| self-host nginx | `code/apps/atlas-app/nginx.conf` | `infra/docker-compose*.yml`                                          |
-| published image | the same `nginx.conf`            | `publish-docker.yml`, `apps/atlas-app/Dockerfile` (local-only build) |
-| Vercel          | `code/vercel.json`               | `vercel.json` `buildCommand`                                         |
-| GitHub Pages    | none possible                    | `pages.yml`                                                          |
-
-The SPA fallback is part of the policy: `/m/<token>`, `/m#...` and
-`/embed/...` must serve `index.html`. nginx does it with `try_files`;
-Vercel with the `rewrites` entry, which skips `/assets/` so a missing chunk
-still 404s. Before 2026-10-01 the published image (`code/Dockerfile`, now
-deleted) had stock nginx and Vercel had no rewrite, so deep links 404ed.
+`nginx.conf` serves the image. GitHub Pages sets its own headers, and no file
+here changes them. `/m` and `/embed` must serve `index.html`: nginx does it
+with `try_files`, Pages with `404.html`.
 
 The policy is two paired rules, and they are only correct together:
 
@@ -36,11 +23,6 @@ The policy is two paired rules, and they are only correct together:
 
 Ship one without the other and you get either pointless revalidation or an
 app that boots against 404s.
-
-JSON takes no comments, so `vercel.json` cannot carry the reason inline.
-`nginx.conf`'s header comment is the canonical statement. If you change a
-value, change it in both files and in
-`docs/performance/boot-payload-audit.md`.
 
 Two further traps:
 
@@ -71,5 +53,5 @@ for every `.js/.css/.html/.svg/.json` over 1 KB; `gzip_static on` serves them.
 - **Never add binary extensions to `PRECOMPRESS_EXTENSIONS`.** `.pmtiles` must
   stay uncompressed — MapLibre range-requests it, and `gzip_static` serving a
   whole-file `.gz` would break that.
-- Vercel and GitHub Pages ignore siblings and compress on their own. The
+- GitHub Pages ignores siblings and compresses on its own. The
   siblings exist for the nginx path only.

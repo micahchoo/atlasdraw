@@ -35,8 +35,8 @@ module store.
   The stack has one listener, on the window in the capture phase: the
   drawing stops the keys it handles at its own root, and it binds ⌘K (link)
   and `?` (help), so a bubbling listener does not hear them. The newest
-  dialog hears a key first; with no dialog, the tools (Measure, the Pin,
-  comment mode) from the newest down; the commands (`useCommandKeys`) hear
+  dialog hears a key first; with no dialog, the tools (Measure, the
+  Pin) from the newest down; the commands (`useCommandKeys`) hear
   what is left. A tool that needs keys pushes a `tool` scope while it is
   on (`useKeyScope`), never a `keydown` listener of its own: that is how
   Measure took a dialog's Enter.
@@ -52,8 +52,8 @@ module store.
 
 Still module-level, on purpose or not yet moved: the open document
 (`state/document.ts#useDocumentStore`, injected as `session.store`), the
-drawing published for the Layers panel (`state/scene.ts#useSceneStore`), the
-comment anchor picker and focus event buses, and the app-wide announcer
+drawing published for the Layers panel (`state/scene.ts#useSceneStore`), and
+the app-wide announcer
 (`AriaAnnouncer`, one live region for the page).
 
 Verify with `cd code && npx vitest run apps/atlas-app/src/session

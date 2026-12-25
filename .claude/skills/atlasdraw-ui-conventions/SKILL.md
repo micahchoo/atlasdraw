@@ -37,7 +37,7 @@ Decision tree — work top-to-bottom, stop at the first match:
 
 | Need | Correct slot |
 |---|---|
-| Toggle an atlas tool on/off | The drawing's tool strip in the collar: `renderToolbarExtras` in `MapEditor.tsx`, beside `PinToolButton`, `MeasureToolButton` and `CommentModeButton` |
+| Toggle an atlas tool on/off | The drawing's tool strip in the collar: `renderToolbarExtras` in `MapEditor.tsx`, beside `PinToolButton` and `MeasureToolButton` |
 | Layer / data-layer management | `<Sidebar>` tab → `LayerPanel.tsx` |
 | Per-layer contextual action | The layer row's actions menu in `LayerPanel.tsx` (`role="menu"`, `menuitem`s, arrow keys) |
 | App-wide action (export, share, settings) | A `Command` in `commands/commands.ts`. Put its id in `MAIN_MENU` and the main menu (`EditorMenu.tsx`), the palette and the shortcuts panel all show it |
@@ -180,7 +180,7 @@ hex literals above, not Excalidraw CSS vars — those are only defined inside th
 `--ad-focus-ring`; disabled is `disabled`.
 
 Not Buttons, on purpose: the atlas tool toggles in Excalidraw's tool strip
-(`PinToolButton`, `MeasureToolButton`, `CommentModeButton`, the place-search
+(`PinToolButton`, `MeasureToolButton`, the place-search
 trigger) match the fork's `ToolIcon` through Excalidraw's variables. Tabs,
 menu items, listbox options, disclosure carets and map markers are other
 widgets.
@@ -379,7 +379,6 @@ Everything else goes in a CSS module.
   {activeAtlasTool && (
     <div className={styles.atlasToolOverlay} />     ← --ad-z-tool-overlay — events only
   )}
-  {commentMode && <div className={styles.commentModeHint}/>} ← --ad-z-overlay — hints
   <EditorDialogs />                                  ← --ad-z-dialog — the one dialog (Modal)
 </div>
 ```
@@ -419,7 +418,7 @@ gesture. Those are what actually broke the layer panel, and the probes that
 caught them were the browser ones in `apps/atlas-app/e2e/`.
 
 The same holds for anything the browser, not React, decides: keyboard routing,
-focus order, pointer capture, scroll ports, drag sources. `commentMode.test.tsx`
+focus order, pointer capture, scroll ports, drag sources. `MapEditor.integration.test.tsx`
 modelled the `h` key with a direct `setActiveTool("hand")` call, which is a fair
 model of a programmatic re-assert and a wrong model of a keystroke — the real
 `h` is a toggle that moves the tool *away* from `hand`. That gap did not merely

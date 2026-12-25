@@ -3,7 +3,6 @@ paths:
   - code/apps/atlas-app/src/session/history.ts
   - code/apps/atlas-app/src/state/documentUndo.ts
   - code/apps/atlas-app/src/state/document.ts
-  - code/apps/atlas-app/src/state/roomDocument.ts
   - code/apps/atlas-app/src/state/persistence.ts
   - code/apps/atlas-app/src/state/persistenceState.ts
   - code/apps/atlas-app/src/state/myMaps.ts
@@ -21,7 +20,7 @@ source: hand-written
 
 `session.history` (`session/history.ts`) is the one undo order over two
 sources: document steps (`state/documentUndo.ts` records each local
-command with its inverse; comments through `CommentsLayer.trackUndo`) and
+command with its inverse) and
 the drawing's own entries, which stay in Excalidraw. The fork's
 `api.history` is the drawing adapter, and the `historyHost` prop sends the
 drawing's undo and redo keys and buttons to the history.
@@ -31,15 +30,11 @@ drawing's undo and redo keys and buttons to the history.
 (audit2-03 F9, blind #9); opening a map marked it dirty.
 
 - **Never add a dirty flag.** An edit is a step. A thing that needs a save
-  but is no edit (a new map, an opened file, a copy of a shared map, a
-  server version) calls `persistence.forceSave()` after it opens.
+  but is no edit (a new map, an opened file, a copy of a shared map) calls `persistence.forceSave()` after it opens.
 - **A new `DocumentCommand` needs a case in `inverseOf`.** The switch is
   exhaustive, so the compiler asks. A layer command's inverse is
   `put-layer` with the entry and payload from the state before, which keeps
   their identity.
-- **A collaborator's change is no step.** A room dispatches with origin
-  `"remote"` (`roomDocument.ts#fromRoom`). A new path that applies remote
-  content must pass it too, or a user's undo takes a peer's work back.
 - **A step that also changes the drawing** goes in `history.group`, with
   the drawing change made outside the drawing's own history
   (`annotations.ts#setDeletedOutsideDrawingHistory`, `NEVER`). Two steps

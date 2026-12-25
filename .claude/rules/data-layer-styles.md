@@ -12,15 +12,15 @@ source: hand-written
 
 # A data-layer style field: one check, and the source is part of the style
 
-A `LayerStyle` arrives from the panel, a file, a share link and a room.
+A `LayerStyle` arrives from the panel, a file and a share link.
 `lib/layerStyle.ts#styleProblem` is the one check, and the reducer, the
-document gate and `roomValidation.ts` all call it through
+document gate and `recordChecks.ts` all call it through
 `validateLayerStyle`. MapLibre's validator does not see every bad value
 (a NaN, a `min` above `max`, a cluster on a line layer).
 
 - **A new style field gets its own `*Problem` in `style-compiler.ts`**, and
   `styleProblem` calls it, with the geometry kind. `pointProblem` is the
-  pattern. Without it, a room can store a value that throws or draws
+  pattern. Without it, a file can store a value that throws or draws
   nothing.
 - **A field that changes the GeoJSON source goes in
   `compileSourceOptions`**, never in a layer. Clusters live in the source,

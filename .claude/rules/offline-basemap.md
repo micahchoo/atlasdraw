@@ -8,7 +8,6 @@ paths:
   - code/apps/atlas-app/src/lib/tileLayers.ts
   - code/apps/atlas-app/src/components/AddTileLayerForm.tsx
   - code/apps/atlas-app/nginx.conf
-  - infra/docker-compose*.yml
   - infra/Makefile
 tags: [basemap, offline, csp, self-host]
 priority: high
@@ -48,14 +47,13 @@ map drew roads and water and no name, and only the console said why.
   blocked tile is no MapLibre error; without the check the layer is blank.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
-  mounted by `infra/docker-compose.basemap.yml`. The 43 MB world file is the
+  mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the
   only archive in git.
-- **`/basemap/` has its own cache class**: 30 days in `nginx.conf` and
-  `vercel.json` (`static-serving-cache-policy.md`). The files change only
+- **`/basemap/` has its own cache class**: 30 days in `nginx.conf`
+  (`static-serving-cache-policy.md`). The files change only
   when the vendor script moves its pin.
 
 Verify with `cd code && npx vitest run packages/basemap
 apps/atlas-app/src/lib`, then
 `E2E_PORT=5360 npx playwright test e2e/offline-basemap.spec.ts --project=chromium`
 in `apps/atlas-app`. It refuses every other host and counts drawn labels.
-`infra/smoke-minimal.sh` fetches a glyph range and a range of the archive.

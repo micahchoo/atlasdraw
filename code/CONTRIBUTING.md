@@ -26,7 +26,7 @@ If you changed the editor's behaviour in the browser, also run `yarn workspace @
 
 ## Where things go
 
-- Editor features: `apps/atlas-app/`. Server changes: `apps/storage/` or `apps/realtime/`.
+- Editor features: `apps/atlas-app/`.
 - The Excalidraw fork (`packages/{excalidraw,element,math,common,utils}`) is Atlasdraw's own code. Change it where the change belongs; do not add CSS overrides on top of it.
 - A change to a decision needs an ADR. Product ADRs go in `../docs/architecture/adr/`, with the next free number.
 

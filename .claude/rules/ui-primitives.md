@@ -20,7 +20,7 @@ radius and font size.
 
 Some controls are not Buttons, on purpose: the atlas tool toggles in
 Excalidraw's tool strip (`PinToolButton`, `MeasureToolButton`,
-`CommentModeButton`, the place-search trigger) copy the fork's `ToolIcon`
+the place-search trigger) copy the fork's `ToolIcon`
 from its variables, and tabs, menu items, listbox options, disclosure carets,
 the layer row's reorder stepper, map markers and choice tiles are other
 widgets. Do not force those onto Button, and do not copy their CSS for a new

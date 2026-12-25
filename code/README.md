@@ -1,16 +1,13 @@
 # Atlasdraw workspace
 
-This folder is the Atlasdraw code: a Yarn 4 workspace with three apps and eleven packages. What the product is and how to host it are in the [repository README](../README.md).
+This folder is the Atlasdraw code: a Yarn 4 workspace with one app and nine packages. What the product is and how to host it are in the [repository README](../README.md).
 
 ## Layout
 
 - `apps/atlas-app/` — the editor, the read-only viewer (`/m`) and the embed (`/embed`).
-- `apps/storage/` — the HTTP API for saved maps, write keys and share links.
-- `apps/realtime/` — the relay for live rooms.
-- `packages/geo/`, `packages/basemap/`, `packages/tools/`, `packages/data/`, `packages/protocol/`, `packages/cli/` — the Atlasdraw packages.
-- `packages/excalidraw/`, `packages/element/`, `packages/math/`, `packages/common/`, `packages/utils/` — the Excalidraw fork. Atlasdraw owns it; nothing syncs from upstream (`decisions/0010-own-the-fork.md`).
+- `packages/geo/`, `packages/basemap/`, `packages/tools/`, `packages/data/` — the Atlasdraw packages.
+- `packages/excalidraw/`, `packages/element/`, `packages/math/`, `packages/common/`, `packages/utils/` — the Excalidraw fork. Atlasdraw owns it; nothing syncs from upstream (`../docs/architecture/adr/0010-own-the-fork.md`).
 - `bench/` — parse timings for `packages/data`, and an A/B gate that CI runs as a report only.
-- `decisions/` — ADR 0001–0010 and the early research notes.
 
 ## Quick start
 
@@ -24,7 +21,7 @@ Before you commit, run `yarn test:typecheck` and `yarn test --watch=false`. [`CL
 
 ## Licence
 
-Each package has its own licence. The apps are AGPL-3.0-only; `cli`, `geo`, `data` and `protocol` are MIT; `basemap` and `tools` are MPL-2.0. The table and the reasons are in [`LICENSING.md`](LICENSING.md).
+Each package has its own licence. The app is AGPL-3.0-only; `geo` and `data` are MIT; `basemap` and `tools` are MPL-2.0. The table and the reasons are in [`LICENSING.md`](LICENSING.md).
 
 ## Credits
 

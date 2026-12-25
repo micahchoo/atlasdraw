@@ -8,8 +8,8 @@ Validates that every workspace `package.json` declares the correct `"license"` f
 
 Expected values:
 
-- The root and every app (`atlas-app`, `realtime`, `storage`): `AGPL-3.0-only`
-- `packages/cli`, `packages/geo`, `packages/data`, `packages/protocol`, the five fork packages: `MIT`
+- The root and `apps/atlas-app`: `AGPL-3.0-only`
+- `packages/geo`, `packages/data`, the five fork packages: `MIT`
 - `packages/basemap`, `packages/tools`: `MPL-2.0`
 
 A package under `apps/` or `packages/` that the script's map does not name fails the check, so a new package cannot pass unchecked.
@@ -18,9 +18,7 @@ Exits 1 and prints `FAIL: <path> license=<actual> expected=<expected>` on any mi
 
 ## check-telemetry.sh
 
-Scans `apps/atlas-app/src/` and `apps/realtime/src/` for forbidden telemetry imports (`@sentry/`, `firebase`, `mixpanel`, `amplitude`, `google-analytics`, `posthog`) per `docs/architecture/adr/0006-telemetry.md`. The user-facing apps must never call home.
-
-Lines annotated with `// telemetry-allowed: opt-in (ADR 0006)` are exempt (intended for `apps/storage` only, which is not in the scan paths).
+Scans `apps/atlas-app/src/` for forbidden telemetry imports (`@sentry/`, `firebase`, `mixpanel`, `amplitude`, `google-analytics`, `posthog`) per `docs/architecture/adr/0006-telemetry.md`. The app never calls home.
 
 ## When CI runs these
 

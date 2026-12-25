@@ -15,7 +15,6 @@ paths:
   - code/apps/atlas-app/src/state/annotations.ts
   - code/apps/atlas-app/src/state/document.ts
   - code/apps/atlas-app/src/components/MapEditor.tsx
-  - code/apps/atlas-app/src/components/CommentAnchorsOverlay.tsx
 tags: [geo, camera, world-coordinates, adr-0015]
 priority: high
 source: hand-written
@@ -28,8 +27,8 @@ document's origin (`DocumentState.world`, saved as `manifest.world`;
 ADR-0015). The map owns the camera; `CameraBridge` writes Excalidraw's
 scrollX / scrollY / zoom from each map `move`. Keep these true:
 
-- **Nothing writes an element because the camera moved.** Undo, dirty
-  tracking and collaboration all depend on it. A new feature that needs
+- **Nothing writes an element because the camera moved.** Undo and dirty
+  tracking depend on it. A new feature that needs
   screen positions reads them through the viewport or `map.project`; it
   never stores them. `geo.known-red.test.tsx` and the e2e
   `phase-1-geo-foundation.spec.ts` check it.

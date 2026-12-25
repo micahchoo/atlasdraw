@@ -11,9 +11,9 @@ The Atlasdraw web app: the editor, the read-only viewer and the embed. It stacks
 | URL | Opens |
 | --- | --- |
 | `/` | The editor, with the map saved last in this browser |
-| `/#room:<id>,<secret>` | The editor, in a live room |
-| `/m#v2:<bytes>` or `/m/<token>` | The read-only viewer: the map in the link, or on the server |
-| `/embed#v2:<bytes>` or `/embed/<token>` | The same viewer without its title bar, for an `<iframe>` |
+| `/#open:v2:<bytes>` | The editor, with an own copy of the map in the link |
+| `/m#v2:<bytes>` | The read-only viewer, with the map in the link |
+| `/embed#v2:<bytes>` | The same viewer without its title bar, for an `<iframe>` |
 
 Options on a viewer URL, in the query string before the hash (`src/lib/embed.ts`):
 
@@ -37,26 +37,18 @@ npx vitest run apps/atlas-app               # unit tests
 yarn workspace @atlasdraw/atlas-app e2e     # Playwright, chromium
 ```
 
-The e2e run starts its own dev servers on free ports, and a relay for the room tests.
+The e2e run starts its own dev server.
 
 ## Configuration
 
-Every `VITE_*` variable is read once, through the schema in `src/config/app-config.ts`. A bad value stops the app at start and names the variable. The build target decides what the app may do:
-
-| `VITE_BUILD_TARGET` | Autosave backs up to the server | Live rooms |
-| --- | --- | --- |
-| `local-only` (default) | No | No |
-| `pages` | No; shows a demo badge | No |
-| `hosted` | Yes, to `VITE_STORAGE_BASE_URL` | If `VITE_REALTIME_ENABLED=true` |
-
-Share links for large maps and "Server versions…" always use `VITE_STORAGE_BASE_URL` (empty: the same origin).
+Every `VITE_*` variable is read once, through the schema in `src/config/app-config.ts`. A bad value stops the app at start and names the variable.
 
 `.env.example` lists every variable with its default.
 
 ## Where things are
 
 - `src/components/MapEditor.tsx` — the editor. `EmbedView.tsx` — the viewer.
-- `src/state/` — the document (`document.ts`), saving (`persistence.ts`, `remoteMapIdCache.ts`), rooms (`room.ts`, `roomScene.ts`, `roomValidation.ts`) and comments.
-- `src/hooks/` — React wiring: the camera bridge, map overlays, import, share links, rooms.
+- `src/state/` — the document (`document.ts`), saving (`persistence.ts`), and the one gate for a map from outside (`documentGate.ts`, `recordChecks.ts`).
+- `src/hooks/` — React wiring: the camera bridge, map overlays, import.
 - `src/lib/` — import pipeline, export (PNG, PDF, data layers), tile layers.
 - `e2e/` — Playwright specs.

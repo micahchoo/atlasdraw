@@ -2,7 +2,7 @@
 
 ## `code/` — Excalidraw fork (inlined)
 
-Atlasdraw is built on a fork of [Excalidraw](https://github.com/excalidraw/excalidraw). The fork lives inlined under `code/` as plain files, with no embedded git repo and no submodule. The forked packages are `code/packages/{excalidraw,element,math,common,utils}`. The Atlasdraw packages (`apps/*`, `packages/{basemap,data,geo,tools,protocol,cli}`) sit beside them.
+Atlasdraw is built on a fork of [Excalidraw](https://github.com/excalidraw/excalidraw). The fork lives inlined under `code/` as plain files, with no embedded git repo and no submodule. The forked packages are `code/packages/{excalidraw,element,math,common,utils}`. The Atlasdraw packages (`apps/*`, `packages/{basemap,data,geo,tools}`) sit beside them.
 
 **Upstream pin (the one fork point):**
 
@@ -12,7 +12,7 @@ Atlasdraw is built on a fork of [Excalidraw](https://github.com/excalidraw/excal
 
 The packages still say `0.18.0`, but this commit is 14 months past the 0.18.0 tag. A security advisory against 0.18.x does not map onto this code line for line.
 
-**The fork is owned, not tracked** (`code/decisions/0010-own-the-fork.md`). Nothing syncs upstream. Port a security fix by hand: read the upstream diff from the pin forward, apply it, and run the gates.
+**The fork is owned, not tracked** (`docs/architecture/adr/0010-own-the-fork.md`). Nothing syncs upstream. Port a security fix by hand: read the upstream diff from the pin forward, apply it, and run the gates.
 
 ```bash
 git clone https://github.com/excalidraw/excalidraw.git /tmp/excalidraw-upstream

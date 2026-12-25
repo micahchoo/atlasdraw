@@ -17,11 +17,8 @@ triggers:
 # Running atlas-app
 
 atlas-app is the editor SPA — MapLibre basemap + forked Excalidraw canvas —
-and the only piece needed to "see atlasdraw running." The sibling services
-`apps/realtime` (y-websocket room relay, SQLite) and `apps/storage`
-(Fastify API) exist in the same workspace but aren't required for a basic
-launch-and-draw check; only reach for them if the task is collaboration or
-persistence specifically.
+and the only piece needed to "see atlasdraw running." There is no
+server to start.
 
 ## Gotchas the docs get wrong
 

@@ -1,22 +1,18 @@
 # Atlasdraw
 
-The product lives in `code/`, a Yarn 4 workspace. Run every `yarn` command
-from there. `code/CLAUDE.md` holds the layout, commands and package rules, and
-loads when you work under `code/`.
+A static web app: draw on a map, send the map as a link. There is no server
+(`docs/architecture/adr/0021-the-link-is-the-map.md`). `PRD.md` says who it is
+for and what is frozen; read it before you add a feature.
 
-ADRs live in two series whose numbers collide: `code/decisions/` (0001–0010,
-the fork and licence decisions) and `docs/architecture/adr/` (0006 and later,
-the product decisions). "ADR 0010" can mean own-the-fork or the Yjs E2EE
-threat model, so cite an ADR by file path.
+The code is in `code/`, a Yarn 4 workspace. Run every `yarn` command from
+there. `code/CLAUDE.md` holds the layout, the commands and the package rules.
 
-User docs say what the code does now. History goes in `CHANGELOG.md` and the
-ADRs only. An ADR that a later one reverses keeps its text and gets a dated
-note at the top.
+ADRs are in `docs/architecture/adr/`, one series with gaps. A number that is
+missing there was superseded and lives in `git log`. The same is true of
+`ISSUES.md`, `DEADWOOD.md`, the tech spec and the phase plans, which some code
+comments still name.
 
-Open follow-up work is in `.agents/docs/SHEET_PANEL_FOLLOWUPS.md`.
-`ISSUES.md`, `DEADWOOD.md` and every `docs/superpowers/plans/` are deleted;
-`git log` holds them. The research notes in `code/decisions/` still cite those
-plans, as history.
+A push to `main` deploys the public site after CI passes.
 
 ## Scoped rules
 

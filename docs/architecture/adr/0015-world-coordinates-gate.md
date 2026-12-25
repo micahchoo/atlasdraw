@@ -5,11 +5,11 @@
 - **Status:** Accepted (the gate). Outcome: GO with two conditions. Shipped in
   roadmap wave W4 (branch `w4/world`); world coordinates are the only path.
 - **Date:** 2026-10-01
-- **Relates to:** `code/decisions/0003-coordinate-system.md`
+- **Replaces:** ADR 0003 (coordinate system), now only in `git log`
 
 ## Context
 
-`code/decisions/0003-coordinate-system.md` says MapLibre owns the camera and
+ADR 0003 said MapLibre owns the camera and
 Excalidraw's scroll and zoom are derived from it. The code does the opposite.
 It holds Excalidraw at scroll 0,0 and zoom 1, so scene coordinates are screen
 pixels. On every camera event, `CoordinateSync` rewrites every geo-anchored
