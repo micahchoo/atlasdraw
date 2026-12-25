@@ -370,6 +370,11 @@ export default defineConfig({
     // See copyPublicAssetsPlugin — selective replacement for the blanket
     // public/ copy that dragged a 4.9 GB local archive through dist/.
     copyPublicDir: false,
+    // unicode-range loads each part of a font only when a map uses its
+    // characters. Vite's default puts files under 4 KB in the script, where
+    // every visitor downloads them. undefined keeps the default.
+    assetsInlineLimit: (file: string) =>
+      file.endsWith(".woff2") ? false : undefined,
   },
   server: {
     port: 5174,
