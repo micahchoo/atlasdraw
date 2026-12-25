@@ -275,11 +275,11 @@ export const resizeImageFile = async (
     import("image-blob-reduce").then((res) => res.default),
   ]);
 
-  // CRA's minification settings break pica in WebWorkers, so let's disable
-  // them for now
-  // https://github.com/nodeca/image-blob-reduce/issues/21#issuecomment-757365513
+  // "ww" resizes in blob: workers, so a large photo does not freeze the page.
+  // pica is patched (.yarn/patches) to probe with a blob: worker too: the
+  // app's CSP blocks the data: worker it ships with.
   const reduce = imageBlobReduce({
-    pica: pica({ features: ["js", "wasm"] }),
+    pica: pica({ features: ["js", "wasm", "ww"] }),
   });
 
   if (opts.outputType) {

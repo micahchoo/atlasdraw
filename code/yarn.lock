@@ -157,7 +157,7 @@ __metadata:
     nanoid: "npm:^3.3.8"
     pako: "npm:2.0.3"
     perfect-freehand: "npm:1.2.0"
-    pica: "npm:7.1.1"
+    pica: "patch:pica@npm%3A7.1.1#~/.yarn/patches/pica-npm-7.1.1-c701f37d3a.patch"
     png-chunk-text: "npm:1.0.0"
     png-chunks-encode: "npm:1.0.0"
     png-chunks-extract: "npm:1.0.0"
@@ -9441,7 +9441,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pica@npm:7.1.1, pica@npm:^7.1.0":
+"pica@npm:7.1.1":
   version: 7.1.1
   resolution: "pica@npm:7.1.1"
   dependencies:
@@ -9451,6 +9451,19 @@ __metadata:
     object-assign: "npm:^4.1.1"
     webworkify: "npm:^1.5.0"
   checksum: 10/60c00aff3d0e543662f103a124ac3a188c2752e5d0456acf155eef3197da9e7b7481f046f4f1ab2d4ed0eede06e99314ed2fff65306c4c9937d477d429e2a118
+  languageName: node
+  linkType: hard
+
+"pica@patch:pica@npm%3A7.1.1#~/.yarn/patches/pica-npm-7.1.1-c701f37d3a.patch":
+  version: 7.1.1
+  resolution: "pica@patch:pica@npm%3A7.1.1#~/.yarn/patches/pica-npm-7.1.1-c701f37d3a.patch::version=7.1.1&hash=d16955"
+  dependencies:
+    glur: "npm:^1.1.2"
+    inherits: "npm:^2.0.3"
+    multimath: "npm:^2.0.0"
+    object-assign: "npm:^4.1.1"
+    webworkify: "npm:^1.5.0"
+  checksum: 10/b16a0cbf81aa36f962b841c2c78a2f0f525740a338104a58d5e8f7eb30553c5113c191e0f49817f8d89f0894a54d0c6e6ddcf74450c0673a115c91a6c8f2a130
   languageName: node
   linkType: hard
 

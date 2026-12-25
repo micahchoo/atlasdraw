@@ -1,0 +1,62 @@
+diff --git a/dist/pica.js b/dist/pica.js
+index b69603909ff425c250bc5523f96b7723a524cfb0..822f34784e093af6307b0fa9ed5ed0743477caec 100644
+--- a/dist/pica.js
++++ b/dist/pica.js
+@@ -698,6 +698,11 @@ Pool.prototype.acquire = function () {
+     resource.release = function () {
+       return _this.release(resource);
+     };
++
++    resource.discard = function () {
++      delete _this.acquired[resource.id];
++      resource.destroy();
++    };
+   }
+ 
+   this.acquired[resource.id] = resource;
+@@ -1012,14 +1017,26 @@ module.exports.worker_offscreen_canvas_support = function worker_offscreen_canva
+       });
+     }
+ 
+-    var code = btoa("(".concat(workerPayload.toString(), ")(self);"));
+-    var w = new Worker("data:text/javascript;base64,".concat(code));
++    var code = "(".concat(workerPayload.toString(), ")(self);");
++    var url = URL.createObjectURL(new Blob([code], {
++      type: 'text/javascript'
++    }));
++    var w = new Worker(url);
++
++    function finish() {
++      w.terminate();
++      URL.revokeObjectURL(url);
++    }
+ 
+     w.onmessage = function (ev) {
+-      return resolve(ev.data);
++      finish();
++      resolve(ev.data);
+     };
+ 
+-    w.onerror = reject;
++    w.onerror = function (err) {
++      finish();
++      reject(err);
++    };
+   }).then(function (result) {
+     return result;
+   }, function () {
+@@ -1968,6 +1985,14 @@ Pica.prototype.__invokeResize = function (tileOpts, opts) {
+         if (ev.data.err) reject(ev.data.err);else resolve(ev.data);
+       };
+ 
++      // A worker that threw or did not start sends no message. Reject, and drop
++      // the worker: one that did not start would never answer the next job.
++      w.value.onerror = function (ev) {
++        ev.preventDefault();
++        w.discard();
++        reject(new Error('Pica: resize worker failed: ' + (ev.message || 'did not start')));
++      };
++
+       var transfer = [];
+       if (tileOpts.src) transfer.push(tileOpts.src.buffer);
+       if (tileOpts.srcBitmap) transfer.push(tileOpts.srcBitmap);
