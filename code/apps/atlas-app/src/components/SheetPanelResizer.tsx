@@ -50,7 +50,7 @@ export function SheetPanelResizer({
   const ref = useRef<HTMLDivElement>(null);
   // rAF-coalesced drag: pointermove fires far more often than once a frame, and
   // every commit re-renders the editor AND resizes the MapLibre canvas
-  // (MapCanvas's ResizeObserver → map.resize()). One commit per frame is the
+  // (MapLibre observes its container). One commit per frame is the
   // budget; the last position within a frame is the only one that matters.
   const frameRef = useRef<number | null>(null);
   const pendingRef = useRef<number | null>(null);
