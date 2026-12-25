@@ -6,6 +6,8 @@ import zlib from "zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import type { IndexHtmlTransformContext } from "vite";
+
 import {
   contentSecurityPolicy,
   inlineScripts,
@@ -256,6 +258,60 @@ const cspPlugin = (() => {
   };
 })();
 
+// Both route roots import one shared chunk, about 650 KB gzip, that the
+// browser would otherwise find only after the entry has loaded and run. Name
+// it in the page. Rollup picks the chunk's name, so read it from the bundle.
+const preloadSharedPlugin = (() => {
+  let base = BASE;
+  return {
+    name: "atlasdraw-preload-shared",
+    apply: "build" as const,
+    // Vite adds the slash that BASE_PATH=/maps lacks.
+    configResolved(config: { base: string }) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: "post" as const,
+      handler(_html: string, { bundle }: IndexHtmlTransformContext) {
+        const chunks = Object.values(bundle ?? {}).filter(
+          (c) => c.type === "chunk",
+        );
+        const [editor, viewer] = ["MapEditor", "EmbedView"].map((name) => {
+          const roots = chunks.filter(
+            (c) => c.isDynamicEntry && c.name === name,
+          );
+          if (roots.length !== 1) {
+            throw new Error(
+              `Expected 1 route root ${name}, got ${roots.length}`,
+            );
+          }
+          return roots[0];
+        });
+        const shared = chunks.filter(
+          (c) =>
+            !c.isEntry &&
+            editor.imports.includes(c.fileName) &&
+            viewer.imports.includes(c.fileName),
+        );
+        if (shared.length === 0) {
+          throw new Error("The route roots share no chunk to preload");
+        }
+        const tag = (attrs: Record<string, string | boolean>) => ({
+          tag: "link",
+          attrs: { ...attrs, crossorigin: true },
+          injectTo: "head" as const,
+        });
+        return shared.flatMap((c) => [
+          ...[...(c.viteMetadata?.importedCss ?? [])].map((css) =>
+            tag({ rel: "preload", as: "style", href: base + css }),
+          ),
+          tag({ rel: "modulepreload", href: base + c.fileName }),
+        ]);
+      },
+    },
+  };
+})();
+
 // Vite bundles a `?worker&url` import as a build of its own, so MapLibre's
 // 500 KB shared module shipped twice: once for the page, once in the worker.
 // This makes the worker a chunk of the page's build, and both import one
@@ -303,6 +359,7 @@ export default defineConfig({
     maplibreWorkerPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
+    preloadSharedPlugin,
     routePagesPlugin,
     precompressPlugin,
   ] as any,

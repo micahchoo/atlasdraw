@@ -43,6 +43,12 @@ up. Each failed silently before it was found.
   production e2e runs the worker that ships. A chunk the worker imports runs
   without a `document`: put no page code in `maplibre-gl-shared`.
 
+The size gate does not see when a file starts. Most of both routes is one
+shared chunk, and the browser would find it only after the entry has loaded
+and run, so `preloadSharedPlugin` in `vite.config.ts` names it in the page.
+The build fails if the routes stop sharing a chunk. The production e2e test
+reads the served HTML, because Vite adds its own preload links at run time.
+
 Verify with `vite build --manifest` and
 `node --experimental-strip-types scripts/check-boot-size.ts` in
 `code/apps/atlas-app`, and with
