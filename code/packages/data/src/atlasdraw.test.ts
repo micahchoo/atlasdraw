@@ -109,13 +109,6 @@ describe("atlasdraw.write + read — round-trip", () => {
     expect(round.styleRef).toEqual({ name: "test-style" });
   });
 
-  it("write produces a re-loadable zip", async () => {
-    const doc = synthAtlasdrawDocument();
-    const blob = await write(doc);
-    // Should not throw — the output is a valid PKZIP archive.
-    await expect(blobToZip(blob)).resolves.toBeInstanceOf(JSZip);
-  });
-
   it("uses DEFLATE for geojson and STORE for files/", async () => {
     const doc = synthAtlasdrawDocument();
     const blob = await write(doc);

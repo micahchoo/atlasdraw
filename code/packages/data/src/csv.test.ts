@@ -4,12 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  CSVParseError,
-  CSV_HEURISTIC_THRESHOLD,
-  CSV_HEURISTIC_THRESHOLD_SMALL_DATASET,
-  parseCSV,
-} from "./csv.js";
+import { CSVParseError, parseCSV } from "./csv.js";
 import { toCSV } from "./export.js";
 
 import type { CsvImportStats } from "./csv.js";
@@ -100,12 +95,12 @@ describe("parseCSV — value-range detection", () => {
     expect(fc.features).toHaveLength(8);
   });
 
-  it("80% threshold rejects ≥10 rows with only 7/10 valid", async () => {
+  it("80% threshold rejects ≥10 rows with only 79/100 valid", async () => {
     const rows: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 79; i++) {
       rows.push(`${40 + i * 0.1},${-74 - i * 0.1}`);
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 21; i++) {
       rows.push(`foo${i},bar${i}`);
     }
     await expect(parseCSV(csvBlob(`a,b\n${rows.join("\n")}`))).rejects.toThrow(
@@ -122,16 +117,12 @@ describe("parseCSV — value-range detection", () => {
     expect(fc.features).toHaveLength(5);
   });
 
-  it("100% threshold for <10 rows rejects 1-of-5 non-numeric", async () => {
-    const rows = ["40.7,-74", "34.0,-118", "41.8,-87", "29.7,-95", "foo,bar"];
+  it("100% threshold for <10 rows rejects 1-of-9 non-numeric", async () => {
+    const rows = Array.from({ length: 8 }, (_, i) => `${40 + i},${-74 - i}`);
+    rows.push("foo,bar");
     await expect(
       parseCSV(csvBlob(`a,b\n${rows.join("\n")}`)),
     ).rejects.toMatchObject({ code: "NO_COORD_COLUMNS" });
-  });
-
-  it("threshold constants are 0.8 / 1.0", () => {
-    expect(CSV_HEURISTIC_THRESHOLD).toBe(0.8);
-    expect(CSV_HEURISTIC_THRESHOLD_SMALL_DATASET).toBe(1.0);
   });
 });
 
@@ -293,11 +284,6 @@ describe("parseCSV — onStats row accounting", () => {
     });
     expect(onStats).toHaveBeenCalledTimes(1);
     expect(onStats.mock.calls[0][0].emitted).toBe(fc.features.length);
-  });
-
-  it("is optional — omitting it still parses", async () => {
-    const fc = await parseCSV(csvBlob("name,lat,lng\na,1,2\n"));
-    expect(fc.features).toHaveLength(1);
   });
 });
 

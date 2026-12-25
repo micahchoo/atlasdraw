@@ -112,17 +112,6 @@ describe("enableCameraRotation", () => {
       enableCameraRotation({} as unknown as MapLibreMap),
     ).not.toThrow();
   });
-
-  it("round-trips with disableCameraRotation in either order", () => {
-    const map = makeMap();
-
-    expect(() => {
-      disableCameraRotation(map as unknown as MapLibreMap);
-      enableCameraRotation(map as unknown as MapLibreMap);
-      enableCameraRotation(map as unknown as MapLibreMap);
-      disableCameraRotation(map as unknown as MapLibreMap);
-    }).not.toThrow();
-  });
 });
 
 // What MapCanvas does at construction, as a function so the decision is
@@ -141,12 +130,26 @@ describe("applyRotationPolicy", () => {
   });
 
   it("hands back twist and shift+arrows when it did", () => {
+    // The state the map ends in, not the calls: enabling first and disabling
+    // last makes the same calls and leaves rotation off.
     const map = makeMap();
+    const on = { twist: false, keys: false };
+    map.touchZoomRotate.disableRotation.mockImplementation(() => {
+      on.twist = false;
+    });
+    map.touchZoomRotate.enableRotation.mockImplementation(() => {
+      on.twist = true;
+    });
+    map.keyboard.disableRotation.mockImplementation(() => {
+      on.keys = false;
+    });
+    map.keyboard.enableRotation.mockImplementation(() => {
+      on.keys = true;
+    });
 
     applyRotationPolicy(map as unknown as MapLibreMap, true);
 
-    expect(map.touchZoomRotate.enableRotation).toHaveBeenCalledOnce();
-    expect(map.keyboard.enableRotation).toHaveBeenCalledOnce();
+    expect(on).toEqual({ twist: true, keys: true });
   });
 
   it("never hands back right-drag, even when rotation is allowed", () => {

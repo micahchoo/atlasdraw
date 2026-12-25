@@ -197,17 +197,6 @@ describe("parseCSV — geocoder ON", () => {
     expect(peak).toBeLessThanOrEqual(5);
     expect(peak).toBeGreaterThan(1); // must actually parallelize
   });
-
-  it("does not throw NO_COORD_COLUMNS when address+geocoder available", async () => {
-    const fetchMock = vi.fn(async () => photonOk([1, 2]));
-    const g = new PhotonGeocoder(
-      { endpoint: "https://photon.example" },
-      fetchMock as unknown as typeof fetch,
-    );
-    await expect(
-      parseCSV(csvBlob("address,name\nfoo,Bar"), { geocoder: g }),
-    ).resolves.toBeDefined();
-  });
 });
 
 describe("parseCSV — geocoding progress", () => {

@@ -105,7 +105,7 @@ describe("PhotonGeocoder.geocode — request shape", () => {
     expect(r!.lng).toBe(13.4);
     expect(r!.lat).toBe(52.5);
     expect(r!.displayName).toBe("Berlin, Germany");
-    expect(r!.confidence).toBeGreaterThanOrEqual(0.9);
+    expect(r!.confidence).toBe(0.9);
   });
 
   it("returns null on empty FeatureCollection", async () => {
@@ -133,36 +133,25 @@ describe("PhotonGeocoder.geocode — request shape", () => {
 });
 
 describe("PhotonGeocoder — confidence heuristic", () => {
-  const cases: Array<[string, number, "≥" | "~"]> = [
-    ["city", 0.9, "≥"],
-    ["country", 0.9, "≥"],
-    ["state", 0.9, "≥"],
-    ["yes", 0.9, "≥"],
-    ["street", 0.6, "~"],
-    ["residential", 0.6, "~"],
-    ["unknown-foo", 0.4, "~"],
-  ];
-
-  for (const [osmValue, expected, mode] of cases) {
-    it(`osm_value=${osmValue} → confidence ${
-      mode === "≥" ? "≥" : "~"
-    } ${expected}`, async () => {
-      const fetchMock = vi.fn(async () =>
-        okResponse(photonFC([{ coords: [0, 0], osm_value: osmValue }])),
-      );
-      const g = new PhotonGeocoder(
-        { endpoint: "https://photon.example" },
-        fetchMock as unknown as typeof fetch,
-      );
-      const r = await g.geocode(`q-${osmValue}`);
-      expect(r).not.toBeNull();
-      if (mode === "≥") {
-        expect(r!.confidence).toBeGreaterThanOrEqual(expected);
-      } else {
-        expect(r!.confidence).toBeCloseTo(expected, 5);
-      }
-    });
-  }
+  it.each([
+    ["city", 0.9],
+    ["country", 0.9],
+    ["state", 0.9],
+    ["yes", 0.9],
+    ["street", 0.6],
+    ["residential", 0.6],
+    ["unknown-foo", 0.4],
+  ])("osm_value=%s → confidence %d", async (osmValue, expected) => {
+    const fetchMock = vi.fn(async () =>
+      okResponse(photonFC([{ coords: [0, 0], osm_value: osmValue }])),
+    );
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      fetchMock as unknown as typeof fetch,
+    );
+    const r = await g.geocode(`q-${osmValue}`);
+    expect(r?.confidence).toBe(expected);
+  });
 });
 
 describe("PhotonGeocoder — caching", () => {
@@ -308,7 +297,7 @@ describe("PhotonGeocoder.geocodeCandidates — multi-result place search", () =>
     expect(results[0]).toMatchObject({ lng: -122.68, lat: 45.52 });
     expect(results[1]).toMatchObject({ lng: -70.26, lat: 43.66 });
     expect(results[0].displayName).toBe("Portland, USA");
-    expect(results[0].confidence).toBeGreaterThanOrEqual(0.9);
+    expect(results[0].confidence).toBe(0.9);
   });
 
   it("names a street address by its number and street", async () => {
@@ -473,6 +462,9 @@ describe("PhotonGeocoder.geocodeCandidates — multi-result place search", () =>
     // A different limit is a different cache key → a fresh fetch.
     await g.geocodeCandidates("Rome", 10);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // geocode() does not read the candidate lists.
+    expect(await g.geocode("Rome")).toMatchObject({ lng: 1, lat: 2 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("propagates GeocoderNetworkError / GeocoderResponseError like geocode()", async () => {

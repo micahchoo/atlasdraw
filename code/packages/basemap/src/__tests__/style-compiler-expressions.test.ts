@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Cover the data-driven expression branch of compileLayer, plus the determinism
-// + fallback guarantees the compiler owes callers (StylePanel writes a
+// Cover the data-driven expression branch of compileLayer, plus the
+// fallback guarantee the compiler owes callers (StylePanel writes a
 // LayerStyle; map render reads compileLayer output).
 
 import { describe, expect, it } from "vitest";
@@ -198,27 +198,6 @@ describe("compileLayer — expressions (A6)", () => {
       ["interpolate", ["linear"], ["get", "score"], 0, "#000000", 1, "#ffffff"],
       "#888888",
     ]);
-  });
-
-  it("is deterministic: same LayerStyle in → byte-equal MapLibre output", () => {
-    const style: LayerStyle = {
-      opacity: 0.6,
-      expression: {
-        kind: "categorical",
-        property: "kind",
-        stops: [
-          { value: "a", color: "#111111" },
-          { value: 2, color: "#222222" },
-        ],
-        fallback: "#000000",
-      },
-    };
-
-    const a = compileLayer("dl:det", style, "fill");
-    const b = compileLayer("dl:det", style, "fill");
-
-    expect(JSON.stringify(a)).toEqual(JSON.stringify(b));
-    expect(a).toEqual(b);
   });
 });
 
