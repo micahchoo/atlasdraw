@@ -128,3 +128,17 @@ test("? opens no help in the viewer: it has no editor keys to explain", async ({
     await expect(viewer.locator(".HelpDialog"), path).toHaveCount(0);
   }
 });
+
+test("a share link asks for the basemap's tile index before the map code arrives", async ({
+  page,
+}) => {
+  const url = await shareRectangle(page);
+  const viewer = await page.context().newPage();
+  // The viewer's code never comes, so only the page's entry can ask.
+  await viewer.route("**/components/EmbedView.tsx*", () => {});
+  const index = viewer.waitForRequest("https://tiles.openfreemap.org/planet", {
+    timeout: 15_000,
+  });
+  await viewer.goto(url.slice(url.indexOf("/m#")), { waitUntil: "commit" });
+  await index;
+});

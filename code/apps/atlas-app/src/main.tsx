@@ -13,6 +13,10 @@ import "./styles/excalidraw-theme.css";
 import "./styles/high-contrast.css";
 
 import { App } from "./App";
+import { warmBasemap } from "./lib/warmBasemap";
+
+// Here, not in App: StrictMode renders a component twice.
+void warmBasemap();
 
 const root = document.getElementById("root");
 if (!root) {

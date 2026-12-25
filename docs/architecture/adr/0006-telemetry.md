@@ -10,7 +10,7 @@ The page talks to another server only for these:
 
 | What | Who gets it | When |
 | --- | --- | --- |
-| Map tiles | OpenFreeMap; OpenStreetMap for "OSM" | The map shows a remote basemap. "Bright" is the default, so this starts with the first map. |
+| Map tiles | OpenFreeMap; OpenStreetMap for "OSM" | The map shows a remote basemap. "Bright" is the default, so this starts with the first map. A share link or an embed of such a map asks for the tile index as soon as the page starts. |
 | Street search | Photon (`photon.komoot.io`) | The user chooses "Search all streets and places", or presses Enter. It gets the words, the middle of the map to 0.1 degree, and the zoom, never closer than an area of about 30 km. |
 | Address lookup | Photon | The user imports a CSV with addresses and no coordinates, and says yes to a question that names the server. |
 | Tiles from a URL | The server the user typed | The user adds a tile layer. |
