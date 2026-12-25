@@ -204,7 +204,7 @@ export function MapEditor({ initialView, open }: MapEditorProps) {
   useSceneBinding(api);
   useMapWheelRouter(rootRef.current, map);
   // The only writer of the overlay part of the map style.
-  useMapOverlays(map);
+  useMapOverlays(map, api);
   useSessionImport(session, rootRef, api, panel.open);
   useCommandMenus(session, api);
   useCommandKeys(session);

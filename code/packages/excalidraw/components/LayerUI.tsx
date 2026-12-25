@@ -366,7 +366,6 @@ const LayerUI = ({
               {/* collar mode is desktop/tablet only — isMobile is false */}
               <HintViewer
                 appState={appState}
-                isMobile={false}
                 editorInterface={editorInterface}
                 app={app}
               />
@@ -413,7 +412,6 @@ const LayerUI = ({
                       >
                         <HintViewer
                           appState={appState}
-                          isMobile={editorInterface.formFactor === "phone"}
                           editorInterface={editorInterface}
                           app={app}
                         />

@@ -210,9 +210,7 @@ test.describe("a question while a tool is on", () => {
     await openEditor(page);
     await runFromPalette(page, "Pin to map");
     await expect(page.getByTestId("atlas-tool-overlay")).toBeVisible();
-    await expect(page.getByTestId("tool-options-bar")).toContainText(
-      "Cancel",
-    );
+    await expect(page.getByTestId("tool-options-bar")).toContainText("Cancel");
 
     await page.keyboard.press("Escape");
 

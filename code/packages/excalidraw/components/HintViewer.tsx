@@ -21,7 +21,6 @@ import type { AppClassProperties, UIAppState } from "../types";
 
 interface HintViewerProps {
   appState: UIAppState;
-  isMobile: boolean;
   editorInterface: EditorInterface;
   app: AppClassProperties;
 }
@@ -33,7 +32,6 @@ const getTaggedShortcutKey = (key: string | string[]) =>
 
 const getHints = ({
   appState,
-  isMobile,
   editorInterface,
   app,
 }: HintViewerProps): null | string | string[] => {
@@ -172,12 +170,6 @@ const getHints = ({
       });
     }
 
-    if (!selectedElements.length && !isMobile) {
-      return t("hints.canvasPanning", {
-        shortcut: getTaggedShortcutKey("Shift"),
-      });
-    }
-
     if (selectedElements.length === 1) {
       if (isLinearElement(selectedElements[0])) {
         if (appState.selectedLinearElement?.isEditing) {
@@ -220,13 +212,11 @@ const getHints = ({
 
 export const HintViewer = ({
   appState,
-  isMobile,
   editorInterface,
   app,
 }: HintViewerProps) => {
   const hints = getHints({
     appState,
-    isMobile,
     editorInterface,
     app,
   });

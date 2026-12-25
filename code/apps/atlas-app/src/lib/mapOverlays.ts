@@ -23,8 +23,8 @@
 // writes, and reads `getLayer` after each add, to know what landed.
 //
 // Overlays draw beneath the basemap's first symbol layer, so place names stay
-// readable over a filled area. The one exception is a data layer's labels
-// (a symbol layer): they go on top of everything, above the basemap's own
+// readable over a filled area. The one exception is a data layer's labels and
+// the titles of the drawing's pins (symbol layers): they go on top of everything, above the basemap's own
 // labels, because MapLibre gives the upper label the place when two collide,
 // and a label the user asked for must not lose to a street name. Tile layers
 // (XYZ map tiles) are the bottom
@@ -36,6 +36,7 @@ import { compileLayers, compileSourceOptions } from "@atlasdraw/basemap";
 import { rasterUrl } from "../state/rasterUrls";
 
 import { styleProblem, validateLayers } from "./layerStyle";
+import { PINS_ID, pinLayers } from "./pinPlaces";
 import { validateTileTemplate } from "./tileLayers";
 
 import type {
@@ -107,6 +108,10 @@ export interface OverlaySpecOptions {
    * basemap has no glyphs, and data layers draw without their labels.
    */
   labelFont?: string[] | null;
+  /** The drawing's pins (pinPlaces): a dot and a title each, on top. */
+  pins?: FeatureCollection;
+  /** The font of the pins' titles; labelFont when absent. */
+  pinFont?: string[] | null;
 }
 
 const payloadVersions = new WeakMap<object, number>();
@@ -134,12 +139,15 @@ export interface FontSource {
 }
 
 /**
- * A font for data-layer labels: one the basemap's own labels use, so its
- * glyph server has it. A "Regular" face is preferred over italic or bold.
+ * A font for labels: one the basemap's own labels use, so its glyph server
+ * has it. `face` is the kind to prefer: "Regular" for a data layer's labels.
  * Null when the basemap has no glyphs (no text can be drawn) or no label
  * layer to learn a font from.
  */
-export function labelFontOf(map: FontSource): string[] | null {
+export function labelFontOf(
+  map: FontSource,
+  face: RegExp = /regular/i,
+): string[] | null {
   if (!map.getGlyphs()) {
     return null;
   }
@@ -159,7 +167,7 @@ export function labelFontOf(map: FontSource): string[] | null {
       fonts.push(font as string[]);
     }
   }
-  return fonts.find((f) => /regular/i.test(f[0])) ?? fonts[0] ?? null;
+  return fonts.find((f) => face.test(f[0])) ?? fonts[0] ?? null;
 }
 
 /** Add the visibility to a compiled layer, so it can be diffed like paint. */
@@ -325,6 +333,20 @@ export function overlaySpec(
         version: versionOf(fc),
       },
       specs,
+    );
+  }
+
+  if (options.pins?.features.length) {
+    add(
+      PINS_ID,
+      {
+        id: PINS_ID,
+        type: "geojson",
+        data: options.pins,
+        options: {},
+        version: versionOf(options.pins),
+      },
+      pinLayers(options.pinFont ?? options.labelFont ?? null),
     );
   }
 

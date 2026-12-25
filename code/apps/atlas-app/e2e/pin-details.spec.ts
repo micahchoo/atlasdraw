@@ -217,3 +217,43 @@ test("edit a pin's details from the palette; undo takes the edit back", async ({
   await page.keyboard.press(`${MOD}+Shift+z`);
   await expect.poll(async () => (await pins(page))[0]?.title).toBe("Well 4");
 });
+
+/** The titles the map draws: rendered symbols, not only data. */
+const shownTitles = (page: Page) =>
+  page.evaluate(() => {
+    const layer = "atlasdraw:pins:title";
+    const { map } = (
+      window as unknown as {
+        __atlasdraw__: {
+          map: {
+            getLayer(id: string): unknown;
+            queryRenderedFeatures(o: { layers: string[] }): {
+              properties: { title: string };
+            }[];
+          };
+        };
+      }
+    ).__atlasdraw__;
+    return map.getLayer(layer)
+      ? map
+          .queryRenderedFeatures({ layers: [layer] })
+          .map((f) => f.properties.title)
+          .sort()
+      : [];
+  });
+
+test("the map says what a pin is; undo takes the words off it", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page, 500, 400);
+  await page.keyboard.type("Gate 3");
+  await page.keyboard.press("Enter");
+  await dropPin(page, 800, 420);
+  await page.keyboard.type("Parking");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => shownTitles(page)).toEqual(["Gate 3", "Parking"]);
+
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => shownTitles(page)).toEqual(["Gate 3"]);
+});

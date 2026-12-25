@@ -135,7 +135,6 @@ export const EmbedView: React.FC<EmbedViewProps> = ({
       <header className={styles.head} data-testid="viewer-head">
         <span className={styles.wordmark}>ATLASDRAW</span>
         <h1 className={styles.title}>{state.admitted.doc.manifest.title}</h1>
-        <span className={styles.readOnly}>Read-only</span>
         <span className={styles.spacer} />
         <a
           className={styles.open}
@@ -179,8 +178,8 @@ const EmbedCanvas: React.FC<{
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const { bridge, onZoomAction } = useCameraBridge(map, api, layer);
 
-  // Draw the open document's data and raster layers on the map.
-  useMapOverlays(map);
+  // Draw the open document's layers and its pins' titles on the map.
+  useMapOverlays(map, api);
 
   // A click on a pin shows its details, and on a feature its attributes,
   // unless the embed is locked.
