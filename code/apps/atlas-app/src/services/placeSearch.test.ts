@@ -165,6 +165,27 @@ describe("searchPlaces — accents", () => {
     expect(labels(places, "Cordoba")).toEqual(["Cordoba", "Córdoba"]);
   });
 
+  it("puts names that start or go on as typed before those without the accent", () => {
+    const places = [
+      { n: "Mumbai", x: 72.9, y: 19.1, k: "locality", r: 14 },
+      { n: "Münster", x: 7.6, y: 52, k: "locality", r: 10 },
+      { n: "Kamuela", x: -155.7, y: 20, k: "locality", r: 6 },
+      { n: "Neumünster", x: 10, y: 54.1, k: "locality", r: 5 },
+    ];
+    expect(labels(places, "mü")).toEqual([
+      "Münster",
+      "Mumbai",
+      "Neumünster",
+      "Kamuela",
+    ]);
+    expect(labels(places, "mu")).toEqual([
+      "Mumbai",
+      "Münster",
+      "Kamuela",
+      "Neumünster",
+    ]);
+  });
+
   it("finds nothing for an accent with no letter", () => {
     expect(labels(PLACES, "\u0301\u0301")).toEqual([]);
   });

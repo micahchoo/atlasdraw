@@ -120,11 +120,19 @@ function foldedNames(places: readonly IndexedPlace[]): string[] {
   return names;
 }
 
+/** True if `a` and `b` are one name, whatever their case and accents. */
+export function sameName(a: string, b: string): boolean {
+  const [x, y] = [fold(a.trim()), fold(b.trim())];
+  // The browser also knows letters that the index does not have: "ß" is "ss".
+  return x.localeCompare(y, undefined, { sensitivity: "base" }) === 0;
+}
+
 /**
  * Pure, synchronous ranked search over a pre-loaded place list. The list is
  * assumed pre-sorted by importance (population_rank desc), so within each match
- * tier we preserve order. Tiering: name spelled as typed > name that differs
- * only by its accents > prefix > substring.
+ * tier we preserve order. Tiering: exact name > prefix > substring, and in each
+ * of these, names spelled as typed > names that differ by an accent: "mü" is
+ * for Münster, not for Mumbai.
  */
 export function searchPlaces(
   places: readonly IndexedPlace[],
@@ -137,27 +145,33 @@ export function searchPlaces(
     return [];
   }
 
-  const exact: IndexedPlace[] = [];
-  const sameLetters: IndexedPlace[] = [];
-  const prefix: IndexedPlace[] = [];
-  const substr: IndexedPlace[] = [];
+  const tier = () => ({
+    asTyped: [] as IndexedPlace[],
+    folded: [] as IndexedPlace[],
+  });
+  const exact = tier();
+  const prefix = tier();
+  const substr = tier();
 
   const names = foldedNames(places);
   for (const [i, p] of places.entries()) {
     const name = names[i];
+    if (!name.includes(q)) {
+      continue;
+    }
+    const spelled = p.n.toLowerCase();
     if (name === q) {
-      (p.n.toLowerCase() === typed ? exact : sameLetters).push(p);
+      (spelled === typed ? exact.asTyped : exact.folded).push(p);
     } else if (name.startsWith(q)) {
-      prefix.push(p);
-    } else if (name.includes(q)) {
-      substr.push(p);
+      (spelled.startsWith(typed) ? prefix.asTyped : prefix.folded).push(p);
+    } else {
+      (spelled.includes(typed) ? substr.asTyped : substr.folded).push(p);
     }
   }
 
-  const found = [...exact, ...sameLetters, ...prefix, ...substr].slice(
-    0,
-    limit,
-  );
+  const found = [exact, prefix, substr]
+    .flatMap((t) => [...t.asTyped, ...t.folded])
+    .slice(0, limit);
   return found.map((p, i) => {
     // The largest of the places with one name comes first and is the one
     // most people mean; the others say which one they are.
