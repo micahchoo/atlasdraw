@@ -87,6 +87,9 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- Enter right after you typed a city sent its name to the outside search
+  service, and the map did not move. Now the city shows as you type, and Enter
+  goes there.
 - On a slow network, the roads and names waited for the map's icons. Now they
   draw first, and the icons follow.
 - A map that lost the network stayed blank until you moved it far away or loaded

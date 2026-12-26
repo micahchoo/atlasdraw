@@ -150,8 +150,8 @@ export function useGeocoderSearch(
       }
 
       setStatus("loading");
-      // No pause: the index is in memory, so a pause saves no request, and
-      // Enter during one would not find the city just typed.
+      // No pause: the index downloads once and is then searched in memory, and
+      // Enter during a pause would not find the city just typed.
       void runSearch(() => places.search(trimmed, CANDIDATE_LIMIT), queryId);
     },
     [places, runSearch],
