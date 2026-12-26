@@ -75,6 +75,7 @@ import { ShapeCache } from "./shape";
 
 import type {
   ExcalidrawElement,
+  ExcalidrawArrowElement,
   ExcalidrawTextElement,
   NonDeletedExcalidrawElement,
   ExcalidrawFreeDrawElement,
@@ -215,6 +216,29 @@ const cappedElementCanvasSize = (
   return { width, height, scale };
 };
 
+/**
+ * Atlasdraw: the box, from the arrow's middle, that a labelled arrow leaves
+ * empty for its words. Padding in the arrow's pixel unit (atlasStyleUnit.ts).
+ */
+const labelGap = (
+  arrow: ExcalidrawArrowElement,
+  label: ExcalidrawTextElement,
+  elementsMap: ElementsMap,
+): [x: number, y: number, width: number, height: number] => {
+  const [, , , , cx, cy] = getElementAbsoluteCoords(arrow, elementsMap);
+  const [, , , , labelCx, labelCy] = getElementAbsoluteCoords(
+    label,
+    elementsMap,
+  );
+  const pad = BOUND_TEXT_PADDING * styleUnit(arrow);
+  return [
+    labelCx - cx - label.width / 2 - pad,
+    labelCy - cy - label.height / 2 - pad,
+    label.width + pad * 2,
+    label.height + pad * 2,
+  ];
+};
+
 const generateElementCanvas = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
@@ -276,13 +300,7 @@ const generateElementCanvas = (
 
   if (isArrowElement(element) && boundTextElement) {
     const [x1, y1, , , cx, cy] = getElementAbsoluteCoords(element, elementsMap);
-    const [, , , , boundTextCx, boundTextCy] = getElementAbsoluteCoords(
-      boundTextElement,
-      elementsMap,
-    );
     const pixelScale = window.devicePixelRatio * scale;
-    // Atlasdraw: padding in the arrow's pixel unit (atlasStyleUnit.ts).
-    const pad = BOUND_TEXT_PADDING * styleUnit(element);
 
     // Atlasdraw: clear the label's gap in the arrow's own canvas, which is
     // within the browser's size limits. The arrow is turned when the canvas is
@@ -297,12 +315,7 @@ const generateElementCanvas = (
       padding * scale + (cy - y1) * pixelScale,
     );
     context.rotate(-element.angle);
-    context.clearRect(
-      boundTextCx - cx - boundTextElement.width / 2 - pad,
-      boundTextCy - cy - boundTextElement.height / 2 - pad,
-      boundTextElement.width + pad * 2,
-      boundTextElement.height + pad * 2,
-    );
+    context.clearRect(...labelGap(element, boundTextElement, elementsMap));
   }
 
   return {
@@ -923,81 +936,34 @@ export const renderElement = (
         const boundTextElement = getBoundTextElement(element, elementsMap);
 
         if (isArrowElement(element) && boundTextElement) {
-          const tempCanvas = document.createElement("canvas");
-
-          const tempCanvasContext = tempCanvas.getContext("2d")!;
-
-          // Take max dimensions of arrow canvas so that when canvas is rotated
-          // the arrow doesn't get clipped
-          const maxDim = Math.max(distance(x1, x2), distance(y1, y2));
-          const padding = getCanvasPadding(element);
-          tempCanvas.width =
-            maxDim * appState.exportScale + padding * 10 * appState.exportScale;
-          tempCanvas.height =
-            maxDim * appState.exportScale + padding * 10 * appState.exportScale;
-
-          tempCanvasContext.translate(
-            tempCanvas.width / 2,
-            tempCanvas.height / 2,
-          );
-          tempCanvasContext.scale(appState.exportScale, appState.exportScale);
-
-          // Shift the canvas to left most point of the arrow
-          shiftX = element.width / 2 - (element.x - x1);
-          shiftY = element.height / 2 - (element.y - y1);
-
-          tempCanvasContext.rotate(element.angle);
-          const tempRc = rough.canvas(tempCanvas);
-
-          tempCanvasContext.translate(-shiftX, -shiftY);
-
-          drawElementOnCanvas(element, tempRc, tempCanvasContext, renderConfig);
-
-          tempCanvasContext.translate(shiftX, shiftY);
-
-          tempCanvasContext.rotate(-element.angle);
-
-          // Shift the canvas to center of bound text
-          const [, , , , boundTextCx, boundTextCy] = getElementAbsoluteCoords(
-            boundTextElement,
-            elementsMap,
-          );
-          const boundTextShiftX = (x1 + x2) / 2 - boundTextCx;
-          const boundTextShiftY = (y1 + y2) / 2 - boundTextCy;
-          tempCanvasContext.translate(-boundTextShiftX, -boundTextShiftY);
-
-          // Clear the bound text area
-          tempCanvasContext.clearRect(
-            -boundTextElement.width / 2,
-            -boundTextElement.height / 2,
-            boundTextElement.width,
-            boundTextElement.height,
-          );
-          context.scale(1 / appState.exportScale, 1 / appState.exportScale);
-          context.drawImage(
-            tempCanvas,
-            -tempCanvas.width / 2,
-            -tempCanvas.height / 2,
-            tempCanvas.width,
-            tempCanvas.height,
-          );
-        } else {
-          context.rotate(element.angle);
-
-          if (element.type === "image") {
-            // note: scale must be applied *after* rotating
-            context.scale(element.scale[0], element.scale[1]);
-          }
-
-          context.translate(-shiftX, -shiftY);
-          drawElementOnCanvas(
-            element,
-            rc,
-            context,
-            renderConfig,
-            outlineOf(element, elementsMap),
-          );
+          // Atlasdraw: keep the arrow out of the label's gap with a clip, not
+          // with a canvas of its own: that canvas was in scene units, and at a
+          // low map zoom it passed the browser's limit and stayed blank. The
+          // label does not turn with the arrow, so clip before the turn.
+          const reach =
+            Math.max(distance(x1, x2), distance(y1, y2)) +
+            getCanvasPadding(element) * 2;
+          context.beginPath();
+          context.rect(-reach, -reach, reach * 2, reach * 2);
+          context.rect(...labelGap(element, boundTextElement, elementsMap));
+          context.clip("evenodd");
         }
+
+        context.rotate(element.angle);
+
+        if (element.type === "image") {
+          // note: scale must be applied *after* rotating
+          context.scale(element.scale[0], element.scale[1]);
+        }
+
+        context.translate(-shiftX, -shiftY);
+        drawElementOnCanvas(
+          element,
+          rc,
+          context,
+          renderConfig,
+          outlineOf(element, elementsMap),
+        );
 
         context.restore();
         // not exporting → optimized rendering (cache & render from element

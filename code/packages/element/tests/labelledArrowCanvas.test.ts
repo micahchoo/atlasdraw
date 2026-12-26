@@ -1,6 +1,7 @@
 // Atlasdraw addition. A labelled arrow drew nothing when zoomed in: the canvas
 // that cut the label's gap was a square with no size limit, and past the
-// browser's limit a canvas stays blank.
+// browser's limit a canvas stays blank. An export had the same fault at a low
+// zoom: the file had the label and no arrow.
 
 import rough from "roughjs/bin/rough";
 
@@ -42,7 +43,7 @@ const apply = (
   y: number,
 ) => [a * x + c * y + e, b * x + d * y + f] as const;
 
-it("a zoomed-in labelled arrow stays within the canvas limit, its gap on the label", () => {
+const labelledArrow = () => {
   // The label sits on the bend, away from the middle the arrow turns around, so
   // that a gap turned the wrong way misses it.
   const bend = pointFrom<LocalPoint>(400, 200);
@@ -73,7 +74,11 @@ it("a zoomed-in labelled arrow stays within the canvas limit, its gap on the lab
     arrow,
     label,
   ]) as unknown as RenderableElementsMap & NonDeletedSceneElementsMap;
+  return { arrow, elementsMap, bend, angle };
+};
 
+it("a zoomed-in labelled arrow stays within the canvas limit, its gap on the label", () => {
+  const { arrow, elementsMap, bend, angle } = labelledArrow();
   const target = document.createElement("canvas");
   const drawImage = vi.spyOn(
     target.getContext("2d")!,
@@ -133,4 +138,62 @@ it("a zoomed-in labelled arrow stays within the canvas limit, its gap on the lab
   );
   expect(screenX).toBeCloseTo(labelX, 0);
   expect(screenY).toBeCloseTo(labelY, 0);
+});
+
+it("an exported labelled arrow is drawn straight into the file, its gap on the label", () => {
+  const { arrow, elementsMap, bend, angle } = labelledArrow();
+  const target = document.createElement("canvas");
+  const createElement = vi.spyOn(document, "createElement");
+  renderElement(
+    arrow,
+    elementsMap,
+    elementsMap,
+    rough.canvas(target),
+    target.getContext("2d")!,
+    {
+      isExporting: true,
+      imageCache: new Map(),
+      elementsPendingErasure: new Set(),
+      pendingFlowchartNodes: null,
+      theme: "light",
+    } as unknown as StaticCanvasRenderConfig,
+    {
+      zoom: { value: 1 },
+      exportScale: 2,
+      scrollX: 0,
+      scrollY: 0,
+      theme: "light",
+      frameRendering: {},
+    } as unknown as StaticCanvasAppState,
+  );
+  const canvases = createElement.mock.results
+    .map(({ value }) => value)
+    .filter((node) => node instanceof HTMLCanvasElement);
+  createElement.mockRestore();
+
+  expect(canvases).toEqual([]);
+  expect(recorded(target, "stroke").length).toBeGreaterThan(0);
+
+  // Even-odd: what is in both boxes is not drawn.
+  const [clip] = recorded(target, "clip");
+  expect(clip.props.fillRule).toBe("evenodd");
+  const [around, gap] = (clip.props.path as Recorded[])
+    .filter(({ type }) => type === "rect")
+    .map(({ transform, props: { x, y, width, height } }) => {
+      const [left, top] = apply(transform, x, y);
+      const [right, bottom] = apply(transform, x + width, y + height);
+      return { left, top, right, bottom };
+    });
+
+  const middle = pointFrom<LocalPoint>(250, 100);
+  const [labelX, labelY] = pointRotateRads(bend, middle, angle);
+  expect((gap.left + gap.right) / 2).toBeCloseTo(labelX, 0);
+  expect((gap.top + gap.bottom) / 2).toBeCloseTo(labelY, 0);
+  for (const point of arrow.points) {
+    const [x, y] = pointRotateRads(point, middle, angle);
+    expect(x).toBeGreaterThan(around.left);
+    expect(x).toBeLessThan(around.right);
+    expect(y).toBeGreaterThan(around.top);
+    expect(y).toBeLessThan(around.bottom);
+  }
 });
