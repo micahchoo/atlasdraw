@@ -393,3 +393,50 @@ test("a share link asks for the basemap's tile index before the map code arrives
   await viewer.goto(url.slice(url.indexOf("/m#")), { waitUntil: "commit" });
   await index;
 });
+
+test("a share link at street zoom asks for its street tile before the map code arrives, and once", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __atlasdraw__: { map: { jumpTo: (o: object) => void } };
+      }
+    ).__atlasdraw__.map.jumpTo({ center: [-9.1468, 38.7062], zoom: 17 }),
+  );
+  await drawRectangle(page, RECT);
+  const url = await shareLink(page);
+
+  const viewer = await page.context().newPage();
+  const tiles: string[] = [];
+  await viewer.route("https://tiles.openfreemap.org/planet", (route) =>
+    route.fulfill({
+      json: {
+        tilejson: "3.0.0",
+        tiles: ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"],
+        maxzoom: 14,
+      },
+    }),
+  );
+  await viewer.route(/\/planet\/.*\.pbf$/, (route) => {
+    tiles.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 200, body: "" });
+  });
+  // The viewer's code waits, so only the page's entry can ask.
+  let sendCode!: () => void;
+  const held = new Promise<void>((resolve) => (sendCode = resolve));
+  await viewer.route("**/components/EmbedView.tsx*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await viewer.goto(url.slice(url.indexOf("/m#")), { waitUntil: "commit" });
+  await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
+
+  sendCode();
+  await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
+    timeout: 15_000,
+  });
+  await viewer.waitForTimeout(1500);
+  expect(tiles).toEqual(["/planet/14/7775/6278.pbf"]);
+});

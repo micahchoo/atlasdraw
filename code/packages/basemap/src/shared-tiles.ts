@@ -8,6 +8,7 @@
 
 import * as maplibregl from "maplibre-gl";
 
+import { takeEarly } from "./early-tile";
 import { dropOldest } from "./pmtiles-protocol";
 
 interface SharedTile {
@@ -25,12 +26,16 @@ const tiles = new Map<string, SharedTile>();
 async function download(url: string, tile: SharedTile): Promise<void> {
   let status = 0;
   try {
-    const answer = await fetch(url, { signal: tile.stop.signal });
-    if (!answer.ok) {
-      status = answer.status;
-      throw new Error(answer.statusText);
+    let data = await takeEarly(url, tile.stop.signal);
+    if (!data) {
+      const answer = await fetch(url, { signal: tile.stop.signal });
+      if (!answer.ok) {
+        status = answer.status;
+        throw new Error(answer.statusText);
+      }
+      data = await answer.arrayBuffer();
     }
-    tile.data = await answer.arrayBuffer();
+    tile.data = data;
     dropOldest(tiles);
   } catch (err) {
     tile.stop.abort();

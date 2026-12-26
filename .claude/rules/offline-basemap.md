@@ -5,6 +5,7 @@ paths:
   - code/apps/atlas-app/scripts/vendor-basemap-assets.sh
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
+  - code/apps/atlas-app/src/lib/warmBasemap.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
   - code/apps/atlas-app/src/components/AddTileLayerForm.tsx
@@ -89,6 +90,11 @@ map drew roads and water and no name, and only the console said why.
   `Accept` header that a user's raster layer needs; a failure must carry
   `.status`, or a 404 is an error in place of an empty tile; and each request
   gets a copy of the bytes, because MapLibre empties the buffer.
+- **A shared map at zoom 16 or more has one tile on its way before MapLibre is
+  here** (`early-tile.ts`, called by `warmBasemap.ts` in the app's entry).
+  `shared-tiles.ts` takes it over. `early-tile.ts` must not import MapLibre, or
+  the entry downloads it. Its URL must be the one that MapLibre makes, or the
+  tile loads twice.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the

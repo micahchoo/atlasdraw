@@ -3,11 +3,16 @@
 // Ask for the default basemap's tile index as soon as a shared map's page
 // starts. useBasemapStyle asks for it only after the map code has arrived
 // and run; by then the answer is in the HTTP cache and the connection to the
-// tile host is open, so the first tile waits for neither.
+// tile host is open, so the first tile waits for neither. A map at street zoom
+// asks for the tile under its middle too, the last big file before the reader
+// sees streets.
 //
 // The request is not a tag in index.html, because the page may speak to
 // OpenFreeMap only when the map shows it
 // (docs/architecture/adr/0006-telemetry.md), and only the link says that.
+
+// By its own path: the package index brings MapLibre.
+import { askEarly } from "@atlasdraw/basemap/src/early-tile";
 
 import { getAppConfig } from "../config/app-config";
 import { parseRoute } from "../routes";
@@ -27,7 +32,25 @@ const HEAD_CHARS = 8_000;
  * The start of a `v3:` link's text when it names no basemap, which is how
  * packLink writes the default one (@atlasdraw/data link.ts).
  */
-const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":/;
+const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":(\[.*?\])/;
+
+/**
+ * A phone zooms out to show a drawing made on a laptop. From this zoom on it
+ * still needs a tile of the deepest zoom, 14; further out the guess is often
+ * a tile that the map does not show. The guess is also wrong when the viewer
+ * moves from the saved camera to fit the drawing. That costs one unused tile.
+ */
+const STREET_ZOOM = 16;
+
+/** The address of the tile that shows a place, as MapLibre works it out. */
+function tileAt(template: string, z: number, lng: number, lat: number): string {
+  const y = Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI;
+  const at = (part: number) => `${Math.floor(part * 2 ** z)}`;
+  return template
+    .replace("{z}", `${z}`)
+    .replace("{x}", at((lng + 180) / 360))
+    .replace("{y}", at((1 - y) / 2));
+}
 
 /** The first part of a `v3:` link's text. Throws when it is damaged. */
 async function headOf(map: string): Promise<string> {
@@ -54,13 +77,20 @@ export async function warmBasemap(
       !allowRemoteBasemaps ||
       route.kind === "editor" ||
       (route.kind === "embed" && !embedEnabled) ||
-      !route.map?.startsWith("v3:") ||
-      !DEFAULT_BASEMAP.test(await headOf(route.map))
+      !route.map?.startsWith("v3:")
     ) {
       return;
     }
+    const camera = DEFAULT_BASEMAP.exec(await headOf(route.map))?.[3];
+    if (!camera) {
+      return;
+    }
     // The body is read to its end, so that the cache keeps the answer.
-    await (await fetch(TILE_INDEX)).arrayBuffer();
+    const index = await (await fetch(TILE_INDEX)).json();
+    const [lng, lat, zoom] = JSON.parse(camera);
+    if (zoom >= STREET_ZOOM) {
+      askEarly(tileAt(index.tiles[0], index.maxzoom, lng, lat));
+    }
   } catch {
     // See above.
   }
