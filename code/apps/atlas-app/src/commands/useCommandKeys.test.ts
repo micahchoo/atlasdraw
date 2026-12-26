@@ -214,6 +214,7 @@ describe("the editor's commands on their keys", () => {
       zoomIn: () => void (map.zoom += 1),
       zoomOut: () => void (map.zoom -= 1),
       fitBounds: vi.fn(),
+      cameraForBounds: () => undefined,
     };
     return map;
   }

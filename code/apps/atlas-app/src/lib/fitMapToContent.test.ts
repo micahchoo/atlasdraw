@@ -17,7 +17,20 @@ import {
 import type * as maplibregl from "maplibre-gl";
 import type { FeatureCollection, Geometry } from "geojson";
 
-const makeMap = () => ({ fitBounds: vi.fn() } as unknown as maplibregl.Map);
+/** A map at zoom 10 that shows the target of every fit, unless told not to. */
+const makeMap = ({
+  target = { center: [0, 0], zoom: 10 },
+  inView = true,
+}: {
+  target?: { center: [number, number]; zoom: number };
+  inView?: boolean;
+} = {}) =>
+  ({
+    fitBounds: vi.fn(),
+    cameraForBounds: vi.fn(() => target),
+    getZoom: () => 10,
+    getBounds: () => ({ contains: () => inView }),
+  } as unknown as maplibregl.Map);
 
 describe("fitMapToContent", () => {
   const frame = documentFrame(2, 48);
@@ -203,6 +216,44 @@ describe("fitMapToBox", () => {
     const [, opts] = (map.fitBounds as unknown as ReturnType<typeof vi.fn>).mock
       .calls[0];
     expect(opts.duration).toBe(0);
+  });
+
+  describe("glides to a near view and jumps to a far one", () => {
+    const durationTo = (at: Parameters<typeof makeMap>[0]) => {
+      const map = makeMap(at);
+      expect(fitMapToBox(map, { west: 0, south: 0, east: 1, north: 1 })).toBe(
+        true,
+      );
+      const { calls } = vi.mocked(map.fitBounds).mock;
+      expect(calls).toHaveLength(1);
+      return calls[0][1]?.duration;
+    };
+
+    it.each([
+      ["two levels closer", 12, 600],
+      ["two levels out", 8, 600],
+      ["more than two levels closer", 12.1, 0],
+      ["more than two levels out", 7.9, 0],
+    ])("%s", (_name, zoom, duration) => {
+      expect(durationTo({ target: { center: [0.5, 0.5], zoom } })).toBe(
+        duration,
+      );
+    });
+
+    it("jumps to a place off the screen, at any zoom", () => {
+      expect(durationTo({ inView: false })).toBe(0);
+    });
+
+    it("measures the view that the fit goes to", () => {
+      const map = makeMap();
+      fitMapToBox(map, { west: 0, south: 0, east: 1, north: 1 });
+      const [bounds, { padding, maxZoom }] = vi.mocked(map.fitBounds).mock
+        .calls[0] as [unknown, { padding: number; maxZoom: number }];
+      expect(map.cameraForBounds).toHaveBeenCalledWith(bounds, {
+        padding,
+        maxZoom,
+      });
+    });
   });
 
   it("fills the width of a phone, and keeps its toolbar's room below", () => {

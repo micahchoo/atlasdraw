@@ -7,13 +7,11 @@
 import { pinSeed } from "@atlasdraw/tools";
 
 import { buildToolContext } from "../hooks/useAtlasdrawTool";
+import { isShortFlight } from "../lib/shortFlight";
 import { askWhereIAm, cameraFor } from "../lib/whereIAm";
 
 import type { EditorSession } from "./EditorSession";
 import type { MarkedPlace } from "./view";
-
-/** At most this many zoom levels are flown; more is a wait of seconds. */
-const SHORT_FLIGHT_LEVELS = 2;
 
 export function showPlace({ view }: EditorSession, place: MarkedPlace): void {
   const { map, setMarkedPlace } = view.getState();
@@ -22,12 +20,7 @@ export function showPlace({ view }: EditorSession, place: MarkedPlace): void {
   }
   const camera = cameraFor(map, place);
   setMarkedPlace({ ...place, zoom: camera.zoom });
-  // A flight asks for the tiles of every zoom on its way, those of the place
-  // last. "In view" is not enough: the whole world has every place in view.
-  const near =
-    map.getBounds().contains(camera.center) &&
-    camera.zoom - map.getZoom() <= SHORT_FLIGHT_LEVELS;
-  if (near) {
+  if (isShortFlight(map, camera)) {
     map.flyTo(camera);
   } else {
     map.jumpTo(camera);

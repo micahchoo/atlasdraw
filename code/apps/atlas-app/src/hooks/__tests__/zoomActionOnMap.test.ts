@@ -3,6 +3,7 @@
 // a view anyone wants. On the map
 // it frames everything drawn, as zoom-to-fit does.
 
+import { LngLatBounds } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -26,6 +27,9 @@ const stubMap = () => ({
   zoomIn: vi.fn(),
   zoomOut: vi.fn(),
   fitBounds: vi.fn(),
+  cameraForBounds: () => undefined,
+  getZoom: () => 10,
+  getBounds: () => new LngLatBounds([-180, -85, 180, 85]),
 });
 
 describe("zoomActionOnMap", () => {
