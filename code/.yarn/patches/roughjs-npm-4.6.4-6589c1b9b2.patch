@@ -1,0 +1,17 @@
+diff --git a/bin/generator.js b/bin/generator.js
+index 360c968ff540d07563dc398406c385315948f0a0..64d3bb7c82041aeb801816df61f187fd3358ba2e 100644
+--- a/bin/generator.js
++++ b/bin/generator.js
+@@ -165,7 +165,11 @@ export class RoughGenerator {
+         const hasStroke = o.stroke !== NOS;
+         const simplified = !!(o.simplification && (o.simplification < 1));
+         const distance = simplified ? (4 - 4 * (o.simplification || 1)) : ((1 + o.roughness) / 2);
+-        const sets = pointsOnPath(d, 1, distance);
++        // The points cost one step per unit of length. Only a pattern fill, a
++        // simplified stroke and a fill of two or more outlines use them. The
++        // placeholder keeps the length of one outline.
++        const needsPoints = simplified || (hasFill && (o.fillStyle !== 'solid' || /m.*m/i.test(d)));
++        const sets = needsPoints ? pointsOnPath(d, 1, distance) : [[]];
+         const shape = svgPath(d, o);
+         if (hasFill) {
+             if (o.fillStyle === 'solid') {
