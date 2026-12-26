@@ -6,7 +6,7 @@
 import * as maplibregl from "maplibre-gl";
 import { EtagMismatch, FetchSource, PMTiles, Protocol } from "pmtiles";
 
-import type { RangeResponse, Source } from "pmtiles";
+import type { RangeResponse } from "pmtiles";
 
 let registered = false;
 
@@ -21,19 +21,10 @@ const MAX_KEPT_BYTES = 4 * 2 ** 20;
  * the library turns that cache off on purpose. So the export downloaded the
  * drawn map again, and failed when the connection was gone.
  */
-class KeptPartsSource implements Source {
-  private readonly server: FetchSource;
+class KeptPartsSource extends FetchSource {
   private parts = new Map<string, RangeResponse>();
 
-  constructor(url: string) {
-    this.server = new FetchSource(url);
-  }
-
-  getKey(): string {
-    return this.server.getKey();
-  }
-
-  async getBytes(
+  override async getBytes(
     offset: number,
     length: number,
     signal?: AbortSignal,
@@ -46,7 +37,7 @@ class KeptPartsSource implements Source {
     let part = parts.get(key);
     if (!part || (etag && part.etag !== etag)) {
       try {
-        part = await this.server.getBytes(offset, length, signal, etag);
+        part = await super.getBytes(offset, length, signal, etag);
       } catch (err) {
         // A new archive. The library now reads the header again, through here.
         if (err instanceof EtagMismatch) {
@@ -62,18 +53,20 @@ class KeptPartsSource implements Source {
   }
 }
 
-/** Keep `parts` under MAX_KEPT_BYTES. A Map lists its oldest entry first. */
-function dropOldest(parts: Map<string, RangeResponse>): void {
+/**
+ * Keep `parts` under MAX_KEPT_BYTES. A Map lists its oldest entry first. An
+ * entry without `data` is still on its way, and stays.
+ */
+export function dropOldest(parts: Map<string, { data?: ArrayBuffer }>): void {
   let bytes = 0;
   for (const { data } of parts.values()) {
-    bytes += data.byteLength;
+    bytes += data?.byteLength ?? 0;
   }
   for (const [key, { data }] of parts) {
-    if (bytes <= MAX_KEPT_BYTES) {
-      return;
+    if (data && bytes > MAX_KEPT_BYTES) {
+      parts.delete(key);
+      bytes -= data.byteLength;
     }
-    parts.delete(key);
-    bytes -= data.byteLength;
   }
 }
 

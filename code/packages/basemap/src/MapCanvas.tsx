@@ -25,6 +25,7 @@ import React, { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 
 import { applyRotationPolicy } from "./cameraRotation";
+import { shareTiles } from "./shared-tiles";
 import { ALL_LAND, worldLimit } from "./worldLimit";
 
 // ---------------------------------------------------------------------------
@@ -151,6 +152,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     const map = new maplibregl.Map({
       container,
       style: styleUrl,
+      transformRequest: shareTiles,
       ...(initialView ?? { bounds: ALL_LAND }),
       transformConstrain: worldLimit(() => size),
       // A 2D top-down view: the drawing layer follows the map with a scroll,

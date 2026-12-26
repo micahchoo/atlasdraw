@@ -81,6 +81,14 @@ map drew roads and water and no name, and only the console said why.
   the buffer that it gets. `e2e-build/offline-export.spec.ts` exports with no
   connection; it must not use `page.route()`, which turns the browser's cache
   off.
+- **A remote street tile (`.pbf`) goes through `shared://`**
+  (`shared-tiles.ts`), one download for all the screen tiles that need it.
+  Past zoom 14, WebKit downloaded the same file once for each of them, 4 to 9
+  times. Chromium does not, so no Chromium test sees the difference. Three
+  rules: only `.pbf`, because the protocol drops the expiry date and the image
+  `Accept` header that a user's raster layer needs; a failure must carry
+  `.status`, or a 404 is an error in place of an empty tile; and each request
+  gets a copy of the bytes, because MapLibre empties the buffer.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the
