@@ -212,6 +212,22 @@ for (const route of ["./", "./m"]) {
   });
 }
 
+test("the boot holds no Leaflet code from the pmtiles library", async ({
+  page,
+}) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", (r) => {
+    if (r.url().endsWith(".js")) {
+      scripts.push(r.text());
+    }
+  });
+  await openEditor(page);
+  const code = (await Promise.all(scripts)).join("\n");
+  // The library is in there: this is in the part that reads an archive.
+  expect(code.includes("Wrong magic number for PMTiles")).toBe(true);
+  expect(code.includes("leafletRasterLayer")).toBe(false);
+});
+
 test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);
   await openEditor(page);

@@ -37,7 +37,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Thirteen things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Fourteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -117,6 +117,10 @@ up. Each fails silently.
   until a reload. `pdfWriterUrlPlugin` in `vite.config.ts` gives the chunk's
   URL without `emitFile`, which splits the boot chunks. It finds the chunk by
   the name `print-pdf`.
+- **`pmtilesTreeShakePlugin` in `vite.config.ts` lets Rollup drop what the app
+  does not use of pmtiles**, 0.9 KB gzip in both boots. It marks the library's
+  name helper as free of side effects. If a pmtiles upgrade changes the
+  helper, the build stops with a message.
 
 The size gate does not see when a file starts. Most of both routes is one
 shared chunk, and the browser would find it only after the entry has loaded
