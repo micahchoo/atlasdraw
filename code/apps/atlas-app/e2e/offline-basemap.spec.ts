@@ -13,6 +13,8 @@ import { test, expect } from "@playwright/test";
 
 import { openEditor } from "./helpers/atlas";
 
+const REMOTE_BASEMAP = "https://tiles.openfreemap.org";
+
 interface LabelMap {
   jumpTo(o: { center: [number, number]; zoom: number }): void;
   once(type: "idle", fn: () => void): void;
@@ -62,4 +64,36 @@ test("a new map draws labels with no other host reachable", async ({
   expect(new Set(refused)).toEqual(
     new Set(["https://tiles.openfreemap.org/planet"]),
   );
+});
+
+/**
+ * The editor starts on a blank document, whose basemap is the remote
+ * "Bright", while it reads the saved map. It must not draw that one: the
+ * host would get the place the saved map shows
+ * (docs/architecture/adr/0006-what-leaves-the-browser.md).
+ */
+test("a saved map on the bundled basemap asks no remote basemap when it opens", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await page.getByTestId("sheet-rail-layers").click();
+  await page.getByTestId("layer-basemap-toggle").click();
+  await page.getByTestId("basemap-option-protomaps-light").click();
+  await expect(page.getByTestId("status-bar")).toContainText("Not saved");
+  await expect(page.getByTestId("status-bar")).not.toContainText("Not saved", {
+    timeout: 15_000,
+  });
+
+  const remote: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().startsWith(REMOTE_BASEMAP)) {
+      remote.push(r.url());
+    }
+  });
+  const tiles = page.waitForResponse((r) => r.url().includes(".pmtiles"));
+  await page.reload();
+  // The saved map's own basemap is on the map: the reload got that far.
+  await tiles;
+
+  expect(remote).toEqual([]);
 });

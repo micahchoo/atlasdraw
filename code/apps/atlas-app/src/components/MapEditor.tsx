@@ -194,8 +194,6 @@ export function MapEditor({ open }: MapEditorProps) {
   useBrowserTabTitle();
   useSelectionSync(view, api);
   const popup = useMapSelect(session, map, api);
-  const basemap = useDocument((s) => s.basemap);
-  useBasemapStyle(map, basemap, getAppConfig().allowRemoteBasemaps);
   useDevHandles(session, map, api, bridge);
   useEditorHistory(session, api);
   // Stable: <Excalidraw> is memoized on a shallow prop compare.
@@ -204,6 +202,15 @@ export function MapEditor({ open }: MapEditorProps) {
     [session],
   );
   usePersistenceWiring(session, api, session.notify, open);
+  // Not before the saved map is open: the blank document that holds its place
+  // is on a remote basemap (state/persistenceState.ts#settled).
+  const settled = useStore(session.persistence, (s) => s.settled);
+  const basemap = useDocument((s) => s.basemap);
+  useBasemapStyle(
+    settled ? map : null,
+    basemap,
+    getAppConfig().allowRemoteBasemaps,
+  );
   useSceneBinding(api);
   useMapWheelRouter(rootRef.current, map);
   // The only writer of the overlay part of the map style.

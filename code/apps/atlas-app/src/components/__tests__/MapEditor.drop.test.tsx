@@ -106,20 +106,42 @@ vi.mock("@atlasdraw/basemap", () => ({
   },
 }));
 
-// Stub <Excalidraw> — renders children (LayerPanel + MainMenu items) but
-// never wires the imperative API. MapEditor's drop handler doesn't touch
-// excalidrawAPI, so leaving it null is fine. We must export MainMenu and
-// Sidebar (consumed by the MainMenu items + LayerPanel) as passthrough
-// stubs or React throws "type is invalid" at mount.
+// The least of the drawing's API that MapEditor needs. The editor reads the
+// saved map once it has this, and draws the basemap after that. One object:
+// a new one for each call would render without end.
+const NO_TABS: never[] = [];
+const excalidrawAPI = {
+  getSceneElements: () => [],
+  getSceneElementsIncludingDeleted: () => [],
+  getAppState: () => ({ selectedElementIds: {} }),
+  updateScene: vi.fn(),
+  toggleSidebar: vi.fn(),
+  registerContextMenuItem: () => () => {},
+  registerSidebarTab: () => () => {},
+  onChange: () => () => {},
+  getSidebarTabs: () => NO_TABS,
+  onSidebarTabsChange: () => () => {},
+};
+
+// Stub <Excalidraw> — renders children (LayerPanel + MainMenu items) and
+// hands over the API above. We must export MainMenu and Sidebar (consumed by
+// the MainMenu items + LayerPanel) as passthrough stubs or React throws
+// "type is invalid" at mount.
 vi.mock("@atlasdraw/excalidraw", () => ({
   Excalidraw: ({
-    onExcalidrawAPI: _,
+    onExcalidrawAPI,
     children,
   }: {
-    onExcalidrawAPI?: unknown;
+    onExcalidrawAPI?: (api: unknown) => void;
     children?: React.ReactNode;
-  }) =>
-    React.createElement("div", { "data-testid": "excalidraw-stub" }, children),
+  }) => {
+    React.useEffect(() => onExcalidrawAPI?.(excalidrawAPI), [onExcalidrawAPI]);
+    return React.createElement(
+      "div",
+      { "data-testid": "excalidraw-stub" },
+      children,
+    );
+  },
   MainMenu: Object.assign(
     ({ children }: { children?: React.ReactNode }) =>
       React.createElement("div", { "data-testid": "main-menu-stub" }, children),

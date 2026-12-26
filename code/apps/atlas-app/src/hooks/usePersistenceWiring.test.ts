@@ -444,6 +444,86 @@ describe("usePersistenceWiring", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  // The editor draws no basemap until then, so a way out of the load that
+  // does not settle leaves the map blank.
+  describe("settled: the editor shows the map it starts with", () => {
+    const settled = () => session.persistence.getState().settled;
+    const start = (overrides: Partial<PersistenceStore>, open?: string) => {
+      vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+        makeFakeStore(overrides),
+      );
+      vi.spyOn(persistenceModule, "startAutoSave").mockReturnValue(
+        fakeAutoSave(),
+      );
+      const notify = { error: vi.fn(), success: vi.fn() };
+      return renderHook(() =>
+        usePersistenceWiring(session, fakeExcalidrawAPI, notify, open),
+      );
+    };
+
+    it("waits until the saved map is open", async () => {
+      let finishOpen: (doc: null) => void = () => {};
+      const open = vi
+        .spyOn(documentIO, "loadDocument")
+        .mockReturnValue(new Promise((r) => (finishOpen = r)));
+      start({ load: vi.fn(async () => FAKE_DOC) });
+
+      await waitFor(() => expect(open).toHaveBeenCalled());
+      expect(settled()).toBe(false);
+
+      finishOpen(null);
+      await waitFor(() => expect(settled()).toBe(true));
+    });
+
+    it("settles when there is no saved map", async () => {
+      start({});
+      expect(settled()).toBe(false);
+      await waitFor(() => expect(settled()).toBe(true));
+    });
+
+    it("settles when the saved map cannot be read", async () => {
+      start({ load: vi.fn(() => Promise.reject(new Error("no IndexedDB"))) });
+      await waitFor(() => expect(settled()).toBe(true));
+    });
+
+    it("settles when the saved map is refused", async () => {
+      const open = vi.spyOn(documentIO, "loadDocument");
+      start({ load: vi.fn(async () => ({} as AtlasdrawDocument)) });
+      await waitFor(() => expect(settled()).toBe(true));
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("settles when the user drew before the saved map loaded", async () => {
+      const open = vi.spyOn(documentIO, "loadDocument");
+      start({ load: vi.fn(async () => FAKE_DOC) });
+      edit();
+      await waitFor(() => expect(settled()).toBe(true));
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("settles when a shared map does not load and none is saved", async () => {
+      vi.spyOn(shareModule, "loadShareDocument").mockResolvedValue({
+        kind: "error",
+        message: "This link is damaged.",
+      });
+      start({}, "v2:AAAA");
+      await waitFor(() => expect(settled()).toBe(true));
+    });
+
+    it("an editor that went away settles nothing", async () => {
+      let finishLoad: (doc: null) => void = () => {};
+      const load = vi.fn(() => new Promise<null>((r) => (finishLoad = r)));
+      const { unmount } = start({ load });
+      await waitFor(() => expect(load).toHaveBeenCalled());
+
+      unmount();
+      finishLoad(null);
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(settled()).toBe(false);
+    });
+  });
+
   it("calls documentNotify.error when auto-save reports a failure", () => {
     const store = makeFakeStore();
     vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
