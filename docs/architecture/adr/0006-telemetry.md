@@ -21,7 +21,7 @@ City search uses a file in the build and calls no one.
 
 ## Why Bright is the default
 
-The bundled basemap has no streets: at zoom 15 the first map was blank. The cost is that OpenFreeMap sees the IP address and the map view of each visitor. When it does not answer, the app draws the bundled "Light".
+The bundled basemap has no streets: at zoom 15 the first map was blank. The cost is that OpenFreeMap sees the IP address and the map view of each visitor. When it does not answer, the app draws the bundled "Light". While the map is open, the app asks again after 2 seconds, then less often, at most once a minute, and draws "Bright" when it answers.
 
 ## A build that calls no one
 

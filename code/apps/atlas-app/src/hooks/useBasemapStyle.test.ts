@@ -41,8 +41,9 @@ type MockMap = maplibregl.Map & {
   setStyle: ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
   off: ReturnType<typeof vi.fn>;
+  refreshTiles: ReturnType<typeof vi.fn>;
   /** Fire every handler currently registered for `event`. */
-  fire: (event: string) => void;
+  fire: (event: string, detail?: object) => void;
   /** How many handlers are live for `event` — leak detector. */
   listenerCount: (event: string) => number;
 };
@@ -51,16 +52,19 @@ function makeMockMap(): MockMap {
   // Real MapLibre event semantics, minus the once-ness: `on` accumulates and
   // only `off` removes. That is what lets these tests see a leaked listener at
   // all — a stub with `once` semantics would hide a leaked listener.
-  const handlers = new Map<string, Array<() => void>>();
+  const handlers = new Map<string, Array<(e: object) => void>>();
   const map = {
     setStyle: vi.fn(),
-    on: vi.fn((event: string, handler: () => void) => {
+    refreshTiles: vi.fn(),
+    getPixelRatio: () => 1,
+    getSource: (id: string) => ({ tiles: [`https://${id}.test/{z}/{x}/{y}`] }),
+    on: vi.fn((event: string, handler: (e: object) => void) => {
       const list = handlers.get(event) ?? [];
       list.push(handler);
       handlers.set(event, list);
       return map;
     }),
-    off: vi.fn((event: string, handler: () => void) => {
+    off: vi.fn((event: string, handler: (e: object) => void) => {
       const list = handlers.get(event) ?? [];
       const i = list.indexOf(handler);
       if (i !== -1) {
@@ -68,9 +72,9 @@ function makeMockMap(): MockMap {
       }
       return map;
     }),
-    fire: (event: string) => {
+    fire: (event: string, detail = {}) => {
       for (const h of [...(handlers.get(event) ?? [])]) {
-        h();
+        h(detail);
       }
     },
     listenerCount: (event: string) => (handlers.get(event) ?? []).length,
@@ -232,5 +236,188 @@ describe("useBasemapStyle — switching", () => {
       expect.stringContaining("protomaps-light"),
       expect.any(Error),
     );
+  });
+});
+
+describe("useBasemapStyle — after the network was away", () => {
+  const BRIGHT = {
+    ...FAKE_STYLE,
+    sources: { roads: { type: "vector", url: "https://roads.test/index" } },
+  };
+  const fetchMock = vi.fn();
+  let online = true;
+
+  /** The address of a tile, and MapLibre's event for that tile. */
+  const tileEvent = (sourceId: string, x: number) => ({
+    sourceId,
+    error: new Error("Failed to fetch"),
+    tile: {
+      tileID: {
+        canonical: {
+          z: 14,
+          x,
+          y: 7,
+          url: ([template]: string[]) =>
+            template.replace("{z}/{x}/{y}", `14/${x}/7`),
+        },
+      },
+    },
+  });
+  const passTime = (seconds: number) =>
+    vi.advanceTimersByTimeAsync(seconds * 1000);
+
+  const drawBright = async () => {
+    const map = makeMockMap();
+    const hook = renderHook(({ id }) => useBasemapStyle(map, id, true), {
+      initialProps: { id: "openfreemap-bright" },
+    });
+    await passTime(0);
+    return { map, ...hook };
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchMock);
+    online = true;
+    fetchMock.mockImplementation(async () => {
+      if (!online) {
+        throw new TypeError("Failed to fetch");
+      }
+      return new Response("{}");
+    });
+    resolveStyleMock.mockImplementation(async (id: string) =>
+      id === "openfreemap-bright" ? BRIGHT : FAKE_STYLE,
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("draws the chosen basemap when its index answers later", async () => {
+    online = false;
+    const { map } = await drawBright();
+    expect(map.setStyle).toHaveBeenLastCalledWith(FAKE_STYLE);
+
+    online = true;
+    await passTime(3);
+    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+
+    await passTime(600);
+    expect(map.setStyle).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for the index at once when the browser is online again", async () => {
+    online = false;
+    const { map } = await drawBright();
+    await passTime(100);
+    expect(map.setStyle).toHaveBeenCalledTimes(1);
+
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await passTime(0);
+    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+  });
+
+  it("leaves the map alone until the host answers, then loads the failed tiles", async () => {
+    const { map } = await drawBright();
+    online = false;
+    map.fire("error", tileEvent("roads", 1));
+    map.fire("error", tileEvent("roads", 2));
+    // A tile that came by another way needs nothing.
+    map.fire("sourcedata", tileEvent("roads", 2));
+    await passTime(5);
+    // MapLibre hides the coarser tile under a tile it loads again.
+    expect(map.refreshTiles).not.toHaveBeenCalled();
+
+    online = true;
+    await passTime(10);
+    expect(map.refreshTiles.mock.calls).toEqual([
+      ["roads", [{ z: 14, x: 1, y: 7 }]],
+    ]);
+  });
+
+  it("sends one request a try to a host that stays down, less and less often", async () => {
+    const { map } = await drawBright();
+    online = false;
+    for (let x = 0; x < 20; x++) {
+      map.fire("error", tileEvent("roads", x));
+    }
+    fetchMock.mockClear();
+    await passTime(60);
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(5);
+    fetchMock.mockClear();
+    await passTime(600);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(11);
+  });
+
+  it("takes 'no such tile' as an answer", async () => {
+    const { map } = await drawBright();
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+    map.fire("error", tileEvent("roads", 1));
+    map.fire("error", tileEvent("roads", 2));
+    await passTime(3);
+    expect(map.refreshTiles).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let one bad tile hold back the others", async () => {
+    const { map } = await drawBright();
+    fetchMock.mockImplementation(
+      async (url: string) =>
+        new Response(null, { status: url.includes("/1/") ? 500 : 200 }),
+    );
+    map.fire("error", tileEvent("roads", 1));
+    map.fire("error", tileEvent("roads", 2));
+    await passTime(10);
+    expect(map.refreshTiles).toHaveBeenCalledWith("roads", [
+      { z: 14, x: 2, y: 7 },
+    ]);
+  });
+
+  it("does not ask again for a tile layer the user added, and still reports its error", async () => {
+    const { map } = await drawBright();
+    fetchMock.mockClear();
+    const event = tileEvent("aerial", 1);
+    map.fire("error", event);
+    await passTime(600);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(map.refreshTiles).not.toHaveBeenCalled();
+    // MapLibre prints an error only when nothing listens for it.
+    expect(console.error).toHaveBeenCalledWith(event.error);
+  });
+
+  it.each([
+    ["index", "unmount"],
+    ["index", "another basemap"],
+    ["tile", "unmount"],
+    ["tile", "another basemap"],
+  ])("a lost %s is not asked for after %s", async (lost, end) => {
+    online = lost === "tile";
+    const { map, rerender, unmount } = await drawBright();
+    online = false;
+    map.fire("error", tileEvent("roads", 1));
+    fetchMock.mockClear();
+    await passTime(3);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    if (end === "unmount") {
+      unmount();
+      expect(map.listenerCount("error")).toBe(0);
+      expect(map.listenerCount("sourcedata")).toBe(0);
+    } else {
+      rerender({ id: "protomaps-dark" });
+      await passTime(0);
+    }
+    map.setStyle.mockClear();
+    fetchMock.mockClear();
+
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await passTime(600);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(map.setStyle).not.toHaveBeenCalled();
+    expect(map.refreshTiles).not.toHaveBeenCalled();
   });
 });

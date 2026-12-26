@@ -14,6 +14,7 @@ import {
 } from "@atlasdraw/basemap";
 
 import { getAppConfig } from "../config/app-config";
+import { askAgain, askAgainForTiles } from "../lib/askAgain";
 // For its effect: MapLibre's worker URL, set before the first map is made.
 import "../lib/maplibreWorker";
 
@@ -63,9 +64,24 @@ export function useBasemapStyle(
     // A second basemap change cancels this run, so a style resolved late is
     // never applied over a newer one.
     let cancelled = false;
+    let stopAsking = () => {};
+
+    const draw = (style: maplibregl.StyleSpecification) => {
+      stopAsking();
+      stopAsking = askAgainForTiles(map, Object.keys(style.sources));
+      try {
+        map.setStyle(style);
+      } catch (err) {
+        console.error(
+          `[basemap] Failed to apply style '${activeBasemapId}':`,
+          err,
+        );
+      }
+    };
 
     const apply = async () => {
-      let style;
+      let style: maplibregl.StyleSpecification;
+      let missed: maplibregl.StyleSpecification | undefined;
       try {
         const { pmtilesPath, basemapAssetsPath } = getAppConfig();
         const options = {
@@ -80,6 +96,7 @@ export function useBasemapStyle(
           console.warn(
             `[basemap] '${activeBasemapId}' does not answer; drawing the bundled basemap`,
           );
+          missed = style;
           style = await resolveStyle(BUNDLED_BASEMAP_ID, options);
         }
       } catch (err) {
@@ -100,19 +117,26 @@ export function useBasemapStyle(
       if (cancelled) {
         return;
       }
-      try {
-        map.setStyle(style);
-      } catch (err) {
-        console.error(
-          `[basemap] Failed to apply style '${activeBasemapId}':`,
-          err,
+      draw(style);
+      if (missed) {
+        const wanted = missed;
+        const stopTiles = stopAsking;
+        const index = askAgain(
+          () => isReachable(wanted),
+          () => draw(wanted),
         );
+        index.later();
+        stopAsking = () => {
+          stopTiles();
+          index.stop();
+        };
       }
     };
     void apply();
 
     return () => {
       cancelled = true;
+      stopAsking();
     };
   }, [map, activeBasemapId, allowRemote]);
 }
