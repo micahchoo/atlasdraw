@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/apps/atlas-app/src/components/EditorDialogs.tsx
+  - code/apps/atlas-app/src/components/ExportDialog.tsx
   - code/packages/excalidraw/components/ReadOnlyScene.tsx
   - code/packages/excalidraw/components/frameName.ts
   - code/packages/excalidraw/components/icons.tsx
@@ -36,7 +37,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Eleven things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Twelve things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -104,6 +105,12 @@ up. Each fails silently.
   check. The dev server still uses Vite's `?worker&url`, so only the
   production e2e runs the worker that ships. A chunk the worker imports runs
   without a `document`: put no page code in `maplibre-gl-shared`.
+- **The PDF writer (pdf-lib, 211 KB gzip) starts to download when the PDF
+  pane opens**, as a `fetch` that only fills the HTTP cache; the `import()`
+  stays at the press. Do not import it early: Chromium keeps a failed import
+  until a reload. `pdfWriterUrlPlugin` in `vite.config.ts` gives the chunk's
+  URL without `emitFile`, which splits the boot chunks. It finds the chunk by
+  the name `print-pdf`.
 
 The size gate does not see when a file starts. Most of both routes is one
 shared chunk, and the browser would find it only after the entry has loaded
