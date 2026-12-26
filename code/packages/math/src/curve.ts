@@ -138,7 +138,9 @@ const calculate = <Point extends GlobalPoint | LocalPoint>(
   l: LineSegment<Point>,
   c: Curve<Point>,
   tolerance: number = 1e-2,
-  iterLimit: number = 4,
+  // The tolerance is in scene units. A box on a world map is millions of units
+  // wide, so 4 steps often stop too early and lose the crossing.
+  iterLimit: number = 10,
 ) => {
   const solution = solveWithAnalyticalJacobian(
     c,
