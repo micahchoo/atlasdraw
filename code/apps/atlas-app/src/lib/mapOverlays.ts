@@ -37,7 +37,7 @@ import { rasterUrl } from "../state/rasterUrls";
 
 import { styleProblem, validateLayers } from "./layerStyle";
 import { PINS_ID, pinLayers } from "./pinPlaces";
-import { validateTileTemplate } from "./tileLayers";
+import { USGS_IMAGERY, validateTileTemplate } from "./tileLayers";
 
 import type {
   DocumentState,
@@ -82,6 +82,8 @@ export type OverlaySource =
       /** One XYZ template. */
       tiles: [string];
       tileSize: number;
+      /** The server's last level. MapLibre enlarges its tiles past it. */
+      maxzoom?: number;
       attribution?: string;
       version: string;
     };
@@ -246,6 +248,10 @@ export function overlaySpec(
         type: "raster",
         tiles: [check.url],
         tileSize: TILE_SIZE,
+        // By URL, so a saved map and an old link get it too.
+        ...(check.url === USGS_IMAGERY.url
+          ? { maxzoom: USGS_IMAGERY.maxzoom }
+          : {}),
         ...(entry.attribution ? { attribution: entry.attribution } : {}),
         version: `${check.url} ${entry.attribution ?? ""}`,
       },
@@ -412,6 +418,7 @@ function sourceSpecOf(source: OverlaySource): SourceSpecification {
         type: "raster",
         tiles: source.tiles,
         tileSize: source.tileSize,
+        ...(source.maxzoom ? { maxzoom: source.maxzoom } : {}),
         ...(source.attribution ? { attribution: source.attribution } : {}),
       };
   }
