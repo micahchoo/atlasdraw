@@ -18,6 +18,9 @@
 //     the route chunk has resolved and has something real to show.
 //   - ErrorBoundary — the failure path. Without it a chunk that fails to load
 //     leaves the shell covering the crash screen forever.
+//
+// Both arrive in the entry script. If that script itself does not load, an
+// inline script in index.html puts a message and a Reload button on the shell.
 
 const BOOT_SHELL_ID = "boot-shell";
 
