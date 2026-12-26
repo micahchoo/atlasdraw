@@ -17,6 +17,7 @@ import {
   type PlaceSources,
 } from "../hooks/useGeocoderSearch";
 import { CloseIcon, SearchIcon } from "../lib/icons";
+import { sameName } from "../services/placeSearch";
 import { showPlace } from "../session/places";
 import { useSession, useView } from "../session/SessionContext";
 
@@ -26,9 +27,6 @@ import { Button } from "./Button";
 
 const LISTBOX_ID = "geo-search-listbox";
 const optionId = (index: number) => `geo-search-option-${index}`;
-
-const sameName = (a: string, b: string) =>
-  a.trim().localeCompare(b.trim(), undefined, { sensitivity: "base" }) === 0;
 
 export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
   const session = useSession();

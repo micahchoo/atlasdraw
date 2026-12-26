@@ -130,6 +130,16 @@ describe("GeoSearchControl", () => {
     expect(streets).not.toHaveBeenCalled();
   });
 
+  it("Enter goes to a city whose name is the words without its accents", async () => {
+    places.mockResolvedValue([{ ...PARIS, label: "Diyarbakır" }]);
+    const { box, type, mark } = open();
+    type("diyarbakir");
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(mark()?.name).toBe("Diyarbakır");
+    expect(streets).not.toHaveBeenCalled();
+  });
+
   it("Enter right after the last letter of a city goes there, with no outside search", async () => {
     places.mockImplementation(async (words) =>
       words === "Paris" ? [PARIS] : [],
