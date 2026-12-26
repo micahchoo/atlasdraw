@@ -24,6 +24,7 @@ import {
   invariant,
   applyDarkModeFilter,
   isSafari,
+  isTransparent,
   MAX_CANVAS_FONT_SIZE,
 } from "@atlasdraw/common";
 
@@ -679,6 +680,44 @@ const generateElementWithCanvas = (
   return prevElementWithCanvas;
 };
 
+/**
+ * Atlasdraw: true when the shape's own bitmap would hold more pixels than the
+ * screen's canvas. Zoomed in on a map, a shape is many screens wide and most of
+ * that bitmap is never seen. These keep theirs: a see-through shape, or its
+ * strokes would show where they cross; a labelled arrow, whose gap is cut in
+ * the bitmap; a pattern fill, which is many strokes; a line or arrow of many
+ * points, which measured slower drawn for each frame. A freehand stroke of
+ * 3,000 points measured faster drawn directly, so it has no point limit.
+ */
+const drawsWithoutBitmap = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: NonDeletedSceneElementsMap,
+  { canvas, globalAlpha }: CanvasRenderingContext2D,
+  zoom: Zoom,
+): boolean => {
+  switch (element.type) {
+    case "rectangle":
+    case "diamond":
+    case "ellipse":
+    case "line":
+    case "arrow":
+    case "freedraw": {
+      if (
+        globalAlpha < 1 ||
+        (isLinearElement(element) && element.points.length > 200) ||
+        (isArrowElement(element) && hasBoundTextElement(element)) ||
+        (element.fillStyle !== "solid" &&
+          !isTransparent(element.backgroundColor))
+      ) {
+        return false;
+      }
+      const size = cappedElementCanvasSize(element, elementsMap, zoom);
+      return size.width * size.height > canvas.width * canvas.height;
+    }
+  }
+  return false;
+};
+
 const drawElementFromCanvas = (
   elementWithCanvas: ExcalidrawElementWithCanvas,
   context: CanvasRenderingContext2D,
@@ -810,6 +849,15 @@ export const renderElement = (
     return;
   }
 
+  let direct = renderConfig.isExporting;
+  if (
+    !direct &&
+    drawsWithoutBitmap(element, allElementsMap, context, appState.zoom)
+  ) {
+    direct = true;
+    elementWithCanvasCache.delete(element);
+  }
+
   switch (element.type) {
     case "magicframe":
     case "frame": {
@@ -855,7 +903,7 @@ export const renderElement = (
       break;
     }
     case "freedraw": {
-      if (renderConfig.isExporting) {
+      if (direct) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
         const cy = (y1 + y2) / 2 + appState.scrollY;
@@ -898,7 +946,7 @@ export const renderElement = (
     case "text":
     case "iframe":
     case "embeddable": {
-      if (renderConfig.isExporting) {
+      if (direct) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
         const cy = (y1 + y2) / 2 + appState.scrollY;

@@ -79,7 +79,9 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
 - **Shapes are stretched bitmaps while the map zooms.** `useCameraBridge`
   sets `shouldCacheIgnoreZoom` on a zoom step and clears it 300 ms after the
   last one. `renderElement.ts` makes a bitmap again when it is more than 2x
-  off; without that bound, a flight to a place lost arrows and borders. A test
+  off; without that bound, a flight to a place lost arrows and borders. A
+  shape whose bitmap would be larger than the screen's canvas has none and is
+  drawn for each frame (`drawsWithoutBitmap` lists the kinds that keep it). A test
   that compares the drawing's pixels after a zoom waits for the flag to clear.
 - **A drag on empty map is the map's own drag.** With the selection tool the
   fork decides what was pressed (`App.tsx#handleSelectionOnPointerDown`): a
