@@ -4,7 +4,7 @@
 // OpenFreeMap's tiles stop at zoom 14. Closer in, MapLibre cuts each one into
 // smaller screen tiles, and asks for the same file once for each of them.
 // Chromium makes the later requests wait for the first. WebKit downloads the
-// file 4 to 9 times, and in a private window again at the next zoom.
+// file 4 to 9 times.
 
 import * as maplibregl from "maplibre-gl";
 
