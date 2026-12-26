@@ -96,6 +96,13 @@ map drew roads and water and no name, and only the console said why.
   `Accept` header that a user's raster layer needs; a failure must carry
   `.status`, or a 404 is an error in place of an empty tile; and each request
   gets a copy of the bytes, because MapLibre empties the buffer.
+- **A street tile that sends no bytes for 15 s fails** (`SILENT_MS` in
+  `shared-tiles.ts`). A request that is never answered is no error, so
+  `askAgainForTiles` never started and the map stayed blank. It is a limit on
+  silence, not on the total time: every part of the body starts the 15 s
+  again, or a slow phone never gets a big tile. The bytes of an early tile
+  count too, from the moment the map takes it over. The bundled `pmtiles://`
+  source has no such limit.
 - **A shared map at zoom 16 or more has one tile on its way before MapLibre is
   here** (`early-tile.ts`, called by `warmBasemap.ts` in the app's entry).
   `shared-tiles.ts` takes it over. `early-tile.ts` must not import MapLibre, or
