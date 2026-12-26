@@ -11,7 +11,7 @@ import { readFileSync } from "fs";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { openEditor, shareLink } from "./helpers/atlas";
+import { openEditor, shareLink, type AtlasdrawHook } from "./helpers/atlas";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -27,6 +27,21 @@ async function dropPin(
   await page.getByTestId("pin-details-description").fill(note);
   await page.getByTestId("pin-details-save").click();
   await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+}
+
+/**
+ * Wait for the tiles and the fade of the labels. A map that is already idle
+ * does not say so again, so ask it for one more frame.
+ */
+function mapIsDrawn(page: Page) {
+  return page.evaluate(() => {
+    const { map } = (window as unknown as { __atlasdraw__: AtlasdrawHook })
+      .__atlasdraw__;
+    return new Promise<void>((resolve) => {
+      map.once("idle", () => resolve());
+      map.triggerRepaint();
+    });
+  });
 }
 
 /** The mean color of a part of an image, 0 to 255 for each channel. */
@@ -82,6 +97,7 @@ test("the exported picture has the colors of the screen and the map's name", asy
     .locator("canvas.maplibregl-canvas")
     .first()
     .boundingBox())!;
+  await mapIsDrawn(page);
   const shot = await page.screenshot({ clip: map });
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("main-menu-export").click();

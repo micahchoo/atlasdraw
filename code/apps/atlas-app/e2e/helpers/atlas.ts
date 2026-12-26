@@ -13,6 +13,8 @@ export interface AtlasdrawHook {
     jumpTo: (camera: { center: [number, number]; zoom: number }) => unknown;
     panBy: (offset: [number, number], opts?: { duration?: number }) => unknown;
     project: (lngLat: [number, number]) => { x: number; y: number };
+    once: (type: "idle", listener: () => void) => unknown;
+    triggerRepaint: () => void;
   };
   excalidrawAPI: {
     getSceneElements: () => ReadonlyArray<SceneElement>;
