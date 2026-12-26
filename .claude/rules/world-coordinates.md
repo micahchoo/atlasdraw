@@ -51,6 +51,12 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   and scales it up (`element/src/shape.ts`): roughjs scans one scene unit at
   a time, which took seconds at a low zoom. A creation path that skips the unit
   gives arrows without heads and invisible dashes.
+- **An ellipse has a bounded number of curve pieces**
+  (`element/src/shape.ts#ellipseCurveStepCount`): roughjs alone counts them
+  from the size in scene units, 76,000 operations for one circle at zoom 1.
+  The count is for 256x the drawn zoom, not 1x: with fewer, a step shows where
+  the outline closes once a reader zooms in. A change of
+  the count moves the closing marks of every hand-drawn circle in saved maps.
 - **One creation seam.** Every fork path that puts a new element in the
   scene calls `App.stampNewElements(elements, how)`, which calls the
   `stampNewElements` prop. The atlas passes `atlasStampNewElements`

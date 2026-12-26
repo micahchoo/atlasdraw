@@ -199,6 +199,51 @@ function adjustRoughness(element: ExcalidrawElement): number {
   return Math.min(roughness / (maxSize < 10 ? 3 : 2), 2.5);
 }
 
+// Atlasdraw: how far a reader can magnify an ellipse, past the zoom it was
+// drawn at, before its outline may stop being smooth: 8 zoom levels. With
+// pieces counted at the drawn zoom itself, a step shows where the outline
+// closes as soon as a reader zooms in.
+const ELLIPSE_SMOOTH_MAGNIFICATION = 256;
+
+// Atlasdraw: roughjs walks round an ellipse by adding a quarter of a piece to
+// an angle until it passes 2π. For about half of all counts the rounding of
+// that sum leaves it just short, and the closing point is drawn twice. With
+// few pieces the kink there cuts a hairline through a magnified stroke.
+const ellipseClosesTwice = (pieces: number) => {
+  const step = (Math.PI * 2) / pieces / 4;
+  let angle = 0;
+  for (let i = 0; i < pieces * 4; i++) {
+    angle += step;
+  }
+  return angle <= Math.PI * 2;
+};
+
+// Atlasdraw: roughjs makes an ellipse from 9 / √200 × √perimeter curve pieces,
+// with the perimeter in scene units, so a circle drawn on a world map got tens
+// of thousands. This gives the option value that makes roughjs count them in
+// the smallest detail a reader sees; undefined keeps roughjs's own count.
+// On a hand-drawn ellipse the count also sets where, and how wide, the small
+// marks are at which its strokes close: here as on one drawn at zoom 14.
+const ellipseCurveStepCount = (
+  element: ExcalidrawElement,
+): number | undefined => {
+  const detail = styleUnit(element) / ELLIPSE_SMOOTH_MAGNIFICATION;
+  // √perimeter / √200, as roughjs's generateEllipseParams computes it
+  const factor = Math.sqrt(
+    (2 * Math.PI * Math.sqrt((element.width ** 2 + element.height ** 2) / 8)) /
+      200,
+  );
+  if (detail <= 1 || factor <= 1) {
+    return undefined;
+  }
+  let pieces = Math.max(9, Math.ceil((9 * factor) / Math.sqrt(detail)));
+  while (ellipseClosesTwice(pieces)) {
+    pieces++;
+  }
+  // roughjs multiplies the option by the factor and rounds up
+  return (pieces - 0.5) / factor;
+};
+
 export const generateRoughOptions = (
   element: ExcalidrawElement,
   continuousPath = false,
@@ -257,6 +302,10 @@ export const generateRoughOptions = (
         : element.backgroundColor;
       if (element.type === "ellipse") {
         options.curveFitting = 1;
+        const curveStepCount = ellipseCurveStepCount(element);
+        if (curveStepCount !== undefined) {
+          options.curveStepCount = curveStepCount;
+        }
       }
       return options;
     }
