@@ -42,6 +42,7 @@ type MockMap = maplibregl.Map & {
   on: ReturnType<typeof vi.fn>;
   off: ReturnType<typeof vi.fn>;
   refreshTiles: ReturnType<typeof vi.fn>;
+  addSprite: ReturnType<typeof vi.fn>;
   /** Fire every handler currently registered for `event`. */
   fire: (event: string, detail?: object) => void;
   /** How many handlers are live for `event` — leak detector. */
@@ -56,7 +57,9 @@ function makeMockMap(): MockMap {
   const map = {
     setStyle: vi.fn(),
     refreshTiles: vi.fn(),
+    addSprite: vi.fn(),
     getPixelRatio: () => 1,
+    getStyle: () => FAKE_STYLE as object | undefined,
     getSource: (id: string) => ({ tiles: [`https://${id}.test/{z}/{x}/{y}`] }),
     on: vi.fn((event: string, handler: (e: object) => void) => {
       const list = handlers.get(event) ?? [];
@@ -72,6 +75,8 @@ function makeMockMap(): MockMap {
       }
       return map;
     }),
+    once: (event: string, handler: (e: object) => void) =>
+      map.on(event, handler),
     fire: (event: string, detail = {}) => {
       for (const h of [...(handlers.get(event) ?? [])]) {
         h(detail);
@@ -419,5 +424,108 @@ describe("useBasemapStyle — after the network was away", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(map.setStyle).not.toHaveBeenCalled();
     expect(map.refreshTiles).not.toHaveBeenCalled();
+  });
+});
+
+describe("useBasemapStyle — a sprite on another host", () => {
+  const SPRITE = "https://icons.test/sheet";
+  const fetchMock = vi.fn();
+  /** Answers the two sprite requests. */
+  let answer: (status: number) => void = () => {};
+
+  const drawBright = async () => {
+    const map = makeMockMap();
+    const hook = renderHook(({ id }) => useBasemapStyle(map, id, true), {
+      initialProps: { id: "openfreemap-bright" },
+    });
+    await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalledTimes(1));
+    return { map, ...hook };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    const status = new Promise<number>((resolve) => {
+      answer = resolve;
+    });
+    fetchMock.mockImplementation(
+      async () => new Response("{}", { status: await status }),
+    );
+    resolveStyleMock.mockImplementation(async (id: string) =>
+      id === "openfreemap-bright"
+        ? { ...FAKE_STYLE, sprite: SPRITE }
+        : FAKE_STYLE,
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("draws the map first, and adds the icons when they are here", async () => {
+    const { map } = await drawBright();
+    expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
+    await settle();
+    expect(map.addSprite).not.toHaveBeenCalled();
+
+    answer(200);
+    await settle();
+    expect(map.addSprite.mock.calls).toEqual([["default", SPRITE]]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${SPRITE}.json`,
+      `${SPRITE}.png`,
+    ]);
+  });
+
+  it("leaves a sprite on this origin in the style", async () => {
+    const own = {
+      ...FAKE_STYLE,
+      sprite: `${window.location.origin}/basemap/sprites/light`,
+    };
+    resolveStyleMock.mockResolvedValue(own);
+    const { map } = await drawBright();
+    expect(map.setStyle).toHaveBeenCalledWith(own);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("waits for a style that is still loading", async () => {
+    const { map } = await drawBright();
+    const getStyle = vi.spyOn(map, "getStyle");
+    getStyle.mockReturnValue(undefined as never);
+    answer(200);
+    await settle();
+    // MapLibre throws on addSprite here.
+    expect(map.addSprite).not.toHaveBeenCalled();
+
+    map.fire("style.load");
+    expect(map.addSprite.mock.calls).toEqual([["default", SPRITE]]);
+  });
+
+  it.each(["the icons", "the style"])(
+    "adds nothing when the basemap changed before %s came",
+    async (late) => {
+      const { map, rerender } = await drawBright();
+      if (late === "the style") {
+        vi.spyOn(map, "getStyle").mockReturnValue(undefined as never);
+        answer(200);
+        await settle();
+      }
+      rerender({ id: "protomaps-dark" });
+      await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalledTimes(2));
+      answer(200);
+      await settle();
+      map.fire("style.load");
+      expect(map.addSprite).not.toHaveBeenCalled();
+      expect(console.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the map without icons when the host has none, and says so", async () => {
+    const { map } = await drawBright();
+    answer(503);
+    await settle();
+    expect(map.addSprite).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

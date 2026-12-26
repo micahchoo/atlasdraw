@@ -49,6 +49,11 @@ map drew roads and water and no name, and only the console said why.
   MapLibre reads each letter back from a canvas, and Firefox with
   `privacy.resistFingerprinting` answers with noise and no error: every name
   was a row of grey blocks. No Chromium test sees this.
+- **A remote style loses its `sprite` too, until the files are here**
+  (`useBasemapStyle.ts#addSpriteLater`). MapLibre holds a tile with an icon
+  back, roads and names included, until the sprite comes, with no time limit.
+  So the first `getStyle()` has no `sprite`, and a later one has an array.
+  Fetch the same two files that MapLibre asks for, or they load twice.
 - **A lost basemap is asked for again (`lib/askAgain.ts`), with one HEAD
   request before any `refreshTiles`.** MapLibre never repeats a failed tile
   that stays in view. But while it loads one again, it hides the coarser tile

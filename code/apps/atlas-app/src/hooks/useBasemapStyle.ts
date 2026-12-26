@@ -50,6 +50,56 @@ async function isReachable(
   }
 }
 
+/**
+ * Adds a sprite to a map that already draws. Returns the stop function.
+ *
+ * MapLibre holds back a whole tile, roads and names too, until the style's
+ * sprite has come or failed, with no time limit. So the files are fetched
+ * into the HTTP cache first, and MapLibre is told of the sprite after that.
+ */
+function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
+  const stop = new AbortController();
+  const { signal } = stop;
+  const add = () => map.addSprite("default", sprite);
+
+  const load = async () => {
+    // The same choice of file as MapLibre makes.
+    const file = sprite + (map.getPixelRatio() > 1 ? "@2x" : "");
+    try {
+      await Promise.all(
+        [".json", ".png"].map(async (extension) => {
+          const answer = await fetch(file + extension, { signal });
+          if (!answer.ok) {
+            throw new Error(`HTTP ${answer.status}`);
+          }
+          await answer.arrayBuffer();
+        }),
+      );
+    } catch (err) {
+      if (!signal.aborted) {
+        console.warn("[basemap] The map has no icons:", err);
+      }
+      return;
+    }
+    if (signal.aborted) {
+      return;
+    }
+    // addSprite throws while the style loads. MapLibre loads it again after
+    // the browser took the map's WebGL context away.
+    if (map.getStyle()) {
+      add();
+    } else {
+      map.once("style.load", add);
+    }
+  };
+  void load();
+
+  return () => {
+    stop.abort();
+    map.off("style.load", add);
+  };
+}
+
 export function useBasemapStyle(
   map: maplibregl.Map | null,
   activeBasemapId: string,
@@ -68,9 +118,23 @@ export function useBasemapStyle(
 
     const draw = (style: maplibregl.StyleSpecification) => {
       stopAsking();
-      stopAsking = askAgainForTiles(map, Object.keys(style.sources));
+      const stopTiles = askAgainForTiles(map, Object.keys(style.sources));
+      stopAsking = stopTiles;
+      const { sprite, ...withoutSprite } = style;
       try {
-        map.setStyle(style);
+        if (
+          typeof sprite === "string" &&
+          new URL(sprite).origin !== window.location.origin
+        ) {
+          map.setStyle(withoutSprite);
+          const stopSprite = addSpriteLater(map, sprite);
+          stopAsking = () => {
+            stopTiles();
+            stopSprite();
+          };
+        } else {
+          map.setStyle(style);
+        }
       } catch (err) {
         console.error(
           `[basemap] Failed to apply style '${activeBasemapId}':`,
