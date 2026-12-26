@@ -85,9 +85,6 @@ server to start.
      style panel (stroke/background/etc.) appeared.
    - `playwright-cli close` when done.
 
-   A console `favicon.ico` 404 is expected noise — the repo has no favicon
-   wired up in dev. Don't treat it as a failure signal.
-
    `[eval: actually-interactive]` The verification includes a drawn,
    rendered shape on the map — not just a page-loaded screenshot.
 
