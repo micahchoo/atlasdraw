@@ -25,6 +25,7 @@ import {
   type OverlaySpec,
   type StyleTarget,
 } from "./mapOverlays";
+import { USGS_IMAGERY } from "./tileLayers";
 
 import type { RasterCorners } from "../state/document";
 import type { FeatureCollection } from "geojson";
@@ -456,6 +457,19 @@ describe("tile layers (W9d)", () => {
     expect(map.layers.get("tl:t")?.spec.type).toBe("raster");
     expect(map.layers.get("tl:t")?.paint["raster-opacity"]).toBe(0.6);
     expect(map.getLayersOrder()).toEqual(["land", "tl:t", "places"]);
+    expect(map.errors).toEqual([]);
+  });
+
+  it("tells the map where the USGS imagery stops, and guesses for no other server", () => {
+    const { d, spec } = doc();
+    addTile(d, "tl:usgs", USGS_IMAGERY.url);
+    addTile(d, "tl:t");
+    const map = basemap();
+
+    createMapOverlays(asTarget(map)).apply(spec());
+
+    expect(map.getSource("tl:usgs")).toMatchObject({ maxzoom: 16 });
+    expect(map.getSource("tl:t")).not.toHaveProperty("maxzoom");
     expect(map.errors).toEqual([]);
   });
 

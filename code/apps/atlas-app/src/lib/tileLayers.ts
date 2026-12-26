@@ -113,14 +113,17 @@ export function blockedTileOrigin(
 
 /**
  * USGS The National Map, imagery only. Read 2026-10-01 from the service's
- * own description (MapServer?f=pjson): 256 px tiles, levels 0–23, no token,
+ * own description (MapServer?f=pjson): 256 px tiles, no token,
  * public-domain orthoimagery (NAIP for the conterminous United States).
+ * The description lists levels 0–23, but its maxScale is 1:9,028, which is
+ * level 16: level 17 answers 404 (checked 2026-12-26).
  * ArcGIS tile URLs put the row before the column: {z}/{y}/{x}.
  */
 export const USGS_IMAGERY = {
   label: "USGS aerial imagery (United States)",
   url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
   attribution: "USDA, USGS The National Map: Orthoimagery",
+  maxzoom: 16,
 } as const;
 
 /**
