@@ -129,6 +129,11 @@ export class Fonts {
       return;
     }
 
+    this.redrawText();
+  };
+
+  /** Draw all text again, with the fonts that the browser has now. */
+  private redrawText() {
     let didUpdate = false;
 
     const elementsMap = this.scene.getNonDeletedElementsMap();
@@ -151,7 +156,7 @@ export class Fonts {
     if (didUpdate) {
       this.scene.triggerUpdate();
     }
-  };
+  }
 
   /**
    * Load font faces for a given scene and trigger scene update.
@@ -164,6 +169,42 @@ export class Fonts {
 
     return Fonts.loadFontFaces(sceneFamilies, charsPerFamily);
   };
+
+  /** `loadSceneFonts`, but CJK characters load nothing. */
+  public loadSceneFontsExceptCJK = async (): Promise<FontFace[]> => {
+    const charsPerFamily = Fonts.getCharsPerFamily(
+      this.scene.getNonDeletedElements(),
+    );
+    for (const chars of Object.values(charsPerFamily)) {
+      for (const char of chars) {
+        if (containsCJK(char)) {
+          chars.delete(char);
+        }
+      }
+    }
+
+    return Fonts.loadFontFaces(this.getSceneFamilies(), charsPerFamily);
+  };
+
+  /**
+   * If the scene has CJK text, register the CJK font and draw the text again.
+   * The browser then downloads the faces of the characters that are painted,
+   * now or after a zoom, and no others.
+   */
+  public loadPaintedCJK = async (): Promise<void> => {
+    if (!this.hasCJKText()) {
+      return;
+    }
+    await Fonts.registerCJK();
+    Fonts.addRegisteredFaces();
+    this.redrawText();
+  };
+
+  private hasCJKText() {
+    return this.scene
+      .getNonDeletedElements()
+      .some((el) => isTextElement(el) && containsCJK(el.originalText));
+  }
 
   /**
    * Register the CJK font once the browser is idle, then load what the scene
@@ -196,12 +237,7 @@ export class Fonts {
    * `loadSceneFonts`. Free once the font was asked for.
    */
   public loadCJKIfNeeded = (): void => {
-    if (
-      !Fonts._cjk &&
-      this.scene
-        .getNonDeletedElements()
-        .some((el) => isTextElement(el) && containsCJK(el.originalText))
-    ) {
+    if (!Fonts._cjk && this.hasCJKText()) {
       this.loadSceneFonts().then(this.onLoaded);
     }
   };
@@ -272,7 +308,17 @@ export class Fonts {
       await Fonts.registerCJK();
     }
 
-    // add all registered font faces into the `document.fonts` (if not added already)
+    Fonts.addRegisteredFaces();
+
+    // loading 10 font faces at a time, in a controlled manner
+    const iterator = Fonts.fontFacesLoader(fontFamilies, charsPerFamily);
+    const concurrency = 10;
+    const fontFaces = await new PromisePool(iterator, concurrency).all();
+    return fontFaces.flat().filter(Boolean);
+  }
+
+  /** Add all registered font faces to `document.fonts`, if not added already. */
+  private static addRegisteredFaces() {
     for (const { fontFaces, metadata } of Fonts.registered.values()) {
       // skip registering font faces for local fonts (i.e. Helvetica)
       if (metadata.local) {
@@ -285,12 +331,6 @@ export class Fonts {
         }
       }
     }
-
-    // loading 10 font faces at a time, in a controlled manner
-    const iterator = Fonts.fontFacesLoader(fontFamilies, charsPerFamily);
-    const concurrency = 10;
-    const fontFaces = await new PromisePool(iterator, concurrency).all();
-    return fontFaces.flat().filter(Boolean);
   }
 
   private static *fontFacesLoader(

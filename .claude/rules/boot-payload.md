@@ -37,7 +37,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Twelve things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Thirteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -74,12 +74,18 @@ up. Each fails silently.
   must stay free of top-level effects.
 - **Never import `fonts/Xiaolai` statically in the fork.** It is the table of
   the CJK font: 209 faces, 43 KB gzip. `Fonts.ts` loads it with `import()`:
-  at once for a map or an export with CJK text, otherwise when the browser is
-  idle. Keep the idle load: it gives typed CJK text its font. The viewer has
-  no idle load, because a reader does not type. Keep the check
-  in `updateScene`: the app opens every map through it, after the fork's own
-  first font load. A failed download is final until a reload; a browser does
-  not request a failed module again.
+  in the editor at once for a map with CJK text, otherwise when the browser is
+  idle; for an export with CJK text, at once. Keep the idle load: it gives
+  typed CJK text its font. Keep the check in the editor's `updateScene`: the
+  app opens every map through it, after the fork's own first font load. A
+  failed download is final until a reload; a browser does not request a failed
+  module again.
+- **The viewer loads the CJK font after the map is drawn**, or after 10 s if
+  the tiles do not answer (`EmbedView.tsx`). One sentence needs up to 600 KB of
+  font, on the same link as the tiles; a system font shows the text meanwhile.
+  The viewer only registers the faces, and the browser downloads those of the
+  characters on the canvas. Do not call `document.fonts.load` for them: a note
+  too small to draw (`isSmallNote`) then downloads its font too.
 - **pako loads with `import()` in the fork's `data/encode.ts`**, when an
   image that holds a scene is read or written. A static import puts 14 KB
   gzip back in both boots. A failed download travels as `CodeLoadError`: do

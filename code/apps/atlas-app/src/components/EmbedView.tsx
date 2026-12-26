@@ -70,6 +70,12 @@ import { ViewerTools } from "./ViewerTools";
 
 import type { Admitted } from "../state/documentGate";
 
+/**
+ * How long the map may hold back the CJK font. On a slow phone link (1.6 Mbps)
+ * the map needs about 7 s.
+ */
+const CJK_FONT_WAIT_MS = 10_000;
+
 /** What the first view must show. */
 interface EmbedContent {
   box: ReturnType<typeof contentBox>;
@@ -159,7 +165,23 @@ const EmbedCanvas: React.FC<{
 
   // Resolve + apply the authored basemap once the map is up.
   const basemapId = doc.manifest?.basemap?.id ?? "blank";
-  useBasemapStyle(map, basemapId, getAppConfig().allowRemoteBasemaps);
+  const [mapDrawn, setMapDrawn] = useState(false);
+  const onDrawn = useCallback(() => setMapDrawn(true), []);
+  useBasemapStyle(map, basemapId, getAppConfig().allowRemoteBasemaps, onDrawn);
+
+  // The CJK font can be 600 KB. The reader has the text in a system font, so
+  // the map's tiles go first.
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+    if (mapDrawn) {
+      api.loadCJKFont();
+      return;
+    }
+    const timer = setTimeout(api.loadCJKFont, CJK_FONT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [api, mapDrawn]);
 
   // The credit line, as the editor's collar prints it: the basemap's credit
   // (data on its definition) and each visible tile layer's. MapLibre's own

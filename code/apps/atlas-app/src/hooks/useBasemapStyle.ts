@@ -100,10 +100,15 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
   };
 }
 
+/**
+ * `onDrawn` is called when the map has first drawn the basemap, or has none to
+ * draw. It is not called while tiles do not answer. Pass a stable function.
+ */
 export function useBasemapStyle(
   map: maplibregl.Map | null,
   activeBasemapId: string,
   allowRemote: boolean,
+  onDrawn?: () => void,
 ): void {
   useEffect(() => {
     if (!map) {
@@ -196,11 +201,21 @@ export function useBasemapStyle(
         };
       }
     };
-    void apply();
+    void apply().then(() => {
+      // Not before: the map is also idle while it waits for its style.
+      if (onDrawn && !cancelled) {
+        map.once("idle", onDrawn);
+        // A map that got no style is idle already, and would not say so again.
+        map.triggerRepaint();
+      }
+    });
 
     return () => {
       cancelled = true;
       stopAsking();
+      if (onDrawn) {
+        map.off("idle", onDrawn);
+      }
     };
-  }, [map, activeBasemapId, allowRemote]);
+  }, [map, activeBasemapId, allowRemote, onDrawn]);
 }
