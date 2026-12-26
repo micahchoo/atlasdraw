@@ -46,6 +46,7 @@ function fakeMap() {
       map.zoom -= 1;
     },
     fitBounds: vi.fn(),
+    cameraForBounds: () => undefined,
   };
   return map;
 }
@@ -317,6 +318,7 @@ function pointingMap(hits: Record<string, Record<string, unknown>> = {}) {
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     fitBounds: vi.fn(),
+    cameraForBounds: () => undefined,
     getZoom: () => 6,
     project: ([lng, lat]: [number, number]) => ({ x: lng, y: -lat }),
     unproject: ([x, y]: [number, number]) => ({ lng: x, lat: -y }),

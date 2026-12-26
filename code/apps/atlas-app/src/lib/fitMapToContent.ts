@@ -15,8 +15,10 @@ import type { LngLatBox, WorldFrame } from "@atlasdraw/geo";
 
 import { isPhoneScreen } from "./phoneScreen";
 import { titleReach, type PinPlace } from "./pinPlaces";
+import { isShortFlight } from "./shortFlight";
 
 import type { Feature, FeatureCollection, Point, Position } from "geojson";
+import type * as maplibregl from "maplibre-gl";
 
 /** Padding (px) around the framed content, and the closest zoom fitBounds may pick. */
 const FIT_PADDING = 64;
@@ -61,12 +63,10 @@ function fitPadding(roomRight = 0): number | Padding {
 }
 
 /** The narrowest MapLibre surface a camera fit needs, so tests can stub it. */
-export interface FitBoundsSurface {
-  fitBounds(
-    bounds: [[number, number], [number, number]],
-    opts: { padding: number | Padding; maxZoom: number; duration: number },
-  ): void;
-}
+export type FitBoundsSurface = Pick<
+  maplibregl.Map,
+  "fitBounds" | "cameraForBounds" | "getZoom" | "getBounds"
+>;
 
 /**
  * Union the lng/lat extent of every coordinate in a FeatureCollection.
@@ -179,13 +179,6 @@ type PinFeature = Feature<Point, PinPlace>;
 export interface FirstLookSurface extends FitBoundsSurface {
   project(lngLat: [number, number]): { x: number };
   getContainer(): { clientWidth: number };
-  getZoom(): number;
-  getBounds(): {
-    getWest(): number;
-    getSouth(): number;
-    getEast(): number;
-    getNorth(): number;
-  };
 }
 
 /** How far the pins' titles go past the right edge of the map, in px. */
@@ -263,6 +256,20 @@ export function showAllOf(
   fitWithTitles(map, box, pins, showsPart ? map.getZoom() : undefined);
 }
 
+/** Is the view that this fit goes to a short flight from here? */
+function isNear(
+  map: FitBoundsSurface,
+  ...fit: Parameters<FitBoundsSurface["cameraForBounds"]>
+): boolean {
+  const to = map.cameraForBounds(...fit);
+  // With no camera for the box, the fit does not move the map.
+  return (
+    !to?.center ||
+    to.zoom === undefined ||
+    isShortFlight(map, { center: to.center, zoom: to.zoom })
+  );
+}
+
 /**
  * Frame the camera on a geographic bounding box. Returns false, and leaves
  * the camera, when the map is absent, the box is not on the globe (a layer
@@ -282,18 +289,18 @@ export function fitMapToBox(
     return false;
   }
   try {
-    map.fitBounds(
-      [
-        [box.west, box.south],
-        [box.east, box.north],
-      ],
-      {
-        padding: fitPadding(opts.roomRight),
-        maxZoom: Math.min(FIT_MAX_ZOOM, opts.maxZoom ?? Infinity),
-        // A view that opens on the box jumps there; a user's "zoom to" glides.
-        duration: opts.animate === false ? 0 : FIT_DURATION_MS,
-      },
-    );
+    const bounds: [[number, number], [number, number]] = [
+      [box.west, box.south],
+      [box.east, box.north],
+    ];
+    const room = {
+      padding: fitPadding(opts.roomRight),
+      maxZoom: Math.min(FIT_MAX_ZOOM, opts.maxZoom ?? Infinity),
+    };
+    // A view that opens on the box jumps there. A user's "zoom to" glides to
+    // a near view and jumps to a far one, as a searched place does.
+    const glides = opts.animate !== false && isNear(map, bounds, room);
+    map.fitBounds(bounds, { ...room, duration: glides ? FIT_DURATION_MS : 0 });
     return true;
   } catch (err) {
     console.warn("[atlasdraw] the map refused a camera fit", box, err);
