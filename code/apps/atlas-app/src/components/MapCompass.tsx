@@ -22,7 +22,7 @@
 
 import { useCallback, useRef } from "react";
 
-import { setCameraRotation } from "@atlasdraw/basemap";
+import { resetCameraNorth, setCameraRotation } from "@atlasdraw/basemap";
 import { hintForPointer } from "@atlasdraw/common";
 
 import styles from "../styles/MapCompass.module.css";
@@ -148,7 +148,9 @@ export function MapCompass({ map, rotation }: MapCompassProps) {
       travelRef.current = 0;
       return;
     }
-    map?.resetNorth();
+    if (map) {
+      resetCameraNorth(map);
+    }
   }, [map]);
 
   const onKeyDown = useCallback(
@@ -169,7 +171,7 @@ export function MapCompass({ map, rotation }: MapCompassProps) {
         setCameraRotation(map, rotation.degrees + step);
       } else if (e.key === "Home") {
         e.preventDefault();
-        map.resetNorth();
+        resetCameraNorth(map);
       }
     },
     [map, rotation.degrees],

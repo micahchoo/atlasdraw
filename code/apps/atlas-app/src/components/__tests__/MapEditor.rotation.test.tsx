@@ -28,7 +28,10 @@ import type * as maplibregl from "maplibre-gl";
 // Mocks (hoisted)
 // ---------------------------------------------------------------------------
 
-vi.mock("@atlasdraw/basemap", () => {
+vi.mock("@atlasdraw/basemap", async (importOriginal) => {
+  const { resetCameraNorth } = await importOriginal<
+    typeof import("@atlasdraw/basemap")
+  >();
   const BASEMAPS_FIXTURE = [
     {
       id: "protomaps-light",
@@ -45,6 +48,8 @@ vi.mock("@atlasdraw/basemap", () => {
     registerPmtilesProtocol: vi.fn(),
     // MapCompass imports this; the compass is real here, so it must exist.
     setCameraRotation: vi.fn(),
+    // The real one: the hint's test reads what the map was asked to do.
+    resetCameraNorth,
     getBasemap: vi.fn((id: string) => ({
       id,
       label: id,
@@ -294,6 +299,8 @@ describe("MapEditor — RT-9 drawing gate", () => {
     fireEvent.click(utils.getByText("Reset north"));
 
     expect(mockResetNorth).toHaveBeenCalledOnce();
+    // Drawing is off until the turn ends, so the turn must be short.
+    expect(mockResetNorth.mock.calls[0][0]?.duration).toBeLessThanOrEqual(300);
   });
 });
 

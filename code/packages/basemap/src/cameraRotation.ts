@@ -88,3 +88,15 @@ export function applyRotationPolicy(map: MapLibreMap, allow: boolean): void {
 export function setCameraRotation(map: MapLibreMap, degrees: number): void {
   map.setBearing(-degrees);
 }
+
+/**
+ * Turn the camera back to north, in 300 ms.
+ *
+ * MapLibre's default for this turn is 1000 ms. The editor keeps drawing off
+ * until the turn ends, and a touch during the turn stops it part-way, so a
+ * stroke started within that second could be lost. Do not pass `essential`:
+ * without it, MapLibre jumps to north for a person who asked for reduced motion.
+ */
+export function resetCameraNorth(map: MapLibreMap): void {
+  map.resetNorth({ duration: 300 });
+}

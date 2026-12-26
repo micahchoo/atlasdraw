@@ -10,6 +10,7 @@ export {
   applyRotationPolicy,
   disableCameraRotation,
   enableCameraRotation,
+  resetCameraNorth,
   setCameraRotation,
 } from "./cameraRotation";
 

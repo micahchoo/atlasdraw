@@ -29,7 +29,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 
-import { MapCanvas } from "@atlasdraw/basemap";
+import { MapCanvas, resetCameraNorth } from "@atlasdraw/basemap";
 import { hintForPointer } from "@atlasdraw/common";
 import { atlasStampNewElements } from "@atlasdraw/element";
 import { Excalidraw, MainMenu } from "@atlasdraw/excalidraw";
@@ -444,7 +444,7 @@ export function MapEditor({ open }: MapEditorProps) {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => map?.resetNorth()}
+                  onClick={() => map && resetCameraNorth(map)}
                 >
                   Reset north
                 </Button>
