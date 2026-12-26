@@ -90,6 +90,8 @@ class ReaderMap extends FakeMapLibre {
   }
 
   setStyle(): void {}
+  once = () => this;
+  triggerRepaint(): void {}
   getContainer = () => document.createElement("div");
   getCenter = () => ({ lng: 40, lat: -30 });
   getZoom = () => 12;

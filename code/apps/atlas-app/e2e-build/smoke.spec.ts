@@ -11,6 +11,7 @@
  */
 
 import { readFile } from "node:fs/promises";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 import { test, expect, type Page, type Response } from "@playwright/test";
 
@@ -331,9 +332,8 @@ test("text takes the drawing font from the page's own origin", async ({
   await expectClean(page, seen);
 });
 
-test("a shared map with Japanese text loads its font without waiting for an idle browser", async ({
-  page,
-}) => {
+/** Write a Japanese note, then take the link from the Share dialog. */
+async function shareJapaneseNote(page: Page): Promise<string> {
   await openEditor(page);
   await tool(page, "text");
   await page.mouse.click(600, 400);
@@ -341,7 +341,130 @@ test("a shared map with Japanese text loads its font without waiting for an idle
   await page.keyboard.press("Escape");
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("main-menu-share").click();
-  const url = await page.getByTestId("share-dialog-url").inputValue();
+  return page.getByTestId("share-dialog-url").inputValue();
+}
+
+/** The same map with its note 8 pixels high. */
+function withSmallNote(url: string): string {
+  const [page, packed] = url.split("v3:");
+  const map = JSON.parse(
+    inflateRawSync(Buffer.from(packed, "base64url")).toString(),
+  );
+  const [note] = map.elements;
+  note.fontSize = 8 * note.unit;
+  const bytes = deflateRawSync(JSON.stringify(map));
+  return `${page}v3:${bytes.toString("base64url")}`;
+}
+
+/** How many faces of the CJK font the page knows, and how many it has. */
+function cjkFaces(page: Page) {
+  return page.evaluate(() => {
+    const faces = [...document.fonts].filter((f) => f.family === "Xiaolai");
+    const asked = faces.filter((f) => f.status !== "unloaded");
+    const loaded = faces.filter((f) => f.status === "loaded");
+    return {
+      known: faces.length,
+      asked: asked.length,
+      loaded: loaded.length,
+    };
+  });
+}
+
+/** The basemap's tiles, which answer only when `answer` is called. */
+async function holdTiles(page: Page) {
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("https://tiles.openfreemap.org/planet", (route) =>
+    route.fulfill({
+      json: {
+        tilejson: "3.0.0",
+        tiles: ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"],
+        minzoom: 0,
+        maxzoom: 14,
+      },
+    }),
+  );
+  // The icons do not come; an empty answer would be an error of its own.
+  await page.route(/openfreemap\.org\/sprites\//, (route) => route.abort());
+  await page.route(/openfreemap\.org\/planet\/.*\.pbf$/, async (route) => {
+    await held;
+    await route.fulfill({ status: 200, body: "" });
+  });
+  return answer;
+}
+
+test("a shared map with Japanese text shows it at once, and loads its font after the map's tiles", async ({
+  page,
+}) => {
+  const url = await shareJapaneseNote(page);
+  const viewer = await page.context().newPage();
+  const seen = await watch(viewer);
+  const answerTiles = await holdTiles(viewer);
+  let sendFont!: () => void;
+  const fontHeld = new Promise<void>((resolve) => (sendFont = resolve));
+  await viewer.route(/Xiaolai.*\.woff2/, async (route) => {
+    await fontHeld;
+    await route.continue();
+  });
+  const tile = viewer.waitForRequest(/\.pbf$/);
+  await viewer.goto(url);
+  await tile;
+  await expect.poll(() => paintedBox(viewer)).not.toBeNull();
+  await viewer.waitForTimeout(2000);
+  expect((await cjkFaces(viewer)).known).toBe(0);
+
+  answerTiles();
+  await expect
+    .poll(async () => (await cjkFaces(viewer)).asked)
+    .toBeGreaterThan(0);
+  // A system font still shows the text while its own font downloads.
+  expect(await paintedBox(viewer)).not.toBeNull();
+  sendFont();
+  await expect
+    .poll(async () => (await cjkFaces(viewer)).loaded)
+    .toBeGreaterThan(0);
+  expect(await paintedBox(viewer)).not.toBeNull();
+  await expectClean(viewer, seen);
+});
+
+test("a shared map with Japanese text gets its font when the tiles never answer", async ({
+  page,
+}) => {
+  const url = await shareJapaneseNote(page);
+  const viewer = await page.context().newPage();
+  const seen = await watch(viewer);
+  await holdTiles(viewer);
+  await viewer.goto(url);
+  await expect
+    .poll(async () => (await cjkFaces(viewer)).loaded, { timeout: 25_000 })
+    .toBeGreaterThan(0);
+  await expectClean(viewer, seen);
+});
+
+test("a Japanese note too small to draw downloads no font until the reader zooms in", async ({
+  page,
+}) => {
+  const url = await shareJapaneseNote(page);
+  const viewer = await page.context().newPage();
+  const seen = await watch(viewer);
+  await viewer.goto(withSmallNote(url));
+  await expect.poll(async () => (await cjkFaces(viewer)).known).toBe(209);
+  await viewer.waitForTimeout(1500);
+  expect((await cjkFaces(viewer)).asked).toBe(0);
+  expect(await paintedBox(viewer)).toBeNull();
+
+  await viewer.mouse.move(640, 400);
+  await viewer.mouse.wheel(0, -1500);
+  await expect
+    .poll(async () => (await cjkFaces(viewer)).loaded)
+    .toBeGreaterThan(0);
+  await expectClean(viewer, seen);
+});
+
+test("a shared map with Japanese text loads its font without waiting for an idle browser", async ({
+  page,
+}) => {
+  const url = await shareJapaneseNote(page);
 
   const viewer = await page.context().newPage();
   const seen = await watch(viewer);

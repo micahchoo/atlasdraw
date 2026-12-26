@@ -53,7 +53,13 @@ export type ReadOnlySceneAPI = Pick<
   | "getSceneElements"
   | "onChange"
   | "updateScene"
->;
+> & {
+  /**
+   * CJK text is drawn in a system font until this call. Its own font is many
+   * files, so the host calls this when nothing more urgent uses the network.
+   */
+  loadCJKFont: () => void;
+};
 
 interface ReadOnlySceneProps {
   /** Called with the API on mount, and with null on unmount. */
@@ -88,6 +94,7 @@ export class ReadOnlyScene extends React.Component<
     Parameters<Parameters<ExcalidrawImperativeAPI["onChange"]>[0]>
   >();
   private files: BinaryFiles = {};
+  private mayLoadCJKFont = false;
   private resizeObserver: ResizeObserver | null = null;
 
   /** One object for all paints: StaticCanvas paints again when it changes. */
@@ -113,13 +120,20 @@ export class ReadOnlyScene extends React.Component<
       }
       if (elements) {
         this.scene.replaceAllElements(elements);
-        void this.fonts.loadSceneFonts().then(this.fonts.onLoaded);
+        void this.fonts.loadSceneFontsExceptCJK().then(this.fonts.onLoaded);
+        if (this.mayLoadCJKFont) {
+          void this.fonts.loadPaintedCJK();
+        }
         void this.loadImages();
       }
     },
     addFiles: (files) => {
       this.files = addNewFiles(this.files, files).files;
       void this.loadImages();
+    },
+    loadCJKFont: () => {
+      this.mayLoadCJKFont = true;
+      void this.fonts.loadPaintedCJK();
     },
   };
 
