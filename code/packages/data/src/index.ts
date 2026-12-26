@@ -1,7 +1,8 @@
 // @atlasdraw/data — barrel.
 //
 // Format adapters re-export their parser entry point through this file;
-// consumers import from the package root, not from a deep path.
+// consumers import from the package root, not from a deep path. The one
+// exception is the app's document gate, which loads ./atlasdraw with import().
 
 export {
   parse,
@@ -70,13 +71,8 @@ export type { MigrationStep, StoredDocument } from "./migrations";
 
 // .atlasdraw zip read/write.
 export type { ReadOptions } from "./atlasdraw";
-export {
-  write,
-  read,
-  parseManifest,
-  AtlasdrawFormatError,
-  AtlasdrawWriteCache,
-} from "./atlasdraw";
+export { write, read, AtlasdrawWriteCache } from "./atlasdraw";
+export { parseManifest, AtlasdrawFormatError } from "./format";
 
 // CSV → GeoJSON parser, with an optional Photon geocoder hook
 // (`CsvReadOptions.geocoder`).

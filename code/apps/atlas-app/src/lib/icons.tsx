@@ -27,7 +27,7 @@ import {
   eyeClosedIcon,
   eyeIcon,
   searchIcon,
-} from "@atlasdraw/excalidraw/components/icons";
+} from "@atlasdraw/excalidraw/components/sharedIcons";
 
 import type { SVGProps } from "react";
 

@@ -50,7 +50,11 @@ export async function loadShareDocument(
     return { kind: "error", message: DAMAGED };
   }
   const result = await admit(payload, "share");
-  return result.ok
-    ? { kind: "ready", admitted: result }
-    : { kind: "error", message: `${DAMAGED} (${result.reason})` };
+  if (result.ok) {
+    return { kind: "ready", admitted: result };
+  }
+  return {
+    kind: "error",
+    message: result.notLoaded ? result.reason : `${DAMAGED} (${result.reason})`,
+  };
 }

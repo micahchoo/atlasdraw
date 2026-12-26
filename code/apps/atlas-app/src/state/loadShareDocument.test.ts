@@ -2,7 +2,7 @@
 // The read-only viewer's document loader.
 import { deflateRawSync } from "node:zlib";
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import LZString from "lz-string";
 
 import { uint8ArrayToBase64Url, write } from "@atlasdraw/data";
@@ -105,6 +105,23 @@ describe("loadShareDocument", () => {
     ]);
     expect(doc.scene).toHaveLength(8);
     expect(doc.manifest.layers.map((l) => l.label)).toEqual(["sites.csv"]);
+  });
+
+  it("does not call a v2 link damaged when the zip reader did not download", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.doMock("@atlasdraw/data/src/atlasdraw", () => {
+      throw new TypeError("Failed to fetch dynamically imported module");
+    });
+    try {
+      expect(await loadShareDocument(V2_WALK)).toEqual({
+        kind: "error",
+        message:
+          "A part of Atlasdraw did not load. Check your connection, then reload.",
+      });
+    } finally {
+      vi.doUnmock("@atlasdraw/data/src/atlasdraw");
+      vi.restoreAllMocks();
+    }
   });
 
   it("refuses a small link that unpacks to a huge map", async () => {

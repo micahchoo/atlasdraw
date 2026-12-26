@@ -15,21 +15,25 @@
 // Boundary contract: this module returns / accepts an in-memory
 // `AtlasdrawDocument`. Higher layers translate it to and from the app's
 // document and the Excalidraw scene.
+//
+// This module brings in jszip, 30 KB gzip. What a reader of a share link needs
+// without a zip is in format.ts.
 
 import JSZip from "jszip";
 
+import { AtlasdrawFormatError, blobBytes, parseManifest } from "./format.js";
 import { LIMITS, type ArchiveLimits } from "./limits.js";
 import {
-  ManifestSchema,
   SavedCommentSchema,
   type AtlasdrawDocument,
-  type Manifest,
   type SavedComment,
   type SceneElement,
 } from "./manifest-schema.js";
-import { migrate, MigrationError, type StoredDocument } from "./migrations.js";
 
 import type { FeatureCollection } from "geojson";
+
+// What read() throws.
+export { AtlasdrawFormatError } from "./format.js";
 
 export const ATLASDRAW_MIME = "application/vnd.atlasdraw+zip";
 
@@ -40,78 +44,6 @@ const COMMENTS_PATH = "comments.json";
 const THUMBNAIL_PATH = "meta/thumbnail.png";
 const LAYER_PATH_RE = /^data\/layer-(.+)\.geojson$/;
 const FILES_PREFIX = "files/";
-
-export type AtlasdrawFormatErrorCode =
-  | "BAD_ZIP"
-  | "MISSING_MANIFEST"
-  | "INVALID_MANIFEST"
-  | "MISSING_SCENE"
-  | "UNSUPPORTED_VERSION"
-  | "TOO_LARGE";
-
-/**
- * Error type for `.atlasdraw` format violations. `code` is the machine-readable
- * failure mode; the message is human-readable detail.
- */
-export class AtlasdrawFormatError extends Error {
-  readonly code: AtlasdrawFormatErrorCode;
-  /** For INVALID_MANIFEST: the path of the first field that failed. */
-  readonly field: string | undefined;
-  constructor(code: AtlasdrawFormatErrorCode, message: string, field?: string) {
-    super(message);
-    this.code = code;
-    this.field = field;
-    this.name = "AtlasdrawFormatError";
-  }
-}
-
-/**
- * A stored manifest and scene, brought to the current version by the format
- * migrations and checked against the manifest schema. Every reader of a
- * stored document uses it: the zip reader here, and the app's document gate
- * for a document that arrives already parsed (an old share link).
- */
-export function parseManifest(
-  manifestJson: unknown,
-  scene: readonly unknown[],
-): { manifest: Manifest; scene: ReadonlyArray<SceneElement> } {
-  // An older file is brought to the current version first (migrations.ts),
-  // so the schema below only ever sees the current shape.
-  if (
-    !manifestJson ||
-    typeof manifestJson !== "object" ||
-    Array.isArray(manifestJson)
-  ) {
-    throw new AtlasdrawFormatError(
-      "INVALID_MANIFEST",
-      "manifest.json is not a JSON object",
-    );
-  }
-  let migrated: StoredDocument;
-  try {
-    migrated = migrate({
-      manifest: manifestJson as Record<string, unknown>,
-      scene: scene as ReadonlyArray<SceneElement>,
-    });
-  } catch (err) {
-    if (err instanceof MigrationError) {
-      throw new AtlasdrawFormatError("UNSUPPORTED_VERSION", err.message);
-    }
-    throw err;
-  }
-  const parsed = ManifestSchema.safeParse(migrated.manifest);
-  if (!parsed.success) {
-    throw new AtlasdrawFormatError(
-      "INVALID_MANIFEST",
-      `manifest.json failed schema validation: ${parsed.error.message}`,
-      parsed.error.issues[0]?.path.join("."),
-    );
-  }
-  return {
-    manifest: parsed.data,
-    scene: migrated.scene as ReadonlyArray<SceneElement>,
-  };
-}
 
 export interface WriteOptions {
   thumbnail?: Blob;
@@ -149,23 +81,6 @@ export class AtlasdrawWriteCache {
   archive: Uint8Array | null = null;
   /** @internal path → serialized text of the previous write's text entries */
   texts: ReadonlyMap<string, string> = new Map();
-}
-
-/**
- * A Blob's bytes. `Blob.prototype.arrayBuffer` is in every browser and in
- * Node; jsdom's Blob lacks it, and there FileReader gives the same bytes.
- */
-export function blobBytes(blob: Blob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === "function") {
-    return blob.arrayBuffer();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () =>
-      reject(reader.error ?? new Error("FileReader failed"));
-    reader.readAsArrayBuffer(blob);
-  });
 }
 
 /**

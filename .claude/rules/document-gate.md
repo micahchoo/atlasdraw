@@ -12,6 +12,7 @@ paths:
   - code/apps/atlas-app/src/hooks/usePersistenceWiring.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/packages/data/src/atlasdraw.ts
+  - code/packages/data/src/format.ts
   - code/packages/data/src/limits.ts
   - code/packages/data/src/link.ts
 tags: [document, validation, security, limits]

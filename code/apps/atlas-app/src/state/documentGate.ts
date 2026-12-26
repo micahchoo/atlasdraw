@@ -36,7 +36,6 @@ import {
   SavedCommentSchema,
   geometryKindOf,
   parseManifest,
-  read,
   sizeText,
   type AtlasdrawDocument,
   type Manifest,
@@ -100,6 +99,8 @@ export interface Refused {
   readonly ok: false;
   /** For the user: names the limit or the field. */
   readonly reason: string;
+  /** The app's own code did not download, so nothing is known of the map. */
+  readonly notLoaded?: true;
 }
 
 /** The largest input each source may send, in bytes. */
@@ -294,7 +295,24 @@ export async function admit(
           } may be at most ${sizeText(cap)}.`,
         );
       }
-      const file = await read(bytes);
+      // Only a file and an old link are a zip, so the reader of a new link
+      // does not download the zip library (.claude/rules/boot-payload.md).
+      const zip = await import("@atlasdraw/data/src/atlasdraw").catch(
+        (error) => {
+          console.warn("[atlasdraw] the zip reader did not load", error);
+          return null;
+        },
+      );
+      if (!zip) {
+        // A browser does not ask again for a module that failed.
+        return {
+          ok: false,
+          reason:
+            "A part of Atlasdraw did not load. Check your connection, then reload.",
+          notLoaded: true,
+        };
+      }
+      const file = await zip.read(bytes);
       parsed = {
         ...file,
         comments: [...(file.comments ?? [])],

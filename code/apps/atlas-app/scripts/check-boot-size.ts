@@ -53,9 +53,12 @@ const KB = 1024;
 // Lowered 2026-12-25: the viewer draws without the editor (ReadOnlyScene).
 // Viewer 843 KB to 624 KB. The editor is now two chunks and those compress a
 // little worse: 910 KB to 918 KB, under the same budget.
+// Lowered 2026-12-25: the viewer has no zip library (30 KB) and none of the
+// editor's icons (15 KB). Viewer 625 KB to 579 KB. The margin is smaller than
+// either part, so one that comes back fails.
 const BUDGETS: Record<string, number> = {
   editor: 921 * KB,
-  viewer: 635 * KB,
+  viewer: 588 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };
