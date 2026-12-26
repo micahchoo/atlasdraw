@@ -56,7 +56,7 @@
     "test:all": "yarn test:typecheck && yarn test:code && yarn test:other && yarn test:falsifiable && yarn test:app --watch=false",
     "test:app": "vitest",
     "test:falsifiable": "node scripts/find-unfalsifiable-tests.mjs",
-    "test:code": "eslint --max-warnings=0 .",
+    "test:code": "eslint --max-warnings=0 --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
     "test:other": "yarn prettier --list-different",
     "test:typecheck": "yarn build:types && tsc -b && tsc -p packages/tsconfig.fork-tests.json && yarn --cwd ./apps/atlas-app test:typecheck && yarn --cwd ./bench test:typecheck",
     "test:update": "yarn test:app --update --watch=false",
@@ -68,7 +68,7 @@
     "fix:other": "yarn prettier --write",
     "fix": "yarn fix:other && yarn fix:code",
     "prepare": "node scripts/prepare-husky.js",
-    "prettier": "prettier \"**/*.{css,scss,json,md,html,yml,js,mjs,cjs,ts,tsx}\" --ignore-path=.prettierignore",
+    "prettier": "prettier \"**/*.{css,scss,json,md,html,yml,js,mjs,cjs,ts,tsx}\" --ignore-path=.prettierignore --cache --cache-strategy content",
     "rm:build": "rimraf --glob apps/*/dist packages/*/dist packages/*/build",
     "rm:node_modules": "rimraf --glob node_modules apps/*/node_modules packages/*/node_modules",
     "clean-install": "yarn rm:node_modules && yarn install"

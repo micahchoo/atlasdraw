@@ -4,6 +4,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/fork-tests.tsbuildinfo",
     "emitDeclarationOnly": false,
     "declaration": false,
     "types": ["vitest/globals", "@testing-library/jest-dom", "node"]

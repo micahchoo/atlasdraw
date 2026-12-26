@@ -33,6 +33,8 @@ yarn fix                                     # Prettier and ESLint fixes
 yarn workspace @atlasdraw/atlas-app e2e      # Playwright, chromium
 ```
 
+`test:typecheck`, `test:code` and `test:other` skip unchanged files. To check everything again, delete `node_modules/.cache/` and `packages/*/*.tsbuildinfo`. Do that after you upgrade an ESLint plugin: the cache can miss a new plugin version.
+
 ## Architecture notes
 
 ### Packages
