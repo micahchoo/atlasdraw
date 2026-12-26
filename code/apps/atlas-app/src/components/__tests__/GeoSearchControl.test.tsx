@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -125,6 +126,21 @@ describe("GeoSearchControl", () => {
       ).toContain("Paris"),
     );
     fireEvent.keyDown(box, { key: "Enter" });
+    expect(mark()?.name).toBe("Paris");
+    expect(streets).not.toHaveBeenCalled();
+  });
+
+  it("Enter right after the last letter of a city goes there, with no outside search", async () => {
+    places.mockImplementation(async (words) =>
+      words === "Paris" ? [PARIS] : [],
+    );
+    const { box, type, mark } = open();
+    type("Pari");
+    type("Paris");
+    // No wait for the clock: only the answer that is already in memory.
+    await act(async () => {});
+    fireEvent.keyDown(box, { key: "Enter" });
+
     expect(mark()?.name).toBe("Paris");
     expect(streets).not.toHaveBeenCalled();
   });

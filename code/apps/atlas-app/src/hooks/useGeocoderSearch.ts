@@ -8,7 +8,7 @@
 // (VITE_GEOCODER_ENDPOINT), so that search runs only when the user asks for
 // it (searchStreets), and never as they type.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { GeocoderNetworkError } from "@atlasdraw/data";
 
@@ -27,14 +27,14 @@ export type { PlaceHit } from "../services/placeSearch";
 
 export type GeoSearchStatus =
   | "idle" // query too short / empty
-  | "loading" // request in flight (or debounce pending)
+  | "loading" // search running, or the index still downloading
   | "success" // >=1 candidate
   | "empty" // request returned no matches
   | "error"; // load / network failure
 
 export interface UseGeocoderSearchResult {
   query: string;
-  /** Update the query; schedules a debounced candidate search. */
+  /** Update the query and search the bundled index for it at once. */
   setQuery: (query: string) => void;
   results: readonly PlaceHit[];
   status: GeoSearchStatus;
@@ -54,7 +54,6 @@ export interface UseGeocoderSearchResult {
   warm: () => void;
 }
 
-const DEBOUNCE_MS = 250; // local index is in-memory; short debounce feels snappy
 const MIN_QUERY_LENGTH = 2;
 const CANDIDATE_LIMIT = 8;
 
@@ -107,7 +106,6 @@ export function useGeocoderSearch(
   /** Which search the results on show came from. */
   const [searched, setSearched] = useState<"places" | "streets">("places");
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Monotonic id so a slow response for a stale query can't clobber a newer one.
   const queryIdRef = useRef(0);
 
@@ -144,11 +142,6 @@ export function useGeocoderSearch(
       const trimmed = next.trim();
       const queryId = ++queryIdRef.current;
 
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-        debounceRef.current = null;
-      }
-
       if (trimmed.length < MIN_QUERY_LENGTH) {
         setResults([]);
         setStatus("idle");
@@ -157,9 +150,9 @@ export function useGeocoderSearch(
       }
 
       setStatus("loading");
-      debounceRef.current = setTimeout(() => {
-        void runSearch(() => places.search(trimmed, CANDIDATE_LIMIT), queryId);
-      }, DEBOUNCE_MS);
+      // No pause: the index is in memory, so a pause saves no request, and
+      // Enter during one would not find the city just typed.
+      void runSearch(() => places.search(trimmed, CANDIDATE_LIMIT), queryId);
     },
     [places, runSearch],
   );
@@ -174,10 +167,6 @@ export function useGeocoderSearch(
       return null;
     }
     return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-        debounceRef.current = null;
-      }
       const queryId = ++queryIdRef.current;
       setSearched("streets");
       setResults([]);
@@ -190,10 +179,6 @@ export function useGeocoderSearch(
   }, [map, runSearch, searched, status, streets, trimmedQuery]);
 
   const reset = useCallback(() => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
     queryIdRef.current++; // invalidate any in-flight response
     setQueryState("");
     setSearched("places");
@@ -203,14 +188,6 @@ export function useGeocoderSearch(
   }, []);
 
   const warm = useCallback(() => places.warm?.(), [places]);
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-    };
-  }, []);
 
   return {
     query,

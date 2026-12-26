@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Tests for useGeocoderSearch — debounced place search.
+// Tests for useGeocoderSearch — place search as the user types.
 //
 // The hook takes an injectable PlaceSearchSource, so we drive it with a fake
 // source (no module mocking needed). The search backends themselves are tested
@@ -37,7 +37,6 @@ let search: Mock<PlaceSearchSource["search"]>;
 let source: PlaceSources;
 
 beforeEach(() => {
-  vi.useFakeTimers();
   search = vi.fn();
   source = { places: { search }, streets: null };
 });
@@ -55,48 +54,38 @@ describe("useGeocoderSearch — query lifecycle", () => {
     expect(search).not.toHaveBeenCalled();
   });
 
-  it("debounces, then populates results and status=success", async () => {
+  it("searches at once, then populates results and status=success", async () => {
     search.mockResolvedValue([hit({ label: "Paris" })]);
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
 
     act(() => result.current.setQuery("paris"));
     expect(result.current.status).toBe("loading");
-    expect(search).not.toHaveBeenCalled(); // within debounce
+    expect(search.mock.calls).toEqual([["paris", expect.any(Number)]]);
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
-
-    expect(search).toHaveBeenCalledTimes(1);
-    expect(search).toHaveBeenCalledWith("paris", expect.any(Number));
+    await act(async () => {});
     expect(result.current.status).toBe("success");
-    expect(result.current.results).toHaveLength(1);
-    expect(result.current.results[0].label).toBe("Paris");
+    expect(result.current.results.map((r) => r.label)).toEqual(["Paris"]);
   });
 
-  it("collapses rapid keystrokes into a single request (debounce)", async () => {
-    search.mockResolvedValue([]);
+  it("a late answer to earlier words does not replace the newer one", async () => {
+    const answers: Array<(hits: PlaceHit[]) => void> = [];
+    search.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-
     act(() => result.current.setQuery("par"));
-    act(() => result.current.setQuery("pari"));
     act(() => result.current.setQuery("paris"));
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
+    await act(async () => answers[1]([hit({ label: "Paris" })]));
+    await act(async () => answers[0]([hit({ label: "Parma" })]));
 
-    expect(search).toHaveBeenCalledTimes(1);
-    expect(search).toHaveBeenCalledWith("paris", expect.any(Number));
+    expect(result.current.results.map((r) => r.label)).toEqual(["Paris"]);
   });
 
   it("reports status=empty when the source returns no matches", async () => {
     search.mockResolvedValue([]);
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-    act(() => result.current.setQuery("zzzzz"));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
+    await act(async () => result.current.setQuery("zzzzz"));
     expect(result.current.status).toBe("empty");
     expect(result.current.results).toEqual([]);
   });
@@ -104,10 +93,7 @@ describe("useGeocoderSearch — query lifecycle", () => {
   it("reset clears query, results and status back to idle", async () => {
     search.mockResolvedValue([hit()]);
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-    act(() => result.current.setQuery("paris"));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
+    await act(async () => result.current.setQuery("paris"));
     expect(result.current.status).toBe("success");
 
     act(() => result.current.reset());
@@ -121,10 +107,7 @@ describe("useGeocoderSearch — error handling", () => {
   it("sets status=error with a message when the source rejects", async () => {
     search.mockRejectedValue(new Error("place index HTTP 404"));
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-    act(() => result.current.setQuery("paris"));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
+    await act(async () => result.current.setQuery("paris"));
     expect(result.current.status).toBe("error");
     expect(result.current.errorMessage).toBeTruthy();
   });
@@ -144,6 +127,7 @@ describe("useGeocoderSearch — streets", () => {
   });
 
   it("typing never asks the server", async () => {
+    vi.useFakeTimers();
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
     act(() => result.current.setQuery("mg road"));
     await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -155,8 +139,7 @@ describe("useGeocoderSearch — streets", () => {
   it("searchStreets asks it once, with the area of the map to 0.1 degree and no closer than that", async () => {
     const map = makeMap();
     const { result } = renderHook(() => useGeocoderSearch(map, source));
-    act(() => result.current.setQuery("mg road"));
-    await act(() => vi.advanceTimersByTimeAsync(250));
+    await act(async () => result.current.setQuery("mg road"));
 
     await act(async () => result.current.searchStreets!());
 
@@ -171,8 +154,7 @@ describe("useGeocoderSearch — streets", () => {
   it("shows none of the old results while it asks", async () => {
     search.mockResolvedValue([hit()]);
     const { result } = renderHook(() => useGeocoderSearch(makeMap(), source));
-    act(() => result.current.setQuery("paris"));
-    await act(() => vi.advanceTimersByTimeAsync(250));
+    await act(async () => result.current.setQuery("paris"));
     streetSearch.mockReturnValue(new Promise(() => {}));
 
     act(() => result.current.searchStreets!());
