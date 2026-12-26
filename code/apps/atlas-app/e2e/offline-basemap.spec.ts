@@ -70,7 +70,7 @@ test("a new map draws labels with no other host reachable", async ({
  * The editor starts on a blank document, whose basemap is the remote
  * "Bright", while it reads the saved map. It must not draw that one: the
  * host would get the place the saved map shows
- * (docs/architecture/adr/0006-what-leaves-the-browser.md).
+ * (docs/architecture/adr/0006-telemetry.md).
  */
 test("a saved map on the bundled basemap asks no remote basemap when it opens", async ({
   page,
