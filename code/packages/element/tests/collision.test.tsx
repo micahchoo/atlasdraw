@@ -1,4 +1,4 @@
-import { arrayToMap, reseed } from "@atlasdraw/common";
+import { arrayToMap, reseed, ROUNDNESS } from "@atlasdraw/common";
 import { type GlobalPoint, type LocalPoint, pointFrom } from "@atlasdraw/math";
 import { Excalidraw } from "@atlasdraw/excalidraw";
 import { API } from "@atlasdraw/excalidraw/tests/helpers/api";
@@ -37,6 +37,48 @@ describe("check rotated elements can be hit:", () => {
     });
     expect(hit).toBe(true);
   });
+});
+
+describe("a filled rounded box", () => {
+  // Scene units per screen pixel at map zooms 22, 4 and 1.
+  it.each([1, 2 ** 18, 2 ** 21])(
+    "is hit at every point inside it when a pixel is %d scene units",
+    (unit) => {
+      const [width, height, inset] = [200, 80, 10];
+      const element = {
+        ...API.createElement({
+          type: "rectangle",
+          width: width * unit,
+          height: height * unit,
+          backgroundColor: "#a5d8ff",
+          roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
+        }),
+        customData: { atlas: { unit } },
+      };
+      const elementsMap = arrayToMap([element]);
+
+      // The half pixel keeps the points off the lines from the center to where
+      // a side meets a corner: a point exactly there is missed at every unit.
+      const missed: string[] = [];
+      for (let x = inset + 0.5; x <= width - inset; x += 5) {
+        for (let y = inset; y <= height - inset; y += 5) {
+          const hit = hitElementItself({
+            point: pointFrom<GlobalPoint>(
+              element.x + x * unit,
+              element.y + y * unit,
+            ),
+            element,
+            threshold: unit,
+            elementsMap,
+          });
+          if (!hit) {
+            missed.push(`${x},${y}`);
+          }
+        }
+      }
+      expect(missed).toEqual([]);
+    },
+  );
 });
 
 describe("hitElementItself cache", () => {
