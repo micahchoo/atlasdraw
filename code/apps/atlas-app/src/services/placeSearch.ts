@@ -82,29 +82,71 @@ function nearLargerCity(
   return nearest ? `near ${nearest.n}` : undefined;
 }
 
+/** The letters in the index that Unicode does not split into letter + accent. */
+const PLAIN_LETTERS: Record<string, string> = {
+  ł: "l",
+  ø: "o",
+  đ: "d",
+  ð: "d",
+  ı: "i",
+  "’": "'",
+};
+
+/**
+ * `text` in lower case and without accents, so "sao paulo" finds "São Paulo".
+ * Only the accents of U+0300–U+036F go: in other scripts a combining mark can
+ * be a vowel.
+ */
+function fold(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[łøđðı’]/g, (letter) => PLAIN_LETTERS[letter]);
+}
+
+/**
+ * The folded names of each list, in its order. To fold 6,000 names takes a
+ * phone longer than to search them, so it is done once, not on each key press.
+ */
+const foldedLists = new WeakMap<readonly IndexedPlace[], string[]>();
+
+function foldedNames(places: readonly IndexedPlace[]): string[] {
+  let names = foldedLists.get(places);
+  if (!names) {
+    names = places.map((p) => fold(p.n));
+    foldedLists.set(places, names);
+  }
+  return names;
+}
+
 /**
  * Pure, synchronous ranked search over a pre-loaded place list. The list is
  * assumed pre-sorted by importance (population_rank desc), so within each match
- * tier we preserve order. Tiering: exact name > prefix > substring.
+ * tier we preserve order. Tiering: name spelled as typed > name that differs
+ * only by its accents > prefix > substring.
  */
 export function searchPlaces(
   places: readonly IndexedPlace[],
   query: string,
   limit: number,
 ): PlaceHit[] {
-  const q = query.trim().toLowerCase();
+  const typed = query.trim().toLowerCase();
+  const q = fold(typed);
   if (q === "") {
     return [];
   }
 
   const exact: IndexedPlace[] = [];
+  const sameLetters: IndexedPlace[] = [];
   const prefix: IndexedPlace[] = [];
   const substr: IndexedPlace[] = [];
 
-  for (const p of places) {
-    const name = p.n.toLowerCase();
+  const names = foldedNames(places);
+  for (const [i, p] of places.entries()) {
+    const name = names[i];
     if (name === q) {
-      exact.push(p);
+      (p.n.toLowerCase() === typed ? exact : sameLetters).push(p);
     } else if (name.startsWith(q)) {
       prefix.push(p);
     } else if (name.includes(q)) {
@@ -112,7 +154,10 @@ export function searchPlaces(
     }
   }
 
-  const found = [...exact, ...prefix, ...substr].slice(0, limit);
+  const found = [...exact, ...sameLetters, ...prefix, ...substr].slice(
+    0,
+    limit,
+  );
   return found.map((p, i) => {
     // The largest of the places with one name comes first and is the one
     // most people mean; the others say which one they are.

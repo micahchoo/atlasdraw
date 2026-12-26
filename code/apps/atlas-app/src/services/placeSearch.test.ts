@@ -24,6 +24,24 @@ const PLACES = [
   { n: "Paris", x: -95.5555, y: 33.6609, k: "locality", r: 6 }, // Paris, Texas
 ];
 
+/** `name` as a person types it on a keyboard that has no accents. */
+function typedPlain(name: string): string {
+  const letters: Record<string, string> = {
+    ł: "l",
+    Ł: "L",
+    ø: "o",
+    Ø: "O",
+    đ: "d",
+    Đ: "D",
+    ð: "d",
+    ı: "i",
+    "’": "'",
+  };
+  return Array.from(name.normalize("NFD"), (c) => letters[c] ?? c)
+    .filter((c) => c < "\u0300" || c > "\u036f")
+    .join("");
+}
+
 describe("searchPlaces — matching + ranking", () => {
   it("returns [] for an empty query", () => {
     expect(searchPlaces(PLACES, "", 8)).toEqual([]);
@@ -119,8 +137,41 @@ describe("searchPlaces — places that share a name", () => {
   });
 });
 
+describe("searchPlaces — accents", () => {
+  const labels = (places: Parameters<typeof searchPlaces>[0], query: string) =>
+    searchPlaces(places, query, 8).map((h) => h.label);
+
+  it("finds a name typed without its accents, and shows it with them", () => {
+    const places = [
+      { n: "São Paulo", x: -48, y: -22, k: "region", r: 15 },
+      { n: "São Paulo", x: -46.6, y: -23.5, k: "locality", r: 14 },
+      { n: "Cancún", x: -86.8, y: 21.2, k: "locality", r: 11 },
+      { n: "İzmir", x: 27.1, y: 38.4, k: "locality", r: 11 },
+      { n: "Łódź", x: 19.5, y: 51.8, k: "locality", r: 10 },
+    ];
+    expect(labels(places, "cancun")).toEqual(["Cancún"]);
+    expect(labels(places, "sao paulo")).toEqual(["São Paulo", "São Paulo"]);
+    expect(labels(places, "izmir")).toEqual(["İzmir"]);
+    expect(labels(places, "lodz")).toEqual(["Łódź"]);
+    expect(labels(places, "CANCÚN")).toEqual(["Cancún"]);
+  });
+
+  it("puts the name spelled as typed before one that differs by an accent", () => {
+    const places = [
+      { n: "Cordoba", x: -64.2, y: -31.4, k: "locality", r: 11 },
+      { n: "Córdoba", x: -4.8, y: 37.9, k: "locality", r: 9 },
+    ];
+    expect(labels(places, "Córdoba")).toEqual(["Córdoba", "Cordoba"]);
+    expect(labels(places, "Cordoba")).toEqual(["Cordoba", "Córdoba"]);
+  });
+
+  it("finds nothing for an accent with no letter", () => {
+    expect(labels(PLACES, "\u0301\u0301")).toEqual([]);
+  });
+});
+
 describe("the bundled index", () => {
-  const { places } = JSON.parse(
+  const { places }: { places: typeof PLACES } = JSON.parse(
     readFileSync(
       join(__dirname, "../../public/data/places-index.json"),
       "utf8",
@@ -136,6 +187,27 @@ describe("the bundled index", () => {
     expect(named("São Paulo")).toEqual(["region", "city"]);
     // Places that only share a name stay.
     expect(named("London").length).toBeGreaterThan(1);
+  });
+
+  it("answers every Latin name typed on a keyboard without accents", () => {
+    const missed = places
+      .map(({ n }) => ({ n, typed: typedPlain(n) }))
+      .filter(({ n, typed }) => typed !== n && /^[ -~]+$/.test(typed))
+      .filter(
+        ({ n, typed }) =>
+          !searchPlaces(places, typed, places.length).some(
+            (h) => h.label === n,
+          ),
+      )
+      .map(({ n }) => n);
+    expect(missed).toEqual([]);
+  });
+
+  it("puts a name first when it is typed as the index spells it", () => {
+    const wrong = places
+      .filter(({ n }) => searchPlaces(places, n, 1)[0]?.label !== n)
+      .map(({ n }) => n);
+    expect(wrong).toEqual([]);
   });
 });
 
