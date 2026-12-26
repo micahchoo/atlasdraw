@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Leaving the page before a save can finish: `keep` writes the map down, and
+// the next load, open or list of any page saves it. Each "page" is a store
+// of its own over one database and one set of Web Locks. A page that is gone
+// is one that kept its map and never saved.
+//
+// Per .claude/rules/test-fixtures.md: this file owns its own fakes.
+
+import "fake-indexeddb/auto";
+import { openDB } from "idb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AtlasdrawDocument } from "@atlasdraw/data";
+
+import { createPersistenceStore, type PersistenceStore } from "../persistence";
+
+import type { Locks } from "../documentStore";
+
+const ID = "01J0000000000000000000000A";
+const day = (n: number) => `2026-05-0${n}T00:00:00.000Z`;
+
+/** A map whose title says which version it is. */
+const map = (title: string, updatedAt: string, id = ID): AtlasdrawDocument => ({
+  manifest: {
+    id,
+    version: 2,
+    title,
+    createdAt: day(1),
+    updatedAt,
+    basemap: { type: "registry", id: "default" },
+    camera: { center: [0, 0], zoom: 4, bearing: 0, pitch: 0 },
+    world: { z0: 22, origin: { x: 0, y: 0 } },
+    layers: [],
+    permissions: { publicView: false },
+  },
+  scene: [],
+  layers: new Map(),
+  styleRef: {},
+  files: new Map(),
+});
+
+/** Exclusive locks that two pages share. */
+function sharedLocks(): Locks {
+  const held = new Set<string>();
+  return {
+    request: async (name, _options, callback) => {
+      if (held.has(name)) {
+        return callback(null);
+      }
+      held.add(name);
+      try {
+        return await callback({ name });
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+}
+
+let n = 0;
+let dbName: string;
+let locks: Locks;
+let pages: PersistenceStore[];
+
+/** A new tab; `load` opens its connection, as the editor does at the start. */
+async function openPage() {
+  const store = createPersistenceStore({ dbName, locks, tabStorage: null });
+  pages.push(store);
+  return { store, doc: await store.load() };
+}
+
+async function raw<T>(
+  run: (db: Awaited<ReturnType<typeof openDB>>) => Promise<T>,
+): Promise<T> {
+  const db = await openDB(dbName);
+  try {
+    return await run(db);
+  } finally {
+    db.close();
+  }
+}
+const record = (id = ID) => raw((db) => db.get("state", `pending:${id}`));
+const slot = () => raw((db) => db.get("state", `doc:${ID}`));
+const titles = async (store: PersistenceStore) =>
+  (await store.list()).map((m) => m.title).sort();
+
+beforeEach(() => {
+  dbName = `atlasdraw-keep-${++n}-${Date.now()}`;
+  locks = sharedLocks();
+  pages = [];
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  await Promise.all(pages.map((p) => p.close()));
+  vi.restoreAllMocks();
+});
+
+describe("a page that is left before its save finishes", () => {
+  it("the next load opens the last edit; nothing is left over and no map is added", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    a.store.keep(map("last edit", day(3)));
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("last edit");
+    expect(b.doc?.manifest.id).toBe(ID);
+    expect(await titles(b.store)).toEqual(["last edit"]);
+    expect(await record()).toBeUndefined();
+  });
+
+  it("a first visit: the map was never saved, and is there", async () => {
+    const a = await openPage();
+    a.store.keep(map("first map", day(2)));
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("first map");
+    expect(await record()).toBeUndefined();
+  });
+
+  it("My maps shows it without a load", async () => {
+    const a = await openPage();
+    const b = await openPage();
+    a.store.keep(map("first map", day(2)));
+
+    expect(await titles(b.store)).toEqual(["first map"]);
+  });
+
+  it("a save under way when the page was left lands too: still one map", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    const underWay = a.store.save(map("one edit", day(3)));
+    a.store.keep(map("two edits", day(4)));
+    await underWay;
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("two edits");
+    expect(await titles(b.store)).toEqual(["two edits"]);
+  });
+
+  it("the page lives on: its own save covers what it kept", async () => {
+    const a = await openPage();
+    const doc = map("edit", day(2));
+    a.store.keep(doc);
+    await a.store.save(doc);
+
+    expect(await record()).toBeUndefined();
+  });
+
+  it("keep before the browser's storage is open does nothing and does not throw", () => {
+    const store = createPersistenceStore({ dbName, locks, tabStorage: null });
+    expect(() => store.keep(map("x", day(2)))).not.toThrow();
+  });
+});
+
+describe("a kept map never replaces newer work", () => {
+  it("another tab saved since: its map stays as it is, and the edit becomes a map of its own, once", async () => {
+    const a = await openPage();
+    await a.store.save(map("Plan", day(2)));
+    const b = await openPage();
+    await b.store.save(map("Plan", day(3)));
+    const newer = await slot();
+    // The stale tab's edit is later than the newer save.
+    a.store.keep(map("Plan", day(4)));
+
+    const c = await openPage();
+
+    expect(c.doc?.manifest.updatedAt).toBe(day(3));
+    expect(await slot()).toEqual(newer);
+    expect(await titles(c.store)).toEqual(["Plan", "Plan 2"]);
+    const copy = (await c.store.list()).find((m) => m.title === "Plan 2")!;
+    expect(copy.updatedAt).toBe(day(4));
+    expect((await c.store.read(copy.id))?.manifest.id).toBe(copy.id);
+    expect(await record()).toBeUndefined();
+    expect(await titles((await openPage()).store)).toHaveLength(2);
+  });
+
+  it("a later save in another tab does not delete the stale tab's edit", async () => {
+    const a = await openPage();
+    await a.store.save(map("Plan", day(2)));
+    const b = await openPage();
+    // The other tab was hidden once, and saved what it kept.
+    b.store.keep(map("Plan", day(2)));
+    await b.store.save(map("Plan", day(2)));
+    a.store.keep(map("Plan", day(3)));
+    await b.store.save(map("Plan", day(4)));
+
+    expect(await record()).toBeDefined();
+  });
+
+  it("keep both: the copy that answers a conflict covers what was kept", async () => {
+    const a = await openPage();
+    const edit = map("Plan", day(3));
+    a.store.keep(edit);
+    await a.store.save(map("Plan copy", day(3), `${ID.slice(0, -1)}B`), {
+      insteadOf: ID,
+    });
+
+    expect(await record()).toBeUndefined();
+  });
+
+  it.each([
+    ["older than", day(2)],
+    ["as old as", day(3)],
+  ])(
+    "a record %s the saved map is dropped and changes nothing",
+    async (_age, at) => {
+      const a = await openPage();
+      await a.store.save(map("saved", day(3)));
+      const before = await slot();
+      a.store.keep(map("old", at));
+
+      const b = await openPage();
+
+      expect(b.doc?.manifest.title).toBe("saved");
+      expect(await slot()).toEqual(before);
+      expect(await titles(b.store)).toEqual(["saved"]);
+      expect(await record()).toBeUndefined();
+    },
+  );
+
+  it("a map that a live tab holds is left to that tab", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    const lease = await a.store.claim(ID);
+    a.store.keep(map("edit", day(3)));
+    const kept = await record();
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("saved");
+    expect(await record()).toEqual(kept);
+
+    // That tab goes: now the edit is anyone's to save, and the lock is free.
+    if (lease.kind === "lease") {
+      lease.release();
+    }
+    expect((await openPage()).doc?.manifest.title).toBe("edit");
+    expect((await b.store.claim(ID)).kind).toBe("lease");
+  });
+
+  it.each<[string, (doc: AtlasdrawDocument) => unknown]>([
+    ["is not a map", () => ({ doc: "gone" })],
+    ["has lost its layers", (doc) => ({ ...doc, layers: undefined })],
+    ["has a drawing that is damaged", (doc) => ({ ...doc, scene: [7] })],
+    [
+      "has a frame that is damaged",
+      (doc) => ({ ...doc, manifest: { ...doc.manifest, world: null } }),
+    ],
+    [
+      "is from a newer Atlasdraw",
+      (doc) => ({ ...doc, manifest: { ...doc.manifest, version: 99 } }),
+    ],
+    [
+      "is from a newer Atlasdraw, and older than the saved map",
+      (doc) => ({
+        ...doc,
+        manifest: { ...doc.manifest, version: 99, updatedAt: day(1) },
+      }),
+    ],
+  ])(
+    "a record that %s stays, and the saved map opens",
+    async (_what, damage) => {
+      const a = await openPage();
+      await a.store.save(map("saved", day(2)));
+      const before = await slot();
+      a.store.keep(map("edit", day(3)));
+      const damaged = await raw(async (db) => {
+        const kept = await db.get("state", `pending:${ID}`);
+        const bad = { ...kept, doc: damage(kept.doc) };
+        await db.put("state", bad, `pending:${ID}`);
+        return bad;
+      });
+
+      const b = await openPage();
+
+      expect(b.doc?.manifest.title).toBe("saved");
+      expect(await slot()).toEqual(before);
+      expect(await titles(b.store)).toEqual(["saved"]);
+      expect(await record()).toEqual(damaged);
+    },
+  );
+});
+
+describe("a deleted map does not come back", () => {
+  it("deleting a map deletes what was kept of it", async () => {
+    const a = await openPage();
+    const b = await openPage();
+    a.store.keep(map("never saved", day(2)));
+    await b.store.remove(ID);
+
+    const c = await openPage();
+
+    expect(c.doc).toBeNull();
+    expect(await titles(c.store)).toEqual([]);
+  });
+
+  it("a tab that still had it open leaves after the delete", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    await (await openPage()).store.remove(ID);
+    a.store.keep(map("edit", day(3)));
+
+    const c = await openPage();
+
+    expect(c.doc).toBeNull();
+    expect(await titles(c.store)).toEqual([]);
+    expect(await record()).toBeUndefined();
+  });
+});

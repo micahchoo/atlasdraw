@@ -10,8 +10,14 @@
 // Autosave timing: a 1 s trailing-edge debounce with a 5 s ceiling (see
 // `startAutoSave`). What needs a save is the editor's history's to say
 // (session/history.ts#dirty); this module keeps no dirty flag of its own.
+//
+// Leaving the page: a save makes a zip first, and the page is gone before
+// the zip is ready. So `keep` writes the plain document in the event handler
+// itself, as `pending:<id>`, and the next load, open or list saves it
+// (`settleKept`).
 
 import { openDB, type IDBPDatabase } from "idb";
+import { ulid } from "ulid";
 import {
   AtlasdrawFormatError,
   AtlasdrawWriteCache,
@@ -22,13 +28,17 @@ import {
   type Camera,
 } from "@atlasdraw/data";
 
+import { freshNames } from "../lib/freshNames";
 import { safeFileName } from "../lib/safeFileName";
 
+import { admit } from "./documentGate";
 import { documentFromExcalidrawJson } from "./documentIO";
 import {
+  PENDING_PREFIX,
   STORE,
   createDocumentStore,
   docKey,
+  pendingKey,
   storedToBlob,
   summaryKey,
   type Conflict,
@@ -134,18 +144,44 @@ function isSummary(v: unknown): v is DocumentSummary {
   );
 }
 
+/** A `pending:<id>` record: the map as the page was left. */
+interface KeptMap {
+  readonly doc: AtlasdrawDocument;
+  /** The slot revision the map was read or last saved at; null for none. */
+  readonly base: number | null;
+  /** The store that wrote it (DocumentStore.session). */
+  readonly by: string;
+}
+
+function isKeptMap(v: unknown): v is KeptMap {
+  const k = v as Partial<KeptMap> | undefined;
+  return (
+    typeof k?.by === "string" &&
+    (k.base === null || typeof k.base === "number") &&
+    typeof k.doc?.manifest?.id === "string" &&
+    typeof k.doc.manifest.updatedAt === "string" &&
+    typeof k.doc.manifest.version === "number"
+  );
+}
+
 export interface PersistenceStore {
   /**
    * Serialize doc into its own IndexedDB slot (by manifest id) and make it
    * the one a reload opens. A Conflict, and
    * no write, when the slot holds a newer copy (DocumentStore.save): the
    * caller asks the user, then saves with `over` the stored revision to
-   * replace it, or saves a copy under a new id.
+   * replace it, or saves a copy under a new id, with `insteadOf` the old one.
    */
   save(
     doc: AtlasdrawDocument,
-    options?: { over?: number },
+    options?: { over?: number; insteadOf?: string },
   ): Promise<SaveResult>;
+  /**
+   * The page is being left: write `doc` down before this call returns to the
+   * browser, for the next load to save. Never throws. A page that lives on
+   * saves as usual, and that save deletes what was kept.
+   */
+  keep(doc: AtlasdrawDocument): void;
   /** Hold the map for this tab (DocumentStore.claim). */
   claim(
     id: string,
@@ -212,6 +248,8 @@ export function createPersistenceStore(
   const dbName = options.dbName ?? DB_NAME;
 
   let dbPromise: Promise<IDBPDatabase> | null = null;
+  // The open connection, for `keep`, which has no time to wait for one.
+  let connection: IDBPDatabase | null = null;
   const db = (): Promise<IDBPDatabase> => {
     if (!dbPromise) {
       dbPromise = openDB(dbName, DB_VERSION, {
@@ -221,6 +259,10 @@ export function createPersistenceStore(
           }
         },
       });
+      void dbPromise.then(
+        (database) => (connection = database),
+        () => undefined,
+      );
     }
     return dbPromise;
   };
@@ -231,16 +273,19 @@ export function createPersistenceStore(
   );
   const tab =
     options.tabStorage === undefined ? sessionStore() : options.tabStorage;
-  const rememberOpen = async (
-    database: IDBPDatabase,
-    id: string,
-  ): Promise<void> => {
-    await database.put(STORE, id, KEY_LAST_OPENED);
+  const rememberInTab = (id: string): void => {
     try {
       tab?.setItem(TAB_LAST_OPENED, id);
     } catch {
       /* storage full or refused: the IDB key still holds it */
     }
+  };
+  const rememberOpen = async (
+    database: IDBPDatabase,
+    id: string,
+  ): Promise<void> => {
+    await database.put(STORE, id, KEY_LAST_OPENED);
+    rememberInTab(id);
   };
   /**
    * The slot revision each map was read or last saved at, in this tab. A map
@@ -248,6 +293,8 @@ export function createPersistenceStore(
    * compared by updatedAt.
    */
   const bases = new Map<string, number>();
+  /** The updatedAt of each map this store wrote with `keep`, until saved. */
+  const kept = new Map<string, string>();
 
   // Incremental-write cache: text entries whose serialized JSON is unchanged
   // since the previous write are carried over from that archive without
@@ -271,25 +318,34 @@ export function createPersistenceStore(
 
   const save = (
     doc: AtlasdrawDocument,
-    saveOptions: { over?: number } = {},
+    saveOptions: { over?: number; insteadOf?: string } = {},
   ): Promise<SaveResult> => {
     return enqueueWrite(async () => {
       const blob = await write(doc, { cache: writeCache });
-      const id = doc.manifest.id;
+      const { id, updatedAt } = doc.manifest;
+      // Only what this page kept, and only if this save is as new: a later
+      // edit, or another tab's, is not in these bytes.
+      const covered = () =>
+        [id, saveOptions.insteadOf ?? id].filter((k) => {
+          const at = kept.get(k);
+          return at !== undefined && at <= updatedAt;
+        });
       const result = await documents.save(
         id,
         blob,
         saveOptions.over ?? bases.get(id) ?? null,
         {
           title: doc.manifest.title,
-          updatedAt: doc.manifest.updatedAt,
+          updatedAt,
           version: doc.manifest.version,
         },
+        () => covered().map(pendingKey),
       );
       if (result.kind === "conflict") {
         return result;
       }
       bases.set(id, result.revision);
+      covered().forEach((k) => kept.delete(k));
       const database = await db();
       await rememberOpen(database, id);
       // The older single slot held this document or an earlier one; either
@@ -297,6 +353,135 @@ export function createPersistenceStore(
       await database.delete(STORE, KEY_LEGACY_CURRENT);
       return result;
     });
+  };
+
+  const keep = (doc: AtlasdrawDocument): void => {
+    const { id, updatedAt } = doc.manifest;
+    if (!connection) {
+      return;
+    }
+    try {
+      const record: KeptMap = {
+        doc,
+        base: bases.get(id) ?? null,
+        by: documents.session,
+      };
+      const tx = connection.transaction(STORE, "readwrite");
+      const failed = (err: unknown) =>
+        console.warn("[persistence] could not keep the map on leave", err);
+      tx.done.catch(failed);
+      tx.store.put(record, pendingKey(id)).catch(() => undefined);
+      tx.store.put(id, KEY_LAST_OPENED).catch(() => undefined);
+      kept.set(id, updatedAt);
+      // Do not wait for the requests' events: the page may not get them.
+      tx.commit();
+      rememberInTab(id);
+    } catch (err) {
+      console.warn("[persistence] could not keep the map on leave", err);
+    }
+  };
+
+  /**
+   * Save one kept map to its slot. If the slot has moved on under another
+   * page, the slot stays as it is and the kept map becomes a map of its own.
+   */
+  const settleOne = async (
+    database: IDBPDatabase,
+    key: string,
+  ): Promise<void> => {
+    const record: unknown = await database.get(STORE, key);
+    if (!isKeptMap(record)) {
+      throw new Error("not a map this build can read");
+    }
+    const { doc, base, by } = record;
+    const { id, updatedAt, version } = doc.manifest;
+    if (version > CURRENT_MANIFEST_VERSION) {
+      throw new Error("written by a newer build");
+    }
+    if (by === documents.session) {
+      return; // This page is alive; its own save covers it.
+    }
+    const revision = await documents.revision(id);
+    const summary = (await database.get(STORE, summaryKey(id))) as
+      | StoredSummary
+      | undefined;
+    const deleted = revision === null && base !== null && !summary;
+    if (
+      deleted ||
+      (revision !== null && (summary?.updatedAt ?? "") >= updatedAt)
+    ) {
+      await database.delete(STORE, key);
+      return;
+    }
+    // `by`: a save that was under way when the page was left can still land,
+    // and raises the revision above `base`. It is the same page's work.
+    const follows =
+      revision === null || revision === base || summary?.by === by;
+    const map: AtlasdrawDocument = follows
+      ? doc
+      : {
+          ...doc,
+          manifest: {
+            ...doc.manifest,
+            id: ulid(),
+            title: freshNames((await summaries()).map((m) => m.title))(
+              doc.manifest.title,
+            ),
+          },
+        };
+    // The slot may be good, so the bytes are read back before they replace it.
+    const bytes = await write(map);
+    const checked = await admit(await read(bytes), "file");
+    if (!checked.ok || Object.values(checked.dropped).some((n) => n > 0)) {
+      throw new Error(checked.ok ? "a part is damaged" : checked.reason);
+    }
+    const result = await documents.save(
+      map.manifest.id,
+      bytes,
+      follows ? revision : null,
+      { title: map.manifest.title, updatedAt, version },
+      () => [key],
+    );
+    if (result.kind === "conflict") {
+      throw new Error("the saved map changed meanwhile");
+    }
+  };
+
+  /**
+   * Save what pages kept as they were left. A map that a live tab holds is
+   * that tab's to save. A record that cannot be saved stays, and never stops
+   * the caller.
+   */
+  const settleAll = async (): Promise<void> => {
+    const database = await db();
+    const keys = await database.getAllKeys(
+      STORE,
+      IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
+    );
+    for (const key of keys.map(String)) {
+      const lease = await documents.claim(key.slice(PENDING_PREFIX.length));
+      if (lease.kind !== "lease") {
+        continue;
+      }
+      try {
+        await settleOne(database, key);
+      } catch (err) {
+        console.warn(`[persistence] ${key} is kept, not saved`, err);
+      } finally {
+        lease.release();
+      }
+    }
+  };
+  let settling: Promise<void> | null = null;
+  const settleKept = (): Promise<void> => {
+    settling ??= settleAll()
+      .catch((err) => {
+        console.warn("[persistence] could not look for kept maps", err);
+      })
+      .finally(() => {
+        settling = null;
+      });
+    return settling;
   };
 
   /** Read one slot; an unreadable copy is moved aside, then the error thrown. */
@@ -342,6 +527,7 @@ export function createPersistenceStore(
   };
 
   const load = async (): Promise<AtlasdrawDocument | null> => {
+    await settleKept();
     const database = await db();
     let ownId: string | null = null;
     try {
@@ -361,17 +547,22 @@ export function createPersistenceStore(
   };
 
   const list = async (): Promise<DocumentSummary[]> => {
+    await settleKept();
+    return summaries();
+  };
+
+  const summaries = async (): Promise<DocumentSummary[]> => {
     const database = await db();
     const keys = (await database.getAllKeys(STORE))
       .map(String)
       .filter((k) => k.startsWith(DOC_PREFIX));
-    const summaries: DocumentSummary[] = [];
+    const found: DocumentSummary[] = [];
     for (const key of keys) {
       const id = key.slice(DOC_PREFIX.length);
       const summary: unknown = await database.get(STORE, summaryKey(id));
       if (isSummary(summary)) {
         const version = (summary as Partial<StoredSummary>).version;
-        summaries.push({
+        found.push({
           id: summary.id,
           title: summary.title,
           updatedAt: summary.updatedAt,
@@ -386,14 +577,14 @@ export function createPersistenceStore(
       const stored = (await database.get(STORE, key)) as StoredBlob;
       try {
         const { manifest } = await read(storedToBlob(stored));
-        summaries.push({
+        found.push({
           id: manifest.id,
           title: manifest.title,
           updatedAt: manifest.updatedAt,
         });
       } catch (err) {
         if (isNewerBuildError(err)) {
-          summaries.push({
+          found.push({
             id,
             title: id,
             updatedAt: "",
@@ -404,12 +595,13 @@ export function createPersistenceStore(
         // moved aside.
       }
     }
-    return summaries.sort((a, b) =>
+    return found.sort((a, b) =>
       a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
     );
   };
 
   const open = async (id: string): Promise<AtlasdrawDocument | null> => {
+    await settleKept();
     const database = await db();
     const doc = await readMap(database, id);
     if (doc) {
@@ -427,6 +619,8 @@ export function createPersistenceStore(
       await database.delete(STORE, docKey(id));
       await database.delete(STORE, summaryKey(id));
       await database.delete(STORE, handleKey(id));
+      await database.delete(STORE, pendingKey(id));
+      kept.delete(id);
       handles.delete(id);
       bases.delete(id);
       if ((await database.get(STORE, KEY_LAST_OPENED)) === id) {
@@ -627,11 +821,13 @@ export function createPersistenceStore(
       const database = await dbPromise;
       database.close();
       dbPromise = null;
+      connection = null;
     }
   };
 
   return {
     save,
+    keep,
     claim: (id, claimOptions) => documents.claim(id, claimOptions),
     read: readById,
     load,
@@ -659,17 +855,18 @@ export interface AutoSave {
   /**
    * Save the document now, dirty or not, past the delay. On success the
    * history is saved at the position read before the document was. Null
-   * when there is nothing to save here (`getDoc` gave null).
+   * when there is nothing to save here (`getDoc` gave null). `leaving`: the
+   * page may end before the save does, so keep the document first.
    */
-  saveNow(): Promise<AutoSaved> | null;
+  saveNow(options?: { leaving?: boolean }): Promise<AutoSaved> | null;
   /** Clear the timers and stop following the history. */
   stop(): void;
 }
 
 export interface AutoSaveOptions {
   /**
-   * Trailing-edge debounce after the last edit. Short, because a reload
-   * loses what is not yet written: the page ends before a save can.
+   * Trailing-edge debounce after the last edit. Short, because a crash of
+   * the browser loses what is not yet written.
    */
   intervalMs?: number;
   /** The longest an edit waits while edits keep coming. */
@@ -729,12 +926,15 @@ export function startAutoSave(
     }
   };
 
-  const saveNow = (): Promise<AutoSaved> | null => {
+  const saveNow = ({ leaving = false } = {}): Promise<AutoSaved> | null => {
     clearTimers();
     const at = history.position;
     const doc = getDoc();
     if (!doc) {
       return null;
+    }
+    if (leaving) {
+      store.keep(doc);
     }
     // The store's write chain serializes writes. The history is marked only
     // after the IDB write commits: "saved" before durability is dishonest.

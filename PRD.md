@@ -41,5 +41,5 @@ Fix what stops two of them. Then decide what is next.
 ## Known gaps
 
 - Safari has not been tested, for long links or for anything else.
-- A shape drawn less than about one second before the tab closes can be lost.
+- If the browser itself crashes, the last second of drawing (up to five seconds of quick edits) can be lost. Closing or reloading the tab loses nothing in Chromium and Firefox.
 - A link cannot be shortened, taken back or changed.

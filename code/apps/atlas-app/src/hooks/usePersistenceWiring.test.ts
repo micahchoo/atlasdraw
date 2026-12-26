@@ -43,6 +43,7 @@ const ADMITTED_FAKE_DOC = expect.objectContaining({
 function makeFakeStore(overrides: Partial<PersistenceStore> = {}) {
   const store: PersistenceStore = {
     save: vi.fn(async () => ({ kind: "saved" as const, revision: 1 })),
+    keep: vi.fn(),
     claim: vi.fn(async (id: string) => ({
       kind: "lease" as const,
       id,
@@ -128,6 +129,46 @@ describe("usePersistenceWiring — closing the tab", () => {
     expect(store.save).toHaveBeenCalledTimes(1);
   });
 
+  it("a close sends both events: the map is kept once, before its save starts", () => {
+    const store = makeFakeStore();
+    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+      store,
+    );
+    renderHook(() =>
+      usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
+    );
+    edit();
+
+    window.dispatchEvent(new Event("pagehide"));
+    hide();
+
+    expect(store.keep).toHaveBeenCalledTimes(1);
+    expect(store.save).toHaveBeenCalledTimes(1);
+    expect(store.keep).toHaveBeenCalledBefore(store.save as never);
+  });
+
+  it("a save on leave that failed is tried again on the next leave", async () => {
+    const store = makeFakeStore({
+      save: vi.fn(async () => {
+        throw new Error("no space");
+      }),
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+      store,
+    );
+    renderHook(() =>
+      usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
+    );
+    edit();
+
+    hide();
+    await new Promise((r) => setTimeout(r, 0));
+    hide();
+
+    expect(store.keep).toHaveBeenCalledTimes(2);
+  });
+
   it("saves unsaved changes when the editor unmounts (a crash), before the store closes", async () => {
     const store = makeFakeStore();
     vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
@@ -162,6 +203,7 @@ describe("usePersistenceWiring — closing the tab", () => {
     hide();
 
     expect(store.save).not.toHaveBeenCalled();
+    expect(store.keep).not.toHaveBeenCalled();
   });
 });
 

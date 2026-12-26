@@ -16,6 +16,8 @@
 // The store decides; it never asks. The editor asks only when it gets a
 // Conflict or a HeldElsewhere back (hooks/usePersistenceWiring.ts).
 
+import { ulid } from "ulid";
+
 import type { IDBPDatabase } from "idb";
 
 export const STORE = "state";
@@ -26,6 +28,13 @@ export const docKey = (id: string): string => `doc:${id}`;
  * save so the list never decodes a bundle: `summary:<manifest id>`.
  */
 export const summaryKey = (id: string): string => `summary:${id}`;
+/**
+ * The map a page held as it was left, before its save could finish:
+ * `pending:<manifest id>` (persistence.ts#keep). The save that covers it
+ * deletes it, or the next load does.
+ */
+export const PENDING_PREFIX = "pending:";
+export const pendingKey = (id: string): string => `${PENDING_PREFIX}${id}`;
 
 // Some IndexedDB implementations (notably the polyfill that backs Node test
 // environments) cannot structured-clone a Blob without a working
@@ -105,6 +114,8 @@ export interface StoredSummary extends SlotMeta {
   readonly id: string;
   /** Rises by one with each save of the slot. Older builds wrote none: 0. */
   readonly revision?: number;
+  /** The store that saved it (DocumentStore.session). Older builds: none. */
+  readonly by?: string;
 }
 
 export type Saved = { kind: "saved"; revision: number };
@@ -135,11 +146,19 @@ export interface Locks {
 }
 
 export interface DocumentStore {
+  /** Names this store, so one page load. Written with each save. */
+  readonly session: string;
+  /**
+   * `covers` names the records that this save makes obsolete; they are
+   * deleted in its transaction. Read when that transaction opens, so a
+   * record written while the bytes were prepared is judged as it is then.
+   */
   save(
     id: string,
     bytes: Blob,
     baseRevision: number | null,
     meta: SlotMeta,
+    covers?: () => readonly string[],
   ): Promise<SaveResult>;
   /** The slot's revision; null when the map has no slot. */
   revision(id: string): Promise<number | null>;
@@ -162,17 +181,21 @@ export function createDocumentStore(
   db: () => Promise<IDBPDatabase>,
   locks: Locks | null = browserLocks(),
 ): DocumentStore {
+  const session = ulid();
+
   const save = async (
     id: string,
     bytes: Blob,
     baseRevision: number | null,
     meta: SlotMeta,
+    covers: () => readonly string[] = () => [],
   ): Promise<SaveResult> => {
     // Outside the transaction: IndexedDB commits a transaction that waits
     // on anything but its own requests.
     const stored = await blobToStored(bytes);
     const database = await db();
     const tx = database.transaction(STORE, "readwrite");
+    const covered = covers();
     const summary = (await tx.store.get(summaryKey(id))) as
       | StoredSummary
       | undefined;
@@ -196,9 +219,12 @@ export function createDocumentStore(
       }
     }
     const revision = (storedRevision ?? 0) + 1;
-    const next: StoredSummary = { id, ...meta, revision };
+    const next: StoredSummary = { id, ...meta, revision, by: session };
     await tx.store.put(stored, docKey(id));
     await tx.store.put(next, summaryKey(id));
+    for (const key of covered) {
+      await tx.store.delete(key);
+    }
     await tx.done;
     return { kind: "saved", revision };
   };
@@ -251,5 +277,5 @@ export function createDocumentStore(
     });
   };
 
-  return { save, revision, claim };
+  return { session, save, revision, claim };
 }

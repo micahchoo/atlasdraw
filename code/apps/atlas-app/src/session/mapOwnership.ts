@@ -83,7 +83,9 @@ export async function answerConflict(
   if (!opened) {
     return;
   }
-  await store.save(toFile(opened, undefined, liveCamera(map)));
+  await store.save(toFile(opened, undefined, liveCamera(map)), {
+    insteadOf: file.manifest.id,
+  });
   s.notify.success(
     `"${
       opened.snapshot().title
