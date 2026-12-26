@@ -10465,6 +10465,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"roughjs@patch:roughjs@npm%3A4.6.4#~/.yarn/patches/roughjs-npm-4.6.4-6589c1b9b2.patch":
+  version: 4.6.4
+  resolution: "roughjs@patch:roughjs@npm%3A4.6.4#~/.yarn/patches/roughjs-npm-4.6.4-6589c1b9b2.patch::version=4.6.4&hash=253e14"
+  dependencies:
+    hachure-fill: "npm:^0.5.2"
+    path-data-parser: "npm:^0.1.0"
+    points-on-curve: "npm:^0.2.0"
+    points-on-path: "npm:^0.2.1"
+  checksum: 10/250d93c67c68864eed91295c4ebd55ce83a41433e8d1b428a2b2c6ef7d3c92128d90dd96fdfd1a8f209f1f9c5bbe3bb0a19558388b68c008afae18278d98a511
+  languageName: node
+  linkType: hard
+
 "rrweb-cssom@npm:^0.6.0":
   version: 0.6.0
   resolution: "rrweb-cssom@npm:0.6.0"
