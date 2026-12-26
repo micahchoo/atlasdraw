@@ -113,7 +113,8 @@ Atlasdraw is now a static app. The link is the map
   or write the photo does the original file go in with its metadata. A photo
   already in a map does not change.
 - When the browser dropped its graphics memory, the streets came back but the
-  drawing did not. Now the drawing comes back too.
+  drawing did not. Now the drawing comes back too, in browsers that report the
+  loss. The Safari engine we tried does not report it, so nothing changes there.
 
 ## [1.0.0] — 2026-05-15
 
