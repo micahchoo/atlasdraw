@@ -26,9 +26,14 @@ afterEach(() => {
 });
 
 /** The fragment of a link that the Share dialog makes. */
-async function linkHash(basemap: string, title = "A map"): Promise<string> {
+async function linkHash(
+  basemap: string,
+  title = "A map",
+  files = new Map<string, Blob>(),
+): Promise<string> {
   const link = await makeShareLink(
     savedDocument({
+      files,
       manifest: {
         ...savedManifest(),
         title,
@@ -37,6 +42,16 @@ async function linkHash(basemap: string, title = "A map"): Promise<string> {
     }),
   );
   return new URL(link!.url).hash;
+}
+
+/** A photo of a phone's size, for a pin. It does not compress. */
+function photo(): Map<string, Blob> {
+  let n = 1;
+  const noise = Uint8Array.from({ length: 200_000 }, () => {
+    n = (n * 48271) % 2147483647;
+    return n % 256;
+  });
+  return new Map([["img-1", new Blob([noise], { type: "image/jpeg" })]]);
 }
 
 async function asked(pathname: string, hash: string): Promise<string[]> {
@@ -62,6 +77,19 @@ describe("warmBasemap", () => {
       );
     },
   );
+
+  it("asks for the tile index when the link holds a photo", async () => {
+    const hash = await linkHash("openfreemap-bright", "A map", photo());
+
+    expect(hash.length).toBeGreaterThan(200_000);
+    expect(await asked("/m", hash)).toHaveLength(1);
+  });
+
+  it("asks for nothing when a link with a photo shows another basemap", async () => {
+    const hash = await linkHash("osm", "A map", photo());
+
+    expect(await asked("/m", hash)).toEqual([]);
+  });
 
   it.each(["protomaps-light", "osm"])(
     "asks for nothing when the map shows %s",
@@ -90,7 +118,7 @@ describe("warmBasemap", () => {
     );
   });
 
-  it("leaves a long link to the viewer", async () => {
+  it("asks for nothing when the title hides the basemap's name", async () => {
     const noise = Array.from({ length: 3000 }, (_, i) =>
       Math.imul(i + 1, 2654435761).toString(36),
     ).join("");
