@@ -321,6 +321,11 @@ export function usePersistenceWiring(
             ? "A newer version of Atlasdraw saved your last map. It is kept in My maps; update Atlasdraw to open it."
             : "Couldn't load your saved map — starting from a blank canvas",
         );
+      } finally {
+        // On every way out: the editor draws no basemap before this.
+        if (!cancelled) {
+          persistence.getState().setSettled();
+        }
       }
     })();
 

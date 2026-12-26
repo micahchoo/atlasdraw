@@ -24,6 +24,13 @@ export type PersistenceState = {
    */
   readOnly: boolean;
   /**
+   * True once the editor shows the map it starts with: the saved one, a
+   * copy of a shared one, or a blank one when neither opens. Until then the
+   * open document is a placeholder, and its basemap must not be drawn: a
+   * remote one would get the place that the saved map shows.
+   */
+  settled: boolean;
+  /**
    * Save the open map now, dirty or not, past the autosave delay. Set by
    * usePersistenceWiring when it makes the persistence store. Resolves
    * when the IDB write completes. A map
@@ -36,6 +43,7 @@ export type PersistenceState = {
   setLastSavedAt: (ts: number | null) => void;
   setForceSave: (fn: () => Promise<void>) => void;
   setReadOnly: (v: boolean) => void;
+  setSettled: () => void;
 };
 
 export type PersistenceStateStore = StoreApi<PersistenceState>;
@@ -46,6 +54,7 @@ export function createPersistenceState(): PersistenceStateStore {
       persistenceStore: null,
       lastSavedAt: null,
       readOnly: false,
+      settled: false,
       // A no-op until usePersistenceWiring sets it, so an early call is safe.
       forceSave: () => Promise.resolve(),
 
@@ -67,6 +76,11 @@ export function createPersistenceState(): PersistenceStateStore {
       setReadOnly: (v) =>
         set((s) => {
           s.readOnly = v;
+        }),
+
+      setSettled: () =>
+        set((s) => {
+          s.settled = true;
         }),
     })),
   );
