@@ -526,6 +526,48 @@ test("a PNG export does not download the PDF writer; a PDF export does", async (
   await expectClean(page, seen);
 });
 
+test("the PDF writer downloads when PDF is chosen, before the press, and not for a PNG", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  const writers: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/print-pdf")) {
+      writers.push(r.url());
+    }
+  });
+  await openExport(page, "png");
+  await expect(page.getByTestId("export-png-pixel-ratio")).toBeVisible();
+  expect(writers).toEqual([]);
+
+  await page.getByTestId("export-format-pdf").click();
+  await expect.poll(() => writers.length).toBe(1);
+  // The press must ask for the same file, or the early download is wasted.
+  await exportFile(page);
+  expect(new Set(writers).size).toBe(1);
+  await expectClean(page, seen);
+});
+
+test("a PDF is made when the connection was lost as the dialog opened and is back at the press", async ({
+  page,
+  context,
+}) => {
+  await watch(page);
+  await openEditor(page);
+  await openExport(page, "png");
+  await context.setOffline(true);
+  const failed = page.waitForEvent("requestfailed", (r) =>
+    r.url().includes("/print-pdf"),
+  );
+  await page.getByTestId("export-format-pdf").click();
+  await failed;
+  await context.setOffline(false);
+
+  const pdf = await exportFile(page);
+  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+});
+
 /** Drop one of the fork's image fixtures on the canvas. Both hold a scene. */
 async function dropSceneImage(page: Page, ext: "svg" | "png"): Promise<void> {
   const name = `smiley_embedded_v2.${ext}`;

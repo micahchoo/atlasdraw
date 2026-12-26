@@ -349,6 +349,48 @@ const maplibreWorkerPlugin = {
   },
 };
 
+// ExportDialog fetches the PDF writer's chunk before it imports it, so it needs
+// the chunk's URL. Not emitFile, as for the worker above: that makes the writer
+// an entry, and Rollup then splits the boot chunks, 2 KB gzip more for every
+// visitor. Build only: in the dev server Vite's own `?url` answers.
+const PDF_WRITER_URL = "\0atlasdraw:pdf-writer-url";
+const PDF_WRITER_PLACEHOLDER = '"__PDF_WRITER_URL__"';
+const pdfWriterUrlPlugin = {
+  name: "atlasdraw-pdf-writer-url",
+  apply: "build" as const,
+  enforce: "pre" as const,
+  resolveId(source: string) {
+    return source.endsWith("/print-pdf.ts?url") ? PDF_WRITER_URL : null;
+  },
+  load(id: string) {
+    return id === PDF_WRITER_URL
+      ? `export default ${PDF_WRITER_PLACEHOLDER};`
+      : null;
+  },
+  renderChunk(
+    code: string,
+    _chunk: unknown,
+    _options: unknown,
+    meta: { chunks: Record<string, { name: string; fileName: string }> },
+  ) {
+    if (!code.includes(PDF_WRITER_PLACEHOLDER)) {
+      return null;
+    }
+    const writers = Object.values(meta.chunks).filter(
+      (c) => c.name === "print-pdf",
+    );
+    if (writers.length !== 1) {
+      throw new Error(`Expected 1 print-pdf chunk, got ${writers.length}`);
+    }
+    // Rollup puts the real hash in this name later. All chunks share a folder.
+    const file = path.posix.basename(writers[0].fileName);
+    return code.replace(
+      PDF_WRITER_PLACEHOLDER,
+      `new URL("${file}", import.meta.url).href`,
+    );
+  },
+};
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -359,6 +401,7 @@ export default defineConfig({
     react(),
     pmtilesNotFoundPlugin,
     maplibreWorkerPlugin,
+    pdfWriterUrlPlugin,
     copyPublicAssetsPlugin,
     cspPlugin,
     preloadSharedPlugin,

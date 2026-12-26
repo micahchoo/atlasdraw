@@ -31,6 +31,7 @@ import {
   ShapesIcon,
   type IconProps,
 } from "../lib/icons";
+import pdfWriterUrl from "../lib/print-pdf.ts?url";
 import { safeFileName } from "../lib/safeFileName";
 
 import type { PinNote } from "../lib/pinNotes";
@@ -176,6 +177,18 @@ export function ExportDialog({
       openRef.current = false;
     };
   }, []);
+
+  // The PDF writer is 211 KB, so its download starts while the person reads
+  // the settings, not at the press. This only fills the HTTP cache. It is not
+  // an import(): Chromium keeps a failed import until a reload, so a connection
+  // lost here and back at the press would leave no PDF.
+  useEffect(() => {
+    if (format === "pdf") {
+      fetch(pdfWriterUrl)
+        .then((r) => r.arrayBuffer())
+        .catch(() => undefined);
+    }
+  }, [format]);
 
   const handleExportPDF = async () => {
     if (exporting) {
