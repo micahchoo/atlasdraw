@@ -2,7 +2,7 @@
 // packages/data/src/geocode.test.ts
 // Colocated tests for PhotonGeocoder + LRU cache.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   GeocoderNetworkError,
@@ -262,6 +262,55 @@ describe("PhotonGeocoder — error paths", () => {
     );
     await expect(g.geocode("Berlin")).rejects.toBeInstanceOf(
       GeocoderResponseError,
+    );
+  });
+});
+
+describe("PhotonGeocoder — a service that goes silent", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Fake timers do not move AbortSignal.timeout, so the test ends the wait. */
+  function endTheWaitAtOnce() {
+    return vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() =>
+        AbortSignal.abort(new DOMException("timed out", "TimeoutError")),
+      );
+  }
+
+  it("is a network error when no answer comes in 10 s", async () => {
+    const timeout = endTheWaitAtOnce();
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      (async (_url: string, init?: RequestInit) => {
+        init?.signal?.throwIfAborted();
+        return new Promise<Response>(() => {});
+      }) as unknown as typeof fetch,
+    );
+    await expect(g.geocodeCandidates("rua ivens")).rejects.toBeInstanceOf(
+      GeocoderNetworkError,
+    );
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+
+  it("is a network error when the answer stops halfway", async () => {
+    endTheWaitAtOnce();
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      (async (_url: string, init?: RequestInit) =>
+        new Response(
+          new ReadableStream({
+            start(body) {
+              body.enqueue(new TextEncoder().encode('{"features":['));
+              if (init?.signal?.aborted) {
+                body.error(init.signal.reason);
+              }
+            },
+          }),
+        )) as unknown as typeof fetch,
+    );
+    await expect(g.geocode("rua ivens")).rejects.toBeInstanceOf(
+      GeocoderNetworkError,
     );
   });
 });
