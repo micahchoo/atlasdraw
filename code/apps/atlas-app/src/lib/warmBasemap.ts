@@ -12,29 +12,35 @@
 import { getAppConfig } from "../config/app-config";
 import { parseRoute } from "../routes";
 
-/** The basemap that a v3 link leaves out (@atlasdraw/data link.ts). */
-const DEFAULT_BASEMAP = "openfreemap-bright";
-
-/** The `url` of the vector source in that basemap's style. */
+/** The `url` of the vector source in the default basemap's style. */
 const TILE_INDEX = "https://tiles.openfreemap.org/planet";
 
 /**
- * A longer link is not read here: the viewer unpacks it anyway, and a phone
- * must not unpack a big map twice.
+ * Only the start of a link is read here. packLink writes the title, the
+ * basemap and the camera first, and a phone must not unpack a big map twice.
+ * It is also the only cap on what a stranger's link unpacks to here. A
+ * multiple of 4, so that the cut falls between two groups of base64.
  */
-const MAX_CHARS = 8_000;
+const HEAD_CHARS = 8_000;
 
-/** The basemap that a `v3:` link names. Throws when the link is damaged. */
-async function basemapOf(map: string): Promise<string> {
+/**
+ * The start of a `v3:` link's text when it names no basemap, which is how
+ * packLink writes the default one (@atlasdraw/data link.ts).
+ */
+const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":/;
+
+/** The first part of a `v3:` link's text. Throws when it is damaged. */
+async function headOf(map: string): Promise<string> {
   // Not unpackLink or base64UrlToUint8Array: the entry stays free of the
   // @atlasdraw/data package, which brings the zip code.
-  const text = atob(map.slice(3).replace(/-/g, "+").replace(/_/g, "/"));
+  const head = map.slice(3, 3 + HEAD_CHARS);
+  const text = atob(head.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
   const json = new Response(bytes).body!.pipeThrough(
     new DecompressionStream("deflate-raw"),
   );
-  const { basemap = DEFAULT_BASEMAP } = await new Response(json).json();
-  return basemap;
+  // One read, not all: the end of a cut stream is an error.
+  return new TextDecoder().decode((await json.getReader().read()).value);
 }
 
 /** Never rejects: useBasemapStyle asks again and handles every failure. */
@@ -49,8 +55,7 @@ export async function warmBasemap(
       route.kind === "editor" ||
       (route.kind === "embed" && !embedEnabled) ||
       !route.map?.startsWith("v3:") ||
-      route.map.length > MAX_CHARS ||
-      (await basemapOf(route.map)) !== DEFAULT_BASEMAP
+      !DEFAULT_BASEMAP.test(await headOf(route.map))
     ) {
       return;
     }
