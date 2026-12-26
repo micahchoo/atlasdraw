@@ -4,6 +4,7 @@ paths:
   - code/apps/atlas-app/public/basemap/**
   - code/apps/atlas-app/scripts/vendor-basemap-assets.sh
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
+  - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
   - code/apps/atlas-app/src/components/AddTileLayerForm.tsx
@@ -48,6 +49,15 @@ map drew roads and water and no name, and only the console said why.
   MapLibre reads each letter back from a canvas, and Firefox with
   `privacy.resistFingerprinting` answers with noise and no error: every name
   was a row of grey blocks. No Chromium test sees this.
+- **A lost basemap is asked for again (`lib/askAgain.ts`), with one HEAD
+  request before any `refreshTiles`.** MapLibre never repeats a failed tile
+  that stays in view. But while it loads one again, it hides the coarser tile
+  that the reader still sees: `refreshTiles` against a host that hangs turned
+  a readable map blank. Name the tiles in `refreshTiles`; without names a
+  failed tile stays blank.
+- **The map has an "error" listener now, so MapLibre prints no error itself.**
+  `askAgainForTiles` prints each one. Keep that line, or a broken style fails
+  with nothing in the console.
 - **The CSP follows the styles.** `contentSecurityPolicy.ts#styleOrigins`
   reads the style files at build time; a token is no origin, so an
   offline basemap adds no host. A remote basemap adds its hosts.

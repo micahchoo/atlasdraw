@@ -1,6 +1,6 @@
 /**
  * With every other host refused, a new map draws the bundled basemap and its
- * labels. The app asks once whether the remote basemap answers, and nothing
+ * labels. The app asks only whether the remote basemap answers, and nothing
  * else leaves this origin.
  *
  * MapLibre places a label only when the glyphs of its text have loaded, so
@@ -96,4 +96,92 @@ test("a saved map on the bundled basemap asks no remote basemap when it opens", 
   await tiles;
 
   expect(remote).toEqual([]);
+});
+
+/** A vector tile with one square of water. */
+const WATER_TILE = Buffer.from([
+  // layers[0]: 32 bytes, version 2, name "water"
+  0x1a, 32, 0x78, 2, 0x0a, 5, 0x77, 0x61, 0x74, 0x65, 0x72,
+  // features[0]: 18 bytes, a polygon, 14 bytes of geometry
+  0x12, 18, 0x18, 3, 0x22, 14,
+  // move to 0,0; three lines of 4096 (zigzag 8192); close
+  9, 0, 0, 26, 0x80, 0x40, 0, 0, 0x80, 0x40, 0xff, 0x3f, 0, 15,
+  // extent 4096
+  0x28, 0x80, 0x20,
+]);
+
+test("the chosen basemap comes back by itself when the network does", async ({
+  page,
+}) => {
+  let up = { index: false, tiles: false };
+  let lostTiles = 0;
+  await page.route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/planet" && up.index) {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (pathname.startsWith("/test/")) {
+      if (up.tiles) {
+        return route.fulfill({
+          contentType: "application/x-protobuf",
+          body: WATER_TILE,
+        });
+      }
+      lostTiles++;
+    }
+    return route.abort();
+  });
+  /** How many shapes the map draws of the remote basemap, and of the file. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const { map } = (
+        window as unknown as {
+          __atlasdraw__: {
+            map: {
+              queryRenderedFeatures(): Array<{
+                source: string;
+                properties: { name?: string };
+              }>;
+            };
+          };
+        }
+      ).__atlasdraw__;
+      const shapes = map.queryRenderedFeatures();
+      return {
+        basemap: shapes.filter((f) => f.source === "openmaptiles").length,
+        wells: shapes.filter((f) => f.properties.name === "Well").length,
+      };
+    });
+
+  await openEditor(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["name,lat,lon\nWell,12.97,77.59"], "wells.csv"));
+    document.querySelector('[data-testid="map-editor-root"]')!.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: data,
+      }),
+    );
+  });
+  await expect.poll(async () => (await drawn()).wells).toBeGreaterThan(0);
+
+  up = { index: true, tiles: false };
+  await expect.poll(() => lostTiles, { timeout: 30_000 }).toBeGreaterThan(0);
+  expect((await drawn()).basemap).toBe(0);
+
+  up = { index: true, tiles: true };
+  await expect
+    .poll(async () => (await drawn()).basemap, { timeout: 20_000 })
+    .toBeGreaterThan(0);
+  // The new style dropped the user's data; it must be on the map again.
+  await expect.poll(async () => (await drawn()).wells).toBeGreaterThan(0);
 });

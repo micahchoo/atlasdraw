@@ -87,6 +87,9 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- A map that lost the network stayed blank until you moved it far away or loaded
+  the page again. Now it asks again by itself, and draws when the network is
+  back.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
