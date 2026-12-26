@@ -660,7 +660,11 @@ const generateElementWithCanvas = (
     !prevElementWithCanvas ||
     shouldRegenerateBecauseZoom ||
     prevElementWithCanvas.theme !== appState.theme ||
-    prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
+    // Atlasdraw: only an arrow's bitmap depends on its label, whose gap is cut
+    // out of it. A drag or typing changes the label, not the bitmap of its box.
+    (isArrowElement(element) &&
+      prevElementWithCanvas.boundTextElementVersion !==
+        boundTextElementVersion) ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
     prevElementWithCanvas.textOutline !==
