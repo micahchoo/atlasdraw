@@ -8,6 +8,8 @@
 // - A path with no file gets 404.html WITH status 404, as on Pages.
 //   `vite preview` answers index.html with 200.
 // - Range requests get 206: the basemap archive (.pmtiles) is read by range.
+// - Files have an ETag and a cache life of 10 minutes. page.route() in a test
+//   turns the browser's cache off, so only a test without it sees this.
 
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -58,7 +60,11 @@ createServer((req, res) => {
     createReadStream(join(dist, "404.html")).pipe(res);
     return;
   }
-  const size = statSync(file).size;
+  const { size, mtimeMs } = statSync(file);
+  const cache = {
+    ETag: `"${Math.floor(mtimeMs).toString(16)}-${size.toString(16)}"`,
+    "Cache-Control": "max-age=600",
+  };
   const type = TYPES[extname(file)] ?? "application/octet-stream";
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
   if (range) {
@@ -69,6 +75,7 @@ createServer((req, res) => {
       "Content-Range": `bytes ${start}-${end}/${size}`,
       "Content-Length": end - start + 1,
       "Accept-Ranges": "bytes",
+      ...cache,
     });
     createReadStream(file, { start, end }).pipe(res);
     return;
@@ -77,6 +84,7 @@ createServer((req, res) => {
     "Content-Type": type,
     "Content-Length": size,
     "Accept-Ranges": "bytes",
+    ...cache,
   });
   createReadStream(file).pipe(res);
 }).listen(port, () => {
