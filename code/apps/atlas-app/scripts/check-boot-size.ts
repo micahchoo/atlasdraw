@@ -56,8 +56,12 @@ const KB = 1024;
 // Lowered 2026-12-25: the viewer has no zip library (30 KB) and none of the
 // editor's icons (15 KB). Viewer 625 KB to 579 KB. The margin is smaller than
 // either part, so one that comes back fails.
+// Lowered 2026-12-26: the editor drops the icons that nothing shows (4.6 KB),
+// a debug class and the text of features that are gone. Editor 921 KB to
+// 914 KB, viewer 579 KB to 578 KB. The editor's margin is smaller than the
+// icons, so they fail if they come back.
 const BUDGETS: Record<string, number> = {
-  editor: 921 * KB,
+  editor: 917 * KB,
   viewer: 588 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,

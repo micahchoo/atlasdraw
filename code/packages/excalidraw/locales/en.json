@@ -350,27 +350,6 @@
     "canvasTooBig": "The canvas may be too big.",
     "canvasTooBigTip": "Tip: try moving the farthest elements a bit closer together."
   },
-  "errorSplash": {
-    "headingMain": "Encountered an error. Try <button>reloading the page</button>.",
-    "clearCanvasMessage": "If reloading doesn't work, try <button>clearing the canvas</button>.",
-    "clearCanvasCaveat": " This will result in loss of work ",
-    "trackedToSentry": "The error with identifier {{eventId}} was tracked on our system.",
-    "openIssueMessage": "We were very cautious not to include your scene information on the error. If your scene is not private, please consider following up on our <button>bug tracker</button>. Please include information below by copying and pasting into the GitHub issue.",
-    "sceneContent": "Scene content:"
-  },
-  "shareDialog": {
-    "or": "Or"
-  },
-  "roomDialog": {
-    "desc_intro": "Invite people to collaborate on your drawing.",
-    "desc_privacy": "Don't worry, the session is end-to-end encrypted, and fully private. Not even our server can see what you draw.",
-    "button_startSession": "Start session",
-    "button_stopSession": "Stop session",
-    "desc_inProgressIntro": "Live-collaboration session is now in progress.",
-    "desc_shareLink": "Share this link with anyone you want to collaborate with:",
-    "desc_exitSession": "Stopping the session will disconnect you from the room, but you'll be able to continue working with the scene, locally. Note that this won't affect other people, and they'll still be able to collaborate on their version.",
-    "shareTitle": "Join a live collaboration session on Excalidraw"
-  },
   "errorDialog": {
     "title": "Error"
   },
@@ -448,10 +427,6 @@
       "exportToSvg": "SVG",
       "copyPngToClipboard": "Copy to clipboard"
     }
-  },
-  "encrypted": {
-    "tooltip": "Your drawings are end-to-end encrypted so Excalidraw's servers will never see them.",
-    "link": "Blog post on end-to-end encryption in Excalidraw"
   },
   "stats": {
     "angle": "Angle",
@@ -554,62 +529,6 @@
         "description": "Loading external drawing will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first by using one of the options below."
       }
     }
-  },
-  "mermaid": {
-    "title": "Mermaid to Excalidraw",
-    "button": "Insert",
-    "description": "Currently only <flowchartLink>Flowchart</flowchartLink>, <sequenceLink>Sequence</sequenceLink>, <classLink>Class</classLink>, and <erdLink>Entity Relationship</erdLink> Diagrams are supported. The other types will be rendered as image in Excalidraw.",
-    "syntax": "Mermaid Syntax",
-    "preview": "Preview",
-    "label": "Mermaid",
-    "inputPlaceholder": "Write Mermaid diagram defintion here...",
-    "autoFixAvailable": "Auto-fix is available"
-  },
-  "ttd": {
-    "error": "Error!"
-  },
-  "chat": {
-    "inputPlaceholder": "Start typing your diagram idea here... ({{shortcut}} for new line)",
-    "inputPlaceholderWithMessages": "Continue refining your diagram...",
-    "generating": "Generating...",
-    "rateLimitRemaining": "{{count}} requests left today",
-    "role": {
-      "user": "You",
-      "assistant": "AI Assistant",
-      "system": "System"
-    },
-    "aiBeta": "AI Beta",
-    "label": "Chat",
-    "menu": "Menu",
-    "newChat": "New Chat",
-    "deleteChat": "Delete chat",
-    "deleteMessage": "Delete message",
-    "viewAsMermaid": "View as Mermaid",
-    "placeholder": {
-      "title": "Let's design your diagram",
-      "description": "Describe the diagram you want to create, and we'll generate it for you.",
-      "hint": "At the moment we know Flowchart, Sequence, Class, State, and Entity Relationship diagrams."
-    },
-    "preview": "Preview",
-    "insert": "Insert",
-    "retry": "Retry",
-    "errors": {
-      "promptTooShort": "Prompt is too short (min {{min}} characters)",
-      "promptTooLong": "Prompt is too long (max {{max}} characters)",
-      "generationFailed": "Generation failed",
-      "invalidDiagram": "Generated an invalid diagram :(. You may edit manually, retry with auto-fix, or try a different prompt.",
-      "fixInMermaid": "Edit Mermaid manually →",
-      "aiRepair": "Regenerate (auto-fix) →",
-      "requestAborted": "Request aborted",
-      "requestFailed": "Request failed",
-      "mermaidParseError": "Mermaid syntax error"
-    },
-    "rateLimit": {
-      "messageLimit": "You've hit your AI limit on the free plan. Try out Excalidraw+ for more or come back tomorrow.",
-      "generalRateLimit": "Hold your horses, you're too fast for us! Please wait a moment before trying again.",
-      "messageLimitInputPlaceholder": "You've reached your message limit"
-    },
-    "upsellBtnLabel": "Upgrade to Plus"
   },
   "quickSearch": {
     "placeholder": "Quick search"
