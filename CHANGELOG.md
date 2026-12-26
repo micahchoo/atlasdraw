@@ -87,6 +87,8 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- On a slow network, the roads and names waited for the map's icons. Now they
+  draw first, and the icons follow.
 - A map that lost the network stayed blank until you moved it far away or loaded
   the page again. Now it asks again by itself, and draws when the network is
   back.

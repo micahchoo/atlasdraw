@@ -185,3 +185,84 @@ test("the chosen basemap comes back by itself when the network does", async ({
   // The new style dropped the user's data; it must be on the map again.
   await expect.poll(async () => (await drawn()).wells).toBeGreaterThan(0);
 });
+
+/** The same square of water, and a bus stop, whose icon is in the sprite. */
+const BUS_STOP_TILE = Buffer.concat([
+  WATER_TILE,
+  Buffer.from([
+    // layers[1]: 39 bytes, version 2, name "poi"
+    0x1a, 39, 0x78, 2, 0x0a, 3, 0x70, 0x6f, 0x69,
+    // features[0]: 13 bytes, tags 0:0, a point in the middle of the tile
+    0x12, 13, 0x12, 2, 0, 0, 0x18, 1, 0x22, 5, 9, 0x80, 0x20, 0x80, 0x20,
+    // keys[0] "class", values[0] "bus"
+    0x1a, 5, 0x63, 0x6c, 0x61, 0x73, 0x73, 0x22, 5, 0x0a, 3, 0x62, 0x75, 0x73,
+    // extent 4096
+    0x28, 0x80, 0x20,
+  ]),
+]);
+
+/** MapLibre holds a whole tile back until its icons are here. */
+test("the map draws before its icons are here, and gets them later", async ({
+  page,
+}) => {
+  let sendIcons = () => {};
+  const iconsSent = new Promise<void>((resolve) => {
+    sendIcons = resolve;
+  });
+  await page.route(`${REMOTE_BASEMAP}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/planet") {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: BUS_STOP_TILE,
+      });
+    }
+    await iconsSent;
+    if (pathname.endsWith(".json")) {
+      const box = { x: 0, y: 0, width: 1, height: 1, pixelRatio: 1 };
+      return route.fulfill({ json: { bus: box } });
+    }
+    return route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+  });
+  const drawn = (sourceLayer: string) =>
+    page.evaluate((name) => {
+      const hook = (
+        window as unknown as {
+          __atlasdraw__?: {
+            map: {
+              queryRenderedFeatures(): Array<{ sourceLayer?: string }>;
+            };
+          };
+        }
+      ).__atlasdraw__;
+      return (hook?.map.queryRenderedFeatures() ?? []).filter(
+        (f) => f.sourceLayer === name,
+      ).length;
+    }, sourceLayer);
+
+  // Not openEditor: it waits for the icons too.
+  await page.goto("/");
+  await expect
+    .poll(() => drawn("water"), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+  expect(await drawn("poi")).toBe(0);
+
+  sendIcons();
+  await expect.poll(() => drawn("poi")).toBeGreaterThan(0);
+});
