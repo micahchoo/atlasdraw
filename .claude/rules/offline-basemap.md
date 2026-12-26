@@ -55,6 +55,9 @@ map drew roads and water and no name, and only the console said why.
   that the reader still sees: `refreshTiles` against a host that hangs turned
   a readable map blank. Name the tiles in `refreshTiles`; without names a
   failed tile stays blank.
+  A self-hosted tile host must answer HEAD, also across origins (CORS): only
+  2xx or 404 counts, so a host that allows only GET never gets its failed
+  tiles loaded again.
 - **The map has an "error" listener now, so MapLibre prints no error itself.**
   `askAgainForTiles` prints each one. Keep that line, or a broken style fails
   with nothing in the console.
