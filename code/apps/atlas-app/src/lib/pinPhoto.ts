@@ -4,11 +4,10 @@
 // 240 by 180 CSS px, and the photo travels in the file, the autosave and the
 // share link, so the camera's megabytes only cost.
 //
-// The browser's own decoder and encoder do the work, not the fork's
-// resizeImageFile: that one loads its resizer on demand, which can fail
-// offline or in a tab older than a deploy. A canvas writes pixels only, so the
-// EXIF, with the place the photo was taken, is gone, and the decoder has
-// turned them upright.
+// The fork's shrinkPicture does the work, as it does for a picture on the
+// drawing. It leaves out the EXIF, with the place the photo was taken.
+
+import { shrinkPicture } from "@atlasdraw/excalidraw";
 
 /** The longest side of a stored photo: the popup on a phone at 3x, and room. */
 const LONGEST_SIDE_PX = 1024;
@@ -39,25 +38,6 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
   if (file.type === "image/webp" && (await isAnimatedWebp(file))) {
     return file;
   }
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  try {
-    const { width, height } = bitmap;
-    const scale = Math.min(1, LONGEST_SIDE_PX / Math.max(width, height));
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  } finally {
-    bitmap.close();
-  }
-  // Its type may differ: a browser that cannot write WebP writes PNG.
-  const small = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, file.type, QUALITY),
-  );
-  if (!small) {
-    throw new Error("The browser did not write the photo.");
-  }
+  const small = await shrinkPicture(file, LONGEST_SIDE_PX, QUALITY);
   return file.type === "image/jpeg" || small.size < file.size ? small : file;
 }

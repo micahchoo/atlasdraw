@@ -70,31 +70,6 @@ interface Uint8Array {
 }
 // --------------------------------------------------------------------------—
 
-// https://github.com/nodeca/image-blob-reduce/issues/23#issuecomment-783271848
-declare module "image-blob-reduce" {
-  import type { PicaResizeOptions } from "pica";
-  namespace ImageBlobReduce {
-    interface ImageBlobReduce {
-      toCanvas(
-        file: File,
-        options: ImageBlobReduceOptions,
-      ): Promise<HTMLCanvasElement>;
-    }
-
-    interface ImageBlobReduceStatic {
-      new (options?: any): ImageBlobReduce;
-
-      (options?: any): ImageBlobReduce;
-    }
-
-    interface ImageBlobReduceOptions extends PicaResizeOptions {
-      max: number;
-    }
-  }
-  const reduce: ImageBlobReduce.ImageBlobReduceStatic;
-  export = reduce;
-}
-
 interface CustomMatchers {
   toBeNonNaNNumber(): void;
   toCloselyEqualPoints(
