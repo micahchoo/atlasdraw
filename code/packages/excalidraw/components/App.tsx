@@ -387,6 +387,7 @@ import {
   SnapCache,
   isGridModeEnabled,
 } from "../snapping";
+import { clearLinkIconCache } from "../renderer/staticScene";
 import { Renderer } from "../scene/Renderer";
 import {
   setEraserCursor,
@@ -2536,6 +2537,15 @@ class App extends React.Component<AppProps, AppState> {
         },
         { passive: false },
       ),
+      // Atlasdraw: the bitmap of each shape is lost with the canvas, so a
+      // render alone copies empty bitmaps.
+      addEventListener(this.canvas, "contextrestored", () => {
+        this.scene
+          .getElementsIncludingDeleted()
+          .forEach((element) => ShapeCache.delete(element));
+        clearLinkIconCache();
+        this.triggerRender(true);
+      }),
     );
 
     if (this.state.viewModeEnabled) {

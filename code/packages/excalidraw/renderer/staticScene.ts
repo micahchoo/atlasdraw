@@ -165,6 +165,12 @@ const linkIconCanvasCache: {
   elementLink: null,
 };
 
+/** Atlasdraw: draw the link icons again, for when their bitmaps are lost. */
+export const clearLinkIconCache = () => {
+  linkIconCanvasCache.regularLink = null;
+  linkIconCanvasCache.elementLink = null;
+};
+
 const renderLinkIcon = (
   element: NonDeletedExcalidrawElement,
   context: CanvasRenderingContext2D,
