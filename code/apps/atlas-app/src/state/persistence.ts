@@ -361,6 +361,8 @@ export function createPersistenceStore(
     if (!connection) {
       return;
     }
+    const failed = (err: unknown) =>
+      console.warn("[persistence] could not keep the map on leave", err);
     try {
       const record: KeptMap = {
         doc,
@@ -368,8 +370,6 @@ export function createPersistenceStore(
         by: documents.session,
       };
       const tx = connection.transaction(STORE, "readwrite");
-      const failed = (err: unknown) =>
-        console.warn("[persistence] could not keep the map on leave", err);
       tx.done.catch(failed);
       tx.store.put(record, pendingKey(id)).catch(() => undefined);
       tx.store.put(id, KEY_LAST_OPENED).catch(() => undefined);
@@ -378,7 +378,7 @@ export function createPersistenceStore(
       tx.commit();
       rememberInTab(id);
     } catch (err) {
-      console.warn("[persistence] could not keep the map on leave", err);
+      failed(err);
     }
   };
 
@@ -409,10 +409,12 @@ export function createPersistenceStore(
     const summary = (await database.get(STORE, summaryKey(id))) as
       | StoredSummary
       | undefined;
-    const deleted = revision === null && base !== null && !summary;
+    // The times are compared only when the slot moved on from the base: a
+    // clock that was moved back does not make the last edit an old one.
     if (
-      deleted ||
-      (revision !== null && (summary?.updatedAt ?? "") >= updatedAt)
+      revision === null
+        ? base !== null && !summary // The map was deleted.
+        : revision !== base && (summary?.updatedAt ?? "") >= updatedAt
     ) {
       await database.delete(STORE, key);
       return;
@@ -445,10 +447,20 @@ export function createPersistenceStore(
       follows ? revision : null,
       { title: map.manifest.title, updatedAt, version },
       () => [key],
+      key,
     );
     if (result.kind === "conflict") {
-      throw new Error("the saved map changed meanwhile");
+      throw new Error("the map was saved or deleted meanwhile");
     }
+  };
+
+  const keptKeys = async (): Promise<string[]> => {
+    const database = await db();
+    const keys = await database.getAllKeys(
+      STORE,
+      IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
+    );
+    return keys.map(String);
   };
 
   /**
@@ -459,11 +471,7 @@ export function createPersistenceStore(
    */
   const settleAll = async (claim: DocumentStore["claim"]): Promise<void> => {
     const database = await db();
-    const keys = await database.getAllKeys(
-      STORE,
-      IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
-    );
-    for (const key of keys.map(String)) {
+    for (const key of await keptKeys()) {
       const lease = await claim(key.slice(PENDING_PREFIX.length));
       if (lease.kind !== "lease") {
         continue;
@@ -479,8 +487,11 @@ export function createPersistenceStore(
   };
   let settling: Promise<void> | null = null;
   const settleKept = (): Promise<void> => {
-    settling ??= documents
-      .settle(settleAll)
+    // A record goes in the transaction that saves its map, so with no record
+    // there is nothing to wait for. This also opens the connection before the
+    // wait: `keep` needs it for what is drawn meanwhile.
+    settling ??= keptKeys()
+      .then((keys) => (keys.length ? documents.settle(settleAll) : undefined))
       .catch((err) => {
         console.warn("[persistence] could not look for kept maps", err);
       })
@@ -621,17 +632,19 @@ export function createPersistenceStore(
 
   const remove = (id: string): Promise<void> =>
     enqueueWrite(async () => {
-      const database = await db();
-      await database.delete(STORE, docKey(id));
-      await database.delete(STORE, summaryKey(id));
-      await database.delete(STORE, handleKey(id));
-      await database.delete(STORE, pendingKey(id));
+      // One transaction: a tab that settles this map saves it before, and it
+      // is deleted here, or finds no record and saves nothing.
+      const tx = (await db()).transaction(STORE, "readwrite");
+      for (const key of [docKey, summaryKey, handleKey, pendingKey]) {
+        await tx.store.delete(key(id));
+      }
+      if ((await tx.store.get(KEY_LAST_OPENED)) === id) {
+        await tx.store.delete(KEY_LAST_OPENED);
+      }
+      await tx.done;
       kept.delete(id);
       handles.delete(id);
       bases.delete(id);
-      if ((await database.get(STORE, KEY_LAST_OPENED)) === id) {
-        await database.delete(STORE, KEY_LAST_OPENED);
-      }
     });
 
   // ----- File System Access API path -------------------------------------

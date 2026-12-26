@@ -195,3 +195,48 @@ test("a map that is open in another tab is left to that tab", async ({
   await expectShapes(other, 1);
   expect(await keptKeys(other)).toEqual([`pending:${id}`]);
 });
+
+test("a tab stuck while it saves kept maps: another tab opens the saved map, and keeps what is drawn", async ({
+  page,
+  context,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page, BOXES[0]);
+  await saved(page);
+  // A tab that holds the lock for good, and an edit that waits to be saved.
+  const stuck = await context.newPage();
+  await stuck.goto("/");
+  await stuck.evaluate(() => {
+    void navigator.locks.request(
+      "atlasdraw:settle",
+      () => new Promise(() => {}),
+    );
+  });
+  await drawRectangle(page, BOXES[1]);
+  await closeTab(page);
+
+  // Drawn and left while the page still waits.
+  const waiting = await context.newPage();
+  await waiting.goto("/");
+  await expect(waiting.locator(".excalidraw canvas").first()).toBeVisible();
+  await drawRectangle(waiting, BOXES[0]);
+  await closeTab(waiting);
+  expect(await keptKeys(stuck)).toHaveLength(2);
+
+  // The limit is 8 s. The map without its last edit, which is still kept.
+  const next = await newTab(context);
+  await expect
+    .poll(() => myMaps(next), { timeout: 15_000 })
+    .toEqual(["Untitled map: 1"]);
+  await closeTab(next);
+
+  // The stuck tab goes: nothing was lost.
+  await stuck.close();
+  const last = await newTab(context);
+  await expect.poll(() => myMaps(last)).toHaveLength(2);
+  expect((await myMaps(last)).map((row) => row.slice(-1)).sort()).toEqual([
+    "1",
+    "2",
+  ]);
+  expect(await keptKeys(last)).toEqual([]);
+});

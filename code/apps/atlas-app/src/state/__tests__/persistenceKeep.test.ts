@@ -17,6 +17,24 @@ import { createPersistenceStore, type PersistenceStore } from "../persistence";
 
 import type { Locks } from "../documentStore";
 
+/**
+ * Runs once, when the next save is about to make its bytes: the time in which
+ * another tab can act on the same map.
+ */
+let beforeWrite: (() => Promise<unknown>) | null = null;
+vi.mock("@atlasdraw/data", async (original) => {
+  const data = await original<typeof import("@atlasdraw/data")>();
+  return {
+    ...data,
+    write: async (...args: Parameters<typeof data.write>) => {
+      const hook = beforeWrite;
+      beforeWrite = null;
+      await hook?.();
+      return data.write(...args);
+    },
+  };
+});
+
 const ID = "01J0000000000000000000000A";
 const day = (n: number) => `2026-05-0${n}T00:00:00.000Z`;
 
@@ -40,16 +58,26 @@ const map = (title: string, updatedAt: string, id = ID): AtlasdrawDocument => ({
   files: new Map(),
 });
 
-/** Exclusive locks that two pages share. A request waits unless `ifAvailable`. */
+/**
+ * Exclusive locks that two pages share. A request waits unless `ifAvailable`.
+ * As in a browser, a signal ends a request that waits, and only that.
+ */
 function sharedLocks(): Locks {
   const held = new Map<string, Promise<unknown>>();
   return {
     request: async (name, options, callback) => {
+      const { signal } = options as { signal?: AbortSignal };
+      const aborted = new Promise<void>((resolve) =>
+        signal?.addEventListener("abort", () => resolve()),
+      );
       while (held.has(name)) {
         if (options.ifAvailable) {
           return callback(null);
         }
-        await held.get(name);
+        await Promise.race([held.get(name), aborted]);
+        if (signal?.aborted) {
+          throw signal.reason;
+        }
       }
       const run = (async () => callback({ name }))();
       const done = run.catch(() => undefined).finally(() => held.delete(name));
@@ -90,10 +118,12 @@ beforeEach(() => {
   dbName = `atlasdraw-keep-${++n}-${Date.now()}`;
   locks = sharedLocks();
   pages = [];
+  beforeWrite = null;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(pages.map((p) => p.close()));
   vi.restoreAllMocks();
 });
@@ -248,10 +278,12 @@ describe("a kept map never replaces newer work", () => {
     ["older than", day(2)],
     ["as old as", day(3)],
   ])(
-    "a record %s the saved map is dropped and changes nothing",
+    "a record %s what another tab saved since is dropped and changes nothing",
     async (_age, at) => {
       const a = await openPage();
-      await a.store.save(map("saved", day(3)));
+      await a.store.save(map("first", day(1)));
+      const other = await openPage();
+      await other.store.save(map("saved", day(3)));
       const before = await slot();
       a.store.keep(map("old", at));
 
@@ -263,6 +295,44 @@ describe("a kept map never replaces newer work", () => {
       expect(await record()).toBeUndefined();
     },
   );
+
+  it("the clock was moved back: the last edit still follows the saved map", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(3)));
+    a.store.keep(map("last edit", day(2)));
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("last edit");
+    expect(await titles(b.store)).toEqual(["last edit"]);
+    expect(await record()).toBeUndefined();
+  });
+
+  it("another tab saves while a kept map is settled: its work stays, whatever its clock says", async () => {
+    const a = await openPage();
+    await a.store.save(map("Plan", day(2)));
+    const other = await openPage();
+    const b = await openPage();
+    a.store.keep(map("Plan", day(4)));
+    beforeWrite = () => other.store.save(map("Plan", day(3)));
+
+    await b.store.list();
+
+    expect((await b.store.read(ID))?.manifest.updatedAt).toBe(day(3));
+    expect(await titles(b.store)).toEqual(["Plan", "Plan 2"]);
+  });
+
+  it("a page does not settle what it kept itself: its next save is no conflict", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    a.store.keep(map("edit", day(3)));
+    const kept = await record();
+
+    expect(await titles(a.store)).toEqual(["saved"]);
+
+    expect(await record()).toEqual(kept);
+    expect((await a.store.save(map("next", day(4)))).kind).toBe("saved");
+  });
 
   it("a map that a live tab holds is left to that tab", async () => {
     const a = await openPage();
@@ -327,7 +397,191 @@ describe("a kept map never replaces newer work", () => {
   );
 });
 
+describe("a tab that is stuck while it saves kept maps", () => {
+  const OTHER = `${ID.slice(0, -1)}B`;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  /** The settle lock, taken by a tab that never gives it back. */
+  const stuckTab = () =>
+    void locks.request("atlasdraw:settle", {}, () => new Promise(() => {}));
+
+  /** What `run` gives, and the seconds of waiting it took. Fails after 30. */
+  async function timed<T>(run: Promise<T>): Promise<[T, number]> {
+    let done = false;
+    const end = () => (done = true);
+    run.then(end, end);
+    let ms = 0;
+    for (; ; ms += 100) {
+      for (let i = 0; i < 20 && !done; i++) {
+        await new Promise((r) => setImmediate(r));
+      }
+      if (done) {
+        return [await run, ms / 1000];
+      }
+      if (ms > 30_000) {
+        throw new Error("still waiting after 30 s");
+      }
+      vi.advanceTimersByTime(100);
+    }
+  }
+
+  it("load opens the last map after the limit, and list, open and claim go on", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    a.store.keep(map("edit", day(3)));
+    const kept = await record();
+    stuckTab();
+
+    const [b, waited] = await timed(openPage());
+
+    expect(b.doc?.manifest.title).toBe("saved");
+    expect(waited).toBeGreaterThan(5);
+    expect(waited).toBeLessThan(10);
+    // It has waited once. It does not make the person wait again.
+    expect(await timed(titles(b.store))).toEqual([["saved"], 0]);
+    const [opened, openWait] = await timed(b.store.open(ID));
+    expect([opened?.manifest.title, openWait]).toEqual(["saved", 0]);
+    const [lease, claimWait] = await timed(b.store.claim(ID));
+    expect([lease.kind, claimWait]).toEqual(["lease", 0]);
+    expect((await timed(b.store.claim(ID)))[0].kind).toBe("held-elsewhere");
+    // The edit waits for a later load.
+    expect(await record()).toEqual(kept);
+  });
+
+  it.each<[string, (s: PersistenceStore) => Promise<unknown>, unknown]>([
+    ["list", titles, ["saved"]],
+    ["open", async (s) => (await s.open(ID))?.manifest.title, "saved"],
+    ["claim", async (s) => (await s.claim(ID)).kind, "held-elsewhere"],
+  ])("%s as the first to wait goes on too", async (_name, run, expected) => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    await a.store.claim(ID);
+    const b = await openPage();
+    a.store.keep(map("edit", day(3)));
+    stuckTab();
+
+    const [result, waited] = await timed(run(b.store));
+
+    expect(result).toEqual(expected);
+    expect(waited).toBeLessThan(10);
+  });
+
+  it("nothing is kept: nobody waits", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    stuckTab();
+
+    const [b, waited] = await timed(openPage());
+
+    expect([b.doc?.manifest.title, waited]).toEqual(["saved", 0]);
+    expect(await timed(titles(b.store))).toEqual([["saved"], 0]);
+    const [lease, claimWait] = await timed(b.store.claim(ID));
+    expect([lease.kind, claimWait]).toEqual(["lease", 0]);
+  });
+
+  it("a drawing made during the wait and left at once is kept", async () => {
+    const a = await openPage();
+    a.store.keep(map("edit", day(3)));
+    stuckTab();
+
+    const waiting = openPage();
+    const store = pages[1];
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setImmediate(r));
+    }
+    store.keep(map("drawn while waiting", day(4), OTHER));
+
+    expect((await record(OTHER))?.doc.manifest.title).toBe(
+      "drawn while waiting",
+    );
+    await timed(waiting);
+  });
+
+  it("a slow save of kept maps is not cut off, and does not replace what was saved meanwhile", async () => {
+    const a = await openPage();
+    await a.store.save(map("Plan", day(2)));
+    a.store.keep(map("Plan", day(5)));
+    let goOn = () => {};
+    beforeWrite = () => new Promise<void>((r) => (goOn = r));
+    const slow = openPage();
+
+    // Another tab waits, gives up, opens the saved map and saves an edit.
+    const [c] = await timed(openPage());
+    expect(c.doc?.manifest.updatedAt).toBe(day(2));
+    await c.store.save(map("Plan", day(4)));
+    const newer = await slot();
+    goOn();
+    await timed(slow);
+
+    expect(await slot()).toEqual(newer);
+    // The kept edit is not lost: the next load gives it a map of its own.
+    const d = await openPage();
+    expect(await titles(d.store)).toEqual(["Plan", "Plan 2"]);
+    expect(await slot()).toEqual(newer);
+  });
+
+  it("a slow save of kept maps lands when nothing else was saved", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    a.store.keep(map("edit", day(3)));
+    let goOn = () => {};
+    beforeWrite = () => new Promise<void>((r) => (goOn = r));
+    const slow = openPage();
+    await timed(openPage());
+    goOn();
+
+    expect((await timed(slow))[0].doc?.manifest.title).toBe("edit");
+    expect(await record()).toBeUndefined();
+  });
+});
+
 describe("a deleted map does not come back", () => {
+  it.each([
+    ["a saved map", true],
+    ["a map that never had a slot", false],
+  ])("%s, deleted while another tab settles it", async (_what, hadSlot) => {
+    const a = await openPage();
+    const b = await openPage();
+    const other = await openPage();
+    if (hadSlot) {
+      await a.store.save(map("saved", day(2)));
+    }
+    a.store.keep(map("edit", day(3)));
+    beforeWrite = () => other.store.remove(ID);
+
+    await b.store.list();
+
+    expect(await titles(b.store)).toEqual([]);
+    expect(await record()).toBeUndefined();
+    const c = await openPage();
+    expect(c.doc).toBeNull();
+  });
+
+  it("deleted at any moment of another tab's settle", async () => {
+    // No locks and no hook: each round starts the delete a little later.
+    locks = null as unknown as Locks;
+    for (let ticks = 0; ticks < 60; ticks++) {
+      dbName = `atlasdraw-delete-${++n}-${Date.now()}`;
+      const a = await openPage();
+      const b = await openPage();
+      const other = await openPage();
+      await a.store.save(map("saved", day(2)));
+      a.store.keep(map("edit", day(3)));
+
+      const listed = b.store.list();
+      for (let i = 0; i < ticks; i++) {
+        await new Promise((r) => setImmediate(r));
+      }
+      await other.store.remove(ID);
+      await listed;
+
+      expect([ticks, await titles(b.store)]).toEqual([ticks, []]);
+    }
+  });
+
   it("deleting a map deletes what was kept of it", async () => {
     const a = await openPage();
     const b = await openPage();
