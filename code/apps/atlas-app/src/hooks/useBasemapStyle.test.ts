@@ -137,11 +137,15 @@ describe("useBasemapStyle", () => {
       await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalledTimes(1));
       expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
 
-      fetchMock.mockImplementation(async () => new Response("{}"));
+      const tiles = ["https://tiles.test/{z}/{x}/{y}.pbf"];
+      fetchMock.mockImplementation(async () => Response.json({ tiles }));
       const reachable = makeMockMap();
       renderHook(() => useBasemapStyle(reachable, "openfreemap-bright", true));
       await vi.waitFor(() =>
-        expect(reachable.setStyle).toHaveBeenCalledWith(remote),
+        expect(reachable.setStyle).toHaveBeenCalledWith({
+          ...remote,
+          sources: { tiles: { type: "vector", tiles } },
+        }),
       );
     } finally {
       vi.unstubAllGlobals();
@@ -249,6 +253,16 @@ describe("useBasemapStyle — after the network was away", () => {
     ...FAKE_STYLE,
     sources: { roads: { type: "vector", url: "https://roads.test/index" } },
   };
+  const INDEX = {
+    tiles: ["https://roads.test/{z}/{x}/{y}.pbf"],
+    maxzoom: 14,
+    attribution: "Roads",
+  };
+  /** BRIGHT with its index written in, so that MapLibre never asks for it. */
+  const DRAWN = {
+    ...FAKE_STYLE,
+    sources: { roads: { type: "vector", ...INDEX } },
+  };
   const fetchMock = vi.fn();
   let online = true;
 
@@ -288,7 +302,7 @@ describe("useBasemapStyle — after the network was away", () => {
       if (!online) {
         throw new TypeError("Failed to fetch");
       }
-      return new Response("{}");
+      return Response.json(INDEX);
     });
     resolveStyleMock.mockImplementation(async (id: string) =>
       id === "openfreemap-bright" ? BRIGHT : FAKE_STYLE,
@@ -300,6 +314,24 @@ describe("useBasemapStyle — after the network was away", () => {
     vi.unstubAllGlobals();
   });
 
+  it("gives MapLibre the index it read, and leaves the shared style as it was", async () => {
+    const before = structuredClone(BRIGHT);
+    const { map } = await drawBright();
+    expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(BRIGHT).toEqual(before);
+  });
+
+  it("keeps what the style itself says about a source", async () => {
+    const roads = { ...BRIGHT.sources.roads, maxzoom: 12 };
+    resolveStyleMock.mockResolvedValue({ ...BRIGHT, sources: { roads } });
+    const { map } = await drawBright();
+    expect(map.setStyle).toHaveBeenCalledWith({
+      ...DRAWN,
+      sources: { roads: { ...DRAWN.sources.roads, maxzoom: 12 } },
+    });
+  });
+
   it("draws the chosen basemap when its index answers later", async () => {
     online = false;
     const { map } = await drawBright();
@@ -307,7 +339,7 @@ describe("useBasemapStyle — after the network was away", () => {
 
     online = true;
     await passTime(3);
-    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
 
     await passTime(600);
     expect(map.setStyle).toHaveBeenCalledTimes(2);
@@ -322,7 +354,7 @@ describe("useBasemapStyle — after the network was away", () => {
     online = true;
     window.dispatchEvent(new Event("online"));
     await passTime(0);
-    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
   });
 
   it("leaves the map alone until the host answers, then loads the failed tiles", async () => {

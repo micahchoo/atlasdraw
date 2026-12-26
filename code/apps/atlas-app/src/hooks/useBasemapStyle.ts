@@ -24,29 +24,33 @@ import type * as maplibregl from "maplibre-gl";
 const BUNDLED_BASEMAP_ID = "protomaps-light";
 
 /**
- * Whether every tile index the style names by URL answers. MapLibre only
- * logs an index that fails, and then draws an empty map.
+ * A copy of the style with each tile index that it names by URL written in,
+ * or undefined when one does not answer. MapLibre only logs an index that
+ * fails, and then draws an empty map. Given a URL, it also asks for the index
+ * again each time the browser took the map's WebGL context away, which a phone
+ * can do in its sleep and before its network is back.
  */
-async function isReachable(
+async function withTileIndexes(
   style: maplibregl.StyleSpecification,
-): Promise<boolean> {
-  const indexes = Object.values(style.sources).flatMap((source) =>
-    "url" in source && source.url?.startsWith("https:") ? [source.url] : [],
-  );
+): Promise<maplibregl.StyleSpecification | undefined> {
   try {
-    // The body is read too: a Wi-Fi login page answers 200 with no index.
-    await Promise.all(
-      indexes.map(async (url) => {
+    const sources = await Promise.all(
+      Object.entries(style.sources).map(async ([id, source]) => {
+        if (!("url" in source) || !source.url?.startsWith("https:")) {
+          return [id, source];
+        }
+        const { url, ...rest } = source;
         const answer = await fetch(url, { signal: AbortSignal.timeout(5000) });
         if (!answer.ok) {
           throw new Error(`HTTP ${answer.status}`);
         }
-        await answer.json();
+        // A Wi-Fi login page answers 200 with no index.
+        return [id, { ...(await answer.json()), ...rest }];
       }),
     );
-    return true;
+    return { ...style, sources: Object.fromEntries(sources) };
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -161,7 +165,10 @@ export function useBasemapStyle(
           assetsPath: new URL(basemapAssetsPath, window.location.href).href,
         };
         style = await resolveStyle(activeBasemapId, options);
-        if (!(await isReachable(style))) {
+        const filled = await withTileIndexes(style);
+        if (filled) {
+          style = filled;
+        } else {
           console.warn(
             `[basemap] '${activeBasemapId}' does not answer; drawing the bundled basemap`,
           );
@@ -190,9 +197,10 @@ export function useBasemapStyle(
       if (missed) {
         const wanted = missed;
         const stopTiles = stopAsking;
+        let filled: maplibregl.StyleSpecification | undefined;
         const index = askAgain(
-          () => isReachable(wanted),
-          () => draw(wanted),
+          async () => !!(filled = await withTileIndexes(wanted)),
+          () => draw(filled!),
         );
         index.later();
         stopAsking = () => {

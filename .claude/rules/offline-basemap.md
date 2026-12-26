@@ -64,6 +64,12 @@ map drew roads and water and no name, and only the console said why.
   A self-hosted tile host must answer HEAD, also across origins (CORS): only
   2xx or 404 counts, so a host that allows only GET never gets its failed
   tiles loaded again.
+- **MapLibre gets the tile index, not its URL**
+  (`useBasemapStyle.ts#withTileIndexes`). After a lost WebGL context MapLibre
+  loads its saved style again. With a `url` in it, a phone that woke before
+  its network lost the streets until a reload, because a failed index has no
+  tile and `askAgainForTiles` skips it. So the live style's source has `tiles`
+  and no `url`.
 - **The map has an "error" listener now, so MapLibre prints no error itself.**
   `askAgainForTiles` prints each one. Keep that line, or a broken style fails
   with nothing in the console.

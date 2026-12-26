@@ -186,6 +186,66 @@ test("the chosen basemap comes back by itself when the network does", async ({
   await expect.poll(async () => (await drawn()).wells).toBeGreaterThan(0);
 });
 
+/**
+ * A phone that sleeps can take the map's WebGL context away. MapLibre then
+ * loads the style again on wake, often before the network is back.
+ */
+test("the basemap comes back after a lost WebGL context with no network", async ({
+  page,
+}) => {
+  let up = true;
+  await page.route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (up && pathname === "/planet") {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (up && pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  const water = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __atlasdraw__: {
+              map: {
+                queryRenderedFeatures(): Array<{ sourceLayer?: string }>;
+              };
+            };
+          }
+        ).__atlasdraw__.map
+          .queryRenderedFeatures()
+          .filter((f) => f.sourceLayer === "water").length,
+    );
+  await openEditor(page);
+  await expect.poll(water).toBeGreaterThan(0);
+
+  up = false;
+  const context = await page.evaluateHandle(
+    () =>
+      document
+        .querySelector<HTMLCanvasElement>("canvas.maplibregl-canvas")!
+        .getContext("webgl2")!
+        .getExtension("WEBGL_lose_context")!,
+  );
+  await context.evaluate((c) => c.loseContext());
+  await expect.poll(water).toBe(0);
+  await context.evaluate((c) => c.restoreContext());
+  await expect.poll(water).toBeGreaterThan(0);
+});
+
 /** The same square of water, and a bus stop, whose icon is in the sprite. */
 const BUS_STOP_TILE = Buffer.concat([
   WATER_TILE,
