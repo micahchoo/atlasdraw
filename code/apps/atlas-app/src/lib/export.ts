@@ -80,6 +80,10 @@ const OFFSCREEN_TIMEOUT_MS = 30_000;
  * data too) and the view's camera, bearing included, and is read on `idle`: every tile, glyph and
  * sprite loaded and no fade running (fadeDuration 0). If the GPU limit still
  * makes the canvas smaller, the compositor sees the size and refuses.
+ *
+ * A sprite from another host is not in the live style until its files are
+ * here (`useBasemapStyle.ts#addSpriteLater`). An export before that has no
+ * icons.
  */
 export async function renderMapOffscreen(
   map: maplibregl.Map,
