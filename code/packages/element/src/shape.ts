@@ -233,7 +233,8 @@ const ellipseCurveStepCount = (
     (2 * Math.PI * Math.sqrt((element.width ** 2 + element.height ** 2) / 8)) /
       200,
   );
-  if (detail <= 1 || factor <= 1) {
+  // written so that a NaN size also returns: the loop below would never end
+  if (!(detail > 1 && factor > 1)) {
     return undefined;
   }
   let pieces = Math.max(9, Math.ceil((9 * factor) / Math.sqrt(detail)));
