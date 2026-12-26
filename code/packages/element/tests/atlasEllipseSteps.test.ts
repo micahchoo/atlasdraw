@@ -2,8 +2,10 @@
 // scene units it is wide. A circle drawn at map zoom 1 is 2^21 times its pixel
 // size in scene units, so it got tens of thousands of pieces that nobody sees.
 
-import { newElement } from "../src/newElement";
+import { newArrowElement, newElement } from "../src/newElement";
 import { ShapeCache } from "../src/shape";
+
+import type { Arrowhead } from "../src/types";
 
 const ellipse = (
   unit: number,
@@ -90,5 +92,51 @@ describe("the outline of an ellipse", () => {
     [601, 480],
   ])("%i x %i px stays smooth when a reader zooms far in", (...size) => {
     expect(outlineError(2 ** 21, size)).toBeLessThan(0.00001);
+  });
+});
+
+describe("the circle of an arrowhead", () => {
+  const headOperations = (unit: number, head: Arrowhead, roughness = 1) => {
+    const arrow = newArrowElement({
+      type: "arrow",
+      x: 0,
+      y: 0,
+      width: 180 * unit,
+      height: 0,
+      points: [
+        [0, 0],
+        [180 * unit, 0],
+      ] as any,
+      seed: 1,
+      roughness,
+      strokeWidth: 2 * unit,
+      endArrowhead: head,
+      ...(unit !== 1 && { customData: { atlas: { unit } } }),
+    });
+    const [, ...heads] = ShapeCache.generateElementShape(arrow, null) as any[];
+    return heads.flatMap((drawable) =>
+      drawable.sets.flatMap((set: any) => set.ops),
+    );
+  };
+
+  it.each<Arrowhead>([
+    "circle",
+    "circle_outline",
+    "cardinality_zero_or_one",
+    "cardinality_zero_or_many",
+  ])("%s: costs the same on a world map as on a city map", (head) => {
+    for (const roughness of [0, 1]) {
+      expect(headOperations(2 ** 20, head, roughness)).toHaveLength(
+        headOperations(2 ** 10, head, roughness).length,
+      );
+    }
+  });
+
+  // The counts of roughjs itself, recorded before there was a limit.
+  it.each([
+    ["at street zoom", 1, 44],
+    ["at city zoom", 256, 308],
+  ])("%s: is drawn as upstream roughjs draws it", (_, unit, count) => {
+    expect(headOperations(unit, "circle")).toHaveLength(count);
   });
 });

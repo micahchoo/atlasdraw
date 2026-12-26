@@ -57,6 +57,7 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   The count is for 256x the drawn zoom, not 1x: with fewer, a step shows where
   the outline closes once a reader zooms in. A change of
   the count moves the closing marks of every hand-drawn circle in saved maps.
+  The circle of an arrowhead uses the same count.
 - **One creation seam.** Every fork path that puts a new element in the
   scene calls `App.stampNewElements(elements, how)`, which calls the
   `stampNewElements` prop. The atlas passes `atlasStampNewElements`

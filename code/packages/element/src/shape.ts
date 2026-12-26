@@ -225,7 +225,7 @@ const ellipseClosesTwice = (pieces: number) => {
 // On a hand-drawn ellipse the count also sets where, and how wide, the small
 // marks are at which its strokes close: here as on one drawn at zoom 14.
 const ellipseCurveStepCount = (
-  element: ExcalidrawElement,
+  element: Pick<ExcalidrawElement, "width" | "height" | "customData">,
 ): number | undefined => {
   const detail = styleUnit(element) / ELLIPSE_SMOOTH_MAGNIFICATION;
   // √perimeter / √200, as roughjs's generateEllipseParams computes it
@@ -416,6 +416,7 @@ const getArrowheadLineOptions = (
 };
 
 const generateArrowheadOutlineCircle = (
+  element: ExcalidrawLinearElement,
   generator: RoughGenerator,
   options: Options,
   strokeColor: string,
@@ -427,18 +428,28 @@ const generateArrowheadOutlineCircle = (
     return [];
   }
 
-  const [x, y, diameter] = arrowheadPoints;
-  const circleOptions = {
+  const [x, y] = arrowheadPoints;
+  const diameter = arrowheadPoints[2] * diameterScale;
+  const circleOptions: Options = {
     ...options,
     fill,
-    fillStyle: "solid" as const,
+    fillStyle: "solid",
     stroke: strokeColor,
     roughness: Math.min(0.5, options.roughness || 0),
   };
 
   delete circleOptions.strokeLineDash;
 
-  return [generator.circle(x, y, diameter * diameterScale, circleOptions)];
+  const curveStepCount = ellipseCurveStepCount({
+    width: diameter,
+    height: diameter,
+    customData: element.customData,
+  });
+  if (curveStepCount !== undefined) {
+    circleOptions.curveStepCount = curveStepCount;
+  }
+
+  return [generator.circle(x, y, diameter, circleOptions)];
 };
 
 const getArrowheadShapes = (
@@ -468,6 +479,7 @@ const getArrowheadShapes = (
     case "circle":
     case "circle_outline": {
       return generateArrowheadOutlineCircle(
+        element,
         generator,
         options,
         strokeColor,
@@ -605,6 +617,7 @@ const getArrowheadShapes = (
 
       return [
         ...generateArrowheadOutlineCircle(
+          element,
           generator,
           options,
           strokeColor,
@@ -629,6 +642,7 @@ const getArrowheadShapes = (
           lineOptions,
         ),
         ...generateArrowheadOutlineCircle(
+          element,
           generator,
           options,
           strokeColor,
