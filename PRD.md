@@ -41,5 +41,5 @@ Fix what stops two of them. Then decide what is next.
 ## Known gaps
 
 - Safari has not been tested, for long links or for anything else.
-- If the browser itself crashes, the last second of drawing (up to five seconds of quick edits) can be lost. Closing or reloading the tab loses nothing in Chromium and Firefox.
+- If the browser itself crashes, the last second of drawing (up to five seconds of quick edits) can be lost. Closing or reloading the tab loses nothing in Chromium and Firefox when the map is open in that tab only. When a second tab takes the map over and saves it later, the last edit of the first tab can be lost.
 - A link cannot be shortened, taken back or changed.

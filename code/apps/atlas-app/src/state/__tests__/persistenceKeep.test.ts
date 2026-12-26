@@ -40,20 +40,21 @@ const map = (title: string, updatedAt: string, id = ID): AtlasdrawDocument => ({
   files: new Map(),
 });
 
-/** Exclusive locks that two pages share. */
+/** Exclusive locks that two pages share. A request waits unless `ifAvailable`. */
 function sharedLocks(): Locks {
-  const held = new Set<string>();
+  const held = new Map<string, Promise<unknown>>();
   return {
-    request: async (name, _options, callback) => {
-      if (held.has(name)) {
-        return callback(null);
+    request: async (name, options, callback) => {
+      while (held.has(name)) {
+        if (options.ifAvailable) {
+          return callback(null);
+        }
+        await held.get(name);
       }
-      held.add(name);
-      try {
-        return await callback({ name });
-      } finally {
-        held.delete(name);
-      }
+      const run = (async () => callback({ name }))();
+      const done = run.catch(() => undefined).finally(() => held.delete(name));
+      held.set(name, done);
+      return run;
     },
   };
 }
@@ -127,6 +128,46 @@ describe("a page that is left before its save finishes", () => {
     a.store.keep(map("first map", day(2)));
 
     expect(await titles(b.store)).toEqual(["first map"]);
+  });
+
+  it("two tabs load together: both open the last edit, and the map stays free to save", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    a.store.keep(map("last edit", day(3)));
+
+    const both = await Promise.all([openPage(), openPage()]);
+
+    expect(both.map((p) => p.doc?.manifest.title)).toEqual([
+      "last edit",
+      "last edit",
+    ]);
+    for (const [i, p] of both.entries()) {
+      const next = map("next edit", day(4 + i));
+      expect((await p.store.save(next)).kind).toBe(i ? "conflict" : "saved");
+    }
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("a tab that takes its map while another tab settles gets it", async () => {
+    const a = await openPage();
+    a.store.keep(map("last edit", day(2)));
+    const b = await openPage();
+    a.store.keep(map("later edit", day(3)));
+
+    const listed = b.store.list();
+    const claims: string[] = [];
+    let settling = true;
+    void listed.then(() => (settling = false));
+    while (settling) {
+      const lease = await a.store.claim(ID);
+      claims.push(lease.kind);
+      if (lease.kind === "lease") {
+        lease.release();
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    expect(claims).not.toContain("held-elsewhere");
   });
 
   it("a save under way when the page was left lands too: still one map", async () => {

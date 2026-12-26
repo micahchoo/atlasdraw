@@ -42,6 +42,7 @@ import {
   storedToBlob,
   summaryKey,
   type Conflict,
+  type DocumentStore,
   type HeldElsewhere,
   type Lease,
   type Locks,
@@ -390,6 +391,9 @@ export function createPersistenceStore(
     key: string,
   ): Promise<void> => {
     const record: unknown = await database.get(STORE, key);
+    if (record === undefined) {
+      return; // Saved or deleted by another page since the keys were read.
+    }
     if (!isKeptMap(record)) {
       throw new Error("not a map this build can read");
     }
@@ -450,16 +454,17 @@ export function createPersistenceStore(
   /**
    * Save what pages kept as they were left. A map that a live tab holds is
    * that tab's to save. A record that cannot be saved stays, and never stops
-   * the caller.
+   * the caller. Tabs settle one at a time (DocumentStore.settle), so a load
+   * reads its slot only after another tab has finished with it.
    */
-  const settleAll = async (): Promise<void> => {
+  const settleAll = async (claim: DocumentStore["claim"]): Promise<void> => {
     const database = await db();
     const keys = await database.getAllKeys(
       STORE,
       IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
     );
     for (const key of keys.map(String)) {
-      const lease = await documents.claim(key.slice(PENDING_PREFIX.length));
+      const lease = await claim(key.slice(PENDING_PREFIX.length));
       if (lease.kind !== "lease") {
         continue;
       }
@@ -474,7 +479,8 @@ export function createPersistenceStore(
   };
   let settling: Promise<void> | null = null;
   const settleKept = (): Promise<void> => {
-    settling ??= settleAll()
+    settling ??= documents
+      .settle(settleAll)
       .catch((err) => {
         console.warn("[persistence] could not look for kept maps", err);
       })

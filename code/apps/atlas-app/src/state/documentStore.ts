@@ -166,6 +166,12 @@ export interface DocumentStore {
     id: string,
     options?: { steal?: boolean },
   ): Promise<Lease | HeldElsewhere>;
+  /**
+   * Save kept maps with `run`, one tab at a time. The next tab waits, and so
+   * does a claim: a map that is held only while it is settled never looks
+   * open in another tab. `run` gets the claim that does not wait.
+   */
+  settle(run: (claim: DocumentStore["claim"]) => Promise<void>): Promise<void>;
 }
 
 /** The browser's Web Locks, or null where there are none. */
@@ -176,6 +182,7 @@ export function browserLocks(): Locks | null {
 }
 
 const lockName = (id: string): string => `atlasdraw:map:${id}`;
+const SETTLE_LOCK = "atlasdraw:settle";
 
 export function createDocumentStore(
   db: () => Promise<IDBPDatabase>,
@@ -240,7 +247,7 @@ export function createDocumentStore(
     return summary?.revision ?? 0;
   };
 
-  const claim = (
+  const claimNow = (
     id: string,
     options: { steal?: boolean } = {},
   ): Promise<Lease | HeldElsewhere> => {
@@ -277,5 +284,15 @@ export function createDocumentStore(
     });
   };
 
-  return { session, save, revision, claim };
+  // With no Web Locks there is nobody to wait for, as in `claimNow`.
+  const alone = <T>(run: () => Promise<T>): Promise<T> =>
+    locks ? (locks.request(SETTLE_LOCK, {}, run) as Promise<T>) : run();
+
+  return {
+    session,
+    save,
+    revision,
+    claim: (id, options) => alone(() => claimNow(id, options)),
+    settle: (run) => alone(() => run(claimNow)),
+  };
 }

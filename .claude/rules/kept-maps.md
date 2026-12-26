@@ -23,6 +23,10 @@ open or list.
   or the same page saved it last (`by`, for a save that was under way). Else
   it becomes a map of its own. Never pass a null base when one is known: a
   null base is compared by time only, and a stale tab wins.
+- **Tabs settle one at a time, and a load or a claim waits for it**
+  (`DocumentStore.settle`). Settling holds each map's own lock for a moment.
+  Without the wait, tabs that reload together open the old slot, and ask
+  about "another tab" that is not there.
 - **A save deletes only what its own page kept**, and only when it is as new.
 - **A record that cannot be read stays**, and the load goes on. The record is
   the plain document, not `.atlasdraw` bytes: if a change to the document's
