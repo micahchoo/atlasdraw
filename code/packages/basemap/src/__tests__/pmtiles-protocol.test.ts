@@ -84,6 +84,8 @@ function archive(fill: number, { tiles = 4, tileBytes = 8 } = {}) {
 describe("the pmtiles protocol", () => {
   let served: { bytes: Uint8Array; etag?: string };
   let ranges: string[];
+  /** An answer waits for the value that this has at the time of the request. */
+  let sent: Promise<void>;
 
   /** Ask for a tile of zoom 1 as MapLibre does; the answer is its bytes. */
   async function tile(
@@ -104,12 +106,13 @@ describe("the pmtiles protocol", () => {
     __resetPmtilesProtocolForTests();
     registerPmtilesProtocol();
     ranges = [];
+    sent = Promise.resolve();
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       // The answer is the archive of the time of the request.
       const { bytes, etag } = served;
       const range = new Headers(init.headers).get("range")!;
       ranges.push(range);
-      await Promise.resolve();
+      await sent;
       init.signal?.throwIfAborted();
       const [from, to] = range.replace("bytes=", "").split("-").map(Number);
       const headers = new Headers(etag ? { ETag: etag } : {});
@@ -172,6 +175,24 @@ describe("the pmtiles protocol", () => {
     served = { bytes: archive(2, { tiles: 3 }) };
 
     await tile(1, 0);
+    expect(await tile(0, 0)).toEqual(filled(2));
+  });
+
+  it("keeps no late answer from before the new archive was seen", async () => {
+    // No ETag: nothing but the time of the request tells the two apart.
+    served = { bytes: archive(1) };
+    await tile(1, 1);
+    const asked = ranges.length;
+    let send = () => {};
+    sent = new Promise((resolve) => (send = resolve));
+    const late = tile(0, 0);
+    await vi.waitFor(() => expect(ranges).toHaveLength(asked + 1));
+    sent = Promise.resolve();
+    served = { bytes: archive(2, { tiles: 3 }) };
+    await tile(1, 0);
+
+    send();
+    await late;
     expect(await tile(0, 0)).toEqual(filled(2));
   });
 
