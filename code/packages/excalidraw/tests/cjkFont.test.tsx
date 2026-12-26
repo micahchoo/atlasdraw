@@ -6,6 +6,8 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { act, render, waitFor } from "./test-utils";
 
+import type { ReadOnlySceneAPI } from "../components/ReadOnlyScene";
+
 const JAPANESE = "日本";
 
 /** The page's font set: what the browser can draw with. */
@@ -68,6 +70,69 @@ describe("the CJK font", () => {
     expect(faces.size).toBeGreaterThan(0);
     expect(cjkFaces()).toHaveLength(0);
   }, 30_000);
+
+  describe("for a reader", () => {
+    beforeEach(() => {
+      document.fonts.addEventListener = vi.fn();
+      document.fonts.removeEventListener = vi.fn();
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+    });
+
+    const open = async () => {
+      // The page keeps the table once it has it.
+      vi.resetModules();
+      const { ReadOnlyScene } = await import("../components/ReadOnlyScene");
+      let api!: ReadOnlySceneAPI;
+      renderNow(<ReadOnlyScene onAPI={(a) => a && (api = a)} />);
+      return api;
+    };
+    const show = (api: ReadOnlySceneAPI, text: string) =>
+      act(async () =>
+        api.updateScene({
+          elements: [
+            {
+              ...API.createElement({ type: "text", text }),
+              index: "a0" as any,
+            },
+          ],
+        }),
+      );
+
+    it("waits for the host, then leaves the choice of files to the browser", async () => {
+      const api = await open();
+      await show(api, `Kyoto ${JAPANESE}`);
+      await waitFor(() => expect(load).toHaveBeenCalled());
+      // The first import of the table, had one started, is over after this.
+      await import("../fonts/Xiaolai");
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(faces.size).toBeGreaterThan(0);
+      expect(cjkFaces()).toHaveLength(0);
+
+      await act(async () => api.loadCJKFont());
+      await waitFor(() => expect(cjkFaces()).toHaveLength(209));
+      const asked = load.mock.calls.map(([, text]) => text).join("");
+      expect(asked).toContain("K");
+      expect(asked).not.toContain(JAPANESE[0]);
+    }, 30_000);
+
+    it("comes with text that arrives after the host allowed it", async () => {
+      const api = await open();
+      await act(async () => api.loadCJKFont());
+      await show(api, "Kyoto");
+      await waitFor(() => expect(faces.size).toBeGreaterThan(0));
+
+      await show(api, JAPANESE);
+      await waitFor(() => expect(cjkFaces()).toHaveLength(209), {
+        timeout: 20_000,
+      });
+    }, 30_000);
+  });
 
   describe("after the editor is gone", () => {
     /** Unmount, and forget every face the editor added to the page. */
