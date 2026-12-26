@@ -384,7 +384,7 @@ export {
   elementPartiallyOverlapsWithOrContainsBBox,
 } from "@atlasdraw/utils/withinBounds";
 
-export { getDataURL } from "./data/blob";
+export { getDataURL, shrinkPicture } from "./data/blob";
 export { isElementLink } from "@atlasdraw/element";
 
 export { Fonts } from "./fonts/Fonts";

@@ -108,9 +108,10 @@ Atlasdraw is now a static app. The link is the map
   also empty: an older map with such a shape shows its pattern now.
 - A JPEG photo put on the drawing kept the camera's metadata, also the place
   where it was taken, in the file and in the link. It is removed now, and the
-  photo takes less room. If the browser cannot resize the photo, the original
-  file goes in with its metadata, as before. A photo already in a map does not
-  change.
+  photo takes less room. This also works without a connection, and in a tab that
+  was open when a new version came out. Only if the browser itself cannot read
+  or write the photo does the original file go in with its metadata. A photo
+  already in a map does not change.
 
 ## [1.0.0] — 2026-05-15
 
