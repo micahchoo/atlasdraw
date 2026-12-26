@@ -72,6 +72,15 @@ map drew roads and water and no name, and only the console said why.
 - **A tile host the policy blocks is refused in the form**, with the host
   and `VITE_CSP_CONNECT_SRC` named (`tileLayers.ts#blockedTileOrigin`). A
   blocked tile is no MapLibre error; without the check the layer is blank.
+- **The last 4 MB of an archive's parts stay in memory**
+  (`pmtiles-protocol.ts`). An export draws the view in a second map, and the
+  browser's cache does not answer for a tile in Firefox, or in Chrome and Edge
+  on Windows. A kept part is used only for the ETag that the library asks
+  for, and all go when the library sees a new archive. Keep both rules, or a
+  map after a deploy mixes two archives. Return a copy: MapLibre can empty
+  the buffer that it gets. `e2e-build/offline-export.spec.ts` exports with no
+  connection; it must not use `page.route()`, which turns the browser's cache
+  off.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the
