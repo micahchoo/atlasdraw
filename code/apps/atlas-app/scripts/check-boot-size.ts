@@ -61,7 +61,7 @@ const KB = 1024;
 // 914 KB, viewer 579 KB to 578 KB. The editor's margin is smaller than the
 // icons, so they fail if they come back.
 const BUDGETS: Record<string, number> = {
-  editor: 918 * KB,
+  editor: 917 * KB,
   viewer: 588 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,

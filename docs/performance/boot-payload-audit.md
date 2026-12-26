@@ -45,7 +45,7 @@ worker, each with every chunk it imports statically
   the text of rooms, AI chat and diagrams is deleted. The editor went from
   921 KB to 914 KB, the viewer from 579 KB to 578 KB.
 - The `boot-size` CI job fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 918 KB, viewer 588 KB).
+  (`scripts/check-boot-size.ts`: editor 917 KB, viewer 588 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork's element and canvas code and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a
