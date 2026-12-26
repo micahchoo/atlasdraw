@@ -11,7 +11,13 @@ import {
 import { makeShareLink } from "./shareLink";
 import { warmBasemap } from "./warmBasemap";
 
-const fetchMock = vi.fn(async (_url: string) => new Response("{}"));
+const TILES = "https://tiles.openfreemap.org/planet/20261220_pt";
+const fetchMock = vi.fn(
+  async (_url: string) =>
+    new Response(
+      JSON.stringify({ tiles: [`${TILES}/{z}/{x}/{y}.pbf`], maxzoom: 14 }),
+    ),
+);
 
 beforeEach(() => {
   fetchMock.mockClear();
@@ -30,6 +36,7 @@ async function linkHash(
   basemap: string,
   title = "A map",
   files = new Map<string, Blob>(),
+  camera = savedManifest().camera,
 ): Promise<string> {
   const link = await makeShareLink(
     savedDocument({
@@ -37,12 +44,22 @@ async function linkHash(
       manifest: {
         ...savedManifest(),
         title,
+        camera,
         basemap: { type: "registry", id: basemap },
       },
     }),
   );
   return new URL(link!.url).hash;
 }
+
+/** The same, at the Belem Tower in Lisbon. */
+const lisbonHash = (zoom: number, basemap = "openfreemap-bright") =>
+  linkHash(basemap, "A map", undefined, {
+    center: [-9.1468269, 38.7061547],
+    zoom,
+    bearing: 0,
+    pitch: 0,
+  });
 
 /** A photo of a phone's size, for a pin. It does not compress. */
 function photo(): Map<string, Blob> {
@@ -77,6 +94,24 @@ describe("warmBasemap", () => {
       );
     },
   );
+
+  it.each([16, 17.5])(
+    "asks for the tile under the middle of a map at zoom %d",
+    async (zoom) => {
+      expect(await asked("/m", await lisbonHash(zoom))).toEqual([
+        "https://tiles.openfreemap.org/planet",
+        `${TILES}/14/7775/6278.pbf`,
+      ]);
+    },
+  );
+
+  it("asks for no tile when a phone may show another one", async () => {
+    expect(await asked("/m", await lisbonHash(15.9))).toHaveLength(1);
+  });
+
+  it("asks for no tile when the map shows another basemap", async () => {
+    expect(await asked("/m", await lisbonHash(17, "osm"))).toEqual([]);
+  });
 
   it("asks for the tile index when the link holds a photo", async () => {
     const hash = await linkHash("openfreemap-bright", "A map", photo());

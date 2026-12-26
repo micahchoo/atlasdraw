@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as maplibregl from "maplibre-gl";
 
+import { askEarly } from "../early-tile";
 import { shareTiles } from "../shared-tiles";
 
 vi.mock("maplibre-gl", async (original) => ({
@@ -46,6 +47,7 @@ beforeEach(() => {
     "fetch",
     (url: string, { signal }: { signal: AbortSignal }) =>
       new Promise<Response>((resolve, reject) => {
+        signal.throwIfAborted();
         signal.addEventListener("abort", () => reject(signal.reason));
         asked.push({
           url,
@@ -138,6 +140,71 @@ describe("a street tile that several screen tiles need", () => {
     await settled();
     asked[0].drop();
     await expect(lost).rejects.toThrow(`Failed to fetch (0): ${url}`);
+
+    const again = tile(url);
+    await settled();
+    asked[1].answer(bytes(1));
+    expect(new Uint8Array(await again)).toEqual(bytes(1));
+  });
+});
+
+describe("a street tile that the page asked for early", () => {
+  it("is not downloaded again by the map", async () => {
+    const url = newTile();
+    askEarly(url);
+    const both = Promise.all([tile(url), tile(url)]);
+    await settled();
+    expect(asked.map((a) => a.url)).toEqual([url]);
+
+    asked[0].answer(bytes(1, 2, 3));
+    for (const data of await both) {
+      expect(new Uint8Array(data)).toEqual(bytes(1, 2, 3));
+    }
+    expect(asked).toHaveLength(1);
+  });
+
+  it("leaves another tile alone", async () => {
+    const [guess, url] = [newTile(), newTile()];
+    askEarly(guess);
+    const wanted = tile(url);
+    await settled();
+    expect(asked.map((a) => a.url)).toEqual([guess, url]);
+    asked[1].answer(bytes(1));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1));
+  });
+
+  it.each([
+    ["is refused", () => asked[0].answer(null, { status: 503 })],
+    ["loses its connection", () => asked[0].drop()],
+  ])("is asked for by the map when it %s", async (_name, fail) => {
+    const url = newTile();
+    askEarly(url);
+    fail();
+    const wanted = tile(url);
+    await settled();
+    asked[1].answer(bytes(1));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1));
+  });
+
+  it("stays an empty tile when the host does not have it", async () => {
+    const url = newTile();
+    askEarly(url);
+    asked[0].answer(null, { status: 404 });
+    const wanted = expect(tile(url)).rejects.toMatchObject({ status: 404 });
+    await settled();
+    asked[1].answer(null, { status: 404 });
+    await wanted;
+  });
+
+  it("stops when the map drops it, and the next request starts again", async () => {
+    const url = newTile();
+    askEarly(url);
+    const abort = new AbortController();
+    const dropped = Promise.allSettled([tile(url, abort)]);
+    await settled();
+    abort.abort();
+    await dropped;
+    expect(asked[0].signal.aborted).toBe(true);
 
     const again = tile(url);
     await settled();
