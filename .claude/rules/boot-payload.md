@@ -37,7 +37,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Fourteen things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Fifteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -57,7 +57,10 @@ up. Each fails silently.
   download is `Refused.notLoaded`: never call that map damaged.
 - **The app takes the fork's icons from `components/sharedIcons.tsx`**, not
   from `components/icons.tsx`. One icon from there puts all the editor's icons,
-  15 KB gzip, in the viewer. To use another one, move it to `sharedIcons.tsx`.
+  10 KB gzip, in the viewer. To use another one, move it to `sharedIcons.tsx`.
+- **`createIcon` in `sharedIcons.tsx` keeps its `@__NO_SIDE_EFFECTS__` mark**,
+  directly above the export. Without it Rollup keeps every icon in
+  `icons.tsx`, used or not: 4.6 KB gzip in the editor's boot.
 - **Never import a value from `lib/importPipeline.ts` outside the import
   worker.** It reaches every parser, and proj4, papaparse and wkt-parser
   statically. Rollup puts a whole module in one

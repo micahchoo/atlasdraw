@@ -802,6 +802,9 @@ const _generateElementShape = (
         const w = element.width;
         const h = element.height;
         const r = getCornerRadius(Math.min(w, h), element);
+        // roughjs is patched (.yarn/patches): upstream's path() cuts every
+        // outline into points one scene unit apart, also when it does not use
+        // them. On a world map that took longer than a frame.
         shape = generator.path(
           `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${
             h - r

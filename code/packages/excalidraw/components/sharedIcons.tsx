@@ -13,6 +13,10 @@ export type Opts = {
   mirror?: true;
 } & React.SVGProps<SVGSVGElement>;
 
+// Without this mark the bundler keeps every icon in icons.tsx, used or not:
+// it cannot tell that the call only builds an element. The mark must stay
+// directly above the export.
+/* @__NO_SIDE_EFFECTS__ */
 export const createIcon = (
   d: string | React.ReactNode,
   opts: number | Opts = 512,
