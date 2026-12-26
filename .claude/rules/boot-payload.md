@@ -9,12 +9,20 @@ paths:
   - code/apps/atlas-app/src/components/EditorDialogs.tsx
   - code/packages/excalidraw/components/ReadOnlyScene.tsx
   - code/packages/excalidraw/components/frameName.ts
+  - code/packages/excalidraw/components/icons.tsx
+  - code/packages/excalidraw/components/sharedIcons.tsx
+  - code/apps/atlas-app/src/lib/icons.tsx
+  - code/apps/atlas-app/src/state/documentGate.ts
+  - code/apps/atlas-app/src/state/loadShareDocument.ts
   - code/packages/excalidraw/data/addNewFiles.ts
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/hooks/useDataFileImport.ts
   - code/apps/atlas-app/scripts/check-boot-size.ts
   - code/apps/atlas-app/vite.config.ts
   - code/packages/data/package.json
+  - code/packages/data/src/atlasdraw.ts
+  - code/packages/data/src/format.ts
+  - code/packages/data/src/link.ts
   - code/packages/data/src/geoxml.ts
   - code/packages/data/src/shapefile.ts
   - code/packages/data/src/geotiff.ts
@@ -28,7 +36,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Nine things hold the numbers down or the map
+(`scripts/check-boot-size.ts`). Eleven things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -39,6 +47,16 @@ up. Each fails silently.
   code. The drawing now has two hosts. Ink on the canvas comes from the one
   `StaticCanvas`; a mark that the editor draws as an element over it, as a
   frame's name is (`components/frameName.ts`), must be added to both.
+- **Code that the viewer reaches never imports `read` or `write`
+  statically.** They bring jszip, 30 KB gzip, and only a file and a v2 link
+  are a zip. `documentGate.ts` loads `packages/data/src/atlasdraw.ts` with
+  `import()` of that path, not of the package root. What a link needs without
+  a zip is in `format.ts`. The editor imports `write` statically, so the zip
+  code is in its boot, and a save or an opened file fetches nothing. A failed
+  download is `Refused.notLoaded`: never call that map damaged.
+- **The app takes the fork's icons from `components/sharedIcons.tsx`**, not
+  from `components/icons.tsx`. One icon from there puts all the editor's icons,
+  15 KB gzip, in the viewer. To use another one, move it to `sharedIcons.tsx`.
 - **Never import a value from `lib/importPipeline.ts` outside the import
   worker.** It reaches every parser, and proj4, papaparse and wkt-parser
   statically. Rollup puts a whole module in one

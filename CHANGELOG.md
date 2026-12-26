@@ -73,6 +73,7 @@ Atlasdraw is now a static app. The link is the map
   the shared view and the exports.
 - A new map opens on the whole world.
 - A shared map fills the width of a phone.
+- A shared map downloads 46 KB less before it starts.
 - The map on the screen has its true colors. A tint made it differ from the
   exports and from its own legend.
 - The first unit is miles only where the language and the time zone are both of

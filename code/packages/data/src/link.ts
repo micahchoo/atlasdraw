@@ -19,8 +19,8 @@
 // To change a default in the editor does not change it here. A new form gets
 // a new name (v4).
 
-import { blobBytes } from "./atlasdraw.js";
 import { base64UrlToUint8Array, uint8ArrayToBase64Url } from "./base64url.js";
+import { blobBytes } from "./format.js";
 import { LIMITS } from "./limits.js";
 
 import type { AtlasdrawDocument, SceneElement } from "./manifest-schema.js";

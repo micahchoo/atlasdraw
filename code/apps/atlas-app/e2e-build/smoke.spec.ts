@@ -14,6 +14,8 @@ import { readFile } from "node:fs/promises";
 
 import { test, expect, type Page, type Response } from "@playwright/test";
 
+import { V2_WALK } from "../src/state/__tests__/fixtures/oldLinks";
+
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
 /**
@@ -239,6 +241,30 @@ test("a share link opens the drawing in the viewer, under the base path", async 
   await expectRectangle(viewer);
   await expectClean(page, seen);
   await expectClean(viewer, viewerSeen);
+});
+
+test("a link from before v3 opens, and is not called damaged when its zip reader does not load", async ({
+  page,
+}) => {
+  await watch(page);
+  // The one link form that is a zip, so the one that fetches the reader.
+  const [reader] = await Promise.all([
+    page.waitForResponse(/\/atlasdraw-[^/]*\.js$/),
+    page.goto(`./m#${V2_WALK}`),
+  ]);
+  await expect(page.getByTestId("viewer-head")).toBeVisible();
+  await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+
+  const offline = await page.context().newPage();
+  await watch(offline);
+  await offline.route(reader.url(), (route) => route.abort());
+  await offline.goto(`./m#${V2_WALK}`);
+  await expect(offline.getByTestId("viewer-error")).toContainText(
+    "A part of Atlasdraw did not load. Check your connection, then reload.",
+  );
+  await expect(offline.getByTestId("viewer-error")).not.toContainText(
+    "damaged",
+  );
 });
 
 test("an embed link shows the drawing without the editor, under the base path", async ({
