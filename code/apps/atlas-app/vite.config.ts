@@ -391,6 +391,32 @@ const pdfWriterUrlPlugin = {
   },
 };
 
+// pmtiles is built with a helper that sets the name of each class and function.
+// Rollup cannot see that the call is harmless, so it kept what nothing here
+// uses: a Leaflet layer, a file source and a second cache, 0.9 KB gzip in the
+// boot of both routes. The comment tells it, but only on a `const`.
+const PMTILES_NAME_HELPER =
+  /\bvar (?=\w+=\(\w+,\w+\)=>\w+\(\w+,"name",\{value:\w+,configurable:!0\}\);)/;
+const pmtilesTreeShakePlugin = {
+  name: "atlasdraw-pmtiles-tree-shake",
+  apply: "build" as const,
+  transform(code: string, id: string) {
+    if (!id.includes("/node_modules/pmtiles/")) {
+      return null;
+    }
+    if (!PMTILES_NAME_HELPER.test(code)) {
+      throw new Error(
+        "pmtiles has no name helper of the known form. If its unused code " +
+          "stays out of the build without this plugin, delete the plugin.",
+      );
+    }
+    return {
+      code: code.replace(PMTILES_NAME_HELPER, "/*#__NO_SIDE_EFFECTS__*/const "),
+      map: null,
+    };
+  },
+};
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -400,6 +426,7 @@ export default defineConfig({
   plugins: [
     react(),
     pmtilesNotFoundPlugin,
+    pmtilesTreeShakePlugin,
     maplibreWorkerPlugin,
     pdfWriterUrlPlugin,
     copyPublicAssetsPlugin,
