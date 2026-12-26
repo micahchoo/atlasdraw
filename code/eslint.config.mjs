@@ -2,6 +2,10 @@
 // rules. Formatting is Prettier's job (`yarn test:other`); unused code is
 // TypeScript's (`noUnusedLocals`, `noUnusedParameters`). Every rule here is
 // an error or a warning that `--max-warnings=0` turns into a failure.
+//
+// `yarn test:code` keeps a cache and skips a file whose own text is unchanged.
+// A rule that reads types or other files would give stale results: take
+// `--cache` out of the script before you add one.
 
 import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";

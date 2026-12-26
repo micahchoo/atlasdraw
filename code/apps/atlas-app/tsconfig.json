@@ -1,7 +1,9 @@
 {
   "extends": ["../../packages/tsconfig.base.json", "../../packages/tsconfig.vendored-built.json"],
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/atlas-app.tsbuildinfo"
   },
   "references": [{ "path": "../../packages/basemap" }, { "path": "../../packages/data" }, { "path": "../../packages/geo" }, { "path": "../../packages/tools" }],
   "include": ["src/**/*"]
