@@ -329,34 +329,46 @@ export function usePersistenceWiring(
       }
     })();
 
-    // Closing or leaving the tab: write unsaved changes now, not after the
-    // autosave delay. 'visibilitychange' to hidden comes first and leaves the
-    // most time; 'pagehide' covers a close that skips it.
-    const flushOnLeave = (): Promise<unknown> | null => {
-      const save = history.dirty ? autosave.saveNow() : null;
-      if (!save) {
-        return null;
-      }
-      save.catch((err) => {
+    // The editor goes away and the page stays: a save can finish.
+    const flush = (leaving: boolean): Promise<unknown> | null => {
+      const save = history.dirty ? autosave.saveNow({ leaving }) : null;
+      save?.catch((err) => {
         console.error("[persistence] save on leave failed", err);
       });
       return save;
     };
-    flushRef.current = flushOnLeave;
+    flushRef.current = () => flush(false);
+    // Closing or leaving the tab: the page can end before a save does, so the
+    // store keeps the map at once (PersistenceStore.keep). A close or reload
+    // sends both 'pagehide' and 'visibilitychange', in an order that differs
+    // by browser; the second has nothing to add at the same position.
+    let leftAt: HistoryPosition | null = null;
+    const flushOnLeave = () => {
+      if (history.position === leftAt) {
+        return;
+      }
+      const save = flush(true);
+      if (save) {
+        leftAt = history.position;
+        const settled = () => {
+          leftAt = null;
+        };
+        save.then(settled, settled);
+      }
+    };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
         flushOnLeave();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
-    const onPageHide = () => void flushOnLeave();
-    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pagehide", flushOnLeave);
 
     return () => {
       cancelled = true;
       abort.abort();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pagehide", flushOnLeave);
       unsubCamera();
       unholdMaps();
       autosave.stop();

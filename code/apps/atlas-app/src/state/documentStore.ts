@@ -16,6 +16,8 @@
 // The store decides; it never asks. The editor asks only when it gets a
 // Conflict or a HeldElsewhere back (hooks/usePersistenceWiring.ts).
 
+import { ulid } from "ulid";
+
 import type { IDBPDatabase } from "idb";
 
 export const STORE = "state";
@@ -26,6 +28,13 @@ export const docKey = (id: string): string => `doc:${id}`;
  * save so the list never decodes a bundle: `summary:<manifest id>`.
  */
 export const summaryKey = (id: string): string => `summary:${id}`;
+/**
+ * The map a page held as it was left, before its save could finish:
+ * `pending:<manifest id>` (persistence.ts#keep). The save that covers it
+ * deletes it, or the next load does.
+ */
+export const PENDING_PREFIX = "pending:";
+export const pendingKey = (id: string): string => `${PENDING_PREFIX}${id}`;
 
 // Some IndexedDB implementations (notably the polyfill that backs Node test
 // environments) cannot structured-clone a Blob without a working
@@ -105,6 +114,8 @@ export interface StoredSummary extends SlotMeta {
   readonly id: string;
   /** Rises by one with each save of the slot. Older builds wrote none: 0. */
   readonly revision?: number;
+  /** The store that saved it (DocumentStore.session). Older builds: none. */
+  readonly by?: string;
 }
 
 export type Saved = { kind: "saved"; revision: number };
@@ -129,17 +140,28 @@ export type HeldElsewhere = { kind: "held-elsewhere"; id: string };
 export interface Locks {
   request(
     name: string,
-    options: { ifAvailable?: boolean; steal?: boolean },
+    options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortSignal },
     callback: (lock: { name: string } | null) => unknown,
   ): Promise<unknown>;
 }
 
 export interface DocumentStore {
+  /** Names this store, so one page load. Written with each save. */
+  readonly session: string;
+  /**
+   * `covers` names the records that this save makes obsolete; they are
+   * deleted in its transaction. Read when that transaction opens, so a
+   * record written while the bytes were prepared is judged as it is then.
+   * `source` is the record the bytes were made from. Without it there is a
+   * Conflict: the map was deleted meanwhile (persistence.ts#remove).
+   */
   save(
     id: string,
     bytes: Blob,
     baseRevision: number | null,
     meta: SlotMeta,
+    covers?: () => readonly string[],
+    source?: string,
   ): Promise<SaveResult>;
   /** The slot's revision; null when the map has no slot. */
   revision(id: string): Promise<number | null>;
@@ -147,6 +169,14 @@ export interface DocumentStore {
     id: string,
     options?: { steal?: boolean },
   ): Promise<Lease | HeldElsewhere>;
+  /**
+   * Save kept maps with `run`, one tab at a time. The next tab waits, and so
+   * does the claim of a map that is held: a map that is held only while it is
+   * settled never looks open in another tab. `run` gets the claim that does
+   * not wait. The wait has a limit (SETTLE_WAIT_MS); after it nothing is
+   * settled here, and a claim answers with what it finds.
+   */
+  settle(run: (claim: DocumentStore["claim"]) => Promise<void>): Promise<void>;
 }
 
 /** The browser's Web Locks, or null where there are none. */
@@ -157,48 +187,62 @@ export function browserLocks(): Locks | null {
 }
 
 const lockName = (id: string): string => `atlasdraw:map:${id}`;
+const SETTLE_LOCK = "atlasdraw:settle";
+/**
+ * The longest a page waits for another tab to save kept maps. That tab can be
+ * stuck (a debugger, a hung page) and never finish. 20 maps with 180 MB of
+ * photos took 2.4 s.
+ */
+const SETTLE_WAIT_MS = 8000;
 
 export function createDocumentStore(
   db: () => Promise<IDBPDatabase>,
   locks: Locks | null = browserLocks(),
 ): DocumentStore {
+  const session = ulid();
+
   const save = async (
     id: string,
     bytes: Blob,
     baseRevision: number | null,
     meta: SlotMeta,
+    covers: () => readonly string[] = () => [],
+    source?: string,
   ): Promise<SaveResult> => {
     // Outside the transaction: IndexedDB commits a transaction that waits
     // on anything but its own requests.
     const stored = await blobToStored(bytes);
     const database = await db();
     const tx = database.transaction(STORE, "readwrite");
+    const covered = covers();
     const summary = (await tx.store.get(summaryKey(id))) as
       | StoredSummary
       | undefined;
     const hasSlot = (await tx.store.getKey(docKey(id))) !== undefined;
-    const storedRevision = hasSlot ? summary?.revision ?? 0 : null;
-    if (storedRevision !== null) {
-      const newer =
-        baseRevision === null
-          ? summary !== undefined && summary.updatedAt > meta.updatedAt
-          : storedRevision > baseRevision;
-      if (newer) {
-        tx.abort();
-        await tx.done.catch(() => undefined);
-        return {
-          kind: "conflict",
-          stored: {
-            revision: storedRevision,
-            updatedAt: summary?.updatedAt ?? "",
-          },
-        };
-      }
+    const storedRevision = hasSlot ? summary?.revision ?? 0 : 0;
+    const newer =
+      hasSlot &&
+      (baseRevision === null
+        ? summary !== undefined && summary.updatedAt > meta.updatedAt
+        : storedRevision > baseRevision);
+    if (newer || (source && !(await tx.store.getKey(source)))) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      return {
+        kind: "conflict",
+        stored: {
+          revision: storedRevision,
+          updatedAt: summary?.updatedAt ?? "",
+        },
+      };
     }
-    const revision = (storedRevision ?? 0) + 1;
-    const next: StoredSummary = { id, ...meta, revision };
+    const revision = storedRevision + 1;
+    const next: StoredSummary = { id, ...meta, revision, by: session };
     await tx.store.put(stored, docKey(id));
     await tx.store.put(next, summaryKey(id));
+    for (const key of covered) {
+      await tx.store.delete(key);
+    }
     await tx.done;
     return { kind: "saved", revision };
   };
@@ -214,7 +258,7 @@ export function createDocumentStore(
     return summary?.revision ?? 0;
   };
 
-  const claim = (
+  const claimNow = (
     id: string,
     options: { steal?: boolean } = {},
   ): Promise<Lease | HeldElsewhere> => {
@@ -251,5 +295,50 @@ export function createDocumentStore(
     });
   };
 
-  return { save, revision, claim };
+  // This page has waited to the limit. It does not wait again until it finds
+  // the lock free.
+  let gaveUp = false;
+  /** `run` while no other tab settles; `late` after too long a wait for that. */
+  const alone = async <T>(run: () => Promise<T>, late = run): Promise<T> => {
+    // With no Web Locks there is nobody to wait for, as in `claimNow`.
+    if (!locks) {
+      return run();
+    }
+    const wait = new AbortController();
+    const timer = setTimeout(() => wait.abort(), SETTLE_WAIT_MS);
+    try {
+      return (await locks.request(
+        SETTLE_LOCK,
+        gaveUp ? { ifAvailable: true } : { signal: wait.signal },
+        (lock) => {
+          // The wait is over. From here on nothing stops `run`.
+          clearTimeout(timer);
+          gaveUp = !lock;
+          return lock ? run() : late();
+        },
+      )) as T;
+    } catch (err) {
+      if (!wait.signal.aborted) {
+        throw err;
+      }
+      gaveUp = true;
+      return late();
+    }
+  };
+
+  return {
+    session,
+    save,
+    revision,
+    claim: async (id, options) => {
+      const now = () => claimNow(id, options);
+      const first = await now();
+      return first.kind === "lease" ? first : alone(now);
+    },
+    settle: (run) =>
+      alone(
+        () => run(claimNow),
+        async () => {},
+      ),
+  };
 }

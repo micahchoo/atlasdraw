@@ -87,6 +87,10 @@ describe("answerConflict", () => {
     expect(copy.snapshot().title).toBe("Plan");
     expect(store.save).toHaveBeenCalledTimes(1);
     expect(store.save.mock.calls[0][0].manifest.id).toBe(copy.id);
+    // What the page kept of the map as it was left is in the copy now.
+    expect(store.save.mock.calls[0][1]).toEqual({
+      insteadOf: file.manifest.id,
+    });
   });
 });
 

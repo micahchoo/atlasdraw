@@ -226,6 +226,20 @@ test("a drawing is saved and is there after a reload", async ({ page }) => {
   await expectClean(page, seen);
 });
 
+test("a drawing made just before a reload is there after it", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  await openEditor(page);
+  // A first visit: nothing is saved yet, and the autosave waits a second.
+  await drawRectangle(page);
+  await page.reload();
+
+  await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
+  await expectRectangle(page);
+  await expectClean(page, seen);
+});
+
 test("a share link opens the drawing in the viewer, under the base path", async ({
   page,
 }) => {
