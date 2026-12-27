@@ -49,6 +49,7 @@ import {
   type ViewerChrome,
 } from "../lib/embed";
 import { currentDocument } from "../state/document";
+import { droppedMessage, type Admitted } from "../state/documentGate";
 import { fromFile, loadDocument } from "../state/documentIO";
 import { loadUnitSystem, otherUnits, saveUnitSystem } from "../state/measure";
 import { PIN_FINGER_REACH_PX, pinAtPoint } from "../state/pinDetails";
@@ -64,11 +65,10 @@ import styles from "../styles/EmbedView.module.css";
 
 import { EmbedLegend } from "./EmbedLegend";
 import { FeaturePopup } from "./FeaturePopup";
+import { MapNotes, NO_STREETS } from "./MapNotes";
 import { PrintPage } from "./PrintPage";
 import { ScaleBar } from "./ScaleBar";
 import { ViewerTools } from "./ViewerTools";
-
-import type { Admitted } from "../state/documentGate";
 
 /**
  * How long the map may hold back the CJK font. On a slow phone link (1.6 Mbps)
@@ -167,7 +167,12 @@ const EmbedCanvas: React.FC<{
   const basemapId = doc.manifest?.basemap?.id ?? "blank";
   const [mapDrawn, setMapDrawn] = useState(false);
   const onDrawn = useCallback(() => setMapDrawn(true), []);
-  useBasemapStyle(map, basemapId, getAppConfig().allowRemoteBasemaps, onDrawn);
+  const streetsMissing = useBasemapStyle(
+    map,
+    basemapId,
+    getAppConfig().allowRemoteBasemaps,
+    onDrawn,
+  );
 
   // The CJK font can be 600 KB. The reader has the text in a system font, so
   // the map's tiles go first.
@@ -283,6 +288,9 @@ const EmbedCanvas: React.FC<{
       <div ref={setLayer} className={mapStyles.excalidrawLayer}>
         <ReadOnlyScene onAPI={setApi} />
       </div>
+      <MapNotes
+        notes={[streetsMissing ? NO_STREETS : null, droppedMessage(admitted)]}
+      />
       <FeaturePopup popup={featurePopup.popup} onClose={featurePopup.close} />
       <PrintPage map={map} api={api} layer={layer} />
       {(options.legend || !options.framed) && (

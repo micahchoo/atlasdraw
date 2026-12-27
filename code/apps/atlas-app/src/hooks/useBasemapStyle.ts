@@ -5,7 +5,7 @@
 // setStyle() replaces the whole style document, which drops every overlay.
 // This hook does not put them back: useMapOverlays re-applies the overlays
 // on the "styledata" event that follows.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   registerPmtilesProtocol,
@@ -107,13 +107,18 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
 /**
  * `onDrawn` is called when the map has first drawn the basemap, or has none to
  * draw. It is not called while tiles do not answer. Pass a stable function.
+ *
+ * Returns true while the bundled map is on the screen in place of the chosen
+ * one. It waits for a second try to fail, so a slow line shows no message
+ * that goes away at once.
  */
 export function useBasemapStyle(
   map: maplibregl.Map | null,
   activeBasemapId: string,
   allowRemote: boolean,
   onDrawn?: () => void,
-): void {
+): boolean {
+  const [isFallback, setIsFallback] = useState(false);
   useEffect(() => {
     if (!map) {
       return;
@@ -124,6 +129,7 @@ export function useBasemapStyle(
     // never applied over a newer one.
     let cancelled = false;
     let stopAsking = () => {};
+    const onFallbackDrawn = () => setIsFallback(true);
 
     const draw = (style: maplibregl.StyleSpecification) => {
       stopAsking();
@@ -198,9 +204,22 @@ export function useBasemapStyle(
         const wanted = missed;
         const stopTiles = stopAsking;
         let filled: maplibregl.StyleSpecification | undefined;
+        let told = false;
         const index = askAgain(
-          async () => !!(filled = await withTileIndexes(wanted)),
-          () => draw(filled!),
+          async () => {
+            filled = await withTileIndexes(wanted);
+            if (!filled && !told && !cancelled) {
+              told = true;
+              map.once("idle", onFallbackDrawn);
+              map.triggerRepaint();
+            }
+            return !!filled;
+          },
+          () => {
+            map.off("idle", onFallbackDrawn);
+            setIsFallback(false);
+            draw(filled!);
+          },
         );
         index.later();
         stopAsking = () => {
@@ -224,9 +243,13 @@ export function useBasemapStyle(
     return () => {
       cancelled = true;
       stopAsking();
+      map.off("idle", onFallbackDrawn);
+      setIsFallback(false);
       if (onDrawn) {
         map.off("idle", onDrawn);
       }
     };
   }, [map, activeBasemapId, allowRemote, onDrawn]);
+
+  return isFallback;
 }
