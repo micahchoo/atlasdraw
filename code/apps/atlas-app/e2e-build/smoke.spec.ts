@@ -428,11 +428,15 @@ async function holdTiles(page: Page) {
   return answer;
 }
 
-/** Hold the entry script back until `send` is called. */
-async function holdEntry(page: Page) {
+const ENTRY = /\/assets\/index-[^/]*\.js$/;
+/** MapLibre's code, without the part that its worker also loads. */
+const MAPLIBRE = /\/assets\/maplibre-(?!gl-)[^/]*\.js$/;
+
+/** Hold a script back until `send` is called. */
+async function holdScript(page: Page, script: RegExp) {
   let send!: () => void;
   const held = new Promise<void>((resolve) => (send = resolve));
-  await page.route(/\/assets\/index-[^/]*\.js$/, async (route) => {
+  await page.route(script, async (route) => {
     await held;
     await route.continue();
   });
@@ -464,7 +468,7 @@ function atStreetZoom(url: string, basemap?: string): string {
   }));
 }
 
-test("a shared street map asks for its tile before the scripts arrive, and once", async ({
+test("a shared street map asks for its tile when the viewer's code is here, and once", async ({
   page,
 }) => {
   await openEditor(page);
@@ -479,11 +483,32 @@ test("a shared street map asks for its tile before the scripts arrive, and once"
       tiles.push(new URL(r.url()).pathname);
     }
   });
-  const sendEntry = await holdEntry(viewer);
+  // After a first byte that took long the page does not wait, and a busy
+  // machine can be that slow.
+  await viewer.addInitScript(() =>
+    Object.defineProperty(
+      PerformanceNavigationTiming.prototype,
+      "responseStart",
+      {
+        get(this: PerformanceNavigationTiming) {
+          return this.requestStart;
+        },
+      },
+    ),
+  );
+  const sendEntry = await holdScript(viewer, ENTRY);
+  const sendMapLibre = await holdScript(viewer, MAPLIBRE);
+  const index = viewer.waitForRequest(/\/planet$/);
   await viewer.goto(url, { waitUntil: "commit" });
+  await index;
+  await viewer.waitForTimeout(500);
+  expect(tiles).toEqual([]);
+
+  // No map can run without MapLibre: this is the page's own request.
+  sendEntry();
   await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
 
-  sendEntry();
+  sendMapLibre();
   await expect.poll(() => paintedBox(viewer)).not.toBeNull();
   await viewer.waitForTimeout(1500);
   expect(tiles).toEqual(["/planet/14/7775/6278.pbf"]);
@@ -508,7 +533,7 @@ test("the editor, and a link with another basemap, ask no tile host before the s
         foreign.push(r.url());
       }
     });
-    await holdEntry(visitor);
+    await holdScript(visitor, ENTRY);
     await visitor.goto(address, { waitUntil: "commit" });
     await expect(visitor.locator("#boot-shell")).toBeVisible();
     await visitor.waitForTimeout(1000);

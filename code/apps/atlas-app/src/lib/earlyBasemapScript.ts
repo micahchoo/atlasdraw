@@ -17,6 +17,8 @@ export interface EarlyBasemapInputs {
   base: string;
   /** The browsers of the build, as Vite resolves `build.target`. */
   target?: string | string[];
+  /** See warmBasemap. */
+  lastCode?: string;
 }
 
 /** The script, or null when the build allows no remote basemap. */
@@ -24,6 +26,7 @@ export async function earlyBasemapScript({
   env,
   base,
   target,
+  lastCode,
 }: EarlyBasemapInputs): Promise<string | null> {
   const { allowRemoteBasemaps, embedEnabled } = loadAppConfig(env);
   if (!allowRemoteBasemaps) {
@@ -33,7 +36,7 @@ export async function earlyBasemapScript({
     stdin: {
       contents:
         `import { warmBasemap } from "./warmBasemap";` +
-        `void warmBasemap(${JSON.stringify({ embedEnabled })});`,
+        `void warmBasemap(${JSON.stringify({ embedEnabled, lastCode })});`,
       resolveDir: __dirname,
     },
     // For appBase() in routes.ts.

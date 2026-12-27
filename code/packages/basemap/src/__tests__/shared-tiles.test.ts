@@ -163,6 +163,21 @@ describe("a street tile that the page asked for early", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("is not downloaded again when the page was to ask after the map", async () => {
+    const url = newTile();
+    let free!: () => void;
+    void askEarly(url, new Promise<void>((resolve) => (free = resolve)));
+    const wanted = tile(url);
+    await settled();
+    expect(asked).toHaveLength(1);
+
+    free();
+    await settled();
+    expect(asked).toHaveLength(1);
+    asked[0].answer(bytes(1));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1));
+  });
+
   it("leaves another tile alone", async () => {
     const [guess, url] = [newTile(), newTile()];
     askEarly(guess);

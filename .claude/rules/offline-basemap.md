@@ -147,8 +147,8 @@ map drew roads and water and no name, and only the console said why.
   again, or a slow phone never gets a big tile. The bytes of an early tile
   count too, from the moment the map takes it over. The bundled `pmtiles://`
   source has no such limit.
-- **A shared map at zoom 16 or more has one tile on its way before MapLibre is
-  here** (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
+- **A shared map at zoom 16 or more has one tile on its way before MapLibre
+  runs** (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
   `warmBasemap.ts` to an inline script in `index.html`
   (`lib/earlyBasemapScript.ts`), so it runs before the entry script is here.
   `shared-tiles.ts`, in the map's code, takes the tile over. The two are
@@ -157,6 +157,18 @@ map drew roads and water and no name, and only the console said why.
   downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
   visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
   makes, or the tile loads twice.
+- **On a first visit that tile waits until the viewer's code is here**
+  (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
+  cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
+  back by 1.5 s. The signal is the file `maplibre-gl-shared-*.js`, the last big
+  script to arrive; the build puts its name in the page and stops if there is no
+  such chunk. If another chunk becomes the last one, change the name in
+  `earlyBasemapPlugin`. Two cases do not wait: a kept tile index (a later visit)
+  and a first byte that took more than 300 ms, where a tile after the code
+  brings the streets later. A map that asks first takes the tile over, and the
+  waiting request never starts. Known cost in WebKit: the streets come 0.4 to
+  0.6 s later at 1.6 Mbit/s, and 0.2 s later at 10 Mbit/s with a first byte just
+  under the 300 ms, where the drawing gains nothing.
 - **A street search asks for the tile of its first result before the pick**
   (`shared-tiles.ts#askForPlace`, called by `useGeocoderSearch.ts`). Only for
   the outside search: a tile request for a city in the list would tell the tile

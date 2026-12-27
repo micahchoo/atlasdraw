@@ -241,7 +241,10 @@ const buildHashPlugin = {
 
 // The script that asks for a shared map's streets before the entry script is
 // here, in place of the comment in index.html. The dev server has it too. It
-// comes before cspPlugin, which allows each inline script by its hash.
+// comes before cspPlugin, which allows each inline script by its hash. In a
+// build the script waits for the chunk that arrives last, MapLibre's shared
+// module: the page does not name it, so the browser finds it last.
+const MAPLIBRE_SHARED = "maplibre-gl-shared";
 const EARLY_BASEMAP_MARK = /<!-- early-basemap:[\s\S]*?-->/;
 const earlyBasemapPlugin = (() => {
   let config: ResolvedConfig;
@@ -252,14 +255,23 @@ const earlyBasemapPlugin = (() => {
     },
     transformIndexHtml: {
       order: "post" as const,
-      async handler(html: string) {
+      async handler(html: string, { bundle }: IndexHtmlTransformContext) {
         if (!EARLY_BASEMAP_MARK.test(html)) {
           throw new Error("index.html has no early-basemap comment");
+        }
+        const last = Object.values(bundle ?? {}).filter(
+          (c) => c.type === "chunk" && c.name === MAPLIBRE_SHARED,
+        );
+        if (bundle && last.length !== 1) {
+          throw new Error(
+            `Expected 1 ${MAPLIBRE_SHARED} chunk, got ${last.length}`,
+          );
         }
         const script = await earlyBasemapScript({
           env: config.env,
           base: config.base,
           target: config.build.target || undefined,
+          lastCode: last[0] && path.posix.basename(last[0].fileName),
         });
         return html.replace(EARLY_BASEMAP_MARK, () =>
           script ? `<script>${script}</script>` : "",
@@ -514,7 +526,7 @@ const stableChunks = (() => {
     }
     // Not with the one above: MapLibre's worker imports this one alone.
     if (id.endsWith("/maplibre-gl/dist/maplibre-gl-shared.mjs")) {
-      return "maplibre-gl-shared";
+      return MAPLIBRE_SHARED;
     }
     base ??= importsOf(ENTRY_MODULES);
     if (base.has(id)) {

@@ -167,6 +167,81 @@ describe("warmBasemap", () => {
     ).toHaveLength(1);
   });
 
+  describe("in a build, whose last script is lib-1a.js", () => {
+    const TILE = `${TILES}/14/7775/6278.pbf`;
+
+    /** A page whose first byte took `wait` ms, and what arrives on it. */
+    function pageThatWaited(wait: number) {
+      vi.stubGlobal("performance", {
+        getEntriesByType: () => [
+          { requestStart: 40, responseStart: 40 + wait },
+        ],
+      });
+      let tell = (_file: string) => {};
+      vi.stubGlobal(
+        "PerformanceObserver",
+        class {
+          constructor(
+            seen: (
+              list: { getEntries: () => { name: string }[] },
+              observer: { disconnect: () => void },
+            ) => void,
+          ) {
+            tell = (file) =>
+              seen(
+                { getEntries: () => [{ name: `https://a.example/${file}` }] },
+                this,
+              );
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      return { arrives: (file: string) => tell(file) };
+    }
+
+    /** Opens the link and gives what it asked for before any script came. */
+    async function open() {
+      const hash = await lisbonHash(17);
+      fetchMock.mockClear();
+      void warmBasemap(
+        { embedEnabled: true, lastCode: "lib-1a.js" },
+        { pathname: "/m", hash },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return askedNow();
+    }
+    const askedNow = () => fetchMock.mock.calls.map(([url]) => url);
+
+    it("asks for the tile when that script is here", async () => {
+      const page = pageThatWaited(300);
+      expect(await open()).toEqual(["https://tiles.openfreemap.org/planet"]);
+
+      page.arrives("lib-2b.js");
+      await Promise.resolve();
+      expect(askedNow()).toHaveLength(1);
+
+      page.arrives("lib-1a.js");
+      await vi.waitFor(() => expect(askedNow()).toContain(TILE));
+    });
+
+    it("asks for the tile at once on a long round trip", async () => {
+      pageThatWaited(301);
+      expect(await open()).toContain(TILE);
+    });
+
+    it("asks for the tile at once on a later visit", async () => {
+      await asked("/m", await lisbonHash(17));
+      pageThatWaited(100);
+      expect(await open()).toEqual([TILE]);
+    });
+
+    it("asks for the tile at once when the page has no times", async () => {
+      vi.stubGlobal("performance", { getEntriesByType: () => [] });
+      expect(await open()).toContain(TILE);
+    });
+  });
+
   describe("on a later visit", () => {
     const INDEX = "https://tiles.openfreemap.org/planet";
     const NEXT = `${INDEX}/20261227_pt`;
