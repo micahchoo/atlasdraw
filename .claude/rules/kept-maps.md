@@ -25,10 +25,10 @@ open or list.
   the slot is dropped. At the base, do not compare times: the clock may have
   been moved back. Never pass a null base when one is known: a null base is
   compared by time only, and a stale tab wins.
-- **Only a map that goes on screen gets a base** (`load`, `open`, a save).
-  `read` sets none, and moves nothing aside unless a restore asks
-  (`setAside`): a backup reads every map, and a base from it let a stale tab
-  replace newer work without a question.
+- **Only a map that goes on screen gets a base** (`load`, `open`, a save,
+  `read` with `toShow`). A plain `read` sets none, and moves nothing aside
+  unless a restore asks (`setAside`): a backup reads every map, and a base
+  from it let a stale tab replace newer work without a question.
 - **Tabs settle one at a time, and a load waits for it**
   (`DocumentStore.settle`). Settling holds each map's own lock for a moment,
   so a claim that finds its map held waits too, then looks again. Without the
@@ -47,6 +47,22 @@ open or list.
   the plain document, not `.atlasdraw` bytes: if a change to the document's
   fields cannot read an old record, raise the manifest version.
 
+# A map taken over by another tab (`session/mapOwnership.ts`)
+
+- **The tab that gets the map reads the slot again.** The question can wait
+  while the other tab saves. `showNewest` runs after the lock is won, or after
+  "Open read-only", and before editing starts. It leaves an edit made here
+  alone. `read` with `toShow` moves this tab's base, so a copy that was read
+  and not shown must leave the tab read-only: else the next save replaces it.
+- **The tab that loses the map makes one normal save, with its own base,
+  before `setReadOnly(true)`.** `getDoc` gives nothing after it. Do not use
+  `keep` here: settling drops a record when the slot moved on and is newer.
+- **A read-only tab never asks about a conflict.** Its version, with the last
+  edit, becomes a new map.
+- The two tabs do not wait for each other. When the last save lands after the
+  reread, the first edit in the new tab asks about a newer copy.
+
 Verify with `cd code && npx vitest run
-apps/atlas-app/src/state/__tests__/persistenceKeep.test.ts`, then
-`e2e/leave-save.spec.ts`.
+apps/atlas-app/src/state/__tests__/persistenceKeep.test.ts
+apps/atlas-app/src/session/takeOver.test.ts`, then `e2e/leave-save.spec.ts`
+and `e2e/map-ownership.spec.ts`.

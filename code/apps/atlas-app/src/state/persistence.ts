@@ -205,12 +205,18 @@ export interface PersistenceStore {
    * none. It changes nothing: not which map a reload opens, not what the next
    * save is compared with, and an unreadable copy stays where it is. A backup
    * reads every map this way. With `setAside`, for a restore that replaces an
-   * unreadable copy, that copy is moved aside, as open() does.
+   * unreadable copy, that copy is moved aside, as open() does. With `toShow`,
+   * for a newer copy of the map on screen, the next save is compared with it.
    */
   read(
     id: string,
-    options?: { setAside?: boolean },
+    options?: { setAside?: boolean; toShow?: boolean },
   ): Promise<AtlasdrawDocument | null>;
+  /**
+   * True when the slot was saved again since this tab last read or saved it.
+   * False for a map this tab did not get from its slot (a file, a link).
+   */
+  movedOn(id: string): Promise<boolean>;
   /** Delete a saved document, after any save of it that is in progress. */
   remove(id: string): Promise<void>;
   /** Open a save dialog (FSA) or trigger a download anchor. */
@@ -633,13 +639,19 @@ export function createPersistenceStore(
     return doc;
   };
 
-  // Not readMap: the base is the revision on this tab's screen, and a read
-  // shows nothing. With a base set here, the next save of an old map on
+  // readMap only `toShow`: the base is the revision on this tab's screen, and
+  // another read shows nothing. With a base set here, the next save of an old map on
   // screen would replace a newer one without a question.
   const readById = async (
     id: string,
-    { setAside = false }: { setAside?: boolean } = {},
+    {
+      setAside = false,
+      toShow = false,
+    }: { setAside?: boolean; toShow?: boolean } = {},
   ): Promise<AtlasdrawDocument | null> => {
+    if (toShow) {
+      return readMap(await db(), id);
+    }
     if (setAside) {
       // A map kept on leave can repair the slot.
       await settleKept();
@@ -649,6 +661,13 @@ export function createPersistenceStore(
       | StoredBlob
       | undefined;
     return stored ? read(storedToBlob(stored)) : null;
+  };
+
+  const movedOn = async (id: string): Promise<boolean> => {
+    const base = bases.get(id);
+    return (
+      base !== undefined && ((await documents.revision(id)) ?? base) > base
+    );
   };
 
   const remove = (id: string): Promise<void> =>
@@ -870,6 +889,7 @@ export function createPersistenceStore(
     keep,
     claim: (id, claimOptions) => documents.claim(id, claimOptions),
     read: readById,
+    movedOn,
     load,
     list,
     open,

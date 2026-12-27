@@ -5,6 +5,8 @@
  *   browser copy. The user is asked, and "Keep both" keeps both.
  * - One tab per map: a second tab that opens the same map is asked, and
  *   "Take over" leaves the first tab read-only.
+ * - The question can wait while the first tab is drawn on. The answer shows
+ *   the map as it is then, and the first tab's last edit is saved.
  */
 
 import { readFileSync } from "fs";
@@ -143,4 +145,72 @@ test("a second tab on the same map is asked; taking over makes the first tab rea
   // The first tab lost the map and says so.
   await expect.poll(() => readOnly(page)).toBe(true);
   await expect(page.getByText(/opened in another tab/)).toBeVisible();
+});
+
+/** The first tab with one saved rectangle, and a second that asks. */
+async function twoTabs(first: Page): Promise<Page> {
+  await openEditor(first);
+  await drawRectangle(first, { x0: 560, y0: 330, x1: 720, y1: 450 });
+  await saved(first);
+  const second = await first.context().newPage();
+  await second.goto("/");
+  await expect(second.getByTestId("confirm-dialog")).toContainText(
+    "This map is open in another tab",
+  );
+  return second;
+}
+
+test("taking over shows what the first tab saved while the question waited", async ({
+  page,
+}) => {
+  const second = await twoTabs(page);
+  await page.bringToFront();
+  await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
+  await drawRectangle(page, { x0: 800, y0: 200, x1: 880, y1: 260 });
+  await saved(page);
+
+  await second.bringToFront();
+  await second.getByTestId("confirm-dialog-confirm").click();
+  await expect.poll(() => elementCount(second)).toBe(3);
+  await expect.poll(() => readOnly(second)).toBe(false);
+
+  // It is the newest copy: an edit saves with no question.
+  await drawRectangle(second, { x0: 560, y0: 560, x1: 640, y1: 620 });
+  expect(await elementCount(second)).toBe(4);
+  await saved(second);
+  await expect(second.getByTestId("confirm-dialog")).toHaveCount(0);
+});
+
+test("opening read-only shows what the first tab saved while the question waited", async ({
+  page,
+}) => {
+  const second = await twoTabs(page);
+  await page.bringToFront();
+  await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
+  await saved(page);
+
+  await second.bringToFront();
+  await second.getByTestId("confirm-dialog-cancel").click();
+  await expect.poll(() => elementCount(second)).toBe(2);
+  expect(await readOnly(second)).toBe(true);
+});
+
+test("the edit made just before another tab takes the map over is saved", async ({
+  page,
+}) => {
+  const second = await twoTabs(page);
+  // The autosave must still be waiting when the map is taken, on a slow
+  // machine too: from here its timers (1 s and 5 s) take a minute.
+  await page.evaluate(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((run: () => void, ms?: number) =>
+      real(run, ms === 1000 || ms === 5000 ? 60_000 : ms)) as never;
+  });
+  await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
+  await second.getByTestId("confirm-dialog-confirm").click();
+
+  await expect.poll(() => readOnly(page)).toBe(true);
+  await saved(page);
+  await openEditor(page);
+  await expect.poll(() => elementCount(page)).toBe(2);
 });

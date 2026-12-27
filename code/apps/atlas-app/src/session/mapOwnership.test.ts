@@ -12,16 +12,27 @@ import {
   currentDocument,
   openDocument,
 } from "../state/document";
-import { toFile } from "../state/documentIO";
+import { admit } from "../state/documentGate";
+import { loadDocument, toFile } from "../state/documentIO";
 import { sceneOf } from "../state/scene";
-import { makeFakeExcalidraw } from "../state/__tests__/fixtures/documentWorld";
+import {
+  geoRect,
+  makeFakeExcalidraw,
+  savedDocument,
+} from "../state/__tests__/fixtures/documentWorld";
 
 import { testSession } from "./__tests__/sessionFixture";
 import { answerConflict, holdOpenMaps } from "./mapOwnership";
 
+import type { AtlasdrawDocument } from "@atlasdraw/data";
+
 import type { Conflict, HeldElsewhere, Lease } from "../state/documentStore";
 import type { EditorSession } from "./EditorSession";
 import type { PersistenceStore } from "../state/persistence";
+
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
 
 const conflict: Conflict = {
   kind: "conflict",
@@ -46,6 +57,7 @@ function fakeStore(
   return {
     save: vi.fn(async () => ({ kind: "saved" as const, revision: 5 })),
     claim: vi.fn(claim),
+    movedOn: vi.fn(async () => false),
   } as unknown as PersistenceStore & {
     save: ReturnType<typeof vi.fn>;
     claim: ReturnType<typeof vi.fn>;
@@ -168,5 +180,78 @@ describe("holdOpenMaps", () => {
     expect(s.persistence.getState().readOnly).toBe(true);
     expect(notify).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  describe("the saved map changed while the user read the question", () => {
+    /** Taken over; the newest copy is what `read` gives. */
+    function takenOver(read: PersistenceStore["read"]) {
+      const s = session(true);
+      const notify = vi.spyOn(s.notify, "error");
+      const store = fakeStore(async (id, o) =>
+        o?.steal || id !== first
+          ? lease(id).lease
+          : { kind: "held-elsewhere", id },
+      );
+      const first = currentDocument().id;
+      store.movedOn = async () => true;
+      store.read = vi.fn(read);
+      const stop = holdOpenMaps(s, store);
+      return { s, notify, store, stop };
+    }
+
+    it("another map opened during a read that fails stays editable", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      let fail!: (err: Error) => void;
+      const { s, notify, store, stop } = takenOver(
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      await vi.waitFor(() => expect(store.read).toHaveBeenCalled());
+
+      openDocument(createDocument({ title: "Second" }));
+      await flush();
+      fail(new Error("unreadable"));
+      await flush();
+
+      expect(s.persistence.getState().readOnly).toBe(false);
+      expect(notify).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it("a newest copy that was read and not shown leaves the tab read-only", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      // The newest copy has a picture, and its load waits here.
+      let showPicture!: () => void;
+      const reading = vi
+        .spyOn(FileReader.prototype, "readAsDataURL")
+        .mockImplementation(function (this: FileReader) {
+          showPicture = () => this.onload?.({} as ProgressEvent<FileReader>);
+        });
+      const { s, notify, stop } = takenOver(async (id) => {
+        const doc = savedDocument({
+          scene: [
+            { ...geoRect("photo"), type: "image", fileId: "pic" },
+          ] as unknown as AtlasdrawDocument["scene"],
+          files: new Map([["pic", new Blob([PNG_BYTES])]]),
+        });
+        return { ...doc, manifest: { ...doc.manifest, id } };
+      });
+      await vi.waitFor(() => expect(reading).toHaveBeenCalled());
+
+      // Another open starts, and is given up.
+      const other = await admit(savedDocument(), "file");
+      if (!other.ok) {
+        throw new Error(other.reason);
+      }
+      await loadDocument(other, s.view.getState().api!, {
+        signal: AbortSignal.abort(),
+      });
+      showPicture();
+      await flush();
+      reading.mockRestore();
+
+      expect(s.persistence.getState().readOnly).toBe(true);
+      expect(notify).toHaveBeenCalledTimes(1);
+      stop();
+    });
   });
 });
