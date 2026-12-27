@@ -142,6 +142,10 @@ Atlasdraw is now a static app. The link is the map
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.
+- A map deleted in one tab came back when you drew on it in another. That tab
+  asks now: keep it as a new map, or not.
+- A second unnamed map had one name in the head bar and another in My maps. A
+  new map takes a free name now, and a double-click on "New map" makes one map.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.

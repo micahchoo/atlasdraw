@@ -197,17 +197,21 @@ test("opening read-only shows what the first tab saved while the question waited
   expect(await readOnly(second)).toBe(true);
 });
 
+/** From here the autosave's timers (1 s and 5 s) take a minute. */
+const holdAutosave = (page: Page) =>
+  page.evaluate(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((run: () => void, ms?: number) =>
+      real(run, ms === 1000 || ms === 5000 ? 60_000 : ms)) as never;
+  });
+
 test("the edit made just before another tab takes the map over is saved", async ({
   page,
 }) => {
   const second = await twoTabs(page);
   // The autosave must still be waiting when the map is taken, on a slow
-  // machine too: from here its timers (1 s and 5 s) take a minute.
-  await page.evaluate(() => {
-    const real = window.setTimeout.bind(window);
-    window.setTimeout = ((run: () => void, ms?: number) =>
-      real(run, ms === 1000 || ms === 5000 ? 60_000 : ms)) as never;
-  });
+  // machine too.
+  await holdAutosave(page);
   await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
   await second.getByTestId("confirm-dialog-confirm").click();
 
@@ -219,9 +223,10 @@ test("the edit made just before another tab takes the map over is saved", async 
 
 /**
  * The map is open in both tabs and deleted in the second; then the first tab
- * draws on it. Gives the second tab, with My maps open.
+ * draws on it. Gives the second tab, with My maps open. `hideAtOnce`: the
+ * first tab is hidden before its autosave runs.
  */
-async function deletedElsewhere(page: Page) {
+async function deletedElsewhere(page: Page, { hideAtOnce = false } = {}) {
   const second = await twoTabs(page);
   const id = await docId(page);
   await second.bringToFront();
@@ -243,7 +248,20 @@ async function deletedElsewhere(page: Page) {
   await expect(second.getByTestId("my-maps-row")).toHaveCount(1);
 
   await page.bringToFront();
+  if (hideAtOnce) {
+    await holdAutosave(page);
+  }
   await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
+  if (hideAtOnce) {
+    // Playwright cannot hide a tab.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", {
+        value: "hidden",
+        configurable: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
   await expect(page.getByTestId("confirm-dialog")).toContainText(
     "This map is not saved in this browser now",
   );
@@ -262,20 +280,24 @@ async function listed(second: Page, openMyMaps: () => Promise<void>) {
   );
 }
 
-test("a map deleted in another tab is kept only as a new map", async ({
-  page,
-}) => {
-  const { id, second, openMyMaps } = await deletedElsewhere(page);
+for (const hideAtOnce of [false, true]) {
+  test(`a map deleted in another tab is kept only as a new map${
+    hideAtOnce ? ", also when the tab is hidden right after the edit" : ""
+  }`, async ({ page }) => {
+    const { id, second, openMyMaps } = await deletedElsewhere(page, {
+      hideAtOnce,
+    });
 
-  await page.getByTestId("confirm-dialog-cancel").click();
-  await expect.poll(() => docId(page)).not.toBe(id);
-  expect(await elementCount(page)).toBe(2);
-  await saved(page);
+    await page.getByTestId("confirm-dialog-cancel").click();
+    await expect.poll(() => docId(page)).not.toBe(id);
+    expect(await elementCount(page)).toBe(2);
+    await saved(page);
 
-  const ids = await listed(second, openMyMaps);
-  expect(ids).toContain(await docId(page));
-  expect(ids).not.toContain(id);
-});
+    const ids = await listed(second, openMyMaps);
+    expect(ids).toContain(await docId(page));
+    expect(ids).not.toContain(id);
+  });
+}
 
 test("a map deleted in another tab stays deleted, and a blank map opens", async ({
   page,

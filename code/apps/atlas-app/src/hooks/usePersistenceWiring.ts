@@ -403,15 +403,19 @@ export function usePersistenceWiring(
       }
     })();
 
-    // The editor goes away and the page stays: a save can finish.
-    const flush = (leaving: boolean): Promise<unknown> | null => {
+    const flush = (leaving: boolean) => {
       const save = history.dirty ? autosave.saveNow({ leaving }) : null;
       save?.catch((err) => {
         console.error("[persistence] save on leave failed", err);
       });
       return save;
     };
-    flushRef.current = () => flush(false);
+    // The editor goes away and the page stays: a save can finish. Nobody is
+    // left to ask when it is refused, so the map becomes a new one.
+    flushRef.current = () =>
+      flush(false)?.then(({ result, doc }) =>
+        result.kind === "saved" ? result : store.save(copyOfSharedMap(doc)),
+      ) ?? null;
     // Closing or leaving the tab: the page can end before a save does, so the
     // store keeps the map at once (PersistenceStore.keep). A close or reload
     // sends both 'pagehide' and 'visibilitychange', in an order that differs
@@ -427,7 +431,13 @@ export function usePersistenceWiring(
         const settled = () => {
           leftAt = null;
         };
-        save.then(settled, settled);
+        save.then(({ result, doc, at }) => {
+          settled();
+          // The page may live on, and this save took the autosave's place.
+          if (result.kind !== "saved") {
+            void onConflict(result, doc, at);
+          }
+        }, settled);
       }
     };
     const onVisibility = () => {

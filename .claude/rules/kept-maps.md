@@ -50,6 +50,9 @@ open or list.
   one. The question does not say who deleted it: a damaged map that was moved
   aside has no slot either. A restore from a file saves with `over: null`,
   because the tab can still have the base of the deleted map.
+- **A save on leave asks too when it is refused.** It cancels the autosave,
+  and a hidden tab comes back. An editor that goes away cannot ask: its map
+  becomes a new map.
 - **A save deletes only what its own page kept**, and only when it is as new.
 - **A record that cannot be read stays**, and the load goes on. The record is
   the plain document, not `.atlasdraw` bytes: if a change to the document's
