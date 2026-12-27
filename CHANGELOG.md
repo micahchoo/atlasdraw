@@ -64,6 +64,8 @@ Atlasdraw is now a static app. The link is the map
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
 - A place search lists each city once, and says which result is the region.
+- After a pick, the place search keeps the words and the list. Press the box to
+  pick another result.
 - A street search or an address lookup waits at most 10 seconds for each answer.
   Then the search says that the service did not answer, and you can try again.
 - A pin is a dot of one size at every zoom, also on older maps. A drag on it
@@ -84,12 +86,18 @@ Atlasdraw is now a static app. The link is the map
 - The shape panel folds, and it goes away while you place a pin or measure.
 - An unnamed shape is "Rectangle 2", without coordinates, and is in no legend.
 - Words on the map have a light outline.
-- The "Bright" basemap draws its place names in a font of your device, so the
-  first map shows sooner on a slow connection. Names can look a little
-  different on two devices.
+- The "Bright", "Light" and "Dark" basemaps draw their place names in a font of
+  your device, so the first map shows sooner on a slow connection. Names can
+  look a little different on two devices.
+- When you come back, the browser uses the app's files that it has, and does not
+  ask the server for them again. A small service worker does this
+  (`code/apps/atlas-app/public/sw.js`). It does not open the app without a
+  connection. Safari gains less, and we saw no gain in a test with Firefox.
 
 ### Fixed
 
+- A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
+  tab opens that map, and Back opens the shared map before it.
 - Enter right after you typed a city sent its name to the outside search
   service, and the map did not move. Now the city shows as you type, and Enter
   goes there.
@@ -101,6 +109,9 @@ Atlasdraw is now a static app. The link is the map
 - A shape moved with the arrow keys was not saved, and it was back in its old
   place after a reload. Now each press, or each held key, is saved and is one
   step to undo.
+- An import that was still running when you opened another map put its layer in
+  that other map. Now it stops, sends no more addresses, and says so. Import the
+  file again in the map you want it in.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
