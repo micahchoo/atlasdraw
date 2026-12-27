@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// One rule for a "zoom to" and for a searched place: glide to a near view,
-// jump to a far one.
+// One rule for a "zoom to", a searched place and "Show where I am", in the
+// editor and in a shared map: glide to a near view, jump to a far one.
 
 import type * as maplibregl from "maplibre-gl";
 
