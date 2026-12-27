@@ -185,12 +185,18 @@ export function holdOpenMaps(
       if (!admitted.ok) {
         throw new Error(admitted.reason);
       }
-      await loadDocument(admitted, api, {
+      const opened = await loadDocument(admitted, api, {
         map,
         onDropped: (message) => s.notify.error(message),
       });
+      if (!opened) {
+        throw new Error("another open overtook it");
+      }
       return true;
     } catch (err) {
+      if (!isCurrent(id)) {
+        return false;
+      }
       console.warn("[atlasdraw] could not open the newest copy", err);
       persistence().setReadOnly(true);
       s.notify.error(

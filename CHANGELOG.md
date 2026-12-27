@@ -112,6 +112,9 @@ Atlasdraw is now a static app. The link is the map
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.
+- "Take over" and "Open read-only" showed the map as it was before the question,
+  not what the other tab had saved since. Now they show the newest saved copy,
+  and the tab that loses the map saves its last edit first.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
