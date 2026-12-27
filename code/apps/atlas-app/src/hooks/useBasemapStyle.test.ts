@@ -59,7 +59,6 @@ function makeMockMap(): MockMap {
     repaint: true,
     setStyle: vi.fn(),
     refreshTiles: vi.fn(),
-    triggerRepaint: vi.fn(),
     addSprite: vi.fn(),
     getPixelRatio: () => 1,
     getStyle: () => FAKE_STYLE as object | undefined,
@@ -391,9 +390,9 @@ describe("useBasemapStyle — after the network was away", () => {
   it("says that the streets are missing until the chosen basemap is drawn", async () => {
     online = false;
     const { map, result } = await drawBright();
-    await passTime(3);
     expect(result.current).toBe(false);
-    act(() => map.fire("idle"));
+    // The map never goes idle here, as with a data layer whose host hangs.
+    await act(() => passTime(3));
     expect(result.current).toBe(true);
 
     online = true;
@@ -405,23 +404,20 @@ describe("useBasemapStyle — after the network was away", () => {
   it("says nothing on a slow line, where the second try answers", async () => {
     online = false;
     const { map, result } = await drawBright();
-    act(() => map.fire("idle"));
+    expect(result.current).toBe(false);
     online = true;
     await act(() => passTime(3));
-    act(() => map.fire("idle"));
     expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
     expect(result.current).toBe(false);
   });
 
   it("another basemap takes the message away", async () => {
     online = false;
-    const { map, result, rerender } = await drawBright();
-    await passTime(3);
-    act(() => map.fire("idle"));
+    const { result, rerender } = await drawBright();
+    await act(() => passTime(3));
     expect(result.current).toBe(true);
     rerender({ id: "protomaps-dark" });
     await act(() => passTime(0));
-    act(() => map.fire("idle"));
     expect(result.current).toBe(false);
   });
 

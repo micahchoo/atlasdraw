@@ -108,9 +108,10 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
  * `onDrawn` is called when the map has first drawn the basemap, or has none to
  * draw. It is not called while tiles do not answer. Pass a stable function.
  *
- * Returns true while the bundled map is on the screen in place of the chosen
- * one. It waits for a second try to fail, so a slow line shows no message
- * that goes away at once.
+ * Returns true while the bundled map stands in for the chosen one, because the
+ * chosen one's tile index does not come. It waits for a second try to fail, so
+ * a slow line shows no message that goes away at once. Tiles that fail after
+ * the index came do not count.
  */
 export function useBasemapStyle(
   map: maplibregl.Map | null,
@@ -129,7 +130,6 @@ export function useBasemapStyle(
     // never applied over a newer one.
     let cancelled = false;
     let stopAsking = () => {};
-    const onFallbackDrawn = () => setIsFallback(true);
 
     const draw = (style: maplibregl.StyleSpecification) => {
       stopAsking();
@@ -204,19 +204,17 @@ export function useBasemapStyle(
         const wanted = missed;
         const stopTiles = stopAsking;
         let filled: maplibregl.StyleSpecification | undefined;
-        let told = false;
         const index = askAgain(
           async () => {
             filled = await withTileIndexes(wanted);
-            if (!filled && !told && !cancelled) {
-              told = true;
-              map.once("idle", onFallbackDrawn);
-              map.triggerRepaint();
+            // Not on the map's "idle": a data layer whose host hangs too
+            // would hold the message back.
+            if (!filled && !cancelled) {
+              setIsFallback(true);
             }
             return !!filled;
           },
           () => {
-            map.off("idle", onFallbackDrawn);
             setIsFallback(false);
             draw(filled!);
           },
@@ -243,7 +241,6 @@ export function useBasemapStyle(
     return () => {
       cancelled = true;
       stopAsking();
-      map.off("idle", onFallbackDrawn);
       setIsFallback(false);
       if (onDrawn) {
         map.off("idle", onDrawn);
