@@ -16,6 +16,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useState,
 } from "react";
 
 import { drawingToFeatureCollection } from "@atlasdraw/tools";
@@ -75,19 +76,31 @@ function NotLoaded() {
  * it is needed. It asks once and keeps the answer, a failure too: only a
  * reload tries a failed file again, and Vite would open a dialog whose CSS
  * failed the first time without that CSS.
+ *
+ * Once the code is there, `Dialog` renders it directly. `lazy` waits on its
+ * first render even for code that has loaded, and React then holds the dialog
+ * back for 300 ms.
  */
 function later<P extends object>(
   importDialog: () => Promise<React.ComponentType<P>>,
 ) {
   let asked: Promise<React.ComponentType<P>> | undefined;
+  let loaded: React.ComponentType<P> | undefined;
   const load = (): Promise<React.ComponentType<P>> =>
-    (asked ??= importDialog().catch(() => NotLoaded));
-  return { load, Dialog: lazy(async () => ({ default: await load() })) };
+    (asked ??= importDialog()
+      .catch(() => NotLoaded)
+      .then((dialog) => (loaded = dialog)));
+  const Lazy = lazy(async () => ({ default: await load() }));
+  function Dialog(props: P) {
+    // Picked once: a change while the dialog is open would mount it again.
+    const [View] = useState<React.ComponentType<P>>(() => loaded ?? Lazy);
+    return <View {...props} />;
+  }
+  return { load, Dialog };
 }
 
-// Each is small (ExportDialog loads pdf-lib only when a PDF is made): a dialog
-// that appears a frame later is invisible to the user, so the fallback is
-// nothing.
+// Each is small (ExportDialog loads pdf-lib only when a PDF is made), so when
+// one is opened before its code is there, the fallback is nothing.
 const about = later(() => import("./AboutDialog").then((m) => m.AboutDialog));
 const exporter = later(() =>
   import("./ExportDialog").then((m) => m.ExportDialog),

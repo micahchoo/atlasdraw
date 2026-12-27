@@ -14,7 +14,7 @@
 // something explicitly dismisses it.
 //
 // Two callers dismiss it, and both are needed:
-//   - App.tsx, from inside the route <Suspense> — the normal path, fired when
+//   - App.tsx, beside the route — the normal path. React commits nothing until
 //     the route chunk has resolved and has something real to show.
 //   - ErrorBoundary — the failure path. Without it a chunk that fails to load
 //     leaves the shell covering the crash screen forever.
