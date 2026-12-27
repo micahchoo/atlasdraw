@@ -8,7 +8,7 @@
 
 import * as maplibregl from "maplibre-gl";
 
-import { readTile, takeEarly } from "./early-tile";
+import { readTile, takeEarly, tileAt } from "./early-tile";
 import { dropOldest } from "./pmtiles-protocol";
 
 interface SharedTile {
@@ -69,11 +69,12 @@ async function download(url: string, tile: SharedTile): Promise<void> {
   }
 }
 
-maplibregl.addProtocol("shared", async ({ url }, { signal }) => {
+/** Join the download of a tile, or start it. `signal` leaves it again. */
+async function share(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
   let tile = tiles.get(url);
   if (!tile || tile.stop.signal.aborted) {
     tile = { waiting: 0, stop: new AbortController() };
-    tile.arrival = download(url.slice("shared://".length), tile);
+    tile.arrival = download(url, tile);
     tiles.set(url, tile);
   }
   const { stop } = tile;
@@ -84,9 +85,41 @@ maplibregl.addProtocol("shared", async ({ url }, { signal }) => {
     }
   });
   await tile.arrival;
+  return tile.data!;
+}
+
+maplibregl.addProtocol("shared", async ({ url }, { signal }) => {
+  const data = await share(url.slice("shared://".length), signal);
   // A copy: MapLibre moves the buffer to its worker, which empties it.
-  return { data: tile.data!.slice(0) };
+  return { data: data.slice(0) };
 });
+
+/**
+ * Start the download of the street tile under a place that the user may go to
+ * next. Returns the stop function; a tile that the map also asked for goes on.
+ * Asks for nothing when the map shows no remote street tiles, or when the
+ * place is too big for one tile of the deepest zoom.
+ */
+export function askForPlace(
+  map: maplibregl.Map,
+  { lng, lat, zoom }: { lng: number; lat: number; zoom: number },
+): () => void {
+  const stop = new AbortController();
+  // No style while it loads.
+  for (const source of Object.values(map.getStyle()?.sources ?? {})) {
+    if (source.type === "vector" && source.tiles?.[0].endsWith(".pbf")) {
+      const { tiles: templates, maxzoom = 22 } = source;
+      if (zoom >= maxzoom) {
+        // The map asks again itself, and handles every failure.
+        share(tileAt(templates[0], maxzoom, lng, lat), stop.signal).catch(
+          () => {},
+        );
+      }
+      break;
+    }
+  }
+  return () => stop.abort();
+}
 
 /**
  * A map's `transformRequest`. Only vector tiles go through the protocol: it

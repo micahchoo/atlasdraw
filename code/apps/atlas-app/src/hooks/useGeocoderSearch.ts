@@ -8,8 +8,9 @@
 // (VITE_GEOCODER_ENDPOINT), so that search runs only when the user asks for
 // it (searchStreets), and never as they type.
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { askForPlace } from "@atlasdraw/basemap";
 import { GeocoderNetworkError } from "@atlasdraw/data";
 
 import { getAppConfig } from "../config/app-config";
@@ -88,6 +89,10 @@ function roughArea(map: maplibregl.Map | null): SearchArea | undefined {
     zoom: Math.min(Math.round(map.getZoom()), CLOSEST_AREA_ZOOM),
   };
 }
+
+/** The browser's data saver is on. Not in Safari or Firefox. */
+const savesData = () =>
+  (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 
 export function useGeocoderSearch(
   map: maplibregl.Map | null,
@@ -177,6 +182,16 @@ export function useGeocoderSearch(
       );
     };
   }, [map, runSearch, searched, status, streets, trimmedQuery]);
+
+  // The first street is the likely pick, and the line is idle while the user
+  // reads the list. Not for a city: that would tell the tile host about words
+  // that stay in the page (docs/architecture/adr/0006-telemetry.md).
+  const likely = searched === "streets" ? results[0] : undefined;
+  useEffect(() => {
+    if (map && likely && !savesData()) {
+      return askForPlace(map, likely);
+    }
+  }, [map, likely]);
 
   const reset = useCallback(() => {
     queryIdRef.current++; // invalidate any in-flight response
