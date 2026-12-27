@@ -116,6 +116,44 @@ export function chunksThatImportTheEntry(manifest: Manifest): string[] {
     .map((chunk) => chunk.file);
 }
 
+/** The part of a Rollup output chunk that `appModulesLoadedBy` reads. */
+export interface BuiltChunk {
+  fileName: string;
+  facadeModuleId: string | null;
+  imports: string[];
+  moduleIds: string[];
+}
+
+/** The app's own code and styles, which change in almost every deploy. */
+const APP_MODULE =
+  /\/apps\/atlas-app\/src\/|\/packages\/(basemap|data|geo|tools)\//;
+
+/**
+ * The app's modules in the chunk of `root` and in each chunk that it imports
+ * statically. For the fork's editor the build must have none: a change in one
+ * gives the drawing engine and the editor, about 350 KB gzip, new names, and
+ * a returning visitor downloads them again.
+ */
+export function appModulesLoadedBy(
+  chunks: BuiltChunk[],
+  root: string,
+): string[] {
+  const start = chunks.find((c) => c.facadeModuleId === root);
+  if (!start) {
+    throw new Error(`The build has no chunk for ${root}.`);
+  }
+  const loaded = new Set([start]);
+  // A Set also visits what is added while it is walked.
+  for (const chunk of loaded) {
+    chunks
+      .filter((c) => chunk.imports.includes(c.fileName))
+      .forEach((c) => loaded.add(c));
+  }
+  return [...loaded]
+    .flatMap((c) => c.moduleIds)
+    .filter((id) => APP_MODULE.test(id));
+}
+
 export interface BudgetRow {
   route: string;
   bytes: number;

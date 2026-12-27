@@ -97,7 +97,8 @@ Atlasdraw is now a static app. The link is the map
   connection. Safari gains less, and we saw no gain in a test with Firefox.
 - After an update of the app, a browser that has the older version downloads
   only the parts that changed. Before, it downloaded about two thirds of a
-  shared map's code again, also when no code had changed.
+  shared map's code again, also when no code had changed. The drawing engine is
+  now a part of its own, so most updates do not download it again.
 
 ### Fixed
 
