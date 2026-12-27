@@ -6,6 +6,15 @@ import { defineConfig } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 5174);
 const BASE_URL = `http://localhost:${PORT}`;
 
+// On CI the tests drive a bundled development build: the dev server sends each
+// module as its own request, 927 for one editor boot; a build, 34. NODE_ENV keeps
+// import.meta.env.DEV true, so window.__atlasdraw__ is there. The build
+// replaces dist/. `CI=true yarn e2e` runs it here; without CI the dev server
+// stays, because it needs no build and serves an edit at once.
+const SERVE = process.env.CI
+  ? `yarn build --mode development && node e2e-build/serve-pages.mjs dist ${PORT} /`
+  : `yarn workspace @atlasdraw/atlas-app dev --port ${PORT} --strictPort`;
+
 /**
  * Playwright config for atlas-app E2E tests.
  *
@@ -16,10 +25,10 @@ const BASE_URL = `http://localhost:${PORT}`;
  *   webkit   — Safari proxy; pointer-events propagation through nested layers
  *              has historic quirks (touch-action may need to be set explicitly).
  *
- * Two spec files run at once (workers: 2) against one dev server. The server
- * only serves files, and each test has its own browser context, so no test
- * sees another's storage. Tests inside a file stay in order
- * (fullyParallel: false).
+ * Tests run at once, also those of one file (fullyParallel), against one
+ * server. The server only serves files, and each test has its own browser
+ * context, so no test sees another's storage. fullyParallel also lets --shard
+ * split a file, so the shards on CI have the same number of tests.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -27,8 +36,8 @@ export default defineConfig({
   expect: {
     timeout: 10_000,
   },
-  fullyParallel: false,
-  workers: 2,
+  fullyParallel: true,
+  workers: process.env.CI ? 3 : 2,
   // One retry on CI: one slow boot must not fail CI and so block the Pages
   // deploy. The failed try keeps its trace and video.
   retries: process.env.CI ? 1 : 0,
@@ -63,9 +72,10 @@ export default defineConfig({
       // directory, so yarn walks up to whichever workspace root actually
       // contains this config. Naming one checkout absolutely made an e2e run
       // from a git worktree start the OTHER tree's dev server.
-      command: `yarn workspace @atlasdraw/atlas-app dev --port ${PORT} --strictPort`,
+      command: SERVE,
+      env: process.env.CI ? { NODE_ENV: "development" } : {},
       url: BASE_URL,
-      timeout: 60_000,
+      timeout: 180_000,
       reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
       stdout: "ignore",
       stderr: "pipe",

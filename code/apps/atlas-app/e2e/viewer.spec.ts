@@ -15,6 +15,9 @@ import {
   shareLink,
   type AtlasdrawHook,
 } from "./helpers/atlas";
+// The page's entry script: on the dev server, and in a build (CI).
+const ENTRY_SCRIPT = /\/src\/main\.tsx|\/assets\/index-[^/]*\.js$/;
+
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
 async function shareRectangle(page: Page): Promise<string> {
@@ -386,7 +389,7 @@ test("a share link asks for the basemap's tile index before its scripts arrive",
   const url = await shareRectangle(page);
   const viewer = await page.context().newPage();
   // The entry script never comes, so only the page itself can ask.
-  await viewer.route("**/src/main.tsx*", () => {});
+  await viewer.route(ENTRY_SCRIPT, () => {});
   const index = viewer.waitForRequest("https://tiles.openfreemap.org/planet", {
     timeout: 15_000,
   });
@@ -426,7 +429,7 @@ test("a share link at street zoom asks for its street tile before its scripts ar
   // The entry script waits, so only the page itself can ask.
   let sendCode!: () => void;
   const held = new Promise<void>((resolve) => (sendCode = resolve));
-  await viewer.route("**/src/main.tsx*", async (route) => {
+  await viewer.route(ENTRY_SCRIPT, async (route) => {
     await held;
     await route.continue();
   });
