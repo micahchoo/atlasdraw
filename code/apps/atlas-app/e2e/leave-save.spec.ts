@@ -11,7 +11,10 @@ import { drawRectangle, openEditor, type AtlasdrawHook } from "./helpers/atlas";
 
 interface Doc {
   manifest: { id: string; title: string; updatedAt: string };
-  scene: { type: string }[];
+  scene: {
+    type: string;
+    customData?: { pin?: { title?: string; description?: string } };
+  }[];
 }
 interface Store {
   list(): Promise<{ id: string; title: string }[]>;
@@ -239,4 +242,98 @@ test("a tab stuck while it saves kept maps: another tab opens the saved map, and
     "2",
   ]);
   expect(await keptKeys(last)).toEqual([]);
+});
+
+/** Drop a pin; the dialog that asks for its words is open. */
+async function dropPin(page: Page): Promise<void> {
+  await page.getByTestId("pin-tool-button").click();
+  await expect(page.getByTestId("atlas-tool-overlay")).toBeVisible();
+  await page.mouse.click(700, 500);
+  await expect(page.getByTestId("pin-details-title")).toBeFocused();
+}
+
+/** The words of each pin in the saved maps. */
+const savedPins = (page: Page) =>
+  page.evaluate(async () => {
+    const store = (
+      window as unknown as HookWindow
+    ).__atlasdraw__.session.persistence.getState().persistenceStore;
+    const pins: unknown[] = [];
+    for (const { id } of await store.list()) {
+      for (const el of (await store.read(id))?.scene ?? []) {
+        if (el.type === "ellipse") {
+          pins.push(el.customData?.pin ?? null);
+        }
+      }
+    }
+    return pins;
+  });
+
+/** Another app or tab covers the page, or the page is back. */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (h ? "hidden" : "visible"),
+    });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  }, hidden);
+
+test("words typed for a new pin are there after the tab was closed before Save", async ({
+  page,
+  context,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.keyboard.type("Gate 3");
+  await page.getByTestId("pin-details-description").fill("Not gate 2.");
+  // A link that Save would refuse does not take the words with it.
+  await page.getByTestId("pin-details-link").fill("example");
+  await closeTab(page);
+
+  const next = await newTab(context);
+  await expectShapes(next, 1);
+  expect(await savedPins(next)).toEqual([
+    { title: "Gate 3", description: "Not gate 2." },
+  ]);
+});
+
+test("a pin that is canceled after the page was hidden does not come back", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page, BOXES[0]);
+  await saved(page);
+  await dropPin(page);
+  await page.keyboard.type("Gate 3");
+  await setHidden(page, true);
+  await expect.poll(() => savedPins(page)).toEqual([{ title: "Gate 3" }]);
+  await setHidden(page, false);
+
+  // The form is still open, with its words, for the person who comes back.
+  await expect(page.getByTestId("pin-details-title")).toHaveValue("Gate 3");
+  await page.getByTestId("pin-details-cancel").click();
+  await expectShapes(page, 1);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expectShapes(page, 1);
+  await page.reload();
+
+  await openEditor(page);
+  await expectShapes(page, 1);
+  expect(await savedPins(page)).toEqual([]);
+  expect(await keptKeys(page)).toEqual([]);
+});
+
+test("a map name typed right before a reload is kept", async ({ page }) => {
+  await openEditor(page);
+  await drawRectangle(page, BOXES[0]);
+  await saved(page);
+  await page.getByTestId("collar-sheet-name").click();
+  await page.getByTestId("collar-sheet-name-input").fill("Sunday walk");
+  await page.reload();
+
+  await openEditor(page);
+  await expectShapes(page, 1);
+  await expect(page.getByTestId("collar-sheet-name")).toHaveText("Sunday walk");
+  expect(await myMaps(page)).toEqual(["Sunday walk: 1"]);
 });

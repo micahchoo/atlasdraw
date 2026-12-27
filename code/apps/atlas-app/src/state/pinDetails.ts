@@ -280,6 +280,8 @@ export function selectedPin(
 
 /** A photo the user picked, before it is a file of the drawing. */
 export interface PinPhoto {
+  /** The id of the file it becomes: written twice, it is still one file. */
+  id: string;
   mimeType: string;
   dataURL: string;
 }
@@ -305,16 +307,15 @@ export function setPinDetails(
   }
   let next = details;
   if (photo) {
-    const id = `pin-photo-${crypto.randomUUID()}`;
     api.addFiles([
       {
-        id,
+        id: photo.id,
         mimeType: photo.mimeType,
         dataURL: photo.dataURL,
         created: Date.now(),
       } as unknown as BinaryFileData,
     ]);
-    next = { ...details, photo: id };
+    next = { ...details, photo: photo.id };
   }
   const customData = withPinDetails(target.customData, next);
   // Saved with nothing changed (a bare pin the user did not name): a step
@@ -366,5 +367,26 @@ export function discardPin(
       .getSceneElementsIncludingDeleted()
       .filter((e) => e.id !== pinId),
     captureUpdate: CaptureUpdateAction.EVENTUALLY,
+  });
+}
+
+/**
+ * Take a pin that `keepPin` made a step off the map, as a step of its own:
+ * the map with the pin may be saved already, so this must be saved too.
+ */
+export function removeKeptPin(
+  api: Pick<
+    ExcalidrawImperativeAPI,
+    "getSceneElementsIncludingDeleted" | "updateScene"
+  >,
+  pinId: string,
+): void {
+  api.updateScene({
+    elements: api
+      .getSceneElementsIncludingDeleted()
+      .map((e) =>
+        e.id === pinId ? newElementWith(e, { isDeleted: true }) : e,
+      ),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 }

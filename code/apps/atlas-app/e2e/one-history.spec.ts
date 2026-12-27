@@ -233,3 +233,31 @@ test("a move made with the arrow keys is saved, and is there after a reload", as
     )
     .toBe(moved);
 });
+
+test("Delete after hiding a shape leaves it; one undo shows it again", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page, { x0: 560, y0: 330, x1: 720, y1: 450 });
+  await setTool(page, "selection");
+  await (
+    await hook(page)
+  ).evaluate((h) =>
+    h.excalidrawAPI.toggleSidebar({ name: "default", tab: "layers" }),
+  );
+
+  // The shape just drawn is selected.
+  await page.getByRole("button", { name: "Hide Rectangle" }).click();
+  await page.keyboard.press("Delete");
+  await expect(
+    page.getByRole("button", { name: "Show Rectangle" }),
+  ).toHaveCount(1);
+  expect(await shapes(page)).toBe(1);
+
+  await page.locator(".excalidraw").first().focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(
+    page.getByRole("button", { name: "Hide Rectangle" }),
+  ).toHaveCount(1);
+  expect(await shapes(page)).toBe(1);
+});

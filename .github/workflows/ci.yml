@@ -16,10 +16,17 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# In a public pull request Yarn asks the registry about every package in the
+# lockfile, about 6 s an install. One job does it for the run: `check`.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
   check:
     name: Typecheck, lint, format
     runs-on: ubuntu-24.04
+    env:
+      YARN_ENABLE_HARDENED_MODE: "1"
     defaults:
       run:
         working-directory: code
@@ -132,7 +139,17 @@ jobs:
           cache: yarn
           cache-dependency-path: code/yarn.lock
       - run: yarn install --immutable
-      - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps chromium
+      # No --with-deps: the runner has the browser's libraries, and apt took 11
+      # to 190 s to add fonts that no test here needs. If the runner loses a
+      # library, ldd says so and apt runs. If the browser's path changes, ldd
+      # fails and so does this step.
+      - name: Install the headless browser
+        run: |
+          yarn workspace @atlasdraw/atlas-app exec playwright install --only-shell chromium
+          libs=$(ldd ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell)
+          if grep 'not found' <<< "$libs"; then
+            yarn workspace @atlasdraw/atlas-app exec playwright install-deps chromium
+          fi
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           CI: "true"
@@ -162,7 +179,9 @@ jobs:
           cache: yarn
           cache-dependency-path: code/yarn.lock
       - run: yarn install --immutable
-      - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps chromium
+      # --with-deps for its Japanese font: a test here proves that a system font
+      # shows Japanese text. With none, the browser draws boxes and it still passes.
+      - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps --only-shell chromium
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --config=playwright.build.config.ts
         env:
           CI: "true"

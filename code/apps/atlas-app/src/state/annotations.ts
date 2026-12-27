@@ -31,7 +31,7 @@ import {
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
-import type { ElementOrToolType } from "@atlasdraw/excalidraw/types";
+import type { AppState, ElementOrToolType } from "@atlasdraw/excalidraw/types";
 import type { LocalPoint } from "@atlasdraw/math";
 
 import { freshNames } from "../lib/freshNames";
@@ -96,7 +96,7 @@ export interface AnnotationRow {
 /** The part of the Excalidraw API the commands use. */
 export type SceneWriter = Pick<
   ExcalidrawImperativeAPI,
-  "getSceneElementsIncludingDeleted" | "updateScene"
+  "getAppState" | "getSceneElementsIncludingDeleted" | "updateScene"
 >;
 
 export function atlasData(el: AnnotationSource): AtlasElementData {
@@ -230,9 +230,16 @@ export function useAnnotationRows(): AnnotationRow[] {
 
 type Element = ExcalidrawElement;
 
-function commit(scene: SceneWriter, elements: readonly Element[]): void {
+type Selection = Pick<AppState, "selectedElementIds" | "selectedLinearElement">;
+
+function commit(
+  scene: SceneWriter,
+  elements: readonly Element[],
+  appState?: Selection,
+): void {
   scene.updateScene({
     elements,
+    appState,
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 }
@@ -242,6 +249,7 @@ function writeCustomData(
   scene: SceneWriter,
   id: string,
   update: (el: Element) => Record<string, unknown>,
+  appState?: Selection,
 ): void {
   let changed = false;
   const next = scene.getSceneElementsIncludingDeleted().map((el) => {
@@ -252,7 +260,7 @@ function writeCustomData(
     return newElementWith(el, { customData: update(el) });
   });
   if (changed) {
-    commit(scene, next);
+    commit(scene, next, appState);
   }
 }
 
@@ -276,18 +284,41 @@ export function renameAnnotation(
   );
 }
 
+/** The selection without the element `id` and the text bound to it. */
+function selectionWithout(scene: SceneWriter, id: string): Selection {
+  const { selectedElementIds, selectedLinearElement } = scene.getAppState();
+  const parts = new Set(annotationParts(scene, id));
+  return {
+    selectedElementIds: Object.fromEntries(
+      Object.entries(selectedElementIds).filter(([key]) => !parts.has(key)),
+    ),
+    // The handles of a line or an arrow.
+    selectedLinearElement:
+      selectedLinearElement?.elementId === id ? null : selectedLinearElement,
+  };
+}
+
+/**
+ * Show or hide an element. A hidden one leaves the selection, or the next
+ * Delete would take a shape that nobody sees. Undo brings both back.
+ */
 export function setAnnotationVisible(
   scene: SceneWriter,
   id: string,
   visible: boolean,
 ): void {
-  writeCustomData(scene, id, (el) => {
-    const { hidden: _hidden, ...rest } = atlasData(el);
-    return {
-      ...el.customData,
-      atlas: visible ? rest : { ...rest, hidden: true },
-    };
-  });
+  writeCustomData(
+    scene,
+    id,
+    (el) => {
+      const { hidden: _hidden, ...rest } = atlasData(el);
+      return {
+        ...el.customData,
+        atlas: visible ? rest : { ...rest, hidden: true },
+      };
+    },
+    visible ? undefined : selectionWithout(scene, id),
+  );
 }
 
 /** The element and the text bound to it, those not deleted: what a delete takes. */
