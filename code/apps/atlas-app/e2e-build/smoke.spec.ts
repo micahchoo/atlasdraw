@@ -45,6 +45,13 @@ async function watch(page: Page): Promise<Seen> {
     document.addEventListener("securitypolicyviolation", (e) => {
       w.__violations.push(`${e.effectiveDirective} ${e.blockedURI}`);
     });
+    // An editor page of the same test can keep the real one, and this page
+    // would then not take the test's answer.
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("atlasdraw:tile-index:")) {
+        localStorage.removeItem(key);
+      }
+    }
   });
   page.on("console", (m) => {
     if (m.type() === "error" && !NOT_OURS.some((r) => r.test(m.text()))) {
