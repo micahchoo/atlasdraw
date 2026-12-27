@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/warmBasemap.ts
+  - code/apps/atlas-app/src/hooks/useGeocoderSearch.ts
   - code/apps/atlas-app/src/lib/earlyBasemapScript.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
@@ -137,6 +138,12 @@ map drew roads and water and no name, and only the console said why.
   downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
   visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
   makes, or the tile loads twice.
+- **A street search asks for the tile of its first result before the pick**
+  (`shared-tiles.ts#askForPlace`, called by `useGeocoderSearch.ts`). Only for
+  the outside search: a tile request for a city in the list would tell the tile
+  host about words that stay in the page. It must be the same download that the
+  map later joins. The stop runs when the results leave the box, not at the
+  pick: a stop at the pick comes before the map asks, and ends the download.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the

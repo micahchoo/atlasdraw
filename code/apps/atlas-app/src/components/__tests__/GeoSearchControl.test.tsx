@@ -56,6 +56,7 @@ function open({ withStreets = true } = {}) {
     getZoom: () => 4,
     getCenter: () => ({ lng: 0, lat: 0 }),
     getBounds: () => ({ contains: () => false }),
+    getStyle: () => undefined,
   };
   const session = testSession({ map: map as unknown as maplibregl.Map });
   const sources = {
