@@ -4,7 +4,7 @@
 // this tab. A file the user opens, a share link and the browser's own saved
 // copy all pass here before the editor, the Document or the map sees them.
 //
-//   admit(input, from)   Admitted { doc, dropped, repaired } | Refused { reason }
+//   admit(input, from)   Admitted { doc, dropped, missing, repaired } | Refused { reason }
 //
 // What it refuses, with a reason that names the limit or the field:
 //   - bytes over the cap for their source (LIMITS)
@@ -22,6 +22,10 @@
 //     RFC 7946; a raster with no image; a tile layer whose address the user
 //     could not add; an entry recordChecks#checkOverlay refuses
 //   - files: a drawing file that is not an image, or is over the image cap
+//
+// What it counts apart (`missing`): a file that the drawing names and the
+// input does not have. The gate took nothing out, so a map that was already
+// without a photo can still be saved (persistence.ts#settleKept).
 //
 // What it repairs, and says so:
 //   - a data layer's style the map cannot draw (lib/layerStyle.ts) is
@@ -91,6 +95,8 @@ export interface Admitted {
   readonly ok: true;
   readonly doc: AtlasdrawDocument;
   readonly dropped: Dropped;
+  /** Image files that the drawing uses and that did not come with it. */
+  readonly missing: number;
   readonly repaired: Repaired;
   readonly [admittedBrand]: true;
 }
@@ -353,6 +359,7 @@ async function admitContent(
 ): Promise<Admitted> {
   const dropped = { elements: 0, layers: 0, files: 0 };
   const repaired = { styles: 0 };
+  let missing = 0;
 
   const elements: SceneElement[] = [];
   for (const raw of file.scene as readonly unknown[]) {
@@ -431,7 +438,11 @@ async function admitContent(
   const used = new Set(scene.flatMap(elementFileIds));
   for (const fileId of used) {
     const blob = file.files.get(fileId);
-    if (!blob || keptFiles.has(fileId)) {
+    if (!blob) {
+      missing += 1;
+      continue;
+    }
+    if (keptFiles.has(fileId)) {
       continue;
     }
     const type = blob.size <= LIMITS.image ? await sniffImageType(blob) : null;
@@ -454,7 +465,7 @@ async function admitContent(
     styleRef: file.styleRef,
     files: keptFiles,
   };
-  return { ok: true, doc, dropped, repaired } as unknown as Admitted;
+  return { ok: true, doc, dropped, missing, repaired } as unknown as Admitted;
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -466,7 +477,8 @@ function plural(n: number, one: string, many: string): string {
  * null when the map came in whole.
  */
 export function droppedMessage(admitted: Admitted): string | null {
-  const { elements, layers, files } = admitted.dropped;
+  const { elements, layers } = admitted.dropped;
+  const files = admitted.dropped.files + admitted.missing;
   const parts = [
     elements > 0 ? plural(elements, "drawing element", "drawing elements") : "",
     layers > 0 ? plural(layers, "layer", "layers") : "",

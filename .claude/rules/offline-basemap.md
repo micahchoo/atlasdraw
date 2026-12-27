@@ -69,6 +69,13 @@ map drew roads and water and no name, and only the console said why.
   A self-hosted tile host must answer HEAD, also across origins (CORS): only
   2xx or 404 counts, so a host that allows only GET never gets its failed
   tiles loaded again.
+- **The bundled map in place of the chosen one is said on the map**
+  (`MapNotes.tsx`), in the editor, the viewer and the embed. It shows after a
+  second try fails, so every e2e test without the network has it on the
+  screen. It must let each press through to the map. The credit still names
+  the chosen basemap. **Open:** only a tile index that does not come counts.
+  When the index comes (the browser can keep it for an hour) and no tile does,
+  or the style names no index (OSM), the map stays blank and says nothing.
 - **MapLibre gets the tile index, not its URL**
   (`useBasemapStyle.ts#withTileIndexes`). After a lost WebGL context MapLibre
   loads its saved style again. With a `url` in it, a phone that woke before

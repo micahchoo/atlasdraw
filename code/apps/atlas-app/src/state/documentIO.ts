@@ -443,7 +443,10 @@ export async function loadDocument(
 
   const dropped = droppedMessage(admitted);
   if (dropped) {
-    console.warn("[atlasdraw] opened with parts left out", admitted.dropped);
+    console.warn("[atlasdraw] opened with parts left out", {
+      ...admitted.dropped,
+      missing: admitted.missing,
+    });
     options.onDropped?.(dropped);
   }
   // syncInvalidIndices repairs missing fractional indices in older files; it

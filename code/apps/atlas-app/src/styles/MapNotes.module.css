@@ -1,0 +1,30 @@
+/* MapNotes — bottom centre of the map: over the scale, the credit and the
+ * "Drawing is off" hint, and right of the round buttons.
+ *
+ * The map takes every press. `div`, so that this wins over the rule for the
+ * children of .floating in MapEditor.module.css. */
+div.notes {
+  position: absolute;
+  right: 16px;
+  bottom: 60px;
+  left: 64px;
+  z-index: var(--ad-z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ad-space-1);
+  pointer-events: none;
+}
+
+.note {
+  margin: 0;
+  padding: var(--ad-space-1) var(--ad-space-3);
+  background: var(--ad-surface-raised);
+  border: 1px solid var(--ad-rule);
+  border-radius: var(--ad-radius-md);
+  box-shadow: var(--ad-shadow-tracing);
+  color: var(--ad-ink);
+  font-family: var(--ad-font-sans);
+  font-size: var(--ad-text-sm);
+  line-height: 1.4;
+}
