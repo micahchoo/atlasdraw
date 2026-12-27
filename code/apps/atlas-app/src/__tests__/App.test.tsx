@@ -42,7 +42,8 @@ describe("App before the route's code is there", () => {
   });
 
   // React holds a page back for 300 ms after it shows a Suspense fallback,
-  // an empty one too.
+  // an empty one too. This test stays first: the route's code loads once for
+  // the whole file.
   it("shows nothing and keeps the boot shell, then swaps the two", async () => {
     const shell = document.createElement("div");
     shell.id = "boot-shell";
