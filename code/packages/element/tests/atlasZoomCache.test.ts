@@ -29,7 +29,10 @@ function shapeRenderer() {
   });
   const elements = arrayToMap([element]) as RenderableElementsMap &
     NonDeletedSceneElementsMap;
+  // A phone's screen: a shape larger than the canvas it goes on has no bitmap.
   const canvas = document.createElement("canvas");
+  canvas.width = 1170;
+  canvas.height = 2532;
   return (zoom: number, zooming: boolean): number => {
     const create = vi.spyOn(document, "createElement");
     renderElement(
