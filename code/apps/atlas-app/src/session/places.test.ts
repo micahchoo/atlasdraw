@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CaptureUpdateAction } from "@atlasdraw/element";
 import { shapeCenter, toLngLat } from "@atlasdraw/geo";
 
 import { createDocumentStore } from "../state/document";
@@ -15,10 +16,17 @@ import { createSession } from "./EditorSession";
 import { putPinAtMark, showPlace, showWhereIAm } from "./places";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
+import type { CaptureUpdateActionType } from "@atlasdraw/element";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 import type * as maplibregl from "maplibre-gl";
 
 const ROSSIO = { name: "Rossio", lng: -9.138, lat: 38.714, zoom: 17 };
+
+interface SceneChange {
+  elements?: readonly ExcalidrawElement[];
+  appState?: { selectedElementIds?: Readonly<Record<string, true>> };
+  captureUpdate?: CaptureUpdateActionType;
+}
 
 function editor({ zoom = 4, inView = false, moving = false } = {}) {
   const map = {
@@ -29,12 +37,13 @@ function editor({ zoom = 4, inView = false, moving = false } = {}) {
     isMoving: () => moving,
   };
   let elements: readonly ExcalidrawElement[] = [];
+  let selected: Readonly<Record<string, true>> = {};
   const api = {
     getSceneElementsIncludingDeleted: () => elements,
-    updateScene: vi.fn(
-      (next: { elements: readonly ExcalidrawElement[] }) =>
-        void (elements = next.elements),
-    ),
+    updateScene: vi.fn((next: SceneChange) => {
+      elements = next.elements ?? elements;
+      selected = next.appState?.selectedElementIds ?? selected;
+    }),
   };
   const notify = { success: vi.fn(), error: vi.fn() };
   const store = createDocumentStore();
@@ -52,6 +61,7 @@ function editor({ zoom = 4, inView = false, moving = false } = {}) {
     notify,
     mark: () => session.view.getState().markedPlace,
     elements: () => elements,
+    selected: () => selected,
     world: () => store.getState().doc.snapshot().world,
   };
 }
@@ -103,14 +113,19 @@ describe("showPlace", () => {
 });
 
 describe("putPinAtMark", () => {
-  it("drops one pin with the name of the place, there, in one step", () => {
+  it("drops one pin with the name of the place, there, selected, in one step", () => {
     const e = editor();
     showPlace(e.session, ROSSIO);
 
     putPinAtMark(e.session);
 
-    expect(e.api.updateScene).toHaveBeenCalledTimes(1);
+    const steps = e.api.updateScene.mock.calls.filter(
+      ([change]) => change.captureUpdate !== CaptureUpdateAction.NEVER,
+    );
+    expect(steps).toHaveLength(1);
+    expect(e.elements()).toHaveLength(1);
     const [pin] = e.elements();
+    expect(e.selected()).toEqual({ [pin.id]: true });
     expect(pin.customData).toMatchObject({ tool: "pin" });
     expect(readPinDetails(pin.customData)).toEqual({ title: "Rossio" });
     const at = toLngLat(e.world(), shapeCenter(pin));

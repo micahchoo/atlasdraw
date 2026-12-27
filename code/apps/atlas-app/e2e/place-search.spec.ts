@@ -123,7 +123,7 @@ for (const name of ["phone", "laptop"] as const) {
       await press(pinHere);
       await expect(mark).toHaveCount(0);
       await expect.poll(() => pins(page)).toEqual(["Baixa-Chiado"]);
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByTestId("pin-details-title")).toHaveCount(0);
       await shot("4-pin");
       if (!touch) {
         await page.keyboard.press("ControlOrMeta+z");
@@ -188,6 +188,42 @@ test("Enter on the mark puts the pin; the keyboard needs no mouse", async ({
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => pins(page)).toEqual(["Lisbon"]);
+});
+
+test("each pin put by keyboard is selected: a reader hears it, and Enter opens its details", async ({
+  page,
+}) => {
+  await answerSearch(page);
+  await openEditor(page);
+  const putPin = async (name: string) => {
+    await page.getByTestId("geo-search-input").focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(name);
+    await expect(page.getByTestId("geo-search-result").first()).toContainText(
+      name,
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Put a pin here" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+  };
+  await putPin("Innsbruck");
+  await expect(page.getByTestId("aria-announcer")).toContainText(
+    "Selected: Innsbruck",
+  );
+  await putPin("Salzburg");
+  await expect.poll(() => pins(page)).toEqual(["Innsbruck", "Salzburg"]);
+
+  await page.keyboard.press("Enter");
+  const title = page.getByTestId("pin-details-title");
+  await expect(title).toHaveValue("Salzburg");
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveCount(0);
+
+  // The selection is no step of its own: one undo takes the pin back.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
 });
 
 test("a mark is not in the map: Escape removes it, and no link holds it", async ({
