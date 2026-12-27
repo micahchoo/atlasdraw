@@ -176,7 +176,7 @@ export function holdOpenMaps(
       }
       // An edit made while the copy is read would be lost.
       persistence().setReadOnly(true);
-      const newest = await store.read(id);
+      const newest = await store.read(id, { toShow: true });
       const { api, map } = s.view.getState();
       if (!newest || !api || !isCurrent(id)) {
         return true;

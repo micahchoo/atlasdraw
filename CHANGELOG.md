@@ -122,6 +122,10 @@ Atlasdraw is now a static app. The link is the map
   for it, and Delete right after you hid it removed it. Now both frame only what
   shows, and a shape you hide is no longer selected. The Share window says how
   many hidden items are in the link, because they still travel with it.
+- After "Back up my maps", an old tab could save over newer work from another tab
+  and not ask. Now it asks. One damaged map also stopped the backup, and the next
+  backup left that map out without a word. Now a backup or a restore goes on with
+  the other maps, and says which ones it could not read.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
