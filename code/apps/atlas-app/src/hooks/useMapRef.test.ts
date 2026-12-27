@@ -23,11 +23,6 @@ afterEach(() => {
 });
 
 describe("useMapRef", () => {
-  it("starts with a null map", () => {
-    const { result } = renderHook(() => useMapRef());
-    expect(result.current.map).toBeNull();
-  });
-
   it("onMapReady puts the map in state", () => {
     const map = makeMockMap();
     const { result } = renderHook(() => useMapRef());

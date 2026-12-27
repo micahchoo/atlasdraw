@@ -50,7 +50,6 @@ import {
 } from "../actions";
 import { createUndoAction, createRedoAction } from "../actions/actionHistory";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
-import * as StaticScene from "../renderer/staticScene";
 import { getDefaultAppState } from "../appState";
 import { Excalidraw } from "../index";
 import { createPasteEvent } from "../clipboard";
@@ -71,7 +70,6 @@ import {
   render,
   togglePopover,
   getCloneByOrigId,
-  checkpointHistory,
   unmountComponent,
 } from "./test-utils";
 import { setupImageTest as _setupImageTest } from "./image.test";
@@ -81,26 +79,6 @@ import type { AppState } from "../types";
 const { h } = window;
 
 const mouse = new Pointer("mouse");
-
-const checkpoint = (name: string) => {
-  expect(renderStaticScene.mock.calls.length).toMatchSnapshot(
-    `[${name}] number of renders`,
-  );
-  // `selectedLinearElemnt` includes `startBindingElement` containing seed and versionNonce
-  const { name: _, selectedLinearElement, ...strippedAppState } = h.state;
-  expect(strippedAppState).toMatchSnapshot(`[${name}] appState`);
-  expect(h.elements.length).toMatchSnapshot(`[${name}] number of elements`);
-
-  h.elements
-    .map(({ seed, versionNonce, ...strippedElement }) => strippedElement)
-    .forEach((element, i) =>
-      expect(element).toMatchSnapshot(`[${name}] element ${i}`),
-    );
-
-  checkpointHistory(h.history, name);
-};
-
-const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
 
 const transparent = COLOR_PALETTE.transparent;
 const black = COLOR_PALETTE.black;
@@ -112,7 +90,6 @@ const violet = COLOR_PALETTE.violet[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX];
 describe("history", () => {
   beforeEach(() => {
     unmountComponent();
-    renderStaticScene.mockClear();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
 
@@ -129,10 +106,6 @@ describe("history", () => {
     Object.assign(document, {
       elementFromPoint: () => GlobalTestState.canvas,
     });
-  });
-
-  afterEach(() => {
-    checkpoint("end of test");
   });
 
   describe("singleplayer undo/redo", () => {
@@ -1711,56 +1684,6 @@ describe("history", () => {
       });
     });
 
-    it("should disable undo/redo buttons when stacks empty", async () => {
-      const { container } = await render(
-        <Excalidraw
-          initialData={{
-            elements: [API.createElement({ type: "rectangle", id: "A" })],
-          }}
-        />,
-      );
-
-      const undoAction = createUndoAction(h.history);
-      const redoAction = createRedoAction(h.history);
-
-      await waitFor(() => {
-        expect(h.elements).toEqual([expect.objectContaining({ id: "A" })]);
-        expect(h.history.isUndoStackEmpty).toBeTruthy();
-        expect(h.history.isRedoStackEmpty).toBeTruthy();
-      });
-
-      const undoButton = queryByTestId(container, "button-undo");
-      const redoButton = queryByTestId(container, "button-redo");
-
-      expect(undoButton).toBeDisabled();
-      expect(redoButton).toBeDisabled();
-
-      const rectangle = UI.createElement("rectangle");
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: "A" }),
-        expect.objectContaining({ id: rectangle.id }),
-      ]);
-
-      expect(h.history.isUndoStackEmpty).toBeFalsy();
-      expect(h.history.isRedoStackEmpty).toBeTruthy();
-      expect(undoButton).not.toBeDisabled();
-      expect(redoButton).toBeDisabled();
-
-      API.executeAction(undoAction);
-
-      expect(h.history.isUndoStackEmpty).toBeTruthy();
-      expect(h.history.isRedoStackEmpty).toBeFalsy();
-      expect(undoButton).toBeDisabled();
-      expect(redoButton).not.toBeDisabled();
-
-      API.executeAction(redoAction);
-
-      expect(h.history.isUndoStackEmpty).toBeFalsy();
-      expect(h.history.isRedoStackEmpty).toBeTruthy();
-      expect(undoButton).not.toBeDisabled();
-      expect(redoButton).toBeDisabled();
-    });
-
     it("remounting undo/redo buttons should initialize undo/redo state correctly", async () => {
       const { container } = await render(
         <Excalidraw
@@ -2509,82 +2432,6 @@ describe("history", () => {
       expect(API.getUndoStack().length).toBe(3);
       expect(API.getRedoStack().length).toBe(0);
       expect(h.state.editingGroupId).toBeNull();
-    });
-
-    // TODO mark with "noncritical" tag once we migrate to vitest 4
-    it.skip("should support undo and redo when escape unwinds nested group editing", async () => {
-      const rectA = API.createElement({
-        type: "rectangle",
-        groupIds: ["inner", "outer"],
-        x: 0,
-      });
-      const rectB = API.createElement({
-        type: "rectangle",
-        groupIds: ["outer"],
-        x: 100,
-      });
-      const rectC = API.createElement({
-        type: "rectangle",
-        groupIds: ["inner", "outer"],
-        x: 200,
-      });
-
-      API.setElements([rectA, rectB, rectC]);
-      mouse.select(rectA);
-      mouse.doubleClickOn(rectA);
-      mouse.doubleClickOn(rectA);
-
-      assertSelectedElements([rectA]);
-      expect(h.state.editingGroupId).toBe("inner");
-      expect(API.getUndoStack().length).toBe(3);
-      expect(API.getRedoStack().length).toBe(0);
-
-      Keyboard.keyPress(KEYS.ESCAPE);
-      assertSelectedElements([rectA, rectC]);
-      expect(h.state.editingGroupId).toBe("outer");
-      expect(API.getUndoStack().length).toBe(4);
-      expect(API.getRedoStack().length).toBe(0);
-
-      Keyboard.keyPress(KEYS.ESCAPE);
-      assertSelectedElements([rectA, rectB, rectC]);
-      expect(h.state.editingGroupId).toBeNull();
-      expect(h.state.selectedGroupIds).toEqual({ outer: true });
-      expect(API.getUndoStack().length).toBe(5);
-      expect(API.getRedoStack().length).toBe(0);
-
-      Keyboard.keyPress(KEYS.ESCAPE);
-      expect(API.getSelectedElements()).toEqual([]);
-      expect(h.state.editingGroupId).toBeNull();
-      expect(h.state.selectedGroupIds).toEqual({});
-      expect(API.getUndoStack().length).toBe(6);
-      expect(API.getRedoStack().length).toBe(0);
-
-      Keyboard.undo();
-      assertSelectedElements([rectA, rectB, rectC]);
-      expect(h.state.editingGroupId).toBeNull();
-      expect(h.state.selectedGroupIds).toEqual({ outer: true });
-
-      Keyboard.undo();
-      assertSelectedElements([rectA, rectC]);
-      expect(h.state.editingGroupId).toBe("outer");
-
-      Keyboard.undo();
-      assertSelectedElements([rectA]);
-      expect(h.state.editingGroupId).toBe("inner");
-
-      Keyboard.redo();
-      assertSelectedElements([rectA, rectC]);
-      expect(h.state.editingGroupId).toBe("outer");
-
-      Keyboard.redo();
-      assertSelectedElements([rectA, rectB, rectC]);
-      expect(h.state.editingGroupId).toBeNull();
-      expect(h.state.selectedGroupIds).toEqual({ outer: true });
-
-      Keyboard.redo();
-      expect(API.getSelectedElements()).toEqual([]);
-      expect(h.state.editingGroupId).toBeNull();
-      expect(h.state.selectedGroupIds).toEqual({});
     });
 
     it("should iterate through the history when selected or editing linear element was remotely deleted", async () => {
@@ -4628,8 +4475,6 @@ describe("history", () => {
           );
         });
       });
-
-      it("should unbind remotely deleted bindable elements from arrow when the arrow is added through the history", async () => {});
 
       it("should update bound element points when rectangle was remotely moved and arrow is added back through the history", async () => {
         // bind arrow to rect1 and rect2

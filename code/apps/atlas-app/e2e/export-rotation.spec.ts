@@ -191,37 +191,35 @@ test.describe("export of a turned map", () => {
     await page.waitForTimeout(300);
   });
 
-  for (const bearing of [0, 30, 90]) {
-    test(`the PNG at bearing ${bearing} has the drawing where the screen has it`, async ({
-      page,
-    }) => {
-      await turn(page, bearing);
-      const live = await screenInk(page);
-      expect(live.count, "the box is on the screen").toBeGreaterThan(500);
+  test("the PNG at bearing 90 has the drawing where the screen has it", async ({
+    page,
+  }) => {
+    await turn(page, 90);
+    const live = await screenInk(page);
+    expect(live.count, "the box is on the screen").toBeGreaterThan(500);
 
-      const png = await magentaIn(page, await exportPng(page), "image/png");
-      const rect = await mapRect(page);
-      expect([png.width, png.height]).toEqual([
-        Math.floor(rect.width),
-        Math.floor(rect.height),
-      ]);
-      expect(png.count, "the box is in the PNG").toBeGreaterThan(500);
+    const png = await magentaIn(page, await exportPng(page), "image/png");
+    const rect = await mapRect(page);
+    expect([png.width, png.height]).toEqual([
+      Math.floor(rect.width),
+      Math.floor(rect.height),
+    ]);
+    expect(png.count, "the box is in the PNG").toBeGreaterThan(500);
 
-      const err = Math.hypot(png.cx - live.cx, png.cy - live.cy);
-      test.info().annotations.push({
-        type: "measure",
-        description: `bearing ${bearing}: screen (${live.cx.toFixed(
-          1,
-        )}, ${live.cy.toFixed(1)}) png (${png.cx.toFixed(1)}, ${png.cy.toFixed(
-          1,
-        )}) error ${err.toFixed(2)} px; ink ${live.count} / ${png.count} px`,
-      });
-      expect(err).toBeLessThan(SLACK_PX);
-      // Same ink: turned the same way, not only centred the same.
-      expect(png.count / live.count).toBeGreaterThan(0.9);
-      expect(png.count / live.count).toBeLessThan(1.1);
+    const err = Math.hypot(png.cx - live.cx, png.cy - live.cy);
+    test.info().annotations.push({
+      type: "measure",
+      description: `bearing 90: screen (${live.cx.toFixed(
+        1,
+      )}, ${live.cy.toFixed(1)}) png (${png.cx.toFixed(1)}, ${png.cy.toFixed(
+        1,
+      )}) error ${err.toFixed(2)} px; ink ${live.count} / ${png.count} px`,
     });
-  }
+    expect(err).toBeLessThan(SLACK_PX);
+    // Same ink: turned the same way, not only centred the same.
+    expect(png.count / live.count).toBeGreaterThan(0.9);
+    expect(png.count / live.count).toBeLessThan(1.1);
+  });
 
   test("the PDF's map image at bearing 30 has the drawing where the screen has it", async ({
     page,

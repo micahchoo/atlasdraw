@@ -261,27 +261,6 @@ afterEach(() => {
   cleanup();
 });
 
-// The Layers command and its palette entry are tested against the session
-// in commands/commands.test.ts and EditorDialogs.test.tsx.
-describe("MapEditor — the Layers tab", () => {
-  it("registers the Layers tab via registerSidebarTab", async () => {
-    render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-    await waitFor(() => {
-      expect(mockFakeExcalidrawAPI.registerSidebarTab).toHaveBeenCalled();
-    });
-    const arg = (
-      mockFakeExcalidrawAPI.registerSidebarTab as ReturnType<typeof vi.fn>
-    ).mock.calls[0][0];
-    expect(arg.name).toBe("layers");
-    expect(arg.label).toBe("Layers");
-    expect(arg.content).toBeTruthy();
-  });
-});
-
 // ---------------------------------------------------------------------------
 // The basemap is presented as a LAYER — bottom of the stack in LayerPanel.
 // These tests render the registered Layers-tab content

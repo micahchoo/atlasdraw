@@ -247,6 +247,8 @@ describe("useEmbedCamera", () => {
 
   it("keeps the saved view with view=saved, and when the map has no content", () => {
     const saved = fakeMap();
+    // The content is off the screen: any fit would go there.
+    saved.seen = { west: 100, south: 0, east: 120, north: 10 };
     renderHook(() =>
       useEmbedCamera(
         saved as unknown as EmbedMap,

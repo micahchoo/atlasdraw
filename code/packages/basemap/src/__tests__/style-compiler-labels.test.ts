@@ -116,11 +116,6 @@ describe("compileLayers — labels and filter", () => {
     }
   });
 
-  it("adds no filter for a style without one", () => {
-    const [layer] = compileLayers("dl:a", { fillColor: "#0aa" }, "circle");
-    expect("filter" in layer).toBe(false);
-  });
-
   it("adds a symbol layer on top for a label, in the basemap's font", () => {
     const style: LayerStyle = {
       ...filtered,

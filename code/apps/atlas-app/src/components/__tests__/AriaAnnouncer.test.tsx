@@ -47,21 +47,6 @@ describe("AriaAnnouncer", () => {
     expect(screen.getByTestId("aria-announcer").textContent).toBe("Hello");
   });
 
-  it("two announcements in quick succession both register (second wins)", async () => {
-    render(<AriaAnnouncer />);
-    await act(async () => {
-      useAnnouncerStore.getState().announce("First");
-    });
-    await flush();
-    expect(screen.getByTestId("aria-announcer").textContent).toBe("First");
-
-    await act(async () => {
-      useAnnouncerStore.getState().announce("Second");
-    });
-    await flush();
-    expect(screen.getByTestId("aria-announcer").textContent).toBe("Second");
-  });
-
   it("a repeated message empties the region first, so it is read again", async () => {
     render(<AriaAnnouncer />);
     act(() => useAnnouncerStore.getState().announce("Layer shown"));

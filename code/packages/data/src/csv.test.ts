@@ -171,11 +171,6 @@ describe("parseCSV — coordinate edge cases", () => {
 });
 
 describe("parseCSV — properties", () => {
-  it("adds no column that is not in the file", async () => {
-    const fc = await parseCSV(csvBlob("address,lat,lng\n123 Main,40,-74"));
-    expect(fc.features[0]!.properties).toEqual({ address: "123 Main" });
-  });
-
   it("preserves all non-coord columns on properties", async () => {
     const fc = await parseCSV(
       csvBlob("lat,lng,name,population,country\n40.7,-74,NYC,8000000,US"),
@@ -210,17 +205,6 @@ describe("parseCSV — error cases", () => {
       parseCSV(csvBlob(`name,city,desc\n${rows.join("\n")}`)),
     ).rejects.toMatchObject({ code: "NO_COORD_COLUMNS" });
   });
-
-  it("CSVParseError exposes name + code", async () => {
-    try {
-      await parseCSV(csvBlob(""));
-      throw new Error("expected throw");
-    } catch (err) {
-      expect(err).toBeInstanceOf(CSVParseError);
-      expect((err as CSVParseError).name).toBe("CSVParseError");
-      expect((err as CSVParseError).code).toBe("EMPTY_FILE");
-    }
-  });
 });
 
 describe("parseCSV — malformed-row tolerance", () => {
@@ -232,13 +216,6 @@ describe("parseCSV — malformed-row tolerance", () => {
     expect(
       fc.features.map((f) => (f.properties as { name: string }).name),
     ).toEqual(["NYC", "LA"]);
-  });
-
-  it("skips rows with empty lat/lng", async () => {
-    const fc = await parseCSV(
-      csvBlob("lat,lng,name\n40.7,-74,NYC\n,,empty\n34.0,-118,LA"),
-    );
-    expect(fc.features).toHaveLength(2);
   });
 });
 

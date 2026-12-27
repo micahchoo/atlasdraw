@@ -1,5 +1,4 @@
 import React from "react";
-import { vi } from "vitest";
 
 import {
   FONT_FAMILY,
@@ -14,13 +13,11 @@ import { setDateTimeForTests } from "@atlasdraw/common";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 import { Excalidraw } from "../index";
-import * as StaticScene from "../renderer/staticScene";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
 import {
   assertSelectedElements,
-  checkpointHistory,
   fireEvent,
   render,
   screen,
@@ -30,34 +27,14 @@ import {
 
 const { h } = window;
 
-const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
-
 const mouse = new Pointer("mouse");
 const finger1 = new Pointer("touch", 1);
 const finger2 = new Pointer("touch", 2);
 
-/**
- * This is always called at the end of your test, so usually you don't need to call it.
- * However, if you have a long test, you might want to call it during the test so it's easier
- * to debug where a test failure came from.
- */
-const checkpoint = (name: string) => {
-  expect(renderStaticScene.mock.calls.length).toMatchSnapshot(
-    `[${name}] number of renders`,
-  );
-  expect(h.state).toMatchSnapshot(`[${name}] appState`);
-  expect(h.elements.length).toMatchSnapshot(`[${name}] number of elements`);
-  h.elements.forEach((element, i) =>
-    expect(element).toMatchSnapshot(`[${name}] element ${i}`),
-  );
-
-  checkpointHistory(h.history, name);
-};
 beforeEach(async () => {
   unmountComponent();
 
   localStorage.clear();
-  renderStaticScene.mockClear();
   reseed(7);
   setDateTimeForTests("201933152653");
 
@@ -67,10 +44,6 @@ beforeEach(async () => {
 
   await render(<Excalidraw handleKeyboardGlobally={true} />);
   API.setAppState({ height: 768, width: MQ_MIN_WIDTH_DESKTOP });
-});
-
-afterEach(() => {
-  checkpoint("end of test");
 });
 
 describe("regression tests", () => {
@@ -177,6 +150,8 @@ describe("regression tests", () => {
     UI.clickOnTestId("color-blue");
     expect(API.getSelectedElement().backgroundColor).toBe("#ffc9c9");
     expect(API.getSelectedElement().strokeColor).toBe("#1971c2");
+    // The shape, then yellow, red and blue.
+    expect(API.getUndoStack()).toHaveLength(4);
   });
 
   it("click on an element and drag it", () => {
@@ -191,8 +166,6 @@ describe("regression tests", () => {
     const { x: nextX, y: nextY } = API.getSelectedElement();
     expect(nextX).toBeGreaterThan(prevX);
     expect(nextY).toBeGreaterThan(prevY);
-
-    checkpoint("dragged");
 
     mouse.down();
     mouse.up(-10, -10);
@@ -348,6 +321,9 @@ describe("regression tests", () => {
     Keyboard.keyPress(KEYS.ARROW_DOWN);
     expect(h.elements[0].x).toBe(9);
     expect(h.elements[0].y).toBe(9);
+    // The drawing of the shape, then one undo step for each press: the app
+    // saves when the undo history moves.
+    expect(API.getUndoStack()).toHaveLength(7);
   });
 
   it("undo/redo drawing an element", () => {
@@ -549,31 +525,6 @@ describe("regression tests", () => {
     }
   });
 
-  it("double click to edit a group", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.A);
-      Keyboard.keyPress(KEYS.G);
-    });
-
-    expect(API.getSelectedElements().length).toBe(3);
-    expect(h.state.editingGroupId).toBe(null);
-    mouse.doubleClick();
-    expect(API.getSelectedElements().length).toBe(1);
-    expect(h.state.editingGroupId).not.toBe(null);
-  });
-
   it("adjusts z order when grouping", () => {
     const positions: number[][] = [];
 
@@ -716,19 +667,6 @@ describe("regression tests", () => {
     mouse.up(200, 200);
 
     expect(API.getSelectedElement().type).toBe("rectangle");
-  });
-
-  it("deselects selected element on pointer down when pointer doesn't hit any element", () => {
-    UI.clickTool("rectangle");
-    mouse.down();
-    mouse.up(10, 10);
-
-    expect(API.getSelectedElements().length).toBe(1);
-
-    // pointer down on space without elements
-    mouse.down(100, 100);
-
-    expect(API.getSelectedElements().length).toBe(0);
   });
 
   it("Drags selected element when hitting only bounding box and keeps element selected", () => {

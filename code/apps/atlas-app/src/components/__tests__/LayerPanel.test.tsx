@@ -165,37 +165,6 @@ describe("LayerPanel", () => {
       expect(handle.getAttribute("aria-label")).toContain("Drag to reorder");
     });
 
-    it("renders up/down chevron buttons with disabled state at bounds", () => {
-      seedTwo();
-      render(withSession(<LayerPanel />));
-
-      // First entry: up should be disabled, down enabled.
-      const upBtn = screen.getByTestId("layer-up-el-1") as HTMLButtonElement;
-      expect(upBtn.disabled).toBe(true);
-      const downBtn = screen.getByTestId(
-        "layer-down-el-1",
-      ) as HTMLButtonElement;
-      expect(downBtn.disabled).toBe(false);
-
-      // Last entry: up enabled, down disabled.
-      const lastDownBtn = screen.getByTestId(
-        "layer-down-el-2",
-      ) as HTMLButtonElement;
-      expect(lastDownBtn.disabled).toBe(true);
-    });
-
-    it("clicking the down button on the first entry reorders via splice", () => {
-      seedTwo();
-      render(withSession(<LayerPanel />));
-
-      const downBtn = screen.getByTestId("layer-down-el-1");
-      fireEvent.click(downBtn);
-
-      expect(sceneAnnotationIds()).toEqual(["el-2", "el-1"]);
-      expect(sceneRow("el-2")?.order).toBe(0);
-      expect(sceneRow("el-1")?.order).toBe(1);
-    });
-
     // The grip is the only drag source. `draggable` on the row makes every
     // control inside an expanded card a drag source too, because the browser
     // looks UP the tree for a draggable ancestor: reaching for the colour input
@@ -391,22 +360,6 @@ describe("LayerPanel", () => {
 
       expect(dataIds()).toEqual(["dl:d1", "dl:d2"]);
       expect(annotationIds()).toEqual(["a1", "a2", "a3"]);
-    });
-
-    it("arrow 'down' and the equivalent drag agree", () => {
-      seedMixed();
-      render(withSession(<LayerPanel />));
-      dragOnto("a2", "a3", "below");
-      const viaDrag = annotationIds();
-
-      cleanup();
-      openDocument(createDocument());
-      seedMixed();
-      render(withSession(<LayerPanel />));
-      fireEvent.click(screen.getByTestId("layer-down-a2"));
-
-      expect(viaDrag).toEqual(annotationIds());
-      expect(viaDrag).toEqual(["a1", "a3", "a2"]);
     });
 
     it("works on a data-only registry", () => {

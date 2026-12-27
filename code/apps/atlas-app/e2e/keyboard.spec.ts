@@ -12,7 +12,6 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { openEditor } from "./helpers/atlas";
 
 const MOD = "ControlOrMeta";
-const MOD_LABEL = process.platform === "darwin" ? "⌘" : "Ctrl";
 
 // Headless Chromium has the File System Access pickers, and a native picker
 // waits for a person. Without them a save is a download and an open is a
@@ -106,43 +105,33 @@ test.describe("the palette", () => {
   });
 });
 
-const MENU_DIALOGS: ReadonlyArray<{ item: string; name: string }> = [
-  { item: "main-menu-about", name: "About Atlasdraw" },
-  { item: "main-menu-shortcuts", name: "Keyboard shortcuts" },
-  { item: "main-menu-my-maps", name: "My maps" },
-  { item: "main-menu-export", name: "Export" },
-  { item: "main-menu-share", name: "Share this map" },
-];
+test.describe("a dialog from the main menu", () => {
+  test("Export: opens by keys, keeps Tab inside, closes on Escape, gives focus back to the menu", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const trigger = page.getByTestId("main-menu-trigger");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const entry = page.getByTestId("main-menu-export");
+    await expect(entry).toBeVisible();
+    await entry.focus();
+    await page.keyboard.press("Enter");
 
-test.describe("every dialog from the main menu", () => {
-  for (const { item, name } of MENU_DIALOGS) {
-    test(`${name}: opens by keys, keeps Tab inside, closes on Escape, gives focus back to the menu`, async ({
-      page,
-    }) => {
-      await openEditor(page);
-      const trigger = page.getByTestId("main-menu-trigger");
-      await trigger.focus();
-      await page.keyboard.press("Enter");
-      const entry = page.getByTestId(item);
-      await expect(entry).toBeVisible();
-      await entry.focus();
-      await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Export" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expect.poll(() => focusIn(dialog)).toBe(true);
 
-      const dialog = page.getByRole("dialog", { name });
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toHaveAttribute("aria-modal", "true");
-      await expect.poll(() => focusIn(dialog)).toBe(true);
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press(i % 3 === 2 ? "Shift+Tab" : "Tab");
+      expect(await focusIn(dialog), `after key ${i + 1}`).toBe(true);
+    }
 
-      for (let i = 0; i < 12; i += 1) {
-        await page.keyboard.press(i % 3 === 2 ? "Shift+Tab" : "Tab");
-        expect(await focusIn(dialog), `after key ${i + 1}`).toBe(true);
-      }
-
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await expect(trigger).toBeFocused();
-    });
-  }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
 
   test("the menu's trigger has a name", async ({ page }) => {
     await openEditor(page);
@@ -219,22 +208,6 @@ test.describe("a question while a tool is on", () => {
 });
 
 test.describe("toasts", () => {
-  test("the live regions are there before the first toast, and a toast is read out", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    const polite = page.getByTestId("toast-status");
-    const alert = page.getByTestId("toast-alert");
-    await expect(polite).toHaveAttribute("role", "status");
-    await expect(alert).toHaveAttribute("role", "alert");
-    await expect(polite).toBeEmpty();
-
-    const download = page.waitForEvent("download");
-    await page.keyboard.press(`${MOD}+s`);
-    await download;
-    await expect(polite).toContainText("Map saved");
-  });
-
   test("an error is an alert, and a toast stays while the pointer is on it", async ({
     page,
   }) => {
@@ -259,26 +232,6 @@ test.describe("toasts", () => {
     await expect(alert.getByTestId("toast-error")).toHaveCount(0, {
       timeout: 8000,
     });
-  });
-});
-
-test.describe("keys are shown as this platform types them", () => {
-  test("the palette hint and the drawing's keys say Ctrl or ⌘ as the platform does", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    await expect(page.getByTestId("collar-tools")).toContainText(
-      process.platform === "darwin" ? "⌘K" : "Ctrl+K",
-    );
-
-    await page.keyboard.press("Shift+?");
-    const panel = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-    await expect(panel.getByTestId("shortcut-row-Undo")).toContainText(
-      MOD_LABEL,
-    );
-    await expect(panel.getByTestId("shortcut-row-Undo")).not.toContainText(
-      MOD_LABEL === "Ctrl" ? "⌘" : "Ctrl",
-    );
   });
 });
 

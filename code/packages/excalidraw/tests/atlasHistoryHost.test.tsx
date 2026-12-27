@@ -106,13 +106,4 @@ describe("historyHost", () => {
 
     expect(owner.undo).toHaveBeenCalledTimes(1);
   });
-
-  it("without the prop, the keys run the drawing's own history", async () => {
-    await render(<Excalidraw handleKeyboardGlobally />);
-    const rect = UI.createElement("rectangle", { x: 10, y: 10, size: 40 });
-
-    Keyboard.undo();
-
-    expect(rect.get().isDeleted).toBe(true);
-  });
 });

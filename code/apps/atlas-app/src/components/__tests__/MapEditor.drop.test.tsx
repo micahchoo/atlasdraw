@@ -395,22 +395,3 @@ describe("MapEditor — GeoJSON drag-and-drop import (T13)", () => {
     expect(registerSpy).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// The editor puts a basemap on its map. The swap itself is tested in
-// hooks/useBasemapStyle.test.ts and hooks/useMapOverlays.test.tsx.
-// ---------------------------------------------------------------------------
-
-describe("MapEditor — basemap", () => {
-  it("sets the basemap style on the map once it mounts", async () => {
-    render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-
-    await waitFor(() => {
-      expect(mockMap.setStyle).toHaveBeenCalledTimes(1);
-    });
-  });
-});

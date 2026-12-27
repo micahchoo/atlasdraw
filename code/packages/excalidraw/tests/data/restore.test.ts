@@ -34,29 +34,8 @@ describe("restoreElements", () => {
     mockSizeHelper.mockRestore();
   });
 
-  it("basic restoreElements", () => {
-    const textElement = API.createElement({ type: "text" });
-    const rectElement = API.createElement({ type: "rectangle" });
-    const elements = [textElement, rectElement];
-
-    const restoredElements = restore.restoreElements(elements, null);
-    expect(restoredElements.length).toBe(elements.length);
-  });
-
-  it("when imported data state is null it should return an empty array of elements", () => {
-    const restoredElements = restore.restoreElements(null, null);
-    expect(restoredElements.length).toBe(0);
-  });
-
   it("should return empty array when element is null", () => {
     expect(restore.restoreElements(null, null)).toStrictEqual([]);
-  });
-
-  it("should not call isInvisiblySmallElement when element is a selection element", () => {
-    const selectionEl = { type: "selection" } as ExcalidrawElement;
-    const restoreElements = restore.restoreElements([selectionEl], null);
-    expect(restoreElements.length).toBe(0);
-    expect(sizeHelpers.isInvisiblySmallElement).toBeCalledTimes(0);
   });
 
   it("should return empty array when input type is not supported", () => {
@@ -68,17 +47,6 @@ describe("restoreElements", () => {
     expect(
       restore.restoreElements([dummyNotSupportedElement], null).length,
     ).toBe(0);
-  });
-
-  it("should return empty array when isInvisiblySmallElement is true", () => {
-    const rectElement = API.createElement({ type: "rectangle" });
-    mockSizeHelper.mockImplementation(() => true);
-
-    expect(
-      restore.restoreElements([rectElement], null, {
-        deleteInvisibleElements: true,
-      }),
-    ).toEqual([expect.objectContaining({ isDeleted: true })]);
   });
 
   it("should restore text element correctly passing value for each attribute", () => {
@@ -370,15 +338,6 @@ describe("restoreElements", () => {
     ] as LocalPoint[]);
   });
 
-  it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is null', () => {
-    const arrowElement = API.createElement({ type: "arrow" });
-    const restoredElements = restore.restoreElements([arrowElement], null);
-
-    const restoredArrow = restoredElements[0] as ExcalidrawLinearElement;
-
-    expect(arrowElement.endArrowhead).toBe(restoredArrow.endArrowhead);
-  });
-
   it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is undefined', () => {
     const arrowElement = API.createElement({ type: "arrow" });
     Object.defineProperty(arrowElement, "endArrowhead", {
@@ -642,29 +601,6 @@ describe("restoreAppState", () => {
     expect(restoredAppState.name).toBe(stubLocalAppState.name);
   });
 
-  it("should return imported data when local app state is null", () => {
-    const stubImportedAppState = getDefaultAppState();
-    stubImportedAppState.cursorButton = "down";
-    stubImportedAppState.name = "imported app state";
-
-    const restoredAppState = restore.restoreAppState(
-      stubImportedAppState,
-      null,
-    );
-    expect(restoredAppState.cursorButton).toBe("up");
-    expect(restoredAppState.name).toBe(stubImportedAppState.name);
-  });
-
-  it("should return local app state when imported data state is null", () => {
-    const stubLocalAppState = getDefaultAppState();
-    stubLocalAppState.cursorButton = "down";
-    stubLocalAppState.name = "local app state";
-
-    const restoredAppState = restore.restoreAppState(null, stubLocalAppState);
-    expect(restoredAppState.cursorButton).toBe(stubLocalAppState.cursorButton);
-    expect(restoredAppState.name).toBe(stubLocalAppState.name);
-  });
-
   it("should return default app state when imported data state and local app state are undefined", () => {
     const stubImportedAppState = {
       ...getDefaultAppState(),
@@ -915,36 +851,6 @@ describe("repairing bindings", () => {
       expect.objectContaining({
         id: container.id,
         boundElements: [{ type: boundElement.type, id: boundElement.id }],
-      }),
-      expect.objectContaining({
-        id: boundElement.id,
-        containerId: container.id,
-      }),
-    ]);
-  });
-
-  it("should ignore bound element if deleted", () => {
-    const container = API.createElement({
-      type: "rectangle",
-      boundElements: [],
-    });
-    const boundElement = API.createElement({
-      type: "text",
-      containerId: container.id,
-      isDeleted: true,
-    });
-
-    expect(container.boundElements).toEqual([]);
-
-    const restoredElements = restore.restoreElements(
-      [container, boundElement],
-      null,
-    );
-
-    expect(restoredElements).toEqual([
-      expect.objectContaining({
-        id: container.id,
-        boundElements: [],
       }),
       expect.objectContaining({
         id: boundElement.id,

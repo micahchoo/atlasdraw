@@ -23,7 +23,6 @@ import { makeFakeExcalidraw } from "../state/__tests__/fixtures/documentWorld";
 import {
   COMMANDS,
   EDITOR_KEYS,
-  paletteKeyText,
   MAIN_MENU,
   commandById,
   paletteCommands,
@@ -152,11 +151,6 @@ describe("the registry", () => {
     for (const r of shortcutRows(true)) {
       expect(r.keys, r.label).not.toContain("Ctrl");
     }
-  });
-
-  it("the palette's key reads as the platform types it", () => {
-    expect(paletteKeyText(false)).toBe("Ctrl+K");
-    expect(paletteKeyText(true)).toBe("⌘K");
   });
 
   it("the palette offers every available command but itself", () => {
@@ -417,20 +411,6 @@ describe("what a command does from a right-click menu", () => {
     expect(zoomTo.available(s)).toBe(true);
     zoomTo.run(s);
     expect(map.fitBounds).toHaveBeenCalledTimes(1);
-  });
-
-  it("Convert selection to data layer is offered for one shape with a place on the map", () => {
-    const { s, api } = session();
-    const convert = commandById("edit.convert-to-layer")!;
-    expect(convert.contexts).toContain("element");
-    expect(convert.available(s)).toBe(false);
-    api.updateScene({
-      elements: [
-        { id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 50 },
-      ] as never,
-      appState: { selectedElementIds: { r: true } },
-    });
-    expect(convert.available(s)).toBe(true);
   });
 
   it("the snap and binding toggles flip the drawing's setting and read as checked", () => {

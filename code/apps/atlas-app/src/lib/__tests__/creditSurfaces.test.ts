@@ -8,66 +8,15 @@
 // own control, which credited "MapLibre" and not OpenStreetMap (ODbL asks for
 // that credit; audit2-00 #8).
 //
-// The list below IS the set of surfaces. A new one (a print view, a
-// thumbnail) is added here with the test that shows its credit on the page,
-// in the file or in the image.
+// The test of each surface shows its credit: StatusBar.credit, EmbedView,
+// export, ExportDialog, and e2e/paper.spec.ts. This file finds a second reader.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "../..");
-
-interface Surface {
-  name: string;
-  /** The file that prints the credits. */
-  file: string;
-  /** How it reads them. */
-  reads: RegExp;
-  /** The test that checks the credit the user sees on that surface. */
-  test: string;
-  /** What that test checks for. */
-  checks: RegExp;
-}
-
-const SURFACES: Surface[] = [
-  {
-    name: "editor collar (status bar)",
-    file: "components/StatusBar.tsx",
-    reads: /documentCredits\(/,
-    test: "components/__tests__/StatusBar.credit.test.tsx",
-    checks: /status-bar-attribution/,
-  },
-  {
-    name: "read-only viewer (/m) and embed (/embed)",
-    file: "components/EmbedView.tsx",
-    reads: /documentCredits\(/,
-    test: "components/EmbedView.test.tsx",
-    checks: /viewer-credit/,
-  },
-  {
-    name: "PNG export (bottom-right of the image)",
-    file: "lib/export.ts",
-    reads: /creditText\(view\.credits\)/,
-    test: "lib/__tests__/export.test.ts",
-    checks: /prints the view's credits in the bottom-right corner/,
-  },
-  {
-    name: "PDF export (page text and document info)",
-    file: "lib/print-pdf.ts",
-    reads: /creditText\(view\.credits\)/,
-    test: "components/__tests__/ExportDialog.test.tsx",
-    checks: /prints the view's credits/,
-  },
-  {
-    name: "the browser's own print (viewer and editor)",
-    file: "components/PrintPage.tsx",
-    reads: /creditText\(view\.credits\)/,
-    test: "../e2e/paper.spec.ts",
-    checks: /toContainText\("OpenStreetMap"\)/,
-  },
-];
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -99,14 +48,6 @@ const filesWith = (read: RegExp) =>
     .sort();
 
 describe("credit surfaces", () => {
-  for (const s of SURFACES) {
-    it(`${s.name} prints the credits from the one function`, () => {
-      expect(codeOf(s.file)).toMatch(s.reads);
-      expect(existsSync(path.join(SRC, s.test)), s.test).toBe(true);
-      expect(readFileSync(path.join(SRC, s.test), "utf8")).toMatch(s.checks);
-    });
-  }
-
   // Both lists hold their known readers, so an empty scan fails too.
   it("only lib/mapView.ts reads a basemap's credit", () => {
     expect(filesWith(/getBasemap\([^)]*\)\s*\??\.attribution\b/)).toEqual([

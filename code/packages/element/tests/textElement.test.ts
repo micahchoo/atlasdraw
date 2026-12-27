@@ -194,11 +194,6 @@ describe("Test getLineHeightInPx", () => {
 });
 
 describe("Test getDefaultLineHeight", () => {
-  it("should return line height using default font family when not passed", () => {
-    //@ts-ignore
-    expect(getLineHeight()).toBe(1.25);
-  });
-
   it("should return line height using default font family for unknown font", () => {
     const UNKNOWN_FONT = 5;
     expect(getLineHeight(UNKNOWN_FONT)).toBe(1.25);

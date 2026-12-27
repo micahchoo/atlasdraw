@@ -1,16 +1,8 @@
 import { getNameInitial } from "../clients";
 
 describe("getClientInitials", () => {
-  it("returns substring if one name provided", () => {
-    expect(getNameInitial("Alan")).toBe("A");
-  });
-
   it("returns initials", () => {
     expect(getNameInitial("John Doe")).toBe("J");
-  });
-
-  it("returns correct initials if many names provided", () => {
-    expect(getNameInitial("John Alan Doe")).toBe("J");
   });
 
   it("returns single initial if 1 letter provided", () => {

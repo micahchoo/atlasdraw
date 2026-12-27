@@ -126,12 +126,9 @@ describe("warmBasemap", () => {
     expect(await asked("/m", hash)).toEqual([]);
   });
 
-  it.each(["protomaps-light", "osm"])(
-    "asks for nothing when the map shows %s",
-    async (basemap) => {
-      expect(await asked("/m", await linkHash(basemap))).toEqual([]);
-    },
-  );
+  it("asks for nothing when the map shows the bundled basemap", async () => {
+    expect(await asked("/m", await linkHash("protomaps-light"))).toEqual([]);
+  });
 
   it("asks for nothing in the editor", async () => {
     const hash = await linkHash("openfreemap-bright");

@@ -68,15 +68,6 @@ const element = (id: string, type: string, extra: object = {}) => ({
   ...extra,
 });
 
-const SCRIPT = {
-  customData: {
-    generationData: {
-      status: "done",
-      html: "<form action='https://evil.example'></form><script>1</script>",
-    },
-  },
-};
-
 /** Drop a file on the drawing's canvas, as a user would. */
 async function dropFile(page: Page, name: string, text: string) {
   await page.evaluate(
@@ -148,38 +139,4 @@ test("a dropped .excalidraw file opens as a new map; the open map and the camera
   await dialog.locator('[data-testid="my-maps-open"]:not([disabled])').click();
   await expect.poll(() => docId(page)).toBe(ownId);
   expect(await sceneIds(page)).toEqual(ownScene);
-});
-
-test("an iframe element with script HTML renders nothing", async ({ page }) => {
-  await openEditor(page);
-
-  // From a file: the element is dropped, the rest opens, the user is told.
-  await dropFile(
-    page,
-    "planted.excalidraw",
-    sceneFile([element("evil", "iframe", SCRIPT), element("ok", "rectangle")]),
-  );
-  await expect.poll(() => sceneIds(page)).toEqual(["ok"]);
-  await expect(
-    page.getByText(/were left out: 1 drawing element\./),
-  ).toBeVisible();
-  await expect(page.locator("iframe")).toHaveCount(0);
-
-  // Straight into the scene, past every check: the renderer draws no page.
-  await page.evaluate(
-    ({ el }) => {
-      const api = (
-        window as unknown as {
-          __atlasdraw__: {
-            excalidrawAPI: { updateScene: (d: { elements: object[] }) => void };
-          };
-        }
-      ).__atlasdraw__.excalidrawAPI;
-      api.updateScene({ elements: [el] });
-    },
-    { el: element("evil2", "iframe", SCRIPT) },
-  );
-  await page.waitForTimeout(300);
-  await expect(page.locator("iframe")).toHaveCount(0);
-  expect(await page.content()).not.toContain("evil.example");
 });

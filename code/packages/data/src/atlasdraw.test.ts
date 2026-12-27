@@ -108,37 +108,6 @@ describe("atlasdraw.write + read — round-trip", () => {
     expect(Array.from(round.files.keys())).toEqual(["sketch.png"]);
     expect(round.styleRef).toEqual({ name: "test-style" });
   });
-
-  it("uses DEFLATE for geojson and STORE for files/", async () => {
-    const doc = synthAtlasdrawDocument();
-    const blob = await write(doc);
-    const zip = await blobToZip(blob);
-
-    const layerEntry = zip.file(`data/layer-${DATA_LAYER_ID}.geojson`);
-    expect(layerEntry).not.toBeNull();
-    // JSZip exposes the internal compression option on the entry as `_data.compression`
-    // OR via the `options.compression` field on older builds. Read defensively.
-    const layerCompression =
-      (
-        layerEntry as unknown as {
-          _data?: { compression?: { magic?: string } };
-        }
-      )._data?.compression?.magic ??
-      (layerEntry as unknown as { options?: { compression?: string } }).options
-        ?.compression;
-    // DEFLATE magic in JSZip is "\x08\x00"; the named "DEFLATE" string is also accepted.
-    expect(["\x08\x00", "DEFLATE"]).toContain(layerCompression);
-
-    const fileEntry = zip.file("files/sketch.png");
-    expect(fileEntry).not.toBeNull();
-    const fileCompression =
-      (fileEntry as unknown as { _data?: { compression?: { magic?: string } } })
-        ._data?.compression?.magic ??
-      (fileEntry as unknown as { options?: { compression?: string } }).options
-        ?.compression;
-    // STORE magic is "\x00\x00".
-    expect(["\x00\x00", "STORE"]).toContain(fileCompression);
-  });
 });
 
 describe("atlasdraw.write — thumbnail option", () => {

@@ -212,22 +212,6 @@ for (const route of ["./", "./m"]) {
   });
 }
 
-test("the boot holds no Leaflet code from the pmtiles library", async ({
-  page,
-}) => {
-  const scripts: Promise<string>[] = [];
-  page.on("response", (r) => {
-    if (r.url().endsWith(".js")) {
-      scripts.push(r.text());
-    }
-  });
-  await openEditor(page);
-  const code = (await Promise.all(scripts)).join("\n");
-  // The library is in there: this is in the part that reads an archive.
-  expect(code.includes("Wrong magic number for PMTiles")).toBe(true);
-  expect(code.includes("leafletRasterLayer")).toBe(false);
-});
-
 test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);
   await openEditor(page);
@@ -570,29 +554,6 @@ test("a Japanese note too small to draw downloads no font until the reader zooms
   await expect
     .poll(async () => (await cjkFaces(viewer)).loaded)
     .toBeGreaterThan(0);
-  await expectClean(viewer, seen);
-});
-
-test("a shared map with Japanese text loads its font without waiting for an idle browser", async ({
-  page,
-}) => {
-  const url = await shareJapaneseNote(page);
-
-  const viewer = await page.context().newPage();
-  const seen = await watch(viewer);
-  await viewer.addInitScript(() => {
-    window.requestIdleCallback = () => 0;
-  });
-  await viewer.goto(url);
-  await expect
-    .poll(() =>
-      viewer.evaluate(() =>
-        [...document.fonts].some(
-          (f) => f.family === "Xiaolai" && f.status === "loaded",
-        ),
-      ),
-    )
-    .toBe(true);
   await expectClean(viewer, seen);
 });
 

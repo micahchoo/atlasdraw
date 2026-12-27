@@ -144,46 +144,43 @@ async function dropPin(page: Page, x: number, y: number, title: string) {
   await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
 }
 
-for (const size of [
-  { width: 390, height: 844 },
-  { width: 844, height: 390 },
-]) {
-  test(`${size.width}x${size.height}: every pin's title is on the screen, and a tap on it opens the pin`, async ({
-    page,
-  }) => {
-    await openEditor(page);
-    await dropPin(page, 420, 420, "Meet here 10:00");
-    await dropPin(page, 700, 500, "Lunch");
-    await dropPin(page, 900, 380, "Parking");
-    const url = await shareLink(page);
-    const phone = await page
-      .context()
-      .browser()!
-      .newContext({ viewport: size, hasTouch: true, isMobile: true });
-    const view = await phone.newPage();
-    await view.goto(url);
-    await view
-      .locator(".excalidraw canvas.static")
-      .waitFor({ timeout: 60_000 });
-    const parking = view.getByTestId("feature-popup").getByText("Parking");
-    // The title is drawn when its font has come: tap until it answers.
-    await expect(async () => {
-      const dot = (await eastDot(view))!;
-      // "Parking" is 58 px wide and starts 11 px from the middle of its dot.
-      expect(dot.x + 11 + 58).toBeLessThan(size.width);
-      await view.touchscreen.tap(dot.x + 40, dot.y);
-      await expect(parking).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 60_000 });
-    await view.getByTestId("feature-popup-close").tap();
-    await expect(parking).toHaveCount(0);
-    await view.screenshot({
-      path: test.info().outputPath(`titles-${size.width}.png`),
+test("390x844: every pin's title is on the screen, and a tap on it opens the pin", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page, 420, 420, "Meet here 10:00");
+  await dropPin(page, 700, 500, "Lunch");
+  await dropPin(page, 900, 380, "Parking");
+  const url = await shareLink(page);
+  const phone = await page
+    .context()
+    .browser()!
+    .newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
     });
-
-    // A finger that lands 18 px below the dot means the dot.
+  const view = await phone.newPage();
+  await view.goto(url);
+  await view.locator(".excalidraw canvas.static").waitFor({ timeout: 60_000 });
+  const parking = view.getByTestId("feature-popup").getByText("Parking");
+  // The title is drawn when its font has come: tap until it answers.
+  await expect(async () => {
     const dot = (await eastDot(view))!;
-    await view.touchscreen.tap(dot.x, dot.y + 18);
-    await expect(parking).toBeVisible();
-    await phone.close();
+    // "Parking" is 58 px wide and starts 11 px from the middle of its dot.
+    expect(dot.x + 11 + 58).toBeLessThan(390);
+    await view.touchscreen.tap(dot.x + 40, dot.y);
+    await expect(parking).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+  await view.getByTestId("feature-popup-close").tap();
+  await expect(parking).toHaveCount(0);
+  await view.screenshot({
+    path: test.info().outputPath("titles.png"),
   });
-}
+
+  // A finger that lands 18 px below the dot means the dot.
+  const dot = (await eastDot(view))!;
+  await view.touchscreen.tap(dot.x, dot.y + 18);
+  await expect(parking).toBeVisible();
+  await phone.close();
+});

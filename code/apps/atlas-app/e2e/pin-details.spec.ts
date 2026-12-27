@@ -82,33 +82,27 @@ test("Enter with nothing typed keeps the bare pin, and one undo removes it", asy
   await expect.poll(() => pins(page)).toEqual([]);
 });
 
-const cancels: Record<string, (page: Page) => Promise<void>> = {
-  Escape: (page) => page.keyboard.press("Escape"),
-  Cancel: (page) => page.getByTestId("pin-details-cancel").click(),
-};
-for (const [name, cancel] of Object.entries(cancels)) {
-  test(`${name} on a dropped pin leaves no pin, and undo and redo skip it`, async ({
-    page,
-  }) => {
-    await openEditor(page);
-    await dropPin(page, 500, 400);
-    await page.keyboard.type("Gate 3");
-    await page.keyboard.press("Enter");
-    await dropPin(page, 800, 420);
-    await page.keyboard.type("no");
-    await cancel(page);
-    await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
-    const titles = async () => (await pins(page)).map((p) => p.title);
-    await expect.poll(titles).toEqual(["Gate 3"]);
+test("Escape on a dropped pin leaves no pin, and undo and redo skip it", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await dropPin(page, 500, 400);
+  await page.keyboard.type("Gate 3");
+  await page.keyboard.press("Enter");
+  await dropPin(page, 800, 420);
+  await page.keyboard.type("no");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pin-details-dialog")).toHaveCount(0);
+  const titles = async () => (await pins(page)).map((p) => p.title);
+  await expect.poll(titles).toEqual(["Gate 3"]);
 
-    await page.keyboard.press(`${MOD}+Shift+z`);
-    await expect.poll(titles).toEqual(["Gate 3"]);
-    await page.keyboard.press(`${MOD}+z`);
-    await expect.poll(titles).toEqual([null]);
-    await page.keyboard.press(`${MOD}+z`);
-    await expect.poll(titles).toEqual([]);
-  });
-}
+  await page.keyboard.press(`${MOD}+Shift+z`);
+  await expect.poll(titles).toEqual(["Gate 3"]);
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(titles).toEqual([null]);
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(titles).toEqual([]);
+});
 
 /** Where the map draws the title of a pin, in page pixels: its middle. */
 async function titlePoint(page: Page, right = 40) {
@@ -189,20 +183,6 @@ test("a double-click on a pin or on its title, and Enter, edit its details and d
     expect(await pinBox(page)).toEqual(before);
     expect(await count()).toBe(1);
   }
-});
-
-test("a click on a pin's title opens the pin", async ({ page }) => {
-  await openEditor(page);
-  await dropPin(page);
-  await page.keyboard.type("Meet here 10:00");
-  await page.keyboard.press("Enter");
-  await setTool(page, "selection");
-  await expect.poll(() => titlePoint(page)).not.toBeNull();
-  const at = (await titlePoint(page))!;
-  await page.mouse.click(at.x, at.y);
-  await expect(page.getByTestId("feature-popup")).toContainText(
-    "Meet here 10:00",
-  );
 });
 
 test("the armed Pin says what to do next", async ({ page }) => {

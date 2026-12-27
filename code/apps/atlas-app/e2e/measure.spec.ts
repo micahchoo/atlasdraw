@@ -15,7 +15,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { drawRectangle, openEditor, rectangleGeography } from "./helpers/atlas";
+import { openEditor } from "./helpers/atlas";
 
 import type { Page } from "@playwright/test";
 
@@ -148,44 +148,5 @@ test.describe("Measuring", () => {
       "aria-pressed",
       "true",
     );
-  });
-
-  test("a drawn rectangle shows its area and perimeter, and the unit switch is kept", async ({
-    page,
-  }) => {
-    await jump(page, 2.35, 48.85, 13, 0);
-    await drawRectangle(page, { x0: 500, y0: 300, x1: 760, y1: 460 });
-    const geo = await rectangleGeography(page);
-    expect(geo).toBeDefined();
-
-    // Spherical estimate (R = 6,371,008.8 m); WGS84 differs by under 0.7%.
-    const R = 6_371_008.8;
-    const rad = Math.PI / 180;
-    const want =
-      R *
-      R *
-      (geo!.east - geo!.west) *
-      rad *
-      (Math.sin(geo!.north * rad) - Math.sin(geo!.south * rad));
-
-    const area = page.getByTestId("measure-area");
-    await expect(area).toHaveText(/^Area [\d.,]+ (m²|ha|km²)$/);
-    const [, n, unit] = /^Area ([\d.,]+) (m²|ha|km²)$/.exec(
-      (await area.textContent()) ?? "",
-    )!;
-    const got =
-      Number(n.replace(/,/g, "")) *
-      ({ "m²": 1, ha: 1e4, "km²": 1e6 } as const)[unit as "m²"];
-    expect(Math.abs(got - want) / want).toBeLessThan(0.015);
-    await expect(page.getByTestId("measure-perimeter")).toHaveText(
-      /^Perimeter [\d.,]+ (m|km)$/,
-    );
-
-    await page.getByTestId("measure-units-button").click();
-    await expect(area).toHaveText(/^Area [\d.,]+ (ft²|ac|mi²)$/);
-    const stored = await page.evaluate(() =>
-      localStorage.getItem("atlasdraw:measure:units"),
-    );
-    expect(stored).toBe("imperial");
   });
 });

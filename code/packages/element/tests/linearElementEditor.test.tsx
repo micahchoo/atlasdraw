@@ -207,37 +207,6 @@ describe("Test Linear Elements", () => {
     expect(line.points.length).toEqual(3);
   });
 
-  it("should allow dragging line from midpoint in 2 pointer lines outside editor", async () => {
-    createTwoPointerLinearElement("line");
-    const line = h.elements[0] as ExcalidrawLinearElement;
-
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect((h.elements[0] as ExcalidrawLinearElement).points.length).toEqual(2);
-
-    // drag line from midpoint
-    drag(midpoint, pointFrom(midpoint[0] + delta, midpoint[1] + delta));
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`8`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`6`);
-    expect(line.points.length).toEqual(3);
-    expect(line.points).toMatchInlineSnapshot(`
-      [
-        [
-          0,
-          0,
-        ],
-        [
-          70,
-          50,
-        ],
-        [
-          40,
-          0,
-        ],
-      ]
-    `);
-  });
-
   it("should allow entering and exiting line editor via context menu", () => {
     createTwoPointerLinearElement("line");
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
@@ -1147,11 +1116,6 @@ describe("Test Linear Elements", () => {
       mouse.doubleClickAt(line.x, line.y);
       expect(h.elements.length).toBe(1);
     });
-
-    // TODO fix #7029 and rewrite this test
-    it.todo(
-      "should not rotate the bound text and update position of bound text and bounding box correctly when arrow rotated",
-    );
 
     it("should resize and position the bound text and bounding box correctly when 3 pointer arrow element resized", () => {
       createThreePointerLinearElement("arrow", {

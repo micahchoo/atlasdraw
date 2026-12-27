@@ -69,9 +69,12 @@ describe("actionStyles", () => {
     mouse.reset();
     // Paste styles to first rectangle
     API.setSelectedElements([h.elements[0]]);
+    const steps = API.getUndoStack().length;
     Keyboard.withModifierKeys({ ctrl: true, alt: true }, () => {
       Keyboard.codeDown(CODES.V);
     });
+    // The app saves when the undo history moves: no step means no save.
+    expect(API.getUndoStack()).toHaveLength(steps + 1);
 
     const firstRect = API.getSelectedElement();
     expect(firstRect.id).toBe(h.elements[0].id);

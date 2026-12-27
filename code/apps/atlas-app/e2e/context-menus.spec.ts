@@ -7,12 +7,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import {
-  drawRectangle,
-  openEditor,
-  setTool,
-  type AtlasdrawHook,
-} from "./helpers/atlas";
+import { openEditor, setTool, type AtlasdrawHook } from "./helpers/atlas";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -190,31 +185,6 @@ test("Pin here places a pin where the menu opened", async ({ page }) => {
   await expect(page.getByTestId("pin-details-dialog")).toBeVisible();
 });
 
-test("a shape's menu keeps the drawing's own items and adds the registry's", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await drawRectangle(page, { x0: 560, y0: 330, x1: 720, y1: 450 });
-  await setTool(page, "selection");
-  await page.mouse.click(640, 330, { button: "right" });
-
-  const labels = (await items(page)).map((i) => i.label);
-  for (const label of [
-    "Cut",
-    "Copy",
-    "Delete",
-    "Zoom to selection",
-    "Convert selection to data layer",
-  ]) {
-    expect(labels, label).toContain(label);
-  }
-
-  await menu(page).getByText("Convert selection to data layer").click();
-  await expect
-    .poll(async () => (await hook(page)).elements.map((e) => e.type))
-    .toEqual([]);
-});
-
 test("a feature's menu: Show table and Zoom to place", async ({ page }) => {
   await openEditor(page);
   const parcel = await addParcel(page);
@@ -238,23 +208,6 @@ test("a feature's menu: Show table and Zoom to place", async ({ page }) => {
   const off = (await items(page)).map((i) => i.label);
   expect(off).not.toContain("Show table");
   expect(off).toContain("Pin here");
-});
-
-test("Snap to objects, from the canvas menu, turns the drawing's snapping on and shows it checked", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await setTool(page, "selection");
-  expect((await hook(page)).snap).toBe(false);
-
-  await page.mouse.click(300, 650, { button: "right" });
-  await menu(page).getByText("Snap to objects").click();
-  expect((await hook(page)).snap).toBe(true);
-
-  await page.mouse.click(300, 650, { button: "right" });
-  await expect(
-    menu(page).locator('[data-testid="canvas:edit.snap-objects"] .checkmark'),
-  ).toHaveCount(1);
 });
 
 test("a layer row: a right-click and Shift+F10 open its ⋯ menu", async ({

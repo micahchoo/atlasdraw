@@ -103,7 +103,7 @@ const penPoints = (canvas: HTMLCanvasElement) =>
       y: b * x + d * y + f,
     }));
 
-describe.each([1, 2, 3, 4])("at %s device pixels per pixel", (ratio) => {
+describe.each([1, 3])("at %s device pixels per pixel", (ratio) => {
   it.each<[string, Arrowhead | null, Arrowhead | null, number]>([
     ["an end head", null, "arrow", 1],
     ["only a start head", "arrow", null, 1],

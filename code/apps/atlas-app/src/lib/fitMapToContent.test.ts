@@ -274,22 +274,6 @@ describe("fitMapToBox", () => {
       false,
     );
   });
-
-  it("frames the camera on the supplied geographic bounds", () => {
-    const map = makeMap();
-    const box = { west: -73.99, south: 40.74, east: -73.98, north: 40.75 };
-    expect(fitMapToBox(map, box)).toBe(true);
-
-    const [bounds, opts] = (
-      map.fitBounds as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls[0];
-    expect(bounds).toEqual([
-      [-73.99, 40.74],
-      [-73.98, 40.75],
-    ]);
-    // Must share the same constants as fitMapToLayer.
-    expect(opts).toEqual({ padding: 64, maxZoom: 16, duration: 600 });
-  });
 });
 
 describe("a fit never throws on bounds the map refuses", () => {

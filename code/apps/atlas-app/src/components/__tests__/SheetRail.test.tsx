@@ -209,14 +209,6 @@ describe("SheetRail — driven by the API tab list", () => {
     expect(screen.queryByTestId(`sheet-rail-${CANVAS_SEARCH_TAB}`)).toBe(null);
   });
 
-  // The rail is DERIVED from the registered tabs, so a tab nothing registers
-  // is not on it — there is no second hardcoded array to keep in sync.
-  it("has no comments TAB, because nothing registers one", () => {
-    const { api } = makeFakeAPI();
-    render(<SheetRail excalidrawAPI={api} />);
-    expect(screen.queryByTestId("sheet-rail-comments")).toBe(null);
-  });
-
   it("renders nothing until the API exists", () => {
     const { container } = render(<SheetRail excalidrawAPI={null} />);
     expect(container.innerHTML).toBe("");
@@ -420,18 +412,6 @@ describe("SheetRail — keyboard + ARIA", () => {
     fireEvent.keyDown(buttons[0], { key: "End" });
     expect(document.activeElement).toBe(buttons[buttons.length - 1]);
   });
-
-  it("activates on click (Enter/Space via the native button path)", () => {
-    const { api, toggleSidebar } = makeFakeAPI();
-    const { container } = render(<SheetRail excalidrawAPI={api} />);
-
-    const first = container.querySelector<HTMLElement>("[data-rail-item=tab]")!;
-    fireEvent.click(first);
-    expect(toggleSidebar).toHaveBeenCalledWith({
-      name: DEFAULT_SIDEBAR.name,
-      tab: "notes",
-    });
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -626,20 +606,6 @@ describe("SheetRail × real DefaultSidebar (unmocked cross-seam)", () => {
           container.querySelector('[data-testid="real-sheet-body"]'),
         ).not.toBe(null);
       });
-    } finally {
-      restore();
-    }
-  });
-
-  it("offers no trigger for a tab nobody registered", async () => {
-    const restore = withDesktopDimensions();
-    try {
-      const { container } = await renderCrossSeam([]);
-
-      // No trigger for an unregistered tab: a trigger with nothing behind it
-      // opens a blank sidebar.
-      expect(screen.queryByTestId("sheet-rail-layers")).toBe(null);
-      expect(railNames(container)).toEqual([]);
     } finally {
       restore();
     }

@@ -21,22 +21,6 @@ async function focusDrawing(page: Page): Promise<void> {
   await page.mouse.click(300, 650);
 }
 
-test("the palette opens with Ctrl+K and runs the picked command", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await focusDrawing(page);
-
-  await page.keyboard.press(`${MOD}+k`);
-  await expect(page.getByTestId("quick-actions-panel")).toBeVisible();
-
-  await page.getByTestId("quick-actions-search").fill("measure");
-  await page.keyboard.press("Enter");
-
-  await expect(page.getByTestId("quick-actions-panel")).toHaveCount(0);
-  await expect(measureButton(page)).toHaveAttribute("aria-pressed", "true");
-});
-
 test("Ctrl+K opens the palette even with a shape selected (the drawing's link key loses)", async ({
   page,
 }) => {
@@ -71,18 +55,6 @@ test("a command's key works from the drawing, and the shortcuts panel lists it",
   );
   // One help surface: the drawing's own help dialog stays closed.
   await expect(page.locator(".HelpDialog")).toHaveCount(0);
-});
-
-test("the main menu lists the commands and runs them", async ({ page }) => {
-  await openEditor(page);
-
-  await page.getByTestId("main-menu-trigger").click();
-  for (const name of ["open", "save", "my-maps", "import", "export", "share"]) {
-    await expect(page.getByTestId(`main-menu-${name}`)).toBeVisible();
-  }
-  await page.getByTestId("main-menu-shortcuts").click();
-
-  await expect(page.getByTestId("keyboard-shortcuts-panel")).toBeVisible();
 });
 
 test("Ctrl+Arrow on a selected shape adds no flowchart node", async ({

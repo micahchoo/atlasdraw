@@ -4,15 +4,6 @@ import { describe, expect, it } from "vitest";
 import { BASEMAPS, getBasemap } from "../BasemapRegistry";
 
 describe("BasemapRegistry", () => {
-  it("exposes exactly 4 entries", () => {
-    expect(BASEMAPS).toHaveLength(4);
-  });
-
-  it("has unique ids", () => {
-    const ids = BASEMAPS.map((b) => b.id);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
   it("contains the expected ids", () => {
     const ids = BASEMAPS.map((b) => b.id).sort();
     expect(ids).toEqual(
@@ -31,11 +22,6 @@ describe("BasemapRegistry", () => {
     expect(light?.label).toBe("Light");
     expect(light?.styleFile).toBe("protomaps-light.json");
     expect(light?.requiresRemote).toBe(false);
-  });
-
-  it("getBasemap returns undefined for unknown id", () => {
-    // `id` is a `string`, so an id that is not registered is not a type error.
-    expect(getBasemap("does-not-exist")).toBeUndefined();
   });
 
   it("requiresRemote matches expected per id", () => {

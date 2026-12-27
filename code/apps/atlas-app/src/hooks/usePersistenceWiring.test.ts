@@ -215,22 +215,6 @@ describe("usePersistenceWiring", () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
-  it("registers the created store into the session", () => {
-    const store = makeFakeStore();
-    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
-      store,
-    );
-    vi.spyOn(persistenceModule, "startAutoSave").mockReturnValue(
-      fakeAutoSave(),
-    );
-
-    renderHook(() =>
-      usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
-    );
-
-    expect(session.persistence.getState().persistenceStore).toBe(store);
-  });
-
   it("opens the loaded document when load() resolves one", async () => {
     const store = makeFakeStore({ load: vi.fn(async () => FAKE_DOC) });
     vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(

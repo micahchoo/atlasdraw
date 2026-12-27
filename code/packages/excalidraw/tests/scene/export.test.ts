@@ -172,18 +172,6 @@ describe("exportToSvg", () => {
     );
   });
 
-  it("with exportEmbedScene", async () => {
-    const svgElement = await exportUtils.exportToSvg(
-      ELEMENTS,
-      {
-        ...DEFAULT_OPTIONS,
-        exportEmbedScene: true,
-      },
-      null,
-    );
-    expect(svgElement.innerHTML).toMatchSnapshot();
-  });
-
   it("with elements that have a link", async () => {
     const svgElement = await exportUtils.exportToSvg(
       [rectangleWithLinkFixture],

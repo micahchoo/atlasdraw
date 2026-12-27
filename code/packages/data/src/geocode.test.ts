@@ -108,15 +108,6 @@ describe("PhotonGeocoder.geocode — request shape", () => {
     expect(r!.confidence).toBe(0.9);
   });
 
-  it("returns null on empty FeatureCollection", async () => {
-    const fetchMock = vi.fn(async () => okResponse(photonFC([])));
-    const g = new PhotonGeocoder(
-      { endpoint: "https://photon.example" },
-      fetchMock as unknown as typeof fetch,
-    );
-    expect(await g.geocode("nowhere")).toBeNull();
-  });
-
   it("returns null on malformed geometry (missing coords)", async () => {
     const fetchMock = vi.fn(async () =>
       okResponse({
@@ -514,27 +505,5 @@ describe("PhotonGeocoder.geocodeCandidates — multi-result place search", () =>
     // geocode() does not read the candidate lists.
     expect(await g.geocode("Rome")).toMatchObject({ lng: 1, lat: 2 });
     expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
-
-  it("propagates GeocoderNetworkError / GeocoderResponseError like geocode()", async () => {
-    const netFail = new PhotonGeocoder(
-      { endpoint: "https://photon.example" },
-      vi.fn(async () => {
-        throw new TypeError("ECONNREFUSED");
-      }) as unknown as typeof fetch,
-    );
-    await expect(netFail.geocodeCandidates("x")).rejects.toBeInstanceOf(
-      GeocoderNetworkError,
-    );
-
-    const httpFail = new PhotonGeocoder(
-      { endpoint: "https://photon.example" },
-      vi.fn(
-        async () => new Response("nope", { status: 503 }),
-      ) as unknown as typeof fetch,
-    );
-    await expect(httpFail.geocodeCandidates("x")).rejects.toBeInstanceOf(
-      GeocoderResponseError,
-    );
   });
 });

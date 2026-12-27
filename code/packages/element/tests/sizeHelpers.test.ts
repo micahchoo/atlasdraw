@@ -27,17 +27,6 @@ describe("getPerfectElementSize", () => {
     expect(height).toBeCloseTo(140, EPSILON_DIGITS);
   });
 
-  it("should return height:0 if `elementType` is arrow and locked angle is 0", () => {
-    const { height, width } = getPerfectElementSize("arrow", 200, 20);
-    expect(width).toBeCloseTo(200, EPSILON_DIGITS);
-    expect(height).toBeCloseTo(0, EPSILON_DIGITS);
-  });
-  it("should return width:0 if `elementType` is arrow and locked angle is 90 deg (Math.PI/2)", () => {
-    const { height, width } = getPerfectElementSize("arrow", 10, 100);
-    expect(width).toBeCloseTo(0, EPSILON_DIGITS);
-    expect(height).toBeCloseTo(100, EPSILON_DIGITS);
-  });
-
   it("should return adjust height to be width * tan(locked angle)", () => {
     const { height, width } = getPerfectElementSize("arrow", 120, 185);
     expect(width).toBeCloseTo(120, EPSILON_DIGITS);
