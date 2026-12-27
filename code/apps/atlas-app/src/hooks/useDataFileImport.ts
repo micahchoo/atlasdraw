@@ -120,7 +120,7 @@ export function useDataFileImport(
   /**
    * Called after an import added its layers, never after a failure, with the
    * lng/lat box of what it added (null when nothing has a position). The
-   * editor opens the sheet panel and fits the camera on it.
+   * editor fits the camera on it and, except on a phone, opens the sheet panel.
    */
   onImported?: (box: LngLatBox | null) => void,
   addRasterLayer?: (opts: {
