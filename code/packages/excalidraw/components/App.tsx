@@ -2055,8 +2055,25 @@ class App extends React.Component<AppProps, AppState> {
 
   // Lifecycle
 
+  // Atlasdraw: an arrow key moved the selection, and no undo step holds the
+  // move yet. The host saves when the history moves, so without a step the move
+  // was never saved.
+  private nudgePending = false;
+
+  /** Make the pending nudge an undo step. Keys that moved nothing make none. */
+  private captureNudge = () => {
+    if (this.nudgePending) {
+      this.nudgePending = false;
+      this.store.scheduleCapture();
+      // The store takes the step on the next render, and a keyup may cause none.
+      this.setState({});
+    }
+  };
+
   private onBlur = withBatchedUpdates(() => {
     isHoldingSpace = false;
+    // The keyup of a held arrow key goes to the window that took the focus.
+    this.captureNudge();
     this.setState({
       isBindingEnabled: this.state.bindingPreference === "enabled",
     });
@@ -4386,6 +4403,9 @@ class App extends React.Component<AppProps, AppState> {
           });
         });
 
+        if (selectedElements.length > 0) {
+          this.nudgePending = true;
+        }
         this.scene.triggerUpdate();
 
         event.preventDefault();
@@ -4650,6 +4670,9 @@ class App extends React.Component<AppProps, AppState> {
 
       this.setState({ suggestedBinding: null });
     }
+    // Any key, not only an arrow: macOS can hold back the keyup of an arrow key
+    // that goes up while Cmd is down.
+    this.captureNudge();
 
     if (!event.altKey) {
       if (this.flowChartNavigator.isExploring) {
