@@ -111,9 +111,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The longest job, so it is split. Each shard has its own runner, which
     # makes a development build and serves it to its workers
-    # (playwright.config.ts). Eight: the other jobs of a run take about as
-    # long as one of eight, so more shards would not end a run sooner. A run
-    # takes 13 of the 20 jobs that GitHub's free plan runs at once.
+    # (playwright.config.ts). Eight: a run then takes 13 of the 20 jobs that
+    # GitHub's free plan runs at once. The slowest shard ends the run, so the
+    # test step gives each shard its own share of the tests.
     # strategy.job-total is the length of the list, so every test has a shard.
     strategy:
       fail-fast: false
@@ -146,6 +146,14 @@ jobs:
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           CI: "true"
+          # The share of the tests that each shard runs, in order. The slow tests
+          # sit together, so with equal shares the slowest shard takes about
+          # 30 s longer (test times of 9 runs, replayed). One number per shard,
+          # or Playwright stops with an error. Playwright does not document this
+          # variable; if an update drops it, the shares are equal again and no
+          # test is lost. When one shard is always the slowest, fit the numbers
+          # again from the test times in the job logs.
+          PWTEST_SHARD_WEIGHTS: "35:35:21:19:25:37:29:15"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

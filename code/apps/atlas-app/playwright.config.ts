@@ -28,7 +28,7 @@ const SERVE = process.env.CI
  * Tests run at once, also those of one file (fullyParallel), against one
  * server. The server only serves files, and each test has its own browser
  * context, so no test sees another's storage. fullyParallel also lets --shard
- * split a file, so the shards on CI have the same number of tests.
+ * split a file; .github/workflows/ci.yml sets how many tests each shard runs.
  */
 export default defineConfig({
   testDir: "./e2e",
