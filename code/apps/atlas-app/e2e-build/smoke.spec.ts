@@ -193,7 +193,7 @@ test("the editor boots under its base path, without the development hook", async
   await expectClean(page, seen);
 });
 
-test("the page preloads the largest script that both routes load, and fetches it once", async ({
+test("the page preloads the two large scripts that both routes load, and fetches each once", async ({
   page,
 }) => {
   const visit = async (route: string) => {
@@ -215,12 +215,20 @@ test("the page preloads the largest script that both routes load, and fetches it
   const editor = await visit("./");
   const viewer = await visit("./m");
   // Not the editor's own code: a reader of a shared map never needs it.
-  const largest = editor.scripts.find((e) =>
-    viewer.scripts.some(({ path }) => path === e.path),
-  )!.path;
-  for (const { scripts, preloads } of [editor, viewer]) {
-    expect(preloads).toContain(`href="${largest}"`);
-    expect(scripts.filter((e) => e.path === largest)).toHaveLength(1);
+  const shared = editor.scripts
+    .map(({ path }) => path)
+    .filter((path) => viewer.scripts.some((e) => e.path === path));
+  // MapLibre's code by its name (stableChunks in vite.config.ts), without the
+  // part that its worker also loads, which the page does not name.
+  const maplibre = shared.find((path) =>
+    /\/maplibre-(?!gl-shared-)[^/]+$/.test(path),
+  );
+  expect(maplibre).toBeDefined();
+  for (const large of [shared[0], maplibre]) {
+    for (const { scripts, preloads } of [editor, viewer]) {
+      expect(preloads).toContain(`href="${large}"`);
+      expect(scripts.filter((e) => e.path === large)).toHaveLength(1);
+    }
   }
 });
 
