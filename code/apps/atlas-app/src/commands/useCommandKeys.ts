@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The editor's keys: the commands, as the base of the session's key-scope
-// stack (keyScopes.ts), and the Pin.
+// The editor's keys: the commands and the drawing, as the base of the
+// session's key-scope stack (keyScopes.ts), and the Pin.
 //
 // The stack listens on the window in the capture phase, so it hears a key
 // before the drawing does. The drawing stops the keys it handles at its own
@@ -18,6 +18,15 @@
 //     toggle must toggle once, or the mode lands on repeat parity.
 //   - An unavailable command lets its key through.
 //
+// The drawing. It hears keys only from inside its own root, and on a fresh
+// page the focus is on <body>, so the first tool key would be lost. With
+// nothing focused and no dialog open, a character key that no command took
+// goes to the drawing, and the focus with it. Only a character: Tab still
+// starts at the top of the page, and Delete removes no shape. The two
+// switches the drawing has do more. `autoFocus` takes the focus from a page
+// that embeds the editor, and `handleKeyboardGlobally` takes Space from a
+// focused button and hears keys behind a dialog.
+//
 // The slot. While `view.dialog` is set, a dialog scope holds the stack, so
 // a dialog that is still loading (a lazy chunk) already keeps the keys from
 // the commands and the tools. The dialog's own Modal goes above it.
@@ -29,7 +38,7 @@
 import { useEffect } from "react";
 
 import { COMMANDS, type Command } from "./commands";
-import { isToolKey, isTypingTarget, matchesKey } from "./keys";
+import { isCharacterKey, isToolKey, isTypingTarget, matchesKey } from "./keys";
 
 import type { KeyScope } from "./keyScopes";
 import type { EditorSession } from "../session/EditorSession";
@@ -98,7 +107,27 @@ export function useCommandKeys(
       },
     };
 
-    const pops = [keys.push(base), keys.push(tools)];
+    const drawing: KeyScope = {
+      name: "the drawing",
+      layer: "base",
+      onKey: (e, { dialog }) => {
+        if (dialog || e.target !== document.body || !isCharacterKey(e)) {
+          return false;
+        }
+        const el = document.querySelector<HTMLElement>(".excalidraw-container");
+        if (!el) {
+          return false;
+        }
+        el.focus({ preventScroll: true });
+        // This event is already on its way to <body>; the drawing hears a copy.
+        const copy = new KeyboardEvent(e.type, e);
+        el.dispatchEvent(copy);
+        return copy.defaultPrevented;
+      },
+    };
+
+    // The newest base scope hears a key first: the commands, then the drawing.
+    const pops = [keys.push(drawing), keys.push(base), keys.push(tools)];
     let popSlot: (() => void) | null = null;
     const followSlot = (open: boolean): void => {
       if (open && !popSlot) {

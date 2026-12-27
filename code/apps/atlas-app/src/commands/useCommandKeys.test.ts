@@ -330,3 +330,71 @@ describe("Escape", () => {
     });
   });
 });
+
+describe("a key with nothing focused", () => {
+  // As a fresh page: the focus is on <body>, beside the drawing.
+  function drawing() {
+    const el = document.createElement("div");
+    el.className = "excalidraw-container";
+    el.tabIndex = 0;
+    document.body.appendChild(el);
+    const editor = vi.fn((e: KeyboardEvent) => e.key);
+    el.addEventListener("keydown", editor);
+    return { el, editor };
+  }
+
+  it("a character goes to the drawing, once, and so does the focus", () => {
+    const { el, editor } = drawing();
+    renderHook(() => useCommandKeys(session, []));
+
+    fireKey({ key: "r", code: "KeyR" }, document.body);
+
+    expect(editor).toHaveBeenCalledTimes(1);
+    expect(editor).toHaveReturnedWith("r");
+    expect(document.activeElement).toBe(el);
+  });
+
+  it("a command's key runs the command, not the drawing's tool", () => {
+    const { editor } = drawing();
+    const measure = command("measure", [{ key: "m" }]);
+    renderHook(() => useCommandKeys(session, [measure]));
+
+    fireKey({ key: "m" }, document.body);
+
+    expect(measure.run).toHaveBeenCalledTimes(1);
+    expect(editor).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("Tab, Delete, Escape and every mod key stay with the browser", () => {
+    const { editor } = drawing();
+    renderHook(() => useCommandKeys(session, []));
+
+    for (const init of [
+      { key: "Tab" },
+      { key: "Delete" },
+      { key: "Escape" },
+      { key: "F5" },
+      { key: "c", ctrlKey: true },
+      { key: "r", metaKey: true },
+      { key: "d", altKey: true },
+    ]) {
+      expect(fireKey(init, document.body).defaultPrevented).toBe(false);
+    }
+    expect(editor).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("while a dialog is open, or a button has the focus, no tool starts", () => {
+    const { editor } = drawing();
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    renderHook(() => useCommandKeys(session, []));
+
+    fireKey({ key: "r" }, button);
+    act(() => session.view.getState().openDialog({ kind: "about" }));
+    fireKey({ key: "r" }, document.body);
+
+    expect(editor).not.toHaveBeenCalled();
+  });
+});

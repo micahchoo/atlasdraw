@@ -281,3 +281,18 @@ test.describe("keys are shown as this platform types them", () => {
     );
   });
 });
+
+test.describe("the first key on a fresh page", () => {
+  test("R picks the rectangle before any click, and Tab still starts at the top", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    expect(await focused(page)).toBe("BODY");
+    await page.keyboard.press("Tab");
+    expect(await focused(page)).toBe("collar-sheet-name");
+
+    await openEditor(page);
+    await page.keyboard.press("r");
+    await expect(page.getByTestId("toolbar-rectangle")).toBeChecked();
+  });
+});
