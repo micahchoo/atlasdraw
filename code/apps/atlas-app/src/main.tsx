@@ -24,3 +24,18 @@ createRoot(root).render(
     <App />
   </React.StrictMode>,
 );
+
+// The asset worker (public/sw.js) serves the next visit. It starts after the
+// page has loaded, and the page works the same without it: a browser can
+// refuse it, and a sandboxed embed throws when it is named.
+if (import.meta.env.PROD) {
+  window.addEventListener("load", async () => {
+    try {
+      await navigator.serviceWorker.register(
+        `${import.meta.env.BASE_URL}sw.js`,
+      );
+    } catch {
+      // No worker: the browser asks the server, as before.
+    }
+  });
+}
