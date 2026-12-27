@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Atlasdraw</title>
+    <!-- early-basemap: vite.config.ts puts an inline script here. It stays
+         above every stylesheet: a script waits for the sheets before it. -->
     <!-- Inline: without it a browser asks for /favicon.ico at the root of
          the host, which is outside the app. The blue is --ad-accent. -->
     <link

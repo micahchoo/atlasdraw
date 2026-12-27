@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/warmBasemap.ts
+  - code/apps/atlas-app/src/lib/earlyBasemapScript.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
   - code/apps/atlas-app/src/components/AddTileLayerForm.tsx
@@ -116,10 +117,15 @@ map drew roads and water and no name, and only the console said why.
   count too, from the moment the map takes it over. The bundled `pmtiles://`
   source has no such limit.
 - **A shared map at zoom 16 or more has one tile on its way before MapLibre is
-  here** (`early-tile.ts`, called by `warmBasemap.ts` in the app's entry).
-  `shared-tiles.ts` takes it over. `early-tile.ts` must not import MapLibre, or
-  the entry downloads it. Its URL must be the one that MapLibre makes, or the
-  tile loads twice.
+  here** (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
+  `warmBasemap.ts` to an inline script in `index.html`
+  (`lib/earlyBasemapScript.ts`), so it runs before the entry script is here.
+  `shared-tiles.ts`, in the map's code, takes the tile over. The two are
+  separate copies of `early-tile.ts`, so the tile is a property of the page's
+  global object: in a module variable the map never finds it, and WebKit
+  downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
+  visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
+  makes, or the tile loads twice.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the

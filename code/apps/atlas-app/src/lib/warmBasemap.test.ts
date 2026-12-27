@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveStyle } from "@atlasdraw/basemap";
 
-import { __resetAppConfigForTests } from "../config/app-config";
 import {
   savedDocument,
   savedManifest,
@@ -22,13 +21,10 @@ const fetchMock = vi.fn(
 beforeEach(() => {
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
-  __resetAppConfigForTests();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  __resetAppConfigForTests();
 });
 
 /** The fragment of a link that the Share dialog makes. */
@@ -71,8 +67,12 @@ function photo(): Map<string, Blob> {
   return new Map([["img-1", new Blob([noise], { type: "image/jpeg" })]]);
 }
 
-async function asked(pathname: string, hash: string): Promise<string[]> {
-  await warmBasemap({ pathname, hash });
+async function asked(
+  pathname: string,
+  hash: string,
+  embedEnabled = true,
+): Promise<string[]> {
+  await warmBasemap({ embedEnabled }, { pathname, hash });
   return fetchMock.mock.calls.map(([url]) => url);
 }
 
@@ -139,18 +139,10 @@ describe("warmBasemap", () => {
     expect(await asked("/", `#open:${hash.slice(1)}`)).toEqual([]);
   });
 
-  it("asks for nothing when the build allows no remote basemap", async () => {
-    vi.stubEnv("VITE_ALLOW_REMOTE_BASEMAPS", "false");
-
-    expect(await asked("/m", await linkHash("openfreemap-bright"))).toEqual([]);
-  });
-
   it("asks for nothing on /embed when the build has no embed", async () => {
-    vi.stubEnv("VITE_EMBED_ENABLED", "false");
+    const hash = await linkHash("openfreemap-bright");
 
-    expect(await asked("/embed", await linkHash("openfreemap-bright"))).toEqual(
-      [],
-    );
+    expect(await asked("/embed", hash, false)).toEqual([]);
   });
 
   it("asks for nothing when the title hides the basemap's name", async () => {
