@@ -109,6 +109,9 @@ Atlasdraw is now a static app. The link is the map
 - A shape moved with the arrow keys was not saved, and it was back in its old
   place after a reload. Now each press, or each held key, is saved and is one
   step to undo.
+- An import that was still running when you opened another map put its layer in
+  that other map. Now it stops, sends no more addresses, and says so. Import the
+  file again in the map you want it in.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
