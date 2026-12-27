@@ -49,6 +49,11 @@
   color: var(--ad-ink-tertiary);
 }
 
+/* Turns its controls off as one, and takes no part in the layout. */
+.edits {
+  display: contents;
+}
+
 /* The two padding values are named because `.rowTopSticky` has to cancel them
  * to span the scroll port flush. Hardcoding them there couples the two rules
  * with nothing saying so — change the padding and the pinned strip silently
@@ -94,6 +99,12 @@
   color: var(--ad-ink-tertiary);
   border-radius: var(--ad-radius-xs);
   flex-shrink: 0;
+}
+
+/* Read-only: the grip moves nothing. */
+.dragHandle[aria-disabled] {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .dragHandle:hover,
@@ -510,7 +521,12 @@
   cursor: pointer;
 }
 
-.basemapToggle:hover {
+.basemapToggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.basemapToggle:hover:not(:disabled) {
   background: var(--ad-surface-inset, #f8f9fa);
 }
 

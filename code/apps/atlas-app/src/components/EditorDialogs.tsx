@@ -37,7 +37,7 @@ import { fitMapToLayer } from "../lib/fitMapToContent";
 import { saveMap } from "../session/fileActions";
 import { returnFocusTo } from "../session/focusReturn";
 import { showPlace } from "../session/places";
-import { useSession, useView } from "../session/SessionContext";
+import { usePersistence, useSession, useView } from "../session/SessionContext";
 import { annotationRows } from "../state/annotations";
 import { liveCamera, toFile } from "../state/documentIO";
 
@@ -142,6 +142,7 @@ export function EditorDialogs() {
   const units = useView((s) => s.units);
   const close = useView((s) => s.closeDialog);
   const returnFocus = useView((s) => s.returnFocus);
+  const readOnly = usePersistence((s) => s.readOnly);
   useDialogsWhenIdle();
 
   const exportPNG = useExportPNG(map, api, background, session.notify);
@@ -304,6 +305,7 @@ export function EditorDialogs() {
             api={api}
             pinId={dialog.pinId}
             dropped={dialog.dropped}
+            readOnly={readOnly}
             onClose={close}
           />
         ) : null;

@@ -117,3 +117,21 @@ describe("SheetNameField", () => {
     expect(commands()).toBe(1);
   });
 });
+
+describe("SheetNameField in a read-only tab", () => {
+  it("shows the name and opens no field", () => {
+    render(<SheetNameField readOnly />);
+    fireEvent.click(label());
+    expect(label().textContent).toBe(currentDocument().snapshot().title);
+    expect(screen.queryByTestId("collar-sheet-name-input")).toBeNull();
+  });
+
+  it("a name still being typed when the tab lost the map changes nothing", () => {
+    const { rerender } = render(<SheetNameField />);
+    fireEvent.click(label());
+    fireEvent.change(input(), { target: { value: "Too late" } });
+    rerender(<SheetNameField readOnly />);
+    fireEvent(window, new Event("pagehide"));
+    expect(commands()).toBe(0);
+  });
+});

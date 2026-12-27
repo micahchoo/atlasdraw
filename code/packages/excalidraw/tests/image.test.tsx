@@ -82,6 +82,14 @@ describe("image insertion", () => {
     await assert();
   });
 
+  it("inserts no dropped image in view mode", async () => {
+    await render(<Excalidraw viewModeEnabled />);
+    const file = await API.loadFile("./fixtures/deer.png");
+    await API.drop([{ kind: "file", file }]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.elements).toHaveLength(0);
+  });
+
   it("should eventually initialize all pasted images", async () => {
     await setup();
 

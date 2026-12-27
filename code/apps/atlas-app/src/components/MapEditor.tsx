@@ -242,6 +242,12 @@ export function MapEditor({ open }: MapEditorProps) {
   );
   // Another tab holds the open map (session/mapOwnership.ts).
   const readOnly = useStore(session.persistence, (s) => s.readOnly);
+  // An armed Pin would still place one.
+  useEffect(() => {
+    if (readOnly) {
+      view.getState().setAtlasTool(null);
+    }
+  }, [readOnly, view]);
   const announce = useAnnounce();
   const onDrawingChange = useExcalidrawChangeHandler({
     excalidrawAPI: api,
@@ -275,7 +281,7 @@ export function MapEditor({ open }: MapEditorProps) {
     <SessionProvider session={session}>
       <CollarShell
         map={map}
-        sheetName={<SheetNameField />}
+        sheetName={<SheetNameField readOnly={readOnly} />}
         headExtras={
           <>
             <GeoSearchControl />

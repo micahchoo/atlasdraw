@@ -14,6 +14,7 @@
 //                                         "Untitled map" — clearing the
 //                                         box is how you retype, not how you
 //                                         throw the name away
+//   read-only tab                       → the name is text, not a field
 //
 // A committed rename is a `rename-document` command on the open document. It
 // raises the document's revision, and that marks the document dirty.
@@ -22,10 +23,11 @@ import React, { useCallback, useState } from "react";
 
 import { useCommitOnLeave } from "../hooks/useCommitOnLeave";
 import { dispatch, useDocument } from "../state/document";
+import { READ_ONLY_REASON } from "../state/persistenceState";
 
 import styles from "../styles/CollarShell.module.css";
 
-export function SheetNameField() {
+export function SheetNameField({ readOnly = false }: { readOnly?: boolean }) {
   const title = useDocument((s) => s.title);
 
   // `null` means "not editing" — distinct from "editing an empty string",
@@ -33,7 +35,7 @@ export function SheetNameField() {
   const [draft, setDraft] = useState<string | null>(null);
 
   const commit = useCallback(() => {
-    if (draft === null) {
+    if (draft === null || readOnly) {
       return;
     }
     const next = draft.trim();
@@ -43,7 +45,7 @@ export function SheetNameField() {
     if (next !== "" && next !== title) {
       dispatch({ type: "rename-document", title: next });
     }
-  }, [draft, title]);
+  }, [draft, readOnly, title]);
   useCommitOnLeave(commit);
 
   // select() focuses the element too, but the explicit focus() keeps the
@@ -53,13 +55,14 @@ export function SheetNameField() {
     el?.select();
   }, []);
 
-  if (draft === null) {
+  if (draft === null || readOnly) {
     return (
       <button
         type="button"
         className={styles.sheetName}
         data-testid="collar-sheet-name"
-        title="Rename this map"
+        disabled={readOnly}
+        title={readOnly ? READ_ONLY_REASON : "Rename this map"}
         onClick={() => setDraft(title)}
       >
         {title}

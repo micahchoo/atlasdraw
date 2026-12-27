@@ -7,6 +7,7 @@
  *   "Take over" leaves the first tab read-only.
  * - The question can wait while the first tab is drawn on. The answer shows
  *   the map as it is then, and the first tab's last edit is saved.
+ * - A read-only tab takes no edit: not a name, not a file, not a layer.
  */
 
 import { readFileSync } from "fs";
@@ -213,4 +214,48 @@ test("the edit made just before another tab takes the map over is saved", async 
   await saved(page);
   await openEditor(page);
   await expect.poll(() => elementCount(page)).toBe(2);
+});
+
+test("the tab that lost the map takes no edit, and can still open another", async ({
+  page,
+}) => {
+  const second = await twoTabs(page);
+  await second.getByTestId("confirm-dialog-confirm").click();
+  await expect.poll(() => readOnly(page)).toBe(true);
+  await page.bringToFront();
+  const id = await docId(page);
+
+  await expect(page.getByTestId("collar-sheet-name")).toBeDisabled();
+
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+      new File(['{"type":"Point","coordinates":[78,22]}'], "stops.geojson"),
+    );
+    document.querySelector('[data-testid="map-editor-root"]')!.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+      }),
+    );
+  });
+  await expect(page.getByText(/stops\.geojson was not imported/)).toBeVisible();
+
+  await page.getByTestId("sheet-rail-layers").click();
+  const panel = page.getByTestId("layer-panel-body");
+  await expect(panel).toContainText("This tab is read-only");
+  await expect(
+    panel.getByRole("button", { name: "Hide Rectangle" }),
+  ).toBeDisabled();
+
+  await page.getByTestId("main-menu-trigger").click();
+  await expect(page.getByTestId("main-menu-save")).toBeVisible();
+  await expect(page.getByTestId("main-menu-import")).toHaveCount(0);
+  await expect(page.getByTestId("main-menu-clear")).toHaveCount(0);
+  await page.getByTestId("main-menu-my-maps").click();
+  await page.getByTestId("my-maps-new").click();
+  await expect.poll(() => docId(page)).not.toBe(id);
+  expect(await readOnly(page)).toBe(false);
+  await expect(page.getByTestId("collar-sheet-name")).toBeEnabled();
 });
