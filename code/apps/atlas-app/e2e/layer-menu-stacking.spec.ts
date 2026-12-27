@@ -79,18 +79,23 @@ test("the ⋯ menu of a row is on top of the expanded row below it", async ({
   expect(await covered(menu)).toEqual([]);
 });
 
-for (const [width, height] of [
-  [390, 844],
-  [844, 390],
-  [1366, 768],
-  [1920, 1080],
-]) {
+for (const [width, height, phone] of [
+  [390, 844, true],
+  [844, 390, true],
+  [1366, 768, false],
+  [1920, 1080, false],
+] as const) {
   test(`the ⋯ menu of the last row is whole at ${width}x${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await openEditor(page);
     await dropFile(page, "first.csv", POINTS_CSV);
+    if (phone) {
+      // On a phone an import leaves the panel closed.
+      await expect(page.getByText(/places imported/)).toBeVisible();
+      await page.getByTestId("sheet-rail-layers").click();
+    }
     const rows = page.locator('[data-testid^="layer-disclosure-dl:"]');
     await expect(rows).toHaveCount(1, { timeout: 15_000 });
     await dropFile(page, "second.csv", POINTS_CSV);

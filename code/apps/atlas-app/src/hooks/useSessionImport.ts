@@ -6,6 +6,8 @@
 //
 // A first import opens the Layers panel, once per editor, unless the user
 // has opened or closed the panel already: after that, their choice wins.
+// Not on a phone: there the panel lies over the map, and so over the places
+// that just came in.
 
 import { useCallback, useEffect, useRef } from "react";
 
@@ -15,6 +17,7 @@ import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw";
 import type { LngLatBox } from "@atlasdraw/geo";
 
 import { fitMapToBox } from "../lib/fitMapToContent";
+import { isPhoneScreen } from "../lib/phoneScreen";
 
 import { useDataFileImport } from "./useDataFileImport";
 
@@ -60,7 +63,7 @@ export function useSessionImport(
     }
   }, [panelOpen]);
   const openPanel = useCallback(() => {
-    if (autoOpened.current || userTouched.current) {
+    if (autoOpened.current || userTouched.current || isPhoneScreen()) {
       return;
     }
     autoOpened.current = true;

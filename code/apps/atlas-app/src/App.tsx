@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // App — top-level mount. routes.ts decides what the URL opens; the page reads
-// the location once, at mount.
+// the location once, at mount, and main.tsx loads it again for another link.
 
 import { lazy, useEffect } from "react";
 

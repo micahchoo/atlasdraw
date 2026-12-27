@@ -50,6 +50,8 @@ describe("offline basemaps", () => {
   it.each(OFFLINE.map((b) => b.id))(
     "%s references only same-origin URLs, glyphs and sprite included",
     async (id) => {
+      // This test has no canvas, so the style keeps its glyphs URL
+      // (label-font.test.ts).
       const style = await resolveStyle(id, {
         allowRemote: false,
         pmtilesPath: "/data/world-low-zoom.pmtiles",

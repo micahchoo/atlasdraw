@@ -56,6 +56,8 @@ export async function buildStyle(
     raw = placeholderStyle();
   }
 
+  const deviceLetters = canDrawLetters();
+
   // Substitute the tokens only for self-hosted (non-remote) basemaps.
   if (!config.requiresRemote) {
     let serialized = JSON.stringify(raw);
@@ -66,8 +68,15 @@ export async function buildStyle(
       const folder = opts.assetsPath.replace(/\/+$/, "");
       serialized = serialized.split(ASSETS_TOKEN).join(folder);
     }
+    if (deviceLetters) {
+      // `pgf:name` holds codes for the bundled Devanagari font, not text. The
+      // `has` tests stay: they decide which names show.
+      serialized = serialized.split('["get","pgf:').join('["get","');
+    }
     raw = JSON.parse(serialized);
-  } else if (canDrawLetters()) {
+  }
+
+  if (deviceLetters) {
     // Without a glyphs URL MapLibre draws the labels in the device's own
     // font. With it, the map stays blank until every font file is here.
     const { glyphs, ...withoutGlyphs } = raw as maplibregl.StyleSpecification;

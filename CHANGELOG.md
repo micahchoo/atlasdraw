@@ -84,9 +84,9 @@ Atlasdraw is now a static app. The link is the map
 - The shape panel folds, and it goes away while you place a pin or measure.
 - An unnamed shape is "Rectangle 2", without coordinates, and is in no legend.
 - Words on the map have a light outline.
-- The "Bright" basemap draws its place names in a font of your device, so the
-  first map shows sooner on a slow connection. Names can look a little
-  different on two devices.
+- The "Bright", "Light" and "Dark" basemaps draw their place names in a font of
+  your device, so the first map shows sooner on a slow connection. Names can
+  look a little different on two devices.
 - When you come back, the browser uses the app's files that it has, and does not
   ask the server for them again. A small service worker does this
   (`code/apps/atlas-app/public/sw.js`). It does not open the app without a
@@ -94,6 +94,8 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
+  tab opens that map, and Back opens the shared map before it.
 - Enter right after you typed a city sent its name to the outside search
   service, and the map did not move. Now the city shows as you type, and Enter
   goes there.
@@ -102,6 +104,9 @@ Atlasdraw is now a static app. The link is the map
 - A map that lost the network stayed blank until you moved it far away or loaded
   the page again. Now it asks again by itself, and draws when the network is
   back.
+- A shape moved with the arrow keys was not saved, and it was back in its old
+  place after a reload. Now each press, or each held key, is saved and is one
+  step to undo.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
@@ -127,6 +132,8 @@ Atlasdraw is now a static app. The link is the map
 - An arrow with words on it was missing from the PNG and the PDF when it was drawn
   on a zoomed-out map; only its words were there. In Firefox, and in Safari's
   engine at some zooms, more of the drawing was lost with it.
+- On a phone, some arrowheads were cut off flat: a start head with no end head, a
+  bar head, and other heads on a very wide line. The exports were right.
 
 ## [1.0.0] — 2026-05-15
 
