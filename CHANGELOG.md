@@ -112,6 +112,10 @@ Atlasdraw is now a static app. The link is the map
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.
+- A hidden shape still counted: a shared map and Ctrl+0 zoomed out to make room
+  for it, and Delete right after you hid it removed it. Now both frame only what
+  shows, and a shape you hide is no longer selected. The Share window says how
+  many hidden items are in the link, because they still travel with it.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
