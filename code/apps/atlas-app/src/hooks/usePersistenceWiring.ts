@@ -414,7 +414,9 @@ export function usePersistenceWiring(
     // left to ask when it is refused, so the map becomes a new one.
     flushRef.current = () =>
       flush(false)?.then(({ result, doc }) =>
-        result.kind === "saved" ? result : store.save(copyOfSharedMap(doc)),
+        result.kind === "saved"
+          ? result
+          : store.save(copyOfSharedMap(doc), { insteadOf: doc.manifest.id }),
       ) ?? null;
     // Closing or leaving the tab: the page can end before a save does, so the
     // store keeps the map at once (PersistenceStore.keep). A close or reload

@@ -241,6 +241,9 @@ describe("usePersistenceWiring — closing the tab", () => {
       const [refused, kept] = save.mock.calls.map(([doc]) => doc);
       expect(kept.manifest.id).not.toBe(refused.manifest.id);
       expect(kept.scene).toEqual(refused.scene);
+      // What the page kept of the old map goes, or the next load makes one more
+      // map from it.
+      expect(save.mock.calls[1][1]).toEqual({ insteadOf: refused.manifest.id });
     });
   });
 
