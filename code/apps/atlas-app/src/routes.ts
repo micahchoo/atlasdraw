@@ -34,8 +34,9 @@ export function appBase(): string {
   return normalizeBase(import.meta.env.BASE_URL ?? "/");
 }
 
+/** Any form number: loadShareDocument.ts says when a form is too new. */
 function sharedMap(fragment: string): SharedMap | null {
-  return /^v[123]:/.test(fragment) ? fragment : null;
+  return /^v\d+:/.test(fragment) ? fragment : null;
 }
 
 /** What a location opens. `base` is the build's base path. */

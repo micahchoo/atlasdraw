@@ -23,6 +23,10 @@ export type ShareLoadResult =
   | { kind: "error"; message: string };
 
 const DAMAGED = "This link is damaged or was cut short. Ask for it again.";
+const NEWER = "A newer version of Atlasdraw made this link. Reload the page.";
+
+/** The newest form that payloadOf reads. */
+const NEWEST_FORM = 3;
 
 /** What a link holds, for the gate; null when it cannot be read. */
 async function payloadOf(link: SharedMap): Promise<unknown> {
@@ -45,6 +49,9 @@ async function payloadOf(link: SharedMap): Promise<unknown> {
 export async function loadShareDocument(
   map: SharedMap | null,
 ): Promise<ShareLoadResult> {
+  if (Number(map?.match(/^v(\d+):/)?.[1]) > NEWEST_FORM) {
+    return { kind: "error", message: NEWER };
+  }
   const payload = map === null ? null : await payloadOf(map);
   if (payload === null) {
     return { kind: "error", message: DAMAGED };
