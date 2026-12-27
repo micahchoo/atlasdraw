@@ -10,6 +10,7 @@ import type { AtlasdrawDocument } from "@atlasdraw/data";
 import { useCopy } from "../hooks/useCopy";
 import { embedSnippet, type EmbedChoices } from "../lib/embed";
 import { makeShareLink, type ShareLink } from "../lib/shareLink";
+import { annotationRows } from "../state/annotations";
 
 import { Button } from "./Button";
 import { Modal } from "./Modal";
@@ -23,9 +24,18 @@ export interface ShareDialogProps {
 
 type LinkState =
   | { kind: "making" }
-  | ({ kind: "ready" } & ShareLink)
+  | ({ kind: "ready"; hidden: number } & ShareLink)
   | { kind: "too-big" }
   | { kind: "failed" };
+
+/** How many rows of the Layers panel are hidden; all of them are in the link. */
+function hiddenItems({ manifest, scene }: AtlasdrawDocument): number {
+  return [
+    ...annotationRows(scene),
+    ...manifest.layers,
+    ...(manifest.tileLayers ?? []),
+  ].filter((item) => !item.visible).length;
+}
 
 const hint: React.CSSProperties = {
   margin: "0 0 0.75rem 0",
@@ -46,10 +56,13 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
   const getDocRef = useRef(getDoc);
   useEffect(() => {
     let gone = false;
-    void makeShareLink(getDocRef.current())
+    const doc = getDocRef.current();
+    void makeShareLink(doc)
       .then(
         (made): LinkState =>
-          made ? { kind: "ready", ...made } : { kind: "too-big" },
+          made
+            ? { kind: "ready", hidden: hiddenItems(doc), ...made }
+            : { kind: "too-big" },
       )
       .catch((err): LinkState => {
         console.warn("[share] could not make the link", err);
@@ -135,6 +148,13 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
             Anyone with the link can see the map as it is now. If you change the
             map, send a new link.
           </p>
+          {link.hidden > 0 && (
+            <p data-testid="share-dialog-hidden" style={hint}>
+              {link.hidden === 1
+                ? "1 hidden item is also in this link. Delete it if the reader must not find it."
+                : `${link.hidden} hidden items are also in this link. Delete them if the reader must not find them.`}
+            </p>
+          )}
           <div
             style={{ display: "flex", gap: "0.5rem", margin: "0 0 0.75rem 0" }}
           >

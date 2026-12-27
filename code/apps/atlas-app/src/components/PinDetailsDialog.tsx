@@ -19,6 +19,11 @@
 // the small copy, under Excalidraw's file cap. It becomes a file of the
 // drawing, so it travels with the map and loads from no other host.
 // Shrinking takes a moment, so a save waits for the photo.
+//
+// When the page is hidden or left, the typed words go on the pin at once, so
+// they are saved (useCommitOnLeave). The form stays open: a phone hides the
+// page while the user picks a photo or copies a link. Cancel then takes the
+// words, and a dropped pin, off again.
 
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -26,6 +31,7 @@ import { LIMITS } from "@atlasdraw/data";
 
 import type { ExcalidrawImperativeAPI } from "@atlasdraw/excalidraw/types";
 
+import { useCommitOnLeave } from "../hooks/useCommitOnLeave";
 import { shrinkPhoto } from "../lib/pinPhoto";
 import {
   PIN_LIMITS,
@@ -33,6 +39,7 @@ import {
   keepPin,
   photoUrlOf,
   readPinDetails,
+  removeKeptPin,
   safeLink,
   setPinDetails,
   type PinPhoto,
@@ -73,7 +80,11 @@ async function readPhoto(file: File): Promise<PinPhoto | string> {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(small);
     });
-    return { mimeType: small.type, dataURL };
+    return {
+      id: `pin-photo-${crypto.randomUUID()}`,
+      mimeType: small.type,
+      dataURL,
+    };
   } catch {
     return "The photo could not be read.";
   }
@@ -86,8 +97,12 @@ export function PinDetailsDialog({
   onClose,
 }: PinDetailsDialogProps) {
   const id = useId();
-  const pin = api.getSceneElements().find((e) => e.id === pinId);
-  const initial = readPinDetails(pin?.customData);
+  // As the dialog opened: the pin itself changes when the page is left.
+  const [initial] = useState(() =>
+    readPinDetails(
+      api.getSceneElements().find((e) => e.id === pinId)?.customData,
+    ),
+  );
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [link, setLink] = useState(initial.link ?? "");
@@ -133,8 +148,43 @@ export function PinDetailsDialog({
     };
   }, [picked]);
 
+  /** The page was left, so the words are on the pin already. */
+  const written = useRef(false);
+
+  const write = (href: string | undefined) => {
+    if (dropped && !written.current) {
+      keepPin(api, pinId);
+    }
+    setPinDetails(
+      api,
+      pinId,
+      {
+        title: title.trim(),
+        description,
+        link: href,
+        photo: keepPhoto && !photo ? initial.photo : undefined,
+      },
+      photo ?? undefined,
+    );
+  };
+
+  useCommitOnLeave(() => {
+    if (changed || written.current) {
+      // A link that Save would refuse, or a photo that is still read, must
+      // not take the words with it.
+      write(link.trim() === "" ? undefined : safeLink(link) ?? initial.link);
+      written.current = true;
+    }
+  });
+
   const cancel = () => {
-    if (dropped) {
+    if (!dropped) {
+      if (written.current) {
+        setPinDetails(api, pinId, initial);
+      }
+    } else if (written.current) {
+      removeKeptPin(api, pinId);
+    } else {
       discardPin(api, pinId);
     }
     onClose();
@@ -151,20 +201,7 @@ export function PinDetailsDialog({
       setSaveWaits(true);
       return;
     }
-    if (dropped) {
-      keepPin(api, pinId);
-    }
-    setPinDetails(
-      api,
-      pinId,
-      {
-        title: title.trim(),
-        description,
-        link: href,
-        photo: keepPhoto && !photo ? initial.photo : undefined,
-      },
-      photo ?? undefined,
-    );
+    write(href);
     onClose();
   };
 
