@@ -4,6 +4,7 @@
 export { MapCanvas } from "./MapCanvas";
 export type { MapCanvasProps, MapCanvasInitialView } from "./MapCanvas";
 export { worldLimit } from "./worldLimit";
+export { askForPlace } from "./shared-tiles";
 
 // Rotation gestures are off unless a view ships a way back to north.
 export {

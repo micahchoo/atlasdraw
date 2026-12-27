@@ -158,7 +158,11 @@ function paintedBox(page: Page) {
 /** The drawing is painted; at the size it was drawn unless `anySize`. */
 async function expectRectangle(page: Page, anySize = false): Promise<void> {
   await expect
-    .poll(() => paintedBox(page), { message: "the rectangle is drawn" })
+    .poll(() => paintedBox(page), {
+      message: "the rectangle is drawn",
+      // A saved map was painted up to 25 s late on an overloaded computer.
+      timeout: 45_000,
+    })
     .not.toBeNull();
   if (anySize) {
     return;
@@ -229,6 +233,7 @@ test("a drawing is saved and is there after a reload", async ({ page }) => {
 test("a drawing made just before a reload is there after it", async ({
   page,
 }) => {
+  test.slow();
   const seen = await watch(page);
   await openEditor(page);
   // A first visit: nothing is saved yet, and the autosave waits a second.

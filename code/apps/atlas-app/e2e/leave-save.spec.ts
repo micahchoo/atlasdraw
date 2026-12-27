@@ -125,6 +125,26 @@ test("the last edit before a reload is kept, and My maps has no extra map", asyn
   expect(await keptKeys(page)).toEqual([]);
 });
 
+test("the browser drops the database write of the page that goes away: the drawing is there", async ({
+  page,
+  context,
+}) => {
+  // What a slow computer does now and then. Only the write on leave commits.
+  await context.addInitScript(() => {
+    IDBTransaction.prototype.commit = function () {
+      this.abort();
+    };
+  });
+  await openEditor(page);
+  await drawRectangle(page, BOXES[0]);
+  await closeTab(page);
+
+  const next = await newTab(context);
+  await expectShapes(next, 1);
+  expect(await myMaps(next)).toEqual(["Untitled map: 1"]);
+  expect(await keptKeys(next)).toEqual([]);
+});
+
 test("two tabs: a stale tab's last edit becomes a copy, and the newer work stays", async ({
   page,
   context,
