@@ -411,6 +411,22 @@ describe("admit: what is dropped and counted", () => {
     expect(result.dropped.files).toBe(0);
   });
 
+  it("tells of an image and a photo whose files did not come with the map", async () => {
+    const scene = [
+      element("img", { type: "image", fileId: "gone", status: "saved" }),
+      element("cut", { type: "image", fileId: "cut", isDeleted: true }),
+      element("pin-1", {
+        type: "ellipse",
+        customData: { tool: "pin", pin: { title: "Well", photo: "lost" } },
+      }),
+    ];
+    const result = admitted(
+      await admit(await bytesOf(document({ scene: scene as never })), "file"),
+    );
+    expect(result.doc.scene).toHaveLength(3);
+    expect(droppedMessage(result)).toMatch(/left out: 2 images\./);
+  });
+
   it("resets a data layer's style that the map cannot draw, and keeps the layer", async () => {
     const result = admitted(
       await admit(

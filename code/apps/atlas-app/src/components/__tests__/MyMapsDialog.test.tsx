@@ -338,6 +338,87 @@ describe("MyMapsDialog", () => {
     );
   });
 
+  /** Cut a saved map's bytes short. */
+  async function damage(id: string) {
+    const { openDB } = await import("idb");
+    const db = await openDB(`my-maps-ui-${n}`, 1);
+    const { bytes, type } = await db.get("state", `doc:${id}`);
+    await db.put("state", { bytes: bytes.slice(0, 100), type }, `doc:${id}`);
+    db.close();
+  }
+
+  it("Back up my maps names a map that is not in the file", async () => {
+    await seedTwoMaps();
+    await damage(A);
+    const download = vi
+      .spyOn(downloadModule, "downloadBlob")
+      .mockImplementation(() => {});
+    download.mockClear();
+    const { notify } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+
+    fireEvent.click(screen.getByTestId("my-maps-backup"));
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(
+        "Downloaded a backup of 1 map. 1 could not be read: Harbour walk.",
+      ),
+    );
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(notify.success).not.toHaveBeenCalled();
+  });
+
+  it("Back up my maps downloads no file when it can read no map", async () => {
+    await seedTwoMaps();
+    await damage(A);
+    await damage(B);
+    const download = vi
+      .spyOn(downloadModule, "downloadBlob")
+      .mockImplementation(() => {});
+    download.mockClear();
+    const { notify } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+
+    fireEvent.click(screen.getByTestId("my-maps-backup"));
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(
+        "No backup was made. 2 could not be read: Harbour walk, Field sites.",
+      ),
+    );
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("Restore a backup names the maps it could not read, the first three", async () => {
+    const names = ["Gate plan", "Site visit", "Ridge", "Creek"];
+    const { notify } = renderDialog();
+    await screen.findByTestId("my-maps-empty");
+
+    fireEvent.change(screen.getByTestId("my-maps-restore-input"), {
+      target: {
+        files: [
+          new File(
+            [
+              JSON.stringify({
+                format: "atlasdraw-backup",
+                version: 1,
+                maps: names.map((title, i) => ({ id: `${A}${i}`, title })),
+              }),
+            ],
+            "backup.json",
+          ),
+        ],
+      },
+    });
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(
+        "Added 0 maps. 4 could not be read: Gate plan, Site visit, Ridge, and 1 more.",
+      ),
+    );
+    expect(notify.success).not.toHaveBeenCalled();
+  });
+
   it("says so when the file is not a backup", async () => {
     const { notify } = renderDialog();
     await screen.findByTestId("my-maps-empty");

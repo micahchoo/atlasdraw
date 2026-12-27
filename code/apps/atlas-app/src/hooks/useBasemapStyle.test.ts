@@ -4,7 +4,7 @@
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, cleanup } from "@testing-library/react";
+import { act, renderHook, cleanup } from "@testing-library/react";
 
 import { createDocument, openDocument } from "../state/document";
 
@@ -385,6 +385,40 @@ describe("useBasemapStyle — after the network was away", () => {
 
     await passTime(600);
     expect(map.setStyle).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that the streets are missing until the chosen basemap is drawn", async () => {
+    online = false;
+    const { map, result } = await drawBright();
+    expect(result.current).toBe(false);
+    // The map never goes idle here, as with a data layer whose host hangs.
+    await act(() => passTime(3));
+    expect(result.current).toBe(true);
+
+    online = true;
+    await act(() => passTime(10));
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
+    expect(result.current).toBe(false);
+  });
+
+  it("says nothing on a slow line, where the second try answers", async () => {
+    online = false;
+    const { map, result } = await drawBright();
+    expect(result.current).toBe(false);
+    online = true;
+    await act(() => passTime(3));
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
+    expect(result.current).toBe(false);
+  });
+
+  it("another basemap takes the message away", async () => {
+    online = false;
+    const { result, rerender } = await drawBright();
+    await act(() => passTime(3));
+    expect(result.current).toBe(true);
+    rerender({ id: "protomaps-dark" });
+    await act(() => passTime(0));
+    expect(result.current).toBe(false);
   });
 
   it("asks for the index at once when the browser is online again", async () => {

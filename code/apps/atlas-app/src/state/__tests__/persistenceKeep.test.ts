@@ -142,6 +142,32 @@ describe("a page that is left before its save finishes", () => {
     expect(await record()).toBeUndefined();
   });
 
+  it("a map whose photo was already missing is saved too", async () => {
+    const a = await openPage();
+    a.store.keep({
+      ...map("no photo", day(2)),
+      scene: [
+        {
+          id: "img",
+          type: "image",
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          version: 1,
+          versionNonce: 1,
+          isDeleted: false,
+          fileId: "gone",
+        },
+      ] as unknown as AtlasdrawDocument["scene"],
+    });
+
+    const b = await openPage();
+
+    expect(b.doc?.scene).toHaveLength(1);
+    expect(await record()).toBeUndefined();
+  });
+
   it("a first visit: the map was never saved, and is there", async () => {
     const a = await openPage();
     a.store.keep(map("first map", day(2)));

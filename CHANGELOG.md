@@ -96,6 +96,11 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- When the street map's host does not answer, and the bundled map without
+  streets is drawn in its place, the editor, the shared view and the embed say
+  so until the streets are back. Before, a reader saw a drawing on plain grey.
+- The shared view and the embed say when a part of the map was left out. A
+  photo or an image that did not come with the map counts too.
 - A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
   tab opens that map, and Back opens the shared map before it.
 - Enter right after you typed a city sent its name to the outside search
@@ -112,13 +117,26 @@ Atlasdraw is now a static app. The link is the map
 - Words typed for a pin, and a new map name, were lost when the page closed or
   reloaded before you saved them. Now they are saved when you leave the page or
   go to another app. Cancel in the form of the pin still takes them back.
+- An import that left out rows with no usable position said only how many places
+  it added. Now it warns, and says how many rows are not on the map. Blank rows
+  of a CSV do not count.
+- When the importer itself did not load, for example in a tab that was open
+  during an update, the message blamed the file. Now it says that the importer
+  did not load, and to reload the page.
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.
+- "Take over" and "Open read-only" showed the map as it was before the question,
+  not what the other tab had saved since. Now they show the newest saved copy,
+  and the tab that loses the map saves its last edit first.
 - A hidden shape still counted: a shared map and Ctrl+0 zoomed out to make room
   for it, and Delete right after you hid it removed it. Now both frame only what
   shows, and a shape you hide is no longer selected. The Share window says how
   many hidden items are in the link, because they still travel with it.
+- After "Back up my maps", an old tab could save over newer work from another tab
+  and not ask. Now it asks. One damaged map also stopped the backup, and the next
+  backup left that map out without a word. Now a backup or a restore goes on with
+  the other maps, and says which ones it could not read.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
