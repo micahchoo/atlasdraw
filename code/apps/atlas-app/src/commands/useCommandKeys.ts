@@ -114,6 +114,11 @@ export function useCommandKeys(
         if (dialog || e.target !== document.body || !isCharacterKey(e)) {
           return false;
         }
+        // The repeat of a command's held key: once the drawing has a key,
+        // its repeats go there with the focus.
+        if (e.repeat) {
+          return false;
+        }
         const el = document.querySelector<HTMLElement>(".excalidraw-container");
         if (!el) {
           return false;

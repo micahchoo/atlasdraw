@@ -360,6 +360,8 @@ describe("a key with nothing focused", () => {
     renderHook(() => useCommandKeys(session, [measure]));
 
     fireKey({ key: "m" }, document.body);
+    // Held: the repeats run nothing, and are not the drawing's either.
+    fireKey({ key: "m", repeat: true }, document.body);
 
     expect(measure.run).toHaveBeenCalledTimes(1);
     expect(editor).not.toHaveBeenCalled();
