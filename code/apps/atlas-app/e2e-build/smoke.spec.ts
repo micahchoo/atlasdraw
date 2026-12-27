@@ -891,6 +891,43 @@ test("a PDF export says in plain words that its code did not load", async ({
   await expect(page.getByTestId("export-dialog-export")).toBeEnabled();
 });
 
+test("an import says that the importer did not load, and does not blame the file", async ({
+  page,
+}) => {
+  await watch(page);
+  await openEditor(page);
+  const drop = () =>
+    page.evaluate(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["name,lat,lng\nParis,48.9,2.4\n"], "s.csv"));
+      document.querySelector('[data-testid="map-editor-root"]')!.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: dt,
+        }),
+      );
+    });
+  // As after a deploy that changed the importer.
+  await page.route("**/import.worker*.js", (r) => r.fulfill({ status: 404 }));
+  await drop();
+  await expect(page.getByTestId("toast-error")).toContainText(
+    "The importer did not load. Check your connection, then reload the page.",
+  );
+
+  // An importer that loads and then crashes is not a connection fault.
+  await page.route("**/import.worker*.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: "onmessage = () => { throw new Error('crash'); };",
+    }),
+  );
+  await drop();
+  await expect(page.getByTestId("toast-error").last()).toContainText(
+    "s.csv: import failed unexpectedly",
+  );
+});
+
 /** A picture made in the page: noise of a camera's size, or a PNG with a hole. */
 async function madePhoto(
   page: Page,

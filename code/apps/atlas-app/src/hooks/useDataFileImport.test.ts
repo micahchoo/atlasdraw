@@ -376,6 +376,31 @@ describe("useDataFileImport — drag-and-drop", () => {
     });
   });
 
+  it("warns how many CSV rows are not on the map", async () => {
+    parseCSVMock.mockImplementation(
+      async (_blob: Blob, opts?: { onStats?: (s: unknown) => void }) => {
+        opts?.onStats?.({ read: 5, emitted: 2, dropped: 3 });
+        return POINT_FC;
+      },
+    );
+    const { root, findByTestId } = renderHarness();
+    fireEvent.drop(root, { dataTransfer: { files: [makeFile("sites.csv")] } });
+
+    expect((await findByTestId("toast-warning")).textContent).toContain(
+      "sites.csv: 2 places imported. 3 rows had no place on the map.",
+    );
+  });
+
+  it("warns about an item, not a row, for a file that has no rows", async () => {
+    parseGPXMock.mockResolvedValue({ fc: MIXED_FC, droppedCount: 1 });
+    const { root, findByTestId } = renderHarness();
+    fireEvent.drop(root, { dataTransfer: { files: [makeFile("hike.gpx")] } });
+
+    expect((await findByTestId("toast-warning")).textContent).toContain(
+      "hike.gpx: 3 places imported as 2 layers. 1 item had no place on the map.",
+    );
+  });
+
   it("Shapefile path: drops a .zip, parses via parseShapefile, registers the data layer", async () => {
     parseShapefileMock.mockResolvedValue(POLY_FC);
     const { root, registerDataLayer } = renderHarness();
