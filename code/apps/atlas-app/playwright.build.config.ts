@@ -20,8 +20,9 @@ export default defineConfig({
   testDir: "./e2e-build",
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  fullyParallel: false,
-  workers: 1,
+  // Each test has its own browser context, and the server only serves files.
+  fullyParallel: true,
+  workers: 3,
   // One retry on CI, so one slow boot does not fail the build (and block
   // the Pages deploy); the trace of the failed try is kept.
   retries: process.env.CI ? 1 : 0,
@@ -40,7 +41,9 @@ export default defineConfig({
   webServer: process.env.E2E_BUILD_URL
     ? undefined
     : {
-        command: `yarn workspace @atlasdraw/atlas-app build && node e2e-build/serve-pages.mjs dist ${PORT}`,
+        // The manifest is one more file in dist/; no other file changes. CI
+        // reads the boot size from this build (scripts/check-boot-size.ts).
+        command: `yarn workspace @atlasdraw/atlas-app build --manifest && node e2e-build/serve-pages.mjs dist ${PORT}`,
         env: { BASE_PATH },
         url: URL,
         timeout: 300_000,
