@@ -26,6 +26,10 @@ The build has no `window.__atlasdraw__`; a smoke test says so.
   violation, or a request to a host the page's own policy does not name.**
   The one allowed 404 is the Pages deep-link document. Do not widen
   `NOT_OURS` to make a test pass; find the request.
+- **The asset worker (`public/sw.js`) is blocked in every spec but its own.**
+  `page.route()` does not see what a worker asks for. In
+  `asset-worker.spec.ts` a trace or `page.route()` turns the browser's cache
+  off, and the worker then seems to do nothing.
 - **Do not edit source while a dev e2e run is live.** The dev server
   reloads the page under the test; 4 of 87 failed that way on 2026-10-01
   and all passed on a quiet tree.

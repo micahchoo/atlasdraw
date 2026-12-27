@@ -89,6 +89,10 @@ Atlasdraw is now a static app. The link is the map
 - The "Bright", "Light" and "Dark" basemaps draw their place names in a font of
   your device, so the first map shows sooner on a slow connection. Names can
   look a little different on two devices.
+- When you come back, the browser uses the app's files that it has, and does not
+  ask the server for them again. A small service worker does this
+  (`code/apps/atlas-app/public/sw.js`). It does not open the app without a
+  connection. Safari gains less, and we saw no gain in a test with Firefox.
 
 ### Fixed
 
