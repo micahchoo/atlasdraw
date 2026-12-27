@@ -4,6 +4,7 @@
 // they are. The mark is view state, so it cannot reach a saved, shared or
 // exported map; "Put a pin here" makes a pin of it, as the Pin tool does.
 
+import { CaptureUpdateAction } from "@atlasdraw/element";
 import { pinSeed } from "@atlasdraw/tools";
 
 import { buildToolContext } from "../hooks/useAtlasdrawTool";
@@ -27,7 +28,7 @@ export function showPlace({ view }: EditorSession, place: MarkedPlace): void {
   }
 }
 
-/** A pin with the name of the marked place, there. The mark goes. */
+/** A pin with the name of the marked place, there, selected. The mark goes. */
 export function putPinAtMark({ view, store }: EditorSession): void {
   const { map, api, markedPlace: place, setMarkedPlace } = view.getState();
   if (!map || !api || !place) {
@@ -36,12 +37,27 @@ export function putPinAtMark({ view, store }: EditorSession): void {
   // A pin has its size at the zoom it is made at. In the middle of a
   // short flight to the place that zoom is one the user never chose.
   const zoom = map.isMoving() ? place.zoom : map.getZoom();
-  buildToolContext(
+  const id = buildToolContext(
     map,
     api,
     undefined,
     () => store.getState().doc.snapshot().world,
   ).excalidraw.addElement(pinSeed(place, zoom, place.name));
+  // Selected, the pin is announced, and Enter opens its details. The rest of
+  // the old selection must go too: a line left in point-edit mode while the
+  // pin is selected makes the editor finalize it again and again. A line that
+  // still gets its points keeps the selection: its next click needs it.
+  if (!api.getAppState().multiElement) {
+    api.updateScene({
+      appState: {
+        selectedElementIds: { [id]: true },
+        selectedLinearElement: null,
+        selectedGroupIds: {},
+        editingGroupId: null,
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }
   setMarkedPlace(null);
 }
 
