@@ -50,6 +50,7 @@ import {
   type StoredBlob,
   type StoredSummary,
 } from "./documentStore";
+import { leaveCopies, type KeptMap } from "./leaveCopy";
 
 import type { History, HistoryPosition } from "../session/history";
 
@@ -145,15 +146,7 @@ function isSummary(v: unknown): v is DocumentSummary {
   );
 }
 
-/** A `pending:<id>` record: the map as the page was left. */
-interface KeptMap {
-  readonly doc: AtlasdrawDocument;
-  /** The slot revision the map was read or last saved at; null for none. */
-  readonly base: number | null;
-  /** The store that wrote it (DocumentStore.session). */
-  readonly by: string;
-}
-
+/** True for a `pending:<id>` record that this build can read. */
 function isKeptMap(v: unknown): v is KeptMap {
   const k = v as Partial<KeptMap> | undefined;
   return (
@@ -311,6 +304,7 @@ export function createPersistenceStore(
   const bases = new Map<string, number>();
   /** The updatedAt of each map this store wrote with `keep`, until saved. */
   const kept = new Map<string, string>();
+  const copies = leaveCopies(dbName);
 
   // Incremental-write cache: text entries whose serialized JSON is unchanged
   // since the previous write are carried over from that archive without
@@ -366,7 +360,10 @@ export function createPersistenceStore(
         return result;
       }
       bases.set(id, result.revision);
-      covered().forEach((k) => kept.delete(k));
+      covered().forEach((k) => {
+        kept.delete(k);
+        copies.remove(k);
+      });
       const database = await db();
       await rememberOpen(database, id);
       // The older single slot held this document or an earlier one; either
@@ -378,25 +375,27 @@ export function createPersistenceStore(
 
   const keep = (doc: AtlasdrawDocument): void => {
     const { id, updatedAt } = doc.manifest;
+    const record: KeptMap = {
+      doc,
+      base: bases.get(id) ?? null,
+      by: documents.session,
+    };
+    // First, and also before the database is open.
+    copies.put(id, record);
+    kept.set(id, updatedAt);
+    rememberInTab(id);
     if (!connection) {
       return;
     }
     const failed = (err: unknown) =>
       console.warn("[persistence] could not keep the map on leave", err);
     try {
-      const record: KeptMap = {
-        doc,
-        base: bases.get(id) ?? null,
-        by: documents.session,
-      };
       const tx = connection.transaction(STORE, "readwrite");
       tx.done.catch(failed);
       tx.store.put(record, pendingKey(id)).catch(() => undefined);
       tx.store.put(id, KEY_LAST_OPENED).catch(() => undefined);
-      kept.set(id, updatedAt);
       // Do not wait for the requests' events: the page may not get them.
       tx.commit();
-      rememberInTab(id);
     } catch (err) {
       failed(err);
     }
@@ -474,8 +473,44 @@ export function createPersistenceStore(
     }
   };
 
+  /**
+   * Put back each record that was dropped with its page. A record that is
+   * there stays, unless the copy is of a later leave.
+   */
+  const restoreDropped = async (database: IDBPDatabase): Promise<void> => {
+    for (const id of copies.ids()) {
+      try {
+        const tx = database.transaction(STORE, "readwrite");
+        const record: unknown = await tx.store.get(pendingKey(id));
+        // Read here: another tab may have settled it since `ids`.
+        const copy = copies.get(id);
+        // A record from a newer build is not this build's to replace.
+        const usable =
+          isKeptMap(copy) &&
+          (record === undefined ||
+            (isKeptMap(record) &&
+              record.doc.manifest.version <= CURRENT_MANIFEST_VERSION));
+        if (
+          usable &&
+          (!record ||
+            record.doc.manifest.updatedAt < copy.doc.manifest.updatedAt)
+        ) {
+          await tx.store.put(copy, pendingKey(id));
+          await tx.store.put(id, KEY_LAST_OPENED);
+        }
+        await tx.done;
+        if (usable) {
+          copies.remove(id);
+        }
+      } catch (err) {
+        console.warn(`[persistence] could not put back ${id}`, err);
+      }
+    }
+  };
+
   const keptKeys = async (): Promise<string[]> => {
     const database = await db();
+    await restoreDropped(database);
     const keys = await database.getAllKeys(
       STORE,
       IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
@@ -691,6 +726,7 @@ export function createPersistenceStore(
       }
       await tx.done;
       kept.delete(id);
+      copies.remove(id);
       handles.delete(id);
       bases.delete(id);
     });

@@ -41,6 +41,6 @@ Fix what stops two of them. Then decide what is next.
 ## Known gaps
 
 - Safari has not been tested, for long links or for anything else.
-- If the browser itself crashes, the last second of drawing (up to five seconds of quick edits) can be lost. Closing or reloading the tab keeps the last edit in Chromium and Firefox, but not when the browser's storage is full (the page says so and asks before it closes), not when a second tab takes the map over and saves it later, and not when another tab deleted the map.
+- If the browser itself crashes, the last second of drawing (up to five seconds of quick edits) can be lost. Closing or reloading the tab keeps the last edit in Chromium and Firefox, but not when the browser's storage is full (the page says so and asks before it closes), not always for a map with photos or very large data layers on a slow computer, not when a second tab takes the map over and saves it later, and not when another tab deleted the map.
 - A kept edit is saved on the next visit. If another tab is stuck while it saves such edits, the map opens after eight seconds without the edit. The edit comes back on a visit after the stuck tab is closed, but not if the map was changed and saved before that.
 - A link cannot be shortened, taken back or changed.
