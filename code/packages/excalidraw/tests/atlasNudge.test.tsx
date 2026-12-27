@@ -52,6 +52,18 @@ describe("a nudge with the arrow keys", () => {
     expect(rect.get().isDeleted).toBe(false);
   });
 
+  it("is one undo step when only the Cmd key goes up", () => {
+    const rect = UI.createElement("rectangle", { x: 10, y: 10, size: 40 });
+    const steps = API.getUndoStack().length;
+
+    // macOS can hold back the keyup of a key that goes up while Cmd is down.
+    fireEvent.keyDown(document, { key: KEYS.ARROW_RIGHT, metaKey: true });
+    fireEvent.keyUp(document, { key: "Meta" });
+
+    expect(rect.get().x).toBe(11);
+    expect(API.getUndoStack()).toHaveLength(steps + 1);
+  });
+
   it("is no undo step when the arrow key moves the caret in a text", async () => {
     UI.clickTool("text");
     mouse.clickAt(50, 50);

@@ -2065,6 +2065,8 @@ class App extends React.Component<AppProps, AppState> {
     if (this.nudgePending) {
       this.nudgePending = false;
       this.store.scheduleCapture();
+      // The store takes the step on the next render, and a keyup may cause none.
+      this.setState({});
     }
   };
 
@@ -4666,9 +4668,11 @@ class App extends React.Component<AppProps, AppState> {
           }
         });
 
-      this.captureNudge();
       this.setState({ suggestedBinding: null });
     }
+    // Any key, not only an arrow: macOS can hold back the keyup of an arrow key
+    // that goes up while Cmd is down.
+    this.captureNudge();
 
     if (!event.altKey) {
       if (this.flowChartNavigator.isExploring) {
