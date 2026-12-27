@@ -29,10 +29,7 @@ function setLocation(
   hash: string,
   search: string = "",
 ): void {
-  Object.defineProperty(window, "location", {
-    value: { ...window.location, pathname, hash, search },
-    writable: true,
-  });
+  vi.stubGlobal("location", { ...window.location, pathname, hash, search });
 }
 
 describe("App before the route's code is there", () => {

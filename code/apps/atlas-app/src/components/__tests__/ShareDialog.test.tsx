@@ -47,9 +47,9 @@ const linkField = () =>
   screen.findByRole<HTMLInputElement>("textbox", { name: "Link to this map" });
 
 beforeEach(() => {
-  Object.defineProperty(window, "location", {
-    value: { ...window.location, origin: "https://test.example" },
-    writable: true,
+  vi.stubGlobal("location", {
+    ...window.location,
+    origin: "https://test.example",
   });
 });
 

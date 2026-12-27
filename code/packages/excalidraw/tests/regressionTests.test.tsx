@@ -154,6 +154,34 @@ describe("regression tests", () => {
     expect(API.getUndoStack()).toHaveLength(4);
   });
 
+  // The app saves when the history moves: a change that is no step is lost.
+  it.each([
+    ["fillStyle", () => UI.clickOnTestId("fill-cross-hatch")],
+    ["roughness", () => UI.clickByTitle("Cartoonist")],
+    ["strokeStyle", () => UI.clickByTitle("Dashed")],
+    [
+      "opacity",
+      () =>
+        fireEvent.change(screen.getByTestId("opacity"), {
+          target: { value: "50" },
+        }),
+    ],
+  ] as const)("a change of %s is one step to undo", (property, change) => {
+    UI.clickTool("rectangle");
+    mouse.down(10, 10);
+    mouse.up(10, 10);
+    // The fill styles show only for a shape with a background.
+    togglePopover("Background");
+    UI.clickOnTestId("color-yellow");
+    const before = API.getSelectedElement()[property];
+    const steps = API.getUndoStack().length;
+
+    change();
+
+    expect(API.getSelectedElement()[property]).not.toBe(before);
+    expect(API.getUndoStack()).toHaveLength(steps + 1);
+  });
+
   it("click on an element and drag it", () => {
     UI.clickTool("rectangle");
     mouse.down(10, 10);

@@ -244,6 +244,14 @@ describe("parseCSV — onStats row accounting", () => {
     expect(stats).toEqual([{ read: 4, emitted: 2, dropped: 2 }]);
   });
 
+  it("does not count the blank rows a spreadsheet puts at the end", async () => {
+    const stats: CsvImportStats[] = [];
+    await parseCSV(csvBlob("name,lat,lng\na,1,2\n,,\n , ,\n"), {
+      onStats: (s) => stats.push(s),
+    });
+    expect(stats).toEqual([{ read: 1, emitted: 1, dropped: 0 }]);
+  });
+
   it("counts out-of-range coordinates as dropped, not as features", async () => {
     const stats: CsvImportStats[] = [];
     const fc = await parseCSV(

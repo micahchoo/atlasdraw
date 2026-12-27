@@ -19,6 +19,28 @@ import {
 
 const { h } = window;
 
+/**
+ * The open menu, its generated ids numbered in order of appearance. React
+ * counts them from the first render of the worker, which test files share.
+ */
+const openMenu = (container: HTMLElement) => {
+  const menu = queryByTestId(container, "dropdown-menu")!.cloneNode(
+    true,
+  ) as HTMLElement;
+  const ids: string[] = [];
+  for (const element of [menu, ...menu.querySelectorAll("*")]) {
+    for (const attribute of element.attributes) {
+      attribute.value = attribute.value.replace(/radix-:\w+:/g, (id) => {
+        if (!ids.includes(id)) {
+          ids.push(id);
+        }
+        return `radix-${ids.indexOf(id)}`;
+      });
+    }
+  }
+  return menu;
+};
+
 describe("<Excalidraw/>", () => {
   afterEach(() => {
     const menu = document.querySelector(".dropdown-menu");
@@ -126,7 +148,7 @@ describe("<Excalidraw/>", () => {
         );
         //open menu
         toggleMenu(container);
-        expect(queryByTestId(container, "dropdown-menu")).toMatchSnapshot();
+        expect(openMenu(container)).toMatchSnapshot();
       });
 
       it("should hide clear canvas button when clearCanvas is false", async () => {
@@ -398,7 +420,7 @@ describe("<Excalidraw/>", () => {
       );
       //open menu
       toggleMenu(container);
-      expect(queryByTestId(container, "dropdown-menu")).toMatchSnapshot();
+      expect(openMenu(container)).toMatchSnapshot();
     });
 
     it("should update themeToggle text even if MainMenu memoized", async () => {

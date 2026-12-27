@@ -139,7 +139,8 @@ export async function parseCSV(
   try {
     parsed = Papa.parse<Row>(text, {
       header: true,
-      skipEmptyLines: true,
+      // Also a row of empty cells (",,"), which a spreadsheet export can end with.
+      skipEmptyLines: "greedy",
       dynamicTyping: false,
     });
   } catch (err) {

@@ -35,7 +35,10 @@ change identity (`copyOfSharedMap`).
 - **A corrupt part is dropped and counted, never fatal**: elements, layers,
   files (`dropped`). A style the map cannot draw is reset to the default
   (`repaired`). `loadDocument`'s `onDropped` shows `droppedMessage`; every
-  editor caller passes it.
+  editor caller passes it, and the viewer prints the same words on the map.
+- **A photo that did not come with the map is `missing`, not `dropped`.** The
+  reader is told of both. But `settleKept` refuses a map with a dropped part:
+  counted there, a map without its photo would never be saved.
 - **A frame is refused, never guessed.** `worldProblem` refuses a missing
   frame and a `z0` other than geo `REFERENCE_ZOOM`.
 - **Comments end here.** `commentPins.ts` makes a pin of each comment of a
