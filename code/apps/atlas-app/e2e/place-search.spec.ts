@@ -270,6 +270,44 @@ test("a pin put while the points of a line are edited ends that edit", async ({
   await expect(box).toHaveValue("Salzburg");
 });
 
+test("a line that is not finished goes on after a pin is put", async ({
+  page,
+}) => {
+  await answerSearch(page);
+  await openEditor(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await setTool(page, "line");
+  await page.mouse.click(500, 400);
+  await page.mouse.move(600, 450);
+  await page.mouse.click(600, 450);
+  const points = () =>
+    page.evaluate(
+      () =>
+        (
+          (
+            window as unknown as { __atlasdraw__: AtlasdrawHook }
+          ).__atlasdraw__.excalidrawAPI
+            .getSceneElements()
+            .find((e) => e.type === "line") as { points?: unknown[] }
+        )?.points?.length ?? 0,
+    );
+  await expect.poll(points).toBeGreaterThan(1);
+  await putPinByKeyboard(page, "Innsbruck");
+  await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
+  const before = await points();
+
+  for (const [x, y] of [
+    [700, 380],
+    [780, 460],
+  ]) {
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+  }
+  await expect.poll(points).toBeGreaterThan(before);
+  expect(errors).toEqual([]);
+});
+
 test("Enter held down on the mark puts the pin and opens nothing", async ({
   page,
 }) => {

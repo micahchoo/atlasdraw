@@ -40,6 +40,7 @@ function editor({ zoom = 4, inView = false, moving = false } = {}) {
   let selected: Readonly<Record<string, true>> = {};
   const api = {
     getSceneElementsIncludingDeleted: () => elements,
+    getAppState: () => ({ multiElement: null }),
     updateScene: vi.fn((next: SceneChange) => {
       elements = next.elements ?? elements;
       selected = next.appState?.selectedElementIds ?? selected;
