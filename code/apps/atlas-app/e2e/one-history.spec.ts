@@ -11,6 +11,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import {
   drawRectangle,
+  getRectangle,
   openEditor,
   setTool,
   type AtlasdrawHook,
@@ -199,4 +200,36 @@ test("open a map: clean; edit: dirty; save: clean; undo past the save: dirty", a
   await press(page, "Control+Shift+z");
   await expect.poll(() => shapes(page)).toBe(2);
   expect(await isDirty(page)).toBe(false);
+});
+
+test("a move made with the arrow keys is saved, and is there after a reload", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page, { x0: 560, y0: 300, x1: 700, y1: 380 });
+  await setTool(page, "selection");
+  await expect.poll(() => isDirty(page), { timeout: 15_000 }).toBe(false);
+  const before = (await getRectangle(page))!.x;
+
+  for (let i = 0; i < 10; i += 1) {
+    await press(page, "ArrowRight");
+  }
+  const moved = (await getRectangle(page))!.x;
+  expect(moved).toBeGreaterThan(before);
+  await expect.poll(() => isDirty(page)).toBe(true);
+  await expect.poll(() => isDirty(page), { timeout: 15_000 }).toBe(false);
+
+  await page.reload();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as { __atlasdraw__?: Hook }
+            ).__atlasdraw__?.excalidrawAPI.getSceneElements()[0]?.x,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(moved);
 });
