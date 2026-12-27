@@ -205,6 +205,11 @@ export interface PersistenceStore {
    * when there is none. A backup reads every map this way.
    */
   read(id: string): Promise<AtlasdrawDocument | null>;
+  /**
+   * True when the slot was saved again since this tab last read or saved it.
+   * False for a map this tab did not get from its slot (a file, a link).
+   */
+  movedOn(id: string): Promise<boolean>;
   /** Delete a saved document, after any save of it that is in progress. */
   remove(id: string): Promise<void>;
   /** Open a save dialog (FSA) or trigger a download anchor. */
@@ -630,6 +635,13 @@ export function createPersistenceStore(
   const readById = async (id: string): Promise<AtlasdrawDocument | null> =>
     readMap(await db(), id);
 
+  const movedOn = async (id: string): Promise<boolean> => {
+    const base = bases.get(id);
+    return (
+      base !== undefined && ((await documents.revision(id)) ?? base) > base
+    );
+  };
+
   const remove = (id: string): Promise<void> =>
     enqueueWrite(async () => {
       // One transaction: a tab that settles this map saves it before, and it
@@ -849,6 +861,7 @@ export function createPersistenceStore(
     keep,
     claim: (id, claimOptions) => documents.claim(id, claimOptions),
     read: readById,
+    movedOn,
     load,
     list,
     open,

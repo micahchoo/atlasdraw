@@ -8,8 +8,9 @@
 //                   tab saved). Replace the newer copy, or keep both: the
 //                   open map becomes a new map.
 //   holdOpenMaps    one tab per map. A map another tab holds opens
-//                   read-only, or this tab takes it over; a tab whose map
-//                   was taken over becomes read-only.
+//                   read-only, or this tab takes it over; both show the
+//                   newest saved copy. A tab whose map was taken over saves
+//                   its last edit, then is read-only.
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
@@ -23,8 +24,14 @@ import type { PersistenceStore } from "../state/persistence";
 import type { EditorSession } from "./EditorSession";
 import type { Question } from "./view";
 
-type OwnershipSession = Pick<EditorSession, "view" | "persistence" | "notify">;
-type OwnershipStore = Pick<PersistenceStore, "save" | "claim">;
+type OwnershipSession = Pick<
+  EditorSession,
+  "view" | "persistence" | "history" | "notify"
+>;
+type OwnershipStore = Pick<
+  PersistenceStore,
+  "save" | "claim" | "movedOn" | "read"
+>;
 
 function when(iso: string): string {
   const date = new Date(iso);
@@ -46,18 +53,22 @@ export function conflictQuestion(conflict: Conflict): Question {
 
 /**
  * Answer a Conflict from a save of `file`. "Keep both", and Escape, open
- * the map as a copy with a new id and save that; nothing is lost.
+ * the map as a copy with a new id and save that; nothing is lost. A tab that
+ * lost the map to another tab may not replace it, so it is not asked: its
+ * version, with the last edit, becomes a new map.
  * `saved` hears that `file` replaced the newer copy: the history marks the
  * position the file was read at.
  */
 export async function answerConflict(
   s: OwnershipSession,
-  store: OwnershipStore,
+  store: Pick<OwnershipStore, "save">,
   conflict: Conflict,
   file: AtlasdrawDocument,
   saved: () => void = () => {},
 ): Promise<void> {
-  const replace = await s.view.getState().ask(conflictQuestion(conflict));
+  const { readOnly } = s.persistence.getState();
+  const replace =
+    !readOnly && (await s.view.getState().ask(conflictQuestion(conflict)));
   if (replace) {
     const result = await store.save(file, { over: conflict.stored.revision });
     if (result.kind === "conflict") {
@@ -74,7 +85,11 @@ export async function answerConflict(
   if (!api) {
     return;
   }
-  const copy = await admit(copyOfSharedMap(file), "file");
+  // A save that was under way when the map was lost has an older `file`.
+  const mine = readOnly
+    ? toFile(currentDocument(), undefined, liveCamera(map))
+    : file;
+  const copy = await admit(copyOfSharedMap(mine), "file");
   if (!copy.ok) {
     s.notify.error(`The map could not be kept as a copy: ${copy.reason}`);
     return;
@@ -120,16 +135,75 @@ export function holdOpenMaps(
   const take = (next: Lease) => {
     lease = next;
     persistence().setReadOnly(false);
-    void next.lost.then(() => {
+    void next.lost.then(async () => {
       if (lease !== next) {
         return;
       }
       lease = null;
+      // The last edit may still wait for the autosave. The save reads the map
+      // before read-only starts, and it cannot replace what the other tab
+      // saved first (answerConflict).
+      const saving = s.history.dirty ? persistence().forceSave() : null;
+      persistence().setReadOnly(true);
+      try {
+        await saving;
+      } catch (err) {
+        console.warn("[atlasdraw] the last save of a lost map failed", err);
+        s.notify.error(
+          "This map was opened in another tab, and your last change was not saved. Save the map to a file to keep it.",
+        );
+        return;
+      }
+      if (isCurrent(next.id)) {
+        s.notify.error(
+          "This map was opened in another tab. This tab is read-only now; reload it to edit here.",
+        );
+      }
+    });
+  };
+
+  /**
+   * The question can wait for minutes while the other tab saves. Open the
+   * slot again if it is newer than what this tab shows, unless there is an
+   * edit here: then the next save asks. False when it could not be opened;
+   * this tab is then read-only.
+   */
+  const showNewest = async (id: string): Promise<boolean> => {
+    try {
+      const moved = await store.movedOn(id);
+      if (!isCurrent(id) || !moved || s.history.dirty) {
+        return true;
+      }
+      // An edit made while the copy is read would be lost.
+      persistence().setReadOnly(true);
+      const newest = await store.read(id);
+      const { api, map } = s.view.getState();
+      if (!newest || !api || !isCurrent(id)) {
+        return true;
+      }
+      const admitted = await admit(newest, "file");
+      if (!admitted.ok) {
+        throw new Error(admitted.reason);
+      }
+      const opened = await loadDocument(admitted, api, {
+        map,
+        onDropped: (message) => s.notify.error(message),
+      });
+      if (!opened) {
+        throw new Error("another open overtook it");
+      }
+      return true;
+    } catch (err) {
+      if (!isCurrent(id)) {
+        return false;
+      }
+      console.warn("[atlasdraw] could not open the newest copy", err);
       persistence().setReadOnly(true);
       s.notify.error(
-        "This map was opened in another tab. This tab is read-only now; reload it to edit here.",
+        "The newest copy of this map could not be opened. This tab shows an older copy, read-only. Reload it to try again.",
       );
-    });
+      return false;
+    }
   };
 
   const hold = async (id: string) => {
@@ -150,20 +224,25 @@ export function holdOpenMaps(
     }
     if (!takeOver) {
       persistence().setReadOnly(true);
+      await showNewest(id);
       return;
     }
     const stolen = await store.claim(id, { steal: true });
+    const newest = stolen.kind === "lease" && (await showNewest(id));
     if (!isCurrent(id)) {
       if (stolen.kind === "lease") {
         stolen.release();
       }
       return;
     }
-    if (stolen.kind === "lease") {
+    if (stolen.kind === "lease" && newest) {
       take(stolen);
-    } else {
-      persistence().setReadOnly(true);
+      return;
     }
+    if (stolen.kind === "lease") {
+      stolen.release();
+    }
+    persistence().setReadOnly(true);
   };
 
   const unfollow = followDocument((doc) => {

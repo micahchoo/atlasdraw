@@ -115,6 +115,9 @@ Atlasdraw is now a static app. The link is the map
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.
+- "Take over" and "Open read-only" showed the map as it was before the question,
+  not what the other tab had saved since. Now they show the newest saved copy,
+  and the tab that loses the map saves its last edit first.
 - A hidden shape still counted: a shared map and Ctrl+0 zoomed out to make room
   for it, and Delete right after you hid it removed it. Now both frame only what
   shows, and a shape you hide is no longer selected. The Share window says how
