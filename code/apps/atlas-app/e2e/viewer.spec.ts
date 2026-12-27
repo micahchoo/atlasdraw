@@ -380,13 +380,13 @@ test("? opens no help in the viewer: it has no editor keys to explain", async ({
   }
 });
 
-test("a share link asks for the basemap's tile index before the map code arrives", async ({
+test("a share link asks for the basemap's tile index before its scripts arrive", async ({
   page,
 }) => {
   const url = await shareRectangle(page);
   const viewer = await page.context().newPage();
-  // The viewer's code never comes, so only the page's entry can ask.
-  await viewer.route("**/components/EmbedView.tsx*", () => {});
+  // The entry script never comes, so only the page itself can ask.
+  await viewer.route("**/src/main.tsx*", () => {});
   const index = viewer.waitForRequest("https://tiles.openfreemap.org/planet", {
     timeout: 15_000,
   });
@@ -394,7 +394,7 @@ test("a share link asks for the basemap's tile index before the map code arrives
   await index;
 });
 
-test("a share link at street zoom asks for its street tile before the map code arrives, and once", async ({
+test("a share link at street zoom asks for its street tile before its scripts arrive, and once", async ({
   page,
 }) => {
   await openEditor(page);
@@ -423,10 +423,10 @@ test("a share link at street zoom asks for its street tile before the map code a
     tiles.push(new URL(route.request().url()).pathname);
     return route.fulfill({ status: 200, body: "" });
   });
-  // The viewer's code waits, so only the page's entry can ask.
+  // The entry script waits, so only the page itself can ask.
   let sendCode!: () => void;
   const held = new Promise<void>((resolve) => (sendCode = resolve));
-  await viewer.route("**/components/EmbedView.tsx*", async (route) => {
+  await viewer.route("**/src/main.tsx*", async (route) => {
     await held;
     await route.continue();
   });

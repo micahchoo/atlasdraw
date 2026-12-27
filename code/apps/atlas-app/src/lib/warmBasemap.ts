@@ -7,6 +7,10 @@
 // asks for the tile under its middle too, the last big file before the reader
 // sees streets.
 //
+// The build compiles this file to an inline script in index.html
+// (earlyBasemapScript.ts): on a line with a long round trip the entry script
+// comes seconds after the page. So keep every import small.
+//
 // The request is not a tag in index.html, because the page may speak to
 // OpenFreeMap only when the map shows it
 // (docs/architecture/adr/0006-telemetry.md), and only the link says that.
@@ -14,8 +18,9 @@
 // By its own path: the package index brings MapLibre.
 import { askEarly } from "@atlasdraw/basemap/src/early-tile";
 
-import { getAppConfig } from "../config/app-config";
 import { parseRoute } from "../routes";
+
+import type { AppConfig } from "../config/app-config";
 
 /** The `url` of the vector source in the default basemap's style. */
 const TILE_INDEX = "https://tiles.openfreemap.org/planet";
@@ -54,7 +59,7 @@ function tileAt(template: string, z: number, lng: number, lat: number): string {
 
 /** The first part of a `v3:` link's text. Throws when it is damaged. */
 async function headOf(map: string): Promise<string> {
-  // Not unpackLink or base64UrlToUint8Array: the entry stays free of the
+  // Not unpackLink or base64UrlToUint8Array: the page stays free of the
   // @atlasdraw/data package, which brings the zip code.
   const head = map.slice(3, 3 + HEAD_CHARS);
   const text = atob(head.replace(/-/g, "+").replace(/_/g, "/"));
@@ -68,13 +73,12 @@ async function headOf(map: string): Promise<string> {
 
 /** Never rejects: useBasemapStyle asks again and handles every failure. */
 export async function warmBasemap(
+  { embedEnabled }: Pick<AppConfig, "embedEnabled">,
   location: { pathname: string; hash: string } = window.location,
 ): Promise<void> {
   try {
     const route = parseRoute(location);
-    const { allowRemoteBasemaps, embedEnabled } = getAppConfig();
     if (
-      !allowRemoteBasemaps ||
       route.kind === "editor" ||
       (route.kind === "embed" && !embedEnabled) ||
       !route.map?.startsWith("v3:")

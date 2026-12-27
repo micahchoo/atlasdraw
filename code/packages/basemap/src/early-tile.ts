@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// A street tile that the page asks for before the map code is here. The page's
-// entry imports this file by its own path, so nothing here may import MapLibre.
+// A street tile that the page asks for before the map code is here. This file
+// runs twice: in an inline script of the page, which asks, and in the map's
+// code, which takes the tile over. So the tile is on the page, not in this
+// module, and nothing here may import MapLibre.
 
 interface EarlyTile {
   url: string;
@@ -10,7 +12,7 @@ interface EarlyTile {
   onBytes?: () => void;
 }
 
-let early: EarlyTile | undefined;
+const page = globalThis as { __atlasdrawEarlyTile?: EarlyTile };
 
 /**
  * The whole body of an answer. Calls `onBytes` now, for the headers, and then
@@ -45,7 +47,7 @@ export function askEarly(url: string): void {
       // The map asks again itself, and handles every failure.
       .catch(() => {}),
   };
-  early = tile;
+  page.__atlasdrawEarlyTile = tile;
 }
 
 /**
@@ -58,10 +60,11 @@ export async function takeEarly(
   signal: AbortSignal,
   onBytes: () => void,
 ): Promise<ArrayBuffer | void> {
+  const early = page.__atlasdrawEarlyTile;
   if (early?.url === url) {
     const { stop, bytes } = early;
     early.onBytes = onBytes;
-    early = undefined;
+    page.__atlasdrawEarlyTile = undefined;
     signal.addEventListener("abort", () => stop.abort());
     return bytes;
   }

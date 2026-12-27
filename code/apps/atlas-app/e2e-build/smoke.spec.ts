@@ -360,16 +360,23 @@ async function shareJapaneseNote(page: Page): Promise<string> {
   return page.getByTestId("share-dialog-url").inputValue();
 }
 
-/** The same map with its note 8 pixels high. */
-function withSmallNote(url: string): string {
+/** A link to the same map after `edit`. */
+function editLink(url: string, edit: (map: any) => object): string {
   const [page, packed] = url.split("v3:");
   const map = JSON.parse(
     inflateRawSync(Buffer.from(packed, "base64url")).toString(),
   );
-  const [note] = map.elements;
-  note.fontSize = 8 * note.unit;
-  const bytes = deflateRawSync(JSON.stringify(map));
+  const bytes = deflateRawSync(JSON.stringify(edit(map)));
   return `${page}v3:${bytes.toString("base64url")}`;
+}
+
+/** The same map with its note 8 pixels high. */
+function withSmallNote(url: string): string {
+  return editLink(url, (map) => {
+    const [note] = map.elements;
+    note.fontSize = 8 * note.unit;
+    return map;
+  });
 }
 
 /** How many faces of the CJK font the page knows, and how many it has. */
@@ -408,6 +415,95 @@ async function holdTiles(page: Page) {
   });
   return answer;
 }
+
+/** Hold the entry script back until `send` is called. */
+async function holdEntry(page: Page) {
+  let send!: () => void;
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route(/\/assets\/index-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return send;
+}
+
+/**
+ * The map's one rectangle at the Belem Tower in Lisbon, at street zoom, on the
+ * default basemap or another one.
+ */
+function atStreetZoom(url: string, basemap?: string): string {
+  const [lng, lat, zoom] = [-9.1468, 38.7062, 17];
+  // The drawing's coordinates: Web Mercator, with 2^31 units round the Earth.
+  const north = Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI);
+  const unit = 2 ** (22 - zoom);
+  return editLink(url, ({ elements: [rectangle] }) => ({
+    ...(basemap ? { basemap } : {}),
+    camera: [lng, lat, zoom],
+    elements: [
+      {
+        ...rectangle,
+        unit,
+        x: Math.round((lng / 360) * 2 ** 31),
+        y: Math.round(-north * 2 ** 31),
+        width: 160 * unit,
+        height: 120 * unit,
+      },
+    ],
+  }));
+}
+
+test("a shared street map asks for its tile before the scripts arrive, and once", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page);
+  const url = atStreetZoom(await shareLink(page));
+  const viewer = await page.context().newPage();
+  const seen = await watch(viewer);
+  (await holdTiles(viewer))();
+  const tiles: string[] = [];
+  viewer.on("request", (r) => {
+    if (r.url().endsWith(".pbf")) {
+      tiles.push(new URL(r.url()).pathname);
+    }
+  });
+  const sendEntry = await holdEntry(viewer);
+  await viewer.goto(url, { waitUntil: "commit" });
+  await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
+
+  sendEntry();
+  await expect.poll(() => paintedBox(viewer)).not.toBeNull();
+  await viewer.waitForTimeout(1500);
+  expect(tiles).toEqual(["/planet/14/7775/6278.pbf"]);
+  await expectClean(viewer, seen);
+});
+
+test("the editor, and a link with another basemap, ask no tile host before the scripts arrive", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await drawRectangle(page);
+  const url = await shareLink(page);
+  const own = new URL(url).origin;
+  for (const address of [
+    atStreetZoom(url).replace("/m#", "/#open:"),
+    atStreetZoom(url, "osm"),
+  ]) {
+    const visitor = await page.context().newPage();
+    const foreign: string[] = [];
+    visitor.on("request", (r) => {
+      if (r.url().startsWith("http") && !r.url().startsWith(own)) {
+        foreign.push(r.url());
+      }
+    });
+    await holdEntry(visitor);
+    await visitor.goto(address, { waitUntil: "commit" });
+    await expect(visitor.locator("#boot-shell")).toBeVisible();
+    await visitor.waitForTimeout(1000);
+    expect(foreign, address).toEqual([]);
+    await visitor.close();
+  }
+});
 
 test("a shared map with Japanese text shows it at once, and loads its font after the map's tiles", async ({
   page,

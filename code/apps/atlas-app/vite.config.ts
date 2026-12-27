@@ -6,13 +6,14 @@ import zlib from "zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import type { IndexHtmlTransformContext } from "vite";
+import type { IndexHtmlTransformContext, ResolvedConfig } from "vite";
 
 import {
   contentSecurityPolicy,
   inlineScripts,
   withPolicyMeta,
 } from "./src/lib/contentSecurityPolicy";
+import { earlyBasemapScript } from "./src/lib/earlyBasemapScript";
 
 // AboutDialog (T14) needs version + build hash. Read from atlas-app's
 // package.json and a short git rev at config time; fall back to "unknown"
@@ -222,6 +223,36 @@ const routePagesPlugin = {
   },
 };
 
+// The script that asks for a shared map's streets before the entry script is
+// here, in place of the comment in index.html. The dev server has it too. It
+// comes before cspPlugin, which allows each inline script by its hash.
+const EARLY_BASEMAP_MARK = /<!-- early-basemap:[\s\S]*?-->/;
+const earlyBasemapPlugin = (() => {
+  let config: ResolvedConfig;
+  return {
+    name: "atlasdraw-early-basemap",
+    configResolved(resolved: ResolvedConfig) {
+      config = resolved;
+    },
+    transformIndexHtml: {
+      order: "post" as const,
+      async handler(html: string) {
+        if (!EARLY_BASEMAP_MARK.test(html)) {
+          throw new Error("index.html has no early-basemap comment");
+        }
+        const script = await earlyBasemapScript({
+          env: config.env,
+          base: config.base,
+          target: config.build.target || undefined,
+        });
+        return html.replace(EARLY_BASEMAP_MARK, () =>
+          script ? `<script>${script}</script>` : "",
+        );
+      },
+    },
+  };
+})();
+
 // The page's content security policy, as a <meta> element in index.html,
 // made from the build's own configuration and the basemap styles it ships.
 // See src/lib/contentSecurityPolicy.ts. Build only: the dev server needs
@@ -430,6 +461,7 @@ export default defineConfig({
     maplibreWorkerPlugin,
     pdfWriterUrlPlugin,
     copyPublicAssetsPlugin,
+    earlyBasemapPlugin,
     cspPlugin,
     preloadSharedPlugin,
     routePagesPlugin,
