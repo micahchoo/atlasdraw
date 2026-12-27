@@ -17,6 +17,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useMapOverlays.ts
   - code/packages/element/src/atlasPin.ts
   - code/packages/element/src/atlasNote.ts
+  - code/packages/excalidraw/clipboard.ts
 tags: [pins, security, files]
 priority: high
 source: hand-written
@@ -37,7 +38,9 @@ not write.
   drawing's files: the file gate (`documentGate.ts`) and the save
   (`documentIO.ts`). Each asks
   `elementFileIds(el)`, never `el.fileId`. A new collector that reads
-  `fileId` drops every pin photo as unused, with no error.
+  `fileId` drops every pin photo as unused, with no error. The fork cannot
+  import the app, so its copy (`excalidraw/clipboard.ts`) asks `pinPhotoId`
+  (`atlasPin.ts`), the reader `readPinDetails` uses too.
 - **The popup shows only a `data:image/` photo** (`photoUrlOf`), never a
   URL of another host.
 - **A photo is shrunk when it is picked** (`lib/pinPhoto.ts`), and the map

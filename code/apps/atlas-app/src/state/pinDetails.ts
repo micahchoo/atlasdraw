@@ -25,6 +25,7 @@ import {
   isAtlasHidden,
   isPin,
   newElementWith,
+  pinPhotoId,
 } from "@atlasdraw/element";
 import { sceneUnitsPerPixel, toScene, type WorldFrame } from "@atlasdraw/geo";
 
@@ -40,8 +41,6 @@ export const PIN_LIMITS = {
   title: 200,
   description: 100_000,
   link: 2_048,
-  /** A file id, as recordChecks.ts caps it. */
-  photo: 256,
 } as const;
 
 export interface PinDetails {
@@ -100,7 +99,7 @@ export function readPinDetails(customData: unknown): PinDetails {
     title: text(pin.title, PIN_LIMITS.title),
     description: text(pin.description, PIN_LIMITS.description),
     link,
-    photo: text(pin.photo, PIN_LIMITS.photo),
+    photo: pinPhotoId(customData) ?? undefined,
   };
   return Object.fromEntries(
     Object.entries(details).filter(([, v]) => v !== undefined),
