@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -822,6 +823,26 @@ describe("LayerPanel in a read-only tab", () => {
     expect(screen.getByTestId("layer-panel-body").textContent).toContain(
       "This tab is read-only. Reload it to edit here.",
     );
+  });
+
+  it("a row dropped after the tab lost the map stays where it was", () => {
+    seedTwo();
+    const session = testSession();
+    render(withSession(<LayerPanel />, session));
+    const target = screen.getByTestId("layer-row-el-2");
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => "el-1",
+      setDragImage: () => {},
+    };
+    fireEvent.dragStart(screen.getByTestId("layer-drag-el-1"), {
+      dataTransfer,
+    });
+    fireEvent.dragOver(target, { dataTransfer, clientY: 1000 });
+    act(() => session.persistence.getState().setReadOnly(true));
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(sceneAnnotationIds()).toEqual(["el-1", "el-2"]);
   });
 
   it("the row menu keeps what only looks or exports", () => {

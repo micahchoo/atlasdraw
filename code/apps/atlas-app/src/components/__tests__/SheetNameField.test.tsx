@@ -133,5 +133,8 @@ describe("SheetNameField in a read-only tab", () => {
     rerender(<SheetNameField readOnly />);
     fireEvent(window, new Event("pagehide"));
     expect(commands()).toBe(0);
+    // The next map this tab opens can be edited: the old name is not for it.
+    rerender(<SheetNameField />);
+    expect(screen.queryByTestId("collar-sheet-name-input")).toBeNull();
   });
 });

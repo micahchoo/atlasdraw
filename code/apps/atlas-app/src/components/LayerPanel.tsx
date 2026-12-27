@@ -314,7 +314,8 @@ function SortableRow({
       e.preventDefault();
       setDragOverPos(null);
       const draggedId = e.dataTransfer.getData("text/plain");
-      if (!draggedId || draggedId === id) {
+      // Another tab can take the map in the middle of a drag.
+      if (!draggedId || draggedId === id || readOnly) {
         return;
       }
 
@@ -335,7 +336,7 @@ function SortableRow({
 
       mutators.reorder(draggedId, nextIndex);
     },
-    [id, allIds, mutators, dragOverPos],
+    [id, allIds, mutators, dragOverPos, readOnly],
   );
 
   // Bounds are the section's, not the whole panel's: a row can only move within

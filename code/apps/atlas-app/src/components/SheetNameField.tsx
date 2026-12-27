@@ -34,8 +34,14 @@ export function SheetNameField({ readOnly = false }: { readOnly?: boolean }) {
   // which is a state the user can legitimately be in mid-edit.
   const [draft, setDraft] = useState<string | null>(null);
 
+  // Another tab took the map: the typed name must not come back on the next
+  // map this tab opens. Set in render, so no frame shows the field.
+  if (readOnly && draft !== null) {
+    setDraft(null);
+  }
+
   const commit = useCallback(() => {
-    if (draft === null || readOnly) {
+    if (draft === null) {
       return;
     }
     const next = draft.trim();
@@ -45,7 +51,7 @@ export function SheetNameField({ readOnly = false }: { readOnly?: boolean }) {
     if (next !== "" && next !== title) {
       dispatch({ type: "rename-document", title: next });
     }
-  }, [draft, readOnly, title]);
+  }, [draft, title]);
   useCommitOnLeave(commit);
 
   // select() focuses the element too, but the explicit focus() keeps the
@@ -55,7 +61,7 @@ export function SheetNameField({ readOnly = false }: { readOnly?: boolean }) {
     el?.select();
   }, []);
 
-  if (draft === null || readOnly) {
+  if (draft === null) {
     return (
       <button
         type="button"
