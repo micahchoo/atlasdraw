@@ -1,6 +1,8 @@
 ---
 paths:
   - code/apps/atlas-app/playwright.build.config.ts
+  - code/apps/atlas-app/playwright.config.ts
+  - code/apps/atlas-app/e2e/**
   - code/apps/atlas-app/e2e-build/**
   - code/apps/atlas-app/src/hooks/useDevHandles.ts
   - code/apps/atlas-app/vite.config.ts
@@ -33,5 +35,10 @@ The build has no `window.__atlasdraw__`; a smoke test says so.
 - **Do not edit source while a dev e2e run is live.** The dev server
   reloads the page under the test; 4 of 87 failed that way on 2026-10-01
   and all passed on a quiet tree.
+- **CI runs `e2e/` on a development build, not on the dev server**
+  (`playwright.config.ts`). A test there that holds or drops a script must
+  match its built name too: `ENTRY_SCRIPT` in `viewer.spec.ts`. A pattern
+  that matches only `/src/` holds nothing on CI, and the test then passes
+  without its claim. That build has no content security policy.
 
 Verify: `npx playwright test --config=playwright.build.config.ts`.

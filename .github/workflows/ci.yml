@@ -89,17 +89,18 @@ jobs:
       - run: yarn test:app --watch=false
 
   e2e:
-    name: Browser tests on the dev server (chromium, ${{ matrix.shard }}/${{ strategy.job-total }})
+    name: Browser tests (chromium, ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
-    # The longest job, so it is split. Each shard has its own runner and its
-    # own dev server, which its two workers share (playwright.config.ts).
-    # Seven: an eighth saves almost nothing, and a run already takes 11 of the
-    # 20 jobs that GitHub's free plan runs at once.
+    # The longest job, so it is split. Each shard has its own runner, which
+    # makes a development build and serves it to its workers
+    # (playwright.config.ts). Eight: the other jobs of a run take about as
+    # long as one of eight, so more shards would not end a run sooner. A run
+    # takes 12 of the 20 jobs that GitHub's free plan runs at once.
     # strategy.job-total is the length of the list, so every test has a shard.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: code
