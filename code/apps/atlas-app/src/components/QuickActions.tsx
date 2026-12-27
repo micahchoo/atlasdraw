@@ -96,11 +96,6 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
     );
   }, [actions, query]);
 
-  // Reset selection when filter changes.
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [filtered]);
-
   // While a search runs, `results` still answer the words before these: Enter
   // must not fly there.
   const places = useMemo<QuickAction[]>(
@@ -198,7 +193,12 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
           aria-activedescendant={active ? optionId(selectedIndex) : undefined}
           placeholder="Search actions and places…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            // Here, not when `actions` changes: the app makes that list again
+            // behind the palette, and a press of an arrow key was then lost.
+            setSelectedIndex(0);
+          }}
           onKeyDown={handleKeyDown}
           autoFocus
           data-testid="quick-actions-search"
