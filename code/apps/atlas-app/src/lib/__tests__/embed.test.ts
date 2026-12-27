@@ -13,6 +13,8 @@ import {
   type EmbedChoices,
 } from "../embed";
 
+import type { ExcalidrawElement } from "@atlasdraw/element/types";
+
 import type { OverlayEntry } from "../../state/document";
 
 describe("parseEmbedOptions", () => {
@@ -105,17 +107,25 @@ describe("embedSnippet", () => {
 
 describe("contentBox", () => {
   const world = documentFrame(10, 50);
-  const rect = (lng0: number, lat0: number, lng1: number, lat1: number) => {
+  const rect = (
+    lng0: number,
+    lat0: number,
+    lng1: number,
+    lat1: number,
+    fields: Partial<ExcalidrawElement> = {},
+  ) => {
     const a = toScene(world, lng0, lat0);
     const b = toScene(world, lng1, lat1);
     return {
+      id: `${lng0},${lat0}`,
       type: "rectangle",
       x: a.x,
       y: a.y,
       width: b.x - a.x,
       height: b.y - a.y,
       angle: 0,
-    };
+      ...fields,
+    } as ExcalidrawElement;
   };
   const data = (id: string, visible = true): OverlayEntry =>
     ({
@@ -133,6 +143,27 @@ describe("contentBox", () => {
     expect(
       contentBox({ world, overlays: [], featureCollections: {} }, []),
     ).toBeNull();
+  });
+
+  it("leaves out a hidden shape and the text bound to it", () => {
+    const empty = { world, overlays: [], featureCollections: {} };
+    const shown = rect(10, 50, 11, 49);
+    const hidden = [
+      rect(135, 35, 136, 34, {
+        id: "far",
+        customData: { atlas: { hidden: true } },
+      }),
+      rect(135.2, 34.8, 135.8, 34.2, {
+        type: "text",
+        containerId: "far",
+      } as Partial<ExcalidrawElement>),
+    ];
+
+    expect(contentBox(empty, [shown, ...hidden])).toEqual(
+      contentBox(empty, [shown]),
+    );
+    // Nothing in view: the reader gets the saved view.
+    expect(contentBox(empty, hidden)).toBeNull();
   });
 
   it("joins the drawing, the visible data layers and the visible rasters", () => {
