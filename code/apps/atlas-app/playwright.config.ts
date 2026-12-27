@@ -37,7 +37,9 @@ export default defineConfig({
     timeout: 10_000,
   },
   fullyParallel: true,
-  workers: 2,
+  // Three on CI: with two, the slowest shard took a minute or more longer. The
+  // cost is that a test which must beat a timer needs its retry more often.
+  workers: process.env.CI ? 3 : 2,
   // One retry on CI: one slow boot must not fail CI and so block the Pages
   // deploy. The failed try keeps its trace and video.
   retries: process.env.CI ? 1 : 0,
