@@ -140,6 +140,50 @@ for (const size of [UPRIGHT, SIDEWAYS]) {
     await page.context().close();
   });
 
+  test(`${name}: an import shows the places, not the Layers panel over them`, async ({
+    browser,
+  }) => {
+    const page = await phone(browser, size);
+    await page.getByTestId("main-menu-trigger").tap();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByText("Import data…").tap();
+    await (
+      await chooser
+    ).setFiles({
+      name: "wells.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("name,lat,lng\nA,48.85,2.35\nB,48.86,2.36"),
+    });
+    await expect(page.getByText(/places imported/)).toBeVisible();
+    // The camera is on the places: the panel had its time to open.
+    const plate = await plateOf(page);
+    await expect
+      .poll(() =>
+        page.evaluate(({ width, height }) => {
+          const { map } = (
+            window as unknown as { __atlasdraw__: AtlasdrawHook }
+          ).__atlasdraw__;
+          const inView = ([lng, lat]: [number, number]) => {
+            const { x, y } = map.project([lng, lat]);
+            return x > 0 && x < width && y > 0 && y < height;
+          };
+          return (
+            map.getZoom() > 12 && inView([2.35, 48.85]) && inView([2.36, 48.86])
+          );
+        }, plate),
+      )
+      .toBe(true);
+    await shot(page, `import-${name}`);
+    await expect(page.locator(".sidebar")).toBeHidden();
+    expect(await uncovered(page.getByTestId("map-editor-root"))).toBe(true);
+    // The new layer is one tap away.
+    await page.getByTestId("sheet-rail-layers").tap();
+    await expect(
+      page.locator('[data-testid^="layer-disclosure-dl:"]'),
+    ).toHaveCount(1);
+    await page.context().close();
+  });
+
   test(`${name}: the delete button shows when a shape is selected`, async ({
     browser,
   }) => {
