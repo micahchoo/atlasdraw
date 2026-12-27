@@ -12,8 +12,9 @@ on:
     branches: [main]
   workflow_call:
 
+# A re-run has a group of its own: see main.yml.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ github.run_attempt > 1 && format('-again-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 # In a public pull request Yarn asks the registry about every package in the

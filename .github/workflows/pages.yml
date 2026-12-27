@@ -19,9 +19,12 @@ permissions:
   pages: write
   id-token: write
 
+# `queue: max`: by default a new run takes the place of the one that waits, and
+# the new one can be a run that deploys nothing.
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   # "Re-run" of an old green run starts this workflow too, for the old commit,

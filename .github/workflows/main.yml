@@ -14,8 +14,10 @@ on:
 
 # Cancel here too, not only in ci.yml: an older run that ends after a newer one
 # would deploy the older commit last. The group must not be the one in ci.yml.
+# A re-run has a group of its own, there too: a re-run of an old commit must not
+# cancel the run of the newest one.
 concurrency:
-  group: main
+  group: main${{ github.run_attempt > 1 && format('-again-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
