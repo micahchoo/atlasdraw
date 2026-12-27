@@ -3,6 +3,9 @@ paths:
   - code/apps/atlas-app/nginx.conf
   - code/apps/atlas-app/Dockerfile
   - .github/workflows/publish-docker.yml
+  - code/apps/atlas-app/public/sw.js
+  - code/apps/atlas-app/src/main.tsx
+  - code/apps/atlas-app/e2e-build/asset-worker.spec.ts
 tags: [performance, caching, deploy]
 priority: normal
 source: hand-written
@@ -60,3 +63,39 @@ for every `.js/.css/.html/.svg/.json` over 1 KB; `gzip_static on` serves them.
   checks both.
 - GitHub Pages ignores siblings and compresses on its own. The
   siblings exist for the nginx path only.
+
+## The asset worker
+
+GitHub Pages lets a browser keep a file for 10 minutes; then the browser asks
+again. Pages serves the site from two copies, unpacked some seconds apart, and
+the ETag holds that time. When the other copy answers, an unchanged file comes
+again in full (326 kB for the map's code). `public/sw.js` stops those
+questions: a hashed file that the browser has stored is used without one.
+
+- **Only GET requests under `assets/`.** Those names hold a hash. A page
+  navigation must stay with the browser: `index.html` is how a visitor gets a
+  new deploy. `data/` and `basemap/` have no hash in their names.
+- **No Cache Storage.** The browser's own cache is the only store, so there is
+  no list of files and nothing to clean up. The worker does not open the app
+  without a connection.
+- **Keep the second request when the answer is not ok.** The browser stores a
+  404 from the middle of a deploy. Without the second request that 404 is used
+  again and again, and the map does not open.
+- **It does not take over the page that installs it** (no `clients.claim`), so
+  the first visit is as before.
+- **To remove it, do not delete `sw.js`.** A browser that has the worker keeps
+  it when the file is gone. Take the registration out of `main.tsx`, and
+  replace the text of `sw.js` with this. Leave that file in place for good:
+
+  ```js
+  self.addEventListener("install", () => self.skipWaiting());
+  self.addEventListener("activate", (event) =>
+    event.waitUntil(self.registration.unregister())
+  );
+  ```
+
+  The browser looks for a new `sw.js` at each visit, so the worker is gone
+  after one visit.
+
+`e2e-build/asset-worker.spec.ts` checks a second visit, a new deploy, a
+stored 404 and the removal, in Chromium.

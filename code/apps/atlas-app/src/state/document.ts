@@ -731,15 +731,24 @@ export function createDocument(
  * Which document is open. Opening a file replaces the Document; nothing
  * edits the identity of the one that is open.
  */
-export type DocumentStore = StoreApi<{ doc: Document }>;
+export type DocumentStore = StoreApi<OpenDocument>;
+
+interface OpenDocument {
+  doc: Document;
+  /**
+   * The id of the document that `doc` carries on, when it took its place and
+   * the user did not leave the map (`openDocument`'s `sameMap`).
+   */
+  carriesOn?: string;
+}
 
 /** A store with a new, empty document open. */
 export function createDocumentStore(): DocumentStore {
-  return createStore<{ doc: Document }>()(() => ({ doc: createDocument() }));
+  return createStore<OpenDocument>()(() => ({ doc: createDocument() }));
 }
 
 /** The editor's open document. */
-export const useDocumentStore = create<{ doc: Document }>(() => ({
+export const useDocumentStore = create<OpenDocument>(() => ({
   doc: createDocument(),
 }));
 
@@ -749,15 +758,38 @@ export function currentDocument(): Document {
 
 /**
  * Open `doc` in the editor. The document it replaces keeps the drawing it
- * had: the editor is about to show another.
+ * had: the editor is about to show another. `sameMap`: to the user it is
+ * still the map they were in, though its id is new (`onMapLeft`).
  */
-export function openDocument(doc: Document): void {
+export function openDocument(
+  doc: Document,
+  options: { sameMap?: boolean } = {},
+): void {
   const before = currentDocument();
   if (before !== doc) {
     sceneHolds.get(before)?.freeze();
     sceneHolds.get(doc)?.thaw();
   }
-  useDocumentStore.setState({ doc });
+  useDocumentStore.setState({
+    doc,
+    carriesOn: options.sameMap ? before.id : undefined,
+  });
+}
+
+/**
+ * Call `listener` when the user leaves the open map for another one. Work
+ * that takes time and ends in a change of the map stops on it. Returns the
+ * unsubscribe function.
+ */
+export function onMapLeft(
+  store: DocumentStore,
+  listener: () => void,
+): () => void {
+  return store.subscribe(({ doc, carriesOn }, { doc: before }) => {
+    if (doc.id !== before.id && carriesOn !== before.id) {
+      listener();
+    }
+  });
 }
 
 /**

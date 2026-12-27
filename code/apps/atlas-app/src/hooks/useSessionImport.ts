@@ -2,7 +2,8 @@
 //
 // The editor's data import: a drop on the plate, and the "Import data…"
 // command, through one pipeline (useDataFileImport). Imported layers go
-// into the open document.
+// into the map the import was started in: when the user opens another map,
+// the import stops.
 //
 // A first import opens the Layers panel, once per editor, unless the user
 // has opened or closed the panel already: after that, their choice wins.
@@ -20,6 +21,8 @@ import { fitMapToBox } from "../lib/fitMapToContent";
 import { isPhoneScreen } from "../lib/phoneScreen";
 
 import { useDataFileImport } from "./useDataFileImport";
+
+import { onMapLeft } from "../state/document";
 
 import type { EditorSession } from "../session/EditorSession";
 import type { DocumentCommand } from "../state/document";
@@ -85,12 +88,18 @@ export function useSessionImport(
     [openPanel, session],
   );
 
+  const watchMapLeft = useCallback(
+    (listener: () => void) => onMapLeft(session.store, listener),
+    [session],
+  );
+
   const { importFile } = useDataFileImport(
     rootRef,
     addDataLayer,
     onImported,
     addRasterLayer,
     session.view.getState().ask,
+    watchMapLeft,
   );
   useEffect(() => {
     session.view.setState({ importFile });
