@@ -16,7 +16,7 @@ test.use({
   // The export is at 2x. A screen at 1x has not loaded the 2x icons yet.
   deviceScaleFactor: 1.5,
   // No other host, so the map is the bundled one. Not page.route(): that turns
-  // off the cache, which has to answer for the letters and the icons.
+  // off the cache, which has to answer for the icons.
   launchOptions: {
     args: ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"],
   },
@@ -33,12 +33,12 @@ test("a drawn map is exported after the connection is lost", async ({
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("main-menu-export").click();
   await page.getByTestId("export-format-png").click();
-  // The map is drawn: its tiles and letters came, and nothing more comes.
+  // The map is drawn: its tiles came, and nothing more comes.
   await expect(async () => {
     const before = loaded.length;
     await page.waitForTimeout(1000);
     expect(loaded.length).toBe(before);
-    expect(loaded.join("\n")).toMatch(/\.pmtiles\n[^]*\.pbf/);
+    expect(loaded.join("\n")).toContain(".pmtiles");
   }).toPass();
 
   await context.setOffline(true);

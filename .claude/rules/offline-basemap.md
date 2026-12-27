@@ -20,7 +20,7 @@ source: hand-written
 # An offline basemap fetches from this origin only
 
 A basemap with `requiresRemote: false` must draw with every other host
-unreachable: tiles, label glyphs and sprite. Before R8c (2026-10-01) the
+unreachable: tiles, label letters and sprite. Before R8c (2026-10-01) the
 Light and Dark styles loaded glyphs from `protomaps.github.io`. Offline, the
 map drew roads and water and no name, and only the console said why.
 
@@ -42,15 +42,19 @@ map drew roads and water and no name, and only the console said why.
   a layout and checks the stacks and sprite sheets against the files.
 - **Regenerate the styles with `node scripts/build-styles.mjs`**, never by
   hand. It refetches "Bright" verbatim; check its diff.
-- **A remote style loses its glyphs URL when it is resolved**
+- **Every style loses its glyphs URL when it is resolved**
   (`style-builder.ts`). MapLibre then draws the labels in the device's own
-  font. With the URL, the map stayed blank until about 20 font files
-  (0.9 MB) came. So a missing `glyphs` does not mean "no labels":
-  `mapOverlays.ts#labelFontOf` reads the label layers instead.
-- **The URL stays when `canDrawLetters()` is false. Keep that check.**
-  MapLibre reads each letter back from a canvas, and Firefox with
-  `privacy.resistFingerprinting` answers with noise and no error: every name
-  was a row of grey blocks. No Chromium test sees this.
+  font. With the URL, the map stayed blank until the last font file came:
+  about 20 (0.9 MB) for Bright, 3 to 12 for Light and Dark. So a missing
+  `glyphs` does not mean "no labels": `mapOverlays.ts#labelFontOf` reads the
+  label layers instead.
+- **`["get","pgf:name"]` goes away with the URL.** It holds codes for the
+  bundled Devanagari font, not text, so the resolved style reads `name`. The
+  JSON files keep `pgf:name`, for the browsers that keep the URL.
+- **The URL and the bundled fonts stay for a browser where `canDrawLetters()`
+  is false. Keep that check.** MapLibre reads each letter back from a canvas,
+  and Firefox with `privacy.resistFingerprinting` answers with noise and no
+  error: every name was a row of grey blocks. No Chromium test sees this.
 - **A remote style loses its `sprite` too, until the files are here**
   (`useBasemapStyle.ts#addSpriteLater`). MapLibre holds a tile with an icon
   back, roads and names included, until the sprite comes, with no time limit.
@@ -80,9 +84,9 @@ map drew roads and water and no name, and only the console said why.
 - **A font that no layer of the live style uses is not asked for**
   (`MapCanvas.tsx#refuseOldFont`). A worker can still read a tile of the last
   style when the style changes, and MapLibre sends that tile's glyph request to
-  the new style's glyphs URL. The first pins are on the empty map in "Noto Sans
-  Bold", which the bundled folder does not have: a 404 in 27 of 184 test
-  loads.
+  the new style's glyphs URL, if it kept one. The first pins are on the empty
+  map in "Noto Sans Bold", which the bundled folder does not have: a 404 in 27
+  of 184 test loads.
 - **The map has an "error" listener now, so MapLibre prints no error itself.**
   `askAgainForTiles` prints each one. Keep that line, or a broken style fails
   with nothing in the console.
