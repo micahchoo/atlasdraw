@@ -1,8 +1,8 @@
 # Handoff (2026-12-25)
 
 Atlasdraw is a static app with no server
-(`docs/architecture/adr/0021-the-link-is-the-map.md`). A push to `main` runs CI
-and then deploys <https://micahchoo.github.io/atlasdraw/>.
+(`docs/architecture/adr/0021-the-link-is-the-map.md`). A push to `main` runs CI,
+unless a pull request already tested the same files, and then deploys <https://micahchoo.github.io/atlasdraw/>.
 
 ## Next
 

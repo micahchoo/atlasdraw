@@ -4,7 +4,7 @@ CI and developer scripts for Atlasdraw. Run them from `code/`; the two shell che
 
 ## check-license.sh
 
-Validates that every workspace `package.json` declares the correct `"license"` field per ADR 0002 (license split). Run on every PR and push to `main`.
+Validates that every workspace `package.json` declares the correct `"license"` field per ADR 0002 (license split). CI runs it.
 
 Expected values:
 
@@ -22,4 +22,4 @@ Fails if the source or a `package.json` in `apps/` or `packages/`, or the root `
 
 ## When CI runs these
 
-The `check` job of `.github/workflows/ci.yml` runs `check-license.sh`, `check-telemetry.sh` and `find-unfalsifiable-tests.mjs` (through `yarn test:falsifiable`) on every pull request and every push to `main`.
+The `check` job of `.github/workflows/ci.yml` runs `check-license.sh`, `check-telemetry.sh` and `find-unfalsifiable-tests.mjs` (through `yarn test:falsifiable`) on every pull request, and on a push to `main` unless a pull request already tested the same files (`.github/workflows/main.yml`).

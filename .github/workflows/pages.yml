@@ -1,15 +1,15 @@
 name: GitHub Pages deploy
 
-# Deploys only a commit that passed CI. A push to main runs CI first; this
-# workflow starts when CI finishes, and skips the deploy unless CI succeeded.
+# Deploys only files that passed CI. A push to main runs main.yml first; this
+# workflow starts when that finishes, and skips the deploy unless it succeeded.
 #
-# `branches: [main]` matches the HEAD BRANCH NAME of the CI run, and a fork's
+# `branches: [main]` matches the HEAD BRANCH NAME of that run, and a fork's
 # pull request can name its branch `main`. So the deploy also requires that
-# the CI run was a push (not a pull_request) and that its head repository is
+# the run was a push (not a pull_request) and that its head repository is
 # this one. Without that, a fork's code would deploy with pages: write.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Main]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -19,12 +19,20 @@ permissions:
   pages: write
   id-token: write
 
+# `queue: max`: by default a new run takes the place of the one that waits, and
+# the new one can be a run that deploys nothing.
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
-  build:
+  # "Re-run" of an old green run starts this workflow too, for the old commit,
+  # and would put it over the newer site. So only the newest commit deploys. If
+  # main has moved on, the run of the newer commit deploys. To go back to older
+  # files, push a revert.
+  newest:
+    name: Is this the newest commit of main?
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -32,10 +40,29 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
+    outputs:
+      deploy: ${{ steps.compare.outputs.deploy }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$TESTED" = "$newest" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No deploy: $TESTED is not the newest commit, $newest is." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    needs: newest
+    if: needs.newest.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          # The commit CI tested, not whatever main points at now.
+          # The commit that run was for, not whatever main points at now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # Must precede setup-node: its `cache: yarn` step shells out to yarn to
