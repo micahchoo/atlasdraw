@@ -39,6 +39,8 @@ describe("loadAppConfig", () => {
       }
       expect(message).toContain(name);
       expect(message).toContain(JSON.stringify(value));
+      expect(message).toContain('"true"');
+      expect(message).toContain('"false"');
       for (const other of flags.filter((f) => f !== name)) {
         expect(message).not.toContain(other);
       }
