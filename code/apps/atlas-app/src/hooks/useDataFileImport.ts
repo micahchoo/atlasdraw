@@ -15,6 +15,10 @@
 // The parse runs in a Web Worker (lib/importClient), with a size limit, a
 // progress toast and a Cancel button. The result is a document command; the
 // map overlays draw it. Nothing here writes the map.
+//
+// An import belongs to the map it was started in. An address lookup can take
+// minutes, and the user can open another map meanwhile: then the import
+// stops, and no more addresses are sent.
 
 import { useCallback, useEffect } from "react";
 
@@ -138,20 +142,26 @@ export function useDataFileImport(
    * only after a yes. Without `ask`, never.
    */
   ask?: (question: Question) => Promise<boolean>,
+  /** Calls back when the user opens another map, until unsubscribed. */
+  onMapLeft?: (listener: () => void) => () => void,
 ): UseDataFileImportResult {
   const toast = useToast();
 
-  /** One try, with a progress toast. Null: cancelled or broken, and said. */
+  /**
+   * One try, with a progress toast. Null: cancelled or broken, and said; or
+   * the user left the map, which `runAll` says.
+   */
   const attempt = useCallback(
     async (
       file: File,
       format: ImportFormat,
+      left: AbortSignal,
       geocoderEndpoint?: string,
     ): Promise<ImportOutcome | null> => {
       const abort = new AbortController();
-      const status = toast.progress(`Reading ${file.name}…`, () =>
-        abort.abort(),
-      );
+      const stop = () => abort.abort();
+      left.addEventListener("abort", stop);
+      const status = toast.progress(`Reading ${file.name}…`, stop);
       try {
         return await importFileOffThread(file, format, {
           signal: abort.signal,
@@ -160,22 +170,30 @@ export function useDataFileImport(
         });
       } catch (err) {
         if (isImportCancelled(err)) {
-          toast.info(`${file.name}: import cancelled`);
+          if (!left.aborted) {
+            toast.info(`${file.name}: import cancelled`);
+          }
         } else {
           console.error("[import] failed unexpectedly:", err);
           toast.error(`${file.name}: import failed unexpectedly`);
         }
         return null;
       } finally {
+        left.removeEventListener("abort", stop);
         status.close();
       }
     },
     [toast],
   );
 
+  /** Import one file. False when the user left the map before it was in. */
   const runOne = useCallback(
-    async (file: File, format: ImportFormat) => {
-      let outcome = await attempt(file, format);
+    async (
+      file: File,
+      format: ImportFormat,
+      left: AbortSignal,
+    ): Promise<boolean> => {
+      let outcome = await attempt(file, format, left);
       const lookup = getAppConfig().geocoder?.endpoint;
       if (outcome && !outcome.ok && outcome.onlyAddresses && lookup && ask) {
         const yes = await ask({
@@ -188,17 +206,23 @@ export function useDataFileImport(
           confirmLabel: "Send the addresses",
         });
         if (!yes) {
-          return;
+          return true;
         }
-        outcome = await attempt(file, format, lookup);
+        if (left.aborted) {
+          return false;
+        }
+        outcome = await attempt(file, format, left, lookup);
+      }
+      if (left.aborted) {
+        return false;
       }
       if (!outcome) {
-        return;
+        return true;
       }
 
       if (!outcome.ok) {
         toast.error(outcome.message);
-        return;
+        return true;
       }
       if (outcome.kind === "raster") {
         const id = `rl:${crypto.randomUUID()}`;
@@ -212,7 +236,7 @@ export function useDataFileImport(
         });
         toast.success(`${file.name}: imported as a ${outcome.crs} image`);
         onImported?.(boxOfCorners(outcome.corners));
-        return;
+        return true;
       }
 
       let features = 0;
@@ -242,6 +266,7 @@ export function useDataFileImport(
         } imported${asLayers}${converted}`,
       );
       onImported?.(box);
+      return true;
     },
     [addDataLayer, addRasterLayer, ask, attempt, onImported, toast],
   );
@@ -249,11 +274,26 @@ export function useDataFileImport(
   /** Import files one after another, so two large parses never overlap. */
   const runAll = useCallback(
     async (files: Array<{ file: File; format: ImportFormat }>) => {
+      const left = new AbortController();
+      const unwatch = onMapLeft?.(() => left.abort());
+      const stopped: string[] = [];
       for (const { file, format } of files) {
-        await runOne(file, format);
+        if (left.signal.aborted || !(await runOne(file, format, left.signal))) {
+          stopped.push(file.name);
+        }
+      }
+      unwatch?.();
+      if (stopped.length > 0) {
+        toast.warning(
+          `${
+            stopped.length === 1
+              ? `${stopped[0]} was`
+              : `${stopped.length} files were`
+          } not imported: you opened another map`,
+        );
       }
     },
-    [runOne],
+    [onMapLeft, runOne, toast],
   );
 
   const importFile = useCallback(
@@ -268,9 +308,9 @@ export function useDataFileImport(
         );
         return;
       }
-      void runOne(file, format);
+      void runAll([{ file, format }]);
     },
-    [runOne, toast],
+    [runAll, toast],
   );
 
   useEffect(() => {

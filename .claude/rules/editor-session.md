@@ -40,6 +40,13 @@ module store.
   what is left. A tool that needs keys pushes a `tool` scope while it is
   on (`useKeyScope`), never a `keydown` listener of its own: that is how
   Measure took a dialog's Enter.
+- **Slow work stays with the map it began in.** The user can open another
+  map while an import runs, and `session.store` then holds that other map.
+  Work that ends in a change of the map stops on `onMapLeft`
+  (`state/document.ts`), as the import does. A `loadDocument` call that
+  replaces the document while the user stays in their map (the saved map at
+  start, "Keep both") passes `sameMap: true`; without it, the import stops
+  and says that the user opened another map.
 - **One dialog at a time**: `view.dialog`, shown by `EditorDialogs`. A
   yes/no question is `view.ask()`, which resolves with the answer. A
   question that loses the slot is answered no. While the slot is set, no
