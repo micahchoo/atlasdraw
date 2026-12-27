@@ -201,8 +201,10 @@ export interface PersistenceStore {
    */
   open(id: string): Promise<AtlasdrawDocument | null>;
   /**
-   * Read one saved document without making it the one a reload opens; null
-   * when there is none. A backup reads every map this way.
+   * Read one saved document that does not go on screen; null when there is
+   * none. It changes nothing: not which map a reload opens, not what the next
+   * save is compared with, and an unreadable copy stays where it is. A backup
+   * reads every map this way.
    */
   read(id: string): Promise<AtlasdrawDocument | null>;
   /** Delete a saved document, after any save of it that is in progress. */
@@ -627,8 +629,15 @@ export function createPersistenceStore(
     return doc;
   };
 
-  const readById = async (id: string): Promise<AtlasdrawDocument | null> =>
-    readMap(await db(), id);
+  // Not readMap: the base is the revision on this tab's screen, and a read
+  // shows nothing. With a base set here, the next save of an old map on
+  // screen would replace a newer one without a question.
+  const readById = async (id: string): Promise<AtlasdrawDocument | null> => {
+    const stored = (await (await db()).get(STORE, docKey(id))) as
+      | StoredBlob
+      | undefined;
+    return stored ? read(storedToBlob(stored)) : null;
+  };
 
   const remove = (id: string): Promise<void> =>
     enqueueWrite(async () => {

@@ -25,6 +25,9 @@ open or list.
   the slot is dropped. At the base, do not compare times: the clock may have
   been moved back. Never pass a null base when one is known: a null base is
   compared by time only, and a stale tab wins.
+- **Only a map that goes on screen gets a base** (`load`, `open`, a save).
+  `read` sets none and moves nothing aside: a backup reads every map, and a
+  base from it let a stale tab replace newer work without a question.
 - **Tabs settle one at a time, and a load waits for it**
   (`DocumentStore.settle`). Settling holds each map's own lock for a moment,
   so a claim that finds its map held waits too, then looks again. Without the
