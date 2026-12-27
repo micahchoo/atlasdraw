@@ -37,8 +37,10 @@ module store.
   and `?` (help), so a bubbling listener does not hear them. The newest
   dialog hears a key first; with no dialog, the tools (Measure, the
   Pin) from the newest down; the commands (`useCommandKeys`) hear
-  what is left. A tool that needs keys pushes a `tool` scope while it is
-  on (`useKeyScope`), never a `keydown` listener of its own: that is how
+  what is left. Last, with nothing focused, a character key goes to the
+  drawing and takes the focus there: the drawing hears no key from outside
+  its root. Keep `autoFocus` and `handleKeyboardGlobally` off. A tool that
+  needs keys pushes a `tool` scope while it is on (`useKeyScope`), never a `keydown` listener of its own: that is how
   Measure took a dialog's Enter.
 - **One dialog at a time**: `view.dialog`, shown by `EditorDialogs`. A
   yes/no question is `view.ask()`, which resolves with the answer. A
