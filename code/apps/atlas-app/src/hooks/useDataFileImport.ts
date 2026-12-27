@@ -277,12 +277,18 @@ export function useDataFileImport(
       const left = new AbortController();
       const unwatch = onMapLeft?.(() => left.abort());
       const stopped: string[] = [];
-      for (const { file, format } of files) {
-        if (left.signal.aborted || !(await runOne(file, format, left.signal))) {
-          stopped.push(file.name);
+      try {
+        for (const { file, format } of files) {
+          if (
+            left.signal.aborted ||
+            !(await runOne(file, format, left.signal))
+          ) {
+            stopped.push(file.name);
+          }
         }
+      } finally {
+        unwatch?.();
       }
-      unwatch?.();
       if (stopped.length > 0) {
         toast.warning(
           `${
