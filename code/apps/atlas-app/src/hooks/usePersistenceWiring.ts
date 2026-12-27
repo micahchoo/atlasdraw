@@ -266,6 +266,8 @@ export function usePersistenceWiring(
             signal: abort.signal,
             map: view.getState().map,
             onDropped: (message) => documentNotify.error(message),
+            // The blank map before it was only a wait for this one.
+            sameMap: true,
           });
           if (!opened) {
             return;

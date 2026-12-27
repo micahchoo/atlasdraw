@@ -94,7 +94,7 @@ export async function answerConflict(
     s.notify.error(`The map could not be kept as a copy: ${copy.reason}`);
     return;
   }
-  const opened = await loadDocument(copy, api, { map });
+  const opened = await loadDocument(copy, api, { map, sameMap: true });
   if (!opened) {
     return;
   }
