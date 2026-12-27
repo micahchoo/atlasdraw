@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appModulesLoadedBy,
   checkBudgets,
   chunksThatImportTheEntry,
   routePayload,
@@ -109,6 +110,55 @@ describe("chunksThatImportTheEntry", () => {
       },
     };
     expect(chunksThatImportTheEntry(manifest)).toEqual([]);
+  });
+});
+
+describe("appModulesLoadedBy", () => {
+  const FORK = "/repo/code/packages/excalidraw/index.tsx";
+  const fork = {
+    fileName: "fork.js",
+    facadeModuleId: FORK,
+    imports: ["engine.js"],
+    moduleIds: [FORK],
+  };
+  const engine = {
+    fileName: "engine.js",
+    facadeModuleId: null,
+    imports: ["vendor.js"],
+    moduleIds: ["/repo/code/packages/element/src/index.ts"],
+  };
+  const vendor = {
+    fileName: "vendor.js",
+    facadeModuleId: null,
+    imports: [],
+    moduleIds: ["/repo/code/node_modules/react/index.js"],
+  };
+  const map = {
+    fileName: "map.js",
+    facadeModuleId: null,
+    imports: ["engine.js"],
+    moduleIds: ["/repo/code/packages/geo/src/world.ts"],
+  };
+
+  it("is empty when the app's code only imports the engine", () => {
+    expect(appModulesLoadedBy([fork, engine, vendor, map], FORK)).toEqual([]);
+  });
+
+  it("names the app's code that the engine imports", () => {
+    const importer = { ...engine, imports: ["map.js"] };
+    expect(appModulesLoadedBy([fork, importer, map], FORK)).toEqual(
+      map.moduleIds,
+    );
+  });
+
+  it("names a style sheet of the app that is in the engine's chunk", () => {
+    const css = "/repo/code/apps/atlas-app/src/styles/EmbedView.module.css";
+    const styled = { ...engine, moduleIds: [...engine.moduleIds, css] };
+    expect(appModulesLoadedBy([fork, styled, vendor], FORK)).toEqual([css]);
+  });
+
+  it("fails when the build has no chunk for the module", () => {
+    expect(() => appModulesLoadedBy([engine, vendor], FORK)).toThrow(/index/);
   });
 });
 

@@ -41,7 +41,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
-budget (`scripts/check-boot-size.ts`). Seventeen things hold the numbers down or the map
+budget (`scripts/check-boot-size.ts`). Eighteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -142,9 +142,19 @@ up. Each fails silently.
   gate fails if a chunk imports the entry. For the same reason, never put a
   value that changes with each commit in a script: `AboutDialog` reads the
   commit hash from `<meta name="build">` in the page.
+- **The drawing engine never loads the app's code.** Code that the editor and
+  the viewer share goes to the chunk `map`. If a module of the app, or one of
+  its style sheets, gets into the engine's chunk or is imported by it, each
+  change of the app renames the engine and the fork's editor: about 350 KB gzip
+  that a returning visitor downloads again. `stableEnginePlugin` then stops the
+  build and names the module. `MAP_MODULES` in `vite.config.ts` lists files of
+  `packages/data` one by one: add a new one there if both routes use it. Do not
+  add the whole package, or `map` imports the zip and CSV libraries. Do not send
+  code that only the viewer runs to `map`: the editor then downloads it, 2 KB
+  gzip, and is over its budget.
 
 The size gate does not see when a file starts. Both routes import
-two large chunks that the browser would find only after the entry has loaded
+three large chunks that the browser would find only after the entry has loaded
 and run, so `preloadSharedPlugin` in `vite.config.ts` names them in the
 page. The build fails if the routes stop sharing a chunk. The production e2e test
 reads the served HTML, because Vite adds its own preload links at run time.

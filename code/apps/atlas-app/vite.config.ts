@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 
 import type { IndexHtmlTransformContext, ResolvedConfig, Rollup } from "vite";
 
+import { appModulesLoadedBy } from "./src/lib/bootPayload";
 import {
   contentSecurityPolicy,
   inlineScripts,
@@ -307,7 +308,7 @@ const cspPlugin = (() => {
   };
 })();
 
-// Both route roots import the same two chunks, about 320 KB gzip, that the
+// Both route roots import the same three chunks, about 310 KB gzip, that the
 // browser would otherwise find only after the entry has loaded and run. Name
 // them in the page. Vite itself names the chunks that the entry imports. The
 // editor's own chunk, about 200 KB, is not named: a reader of a shared map
@@ -472,13 +473,35 @@ const pmtilesTreeShakePlugin = {
 // all the lazy chunks, so it changes in almost every deploy; a chunk that
 // imports it then changes too. So the entry keeps only main.tsx and App.tsx,
 // and what they share with the rest goes to chunks that change less often.
-// The boot-size gate fails if a chunk imports the entry.
+// In the same way, `map` holds the app's code that both routes run, so the
+// drawing engine and the fork's editor keep their names when only the app
+// changed. The boot-size gate fails if a chunk imports the entry, and
+// stableEnginePlugin stops the build if the engine loads the app's code.
 const ENTRY_MODULES = ["src/main.tsx", "src/App.tsx"].map((f) =>
   path.resolve(__dirname, f),
 );
+const [EDITOR_ROOT, VIEWER_ROOT] = ["MapEditor", "EmbedView"].map((name) =>
+  path.resolve(__dirname, `src/components/${name}.tsx`),
+);
+// Not all of packages/data: the viewer's imports reach its zip and CSV code,
+// which only the editor keeps.
+const MAP_MODULES =
+  /\/apps\/atlas-app\/src\/|\/packages\/(basemap|geo|tools)\/|\/packages\/data\/src\/(geojson|migrations|manifest-schema|limits|format|base64url|link)\.ts$/;
 const stableChunks = (() => {
   let base: Set<string> | undefined;
+  let editor: Set<string> | undefined;
+  let viewer: Set<string> | undefined;
   return (id: string, { getModuleInfo }: Rollup.ManualChunkMeta) => {
+    // What the roots import statically, without the roots.
+    const importsOf = (roots: string[]) => {
+      const all = new Set(roots);
+      // A Set also visits what is added while it is walked.
+      for (const seen of all) {
+        getModuleInfo(seen)?.importedIds.forEach((dep) => all.add(dep));
+      }
+      roots.forEach((root) => all.delete(root));
+      return all;
+    };
     if (
       /\/node_modules\/(react|react-dom|scheduler|zod)\//.test(id) ||
       id.startsWith("\0commonjsHelpers") ||
@@ -493,18 +516,39 @@ const stableChunks = (() => {
     if (id.endsWith("/maplibre-gl/dist/maplibre-gl-shared.mjs")) {
       return "maplibre-gl-shared";
     }
-    if (!base) {
-      base = new Set(ENTRY_MODULES);
-      // A Set also visits what is added while it is walked.
-      for (const seen of base) {
-        getModuleInfo(seen)?.importedIds.forEach((dep) => base!.add(dep));
-      }
-      ENTRY_MODULES.forEach((entry) => base!.delete(entry));
+    base ??= importsOf(ENTRY_MODULES);
+    if (base.has(id)) {
+      // The page's own style sheets stay with the entry.
+      return /(?<!\.module)\.css$/.test(id) ? undefined : "base";
     }
-    // The page's own style sheets stay with the entry.
-    return base.has(id) && !/\.css$/.test(id) ? "base" : undefined;
+    editor ??= importsOf([EDITOR_ROOT]);
+    viewer ??= importsOf([VIEWER_ROOT]);
+    return editor.has(id) &&
+      viewer.has(id) &&
+      (MAP_MODULES.test(id) || id === MAPLIBRE_WORKER_URL)
+      ? "map"
+      : undefined;
   };
 })();
+
+const FORK_EDITOR = path.resolve(
+  __dirname,
+  "../../packages/excalidraw/index.tsx",
+);
+const stableEnginePlugin = {
+  name: "atlasdraw-stable-engine",
+  apply: "build" as const,
+  generateBundle(_: unknown, bundle: Rollup.OutputBundle) {
+    const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
+    const app = appModulesLoadedBy(chunks, FORK_EDITOR);
+    if (app.length > 0) {
+      throw new Error(
+        "The drawing engine loads the app's code, so a change in it renames " +
+          `the engine (stableChunks in vite.config.ts):\n  ${app.join("\n  ")}`,
+      );
+    }
+  },
+};
 
 export default defineConfig({
   base: BASE,
@@ -522,6 +566,7 @@ export default defineConfig({
     earlyBasemapPlugin,
     cspPlugin,
     preloadSharedPlugin,
+    stableEnginePlugin,
     routePagesPlugin,
     precompressPlugin,
   ] as any,
@@ -537,7 +582,13 @@ export default defineConfig({
     // every visitor downloads them. undefined keeps the default.
     assetsInlineLimit: (file: string) =>
       file.endsWith(".woff2") ? false : undefined,
-    rollupOptions: { output: { manualChunks: stableChunks } },
+    rollupOptions: {
+      output: {
+        manualChunks: stableChunks,
+        // Otherwise Rollup puts what `map` imports, the drawing engine, in it.
+        onlyExplicitManualChunks: true,
+      },
+    },
   },
   server: {
     port: 5174,
