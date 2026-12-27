@@ -90,6 +90,8 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
+  tab opens that map, and Back opens the shared map before it.
 - Enter right after you typed a city sent its name to the outside search
   service, and the map did not move. Now the city shows as you type, and Enter
   goes there.
