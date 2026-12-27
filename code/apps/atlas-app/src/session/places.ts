@@ -45,18 +45,19 @@ export function putPinAtMark({ view, store }: EditorSession): void {
   ).excalidraw.addElement(pinSeed(place, zoom, place.name));
   // Selected, the pin is announced, and Enter opens its details. The rest of
   // the old selection must go too: a line left in point-edit mode while the
-  // pin is selected makes the editor finalize it again and again. But a line
-  // that still gets its points needs this state for the next click.
-  const { multiElement, selectedLinearElement } = api.getAppState();
-  api.updateScene({
-    appState: {
-      selectedElementIds: { [id]: true },
-      selectedLinearElement: multiElement ? selectedLinearElement : null,
-      selectedGroupIds: {},
-      editingGroupId: null,
-    },
-    captureUpdate: CaptureUpdateAction.NEVER,
-  });
+  // pin is selected makes the editor finalize it again and again. A line that
+  // still gets its points keeps the selection: its next click needs it.
+  if (!api.getAppState().multiElement) {
+    api.updateScene({
+      appState: {
+        selectedElementIds: { [id]: true },
+        selectedLinearElement: null,
+        selectedGroupIds: {},
+        editingGroupId: null,
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }
   setMarkedPlace(null);
 }
 

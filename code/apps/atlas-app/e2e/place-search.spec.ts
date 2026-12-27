@@ -295,6 +295,18 @@ test("a line that is not finished goes on after a pin is put", async ({
   await expect.poll(points).toBeGreaterThan(1);
   await putPinByKeyboard(page, "Innsbruck");
   await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
+  // Selected too, the pin would go with the line when the user deletes that.
+  const selected = await page.evaluate(() => {
+    const { excalidrawAPI: api } = (
+      window as unknown as { __atlasdraw__: AtlasdrawHook }
+    ).__atlasdraw__;
+    const ids = api.getAppState().selectedElementIds;
+    return api
+      .getSceneElements()
+      .filter((e) => ids[e.id])
+      .map((e) => e.type);
+  });
+  expect(selected).not.toContain("ellipse");
   const before = await points();
 
   for (const [x, y] of [
