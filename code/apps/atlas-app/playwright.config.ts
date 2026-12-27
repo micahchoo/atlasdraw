@@ -7,10 +7,10 @@ const PORT = Number(process.env.E2E_PORT ?? 5174);
 const BASE_URL = `http://localhost:${PORT}`;
 
 // On CI the tests drive a bundled development build: the dev server sends each
-// module as its own request, 927 for one editor boot; a build, 34. NODE_ENV keeps
-// import.meta.env.DEV true, so window.__atlasdraw__ is there. The build
-// replaces dist/. `CI=true yarn e2e` runs it here; without CI the dev server
-// stays, because it needs no build and serves an edit at once.
+// module as its own request, about 900 for one editor boot; a build, a few
+// dozen. NODE_ENV keeps import.meta.env.DEV true, so window.__atlasdraw__ is
+// there. The build replaces dist/. `CI=true yarn e2e` runs it here; without CI
+// the dev server stays, because it needs no build and serves an edit at once.
 const SERVE = process.env.CI
   ? `yarn build --mode development && node e2e-build/serve-pages.mjs dist ${PORT} /`
   : `yarn workspace @atlasdraw/atlas-app dev --port ${PORT} --strictPort`;
