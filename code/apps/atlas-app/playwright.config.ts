@@ -16,8 +16,10 @@ const BASE_URL = `http://localhost:${PORT}`;
  *   webkit   — Safari proxy; pointer-events propagation through nested layers
  *              has historic quirks (touch-action may need to be set explicitly).
  *
- * Tests stay sequential (workers:1, fullyParallel:false) so a single dev server
- * is shared across browser projects.
+ * Two spec files run at once (workers: 2) against one dev server. The server
+ * only serves files, and each test has its own browser context, so no test
+ * sees another's storage. Tests inside a file stay in order
+ * (fullyParallel: false).
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -26,7 +28,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   fullyParallel: false,
-  workers: 1,
+  workers: 2,
   // One retry on CI: one slow boot must not fail CI and so block the Pages
   // deploy. The failed try keeps its trace and video.
   retries: process.env.CI ? 1 : 0,
