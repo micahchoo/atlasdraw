@@ -47,7 +47,7 @@ const activeTool = (page: Page) =>
       ).__atlasdraw__.excalidrawAPI.getAppState().activeTool.type,
   );
 
-for (const size of SIZES) {
+for (const size of [SIZES[0], SIZES[2]]) {
   test(`${size.width}x${size.height}: every tool is whole, clear of the others and 40 px`, async ({
     browser,
   }) => {

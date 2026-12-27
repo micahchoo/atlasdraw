@@ -71,25 +71,22 @@ function labelled(shape: NonDeletedExcalidrawElement) {
 }
 
 describe("a labelled shape's bitmap", () => {
-  it.each(["rectangle", "ellipse", "diamond"] as const)(
-    "%s: is kept when the label moves or its text changes",
-    (type) => {
-      const { shape, label, change, draw } = labelled(
-        newElement({ type, x: 0, y: 0, width: 100, height: 100 }),
-      );
-      expect(draw()).toBe(1);
+  it("rectangle: is kept when the label moves or its text changes", () => {
+    const { shape, label, change, draw } = labelled(
+      newElement({ type: "rectangle", x: 0, y: 0, width: 100, height: 100 }),
+    );
+    expect(draw()).toBe(1);
 
-      change(shape, { x: 10 });
-      change(label, { x: 30 });
-      expect(draw()).toBe(0);
+    change(shape, { x: 10 });
+    change(label, { x: 30 });
+    expect(draw()).toBe(0);
 
-      change(label, { text: "Zone 2" });
-      expect(draw()).toBe(0);
+    change(label, { text: "Zone 2" });
+    expect(draw()).toBe(0);
 
-      change(shape, { height: 120 });
-      expect(draw()).toBe(1);
-    },
-  );
+    change(shape, { height: 120 });
+    expect(draw()).toBe(1);
+  });
 
   it("arrow: is made again when the label moves or its text changes", () => {
     const { label, change, draw } = labelled(

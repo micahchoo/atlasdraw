@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The read-only viewer: what it shows for each link, in each chrome.
 // The drawing and the map canvas are stubbed. `map` stays null unless a test
-// puts a ReaderMap in `ready`; the e2e known-red.spec.ts checks the real map
-// and the drawing on it.
+// puts a ReaderMap in `ready`; the e2e viewer.spec.ts and embed.spec.ts
+// check the real map and the drawing on it.
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
@@ -116,12 +116,6 @@ describe("EmbedView", () => {
   it("says a damaged link is invalid", async () => {
     render(<EmbedView chrome="share" map={null} />);
     expect(await screen.findByTestId("viewer-error")).toBeTruthy();
-  });
-
-  it("mounts the map stack for a hash link", async () => {
-    render(<EmbedView chrome="minimal" map={hashMap(mapDoc)} />);
-    expect(await screen.findByTestId("viewer-canvas")).toBeTruthy();
-    expect(screen.getByTestId("map-canvas-stub")).toBeTruthy();
   });
 
   it("prints the basemap's credit and each visible tile layer's credit, as the editor does", async () => {

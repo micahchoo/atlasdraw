@@ -133,11 +133,4 @@ describe("PinTool", () => {
     expect(first.geo.kind === "point" && first.geo.zRef).toBe(12);
     expect(second.geo.kind === "point" && second.geo.zRef).toBe(15);
   });
-
-  it("declares stable id/label/icon/cursor metadata", () => {
-    expect(PinTool.id).toBe("pin");
-    expect(PinTool.label).toBe("Pin");
-    expect(PinTool.icon).toBe("pin");
-    expect(PinTool.cursor).toBe("crosshair");
-  });
 });

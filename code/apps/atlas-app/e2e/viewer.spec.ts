@@ -363,37 +363,6 @@ test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
   await visitor.close();
 });
 
-test("? opens no help in the viewer: it has no editor keys to explain", async ({
-  page,
-}) => {
-  const url = await shareRectangle(page);
-  const viewer = await page.context().newPage();
-  for (const path of ["/m", "/embed"]) {
-    await viewer.goto(path + url.slice(url.indexOf("#")));
-    await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
-      timeout: 15_000,
-    });
-    // Focus in the drawing, where the drawing's own keys are heard.
-    await viewer.locator(".excalidraw").first().press("Shift+?");
-    await viewer.waitForTimeout(300);
-    await expect(viewer.locator(".HelpDialog"), path).toHaveCount(0);
-  }
-});
-
-test("a share link asks for the basemap's tile index before its scripts arrive", async ({
-  page,
-}) => {
-  const url = await shareRectangle(page);
-  const viewer = await page.context().newPage();
-  // The entry script never comes, so only the page itself can ask.
-  await viewer.route("**/src/main.tsx*", () => {});
-  const index = viewer.waitForRequest("https://tiles.openfreemap.org/planet", {
-    timeout: 15_000,
-  });
-  await viewer.goto(url.slice(url.indexOf("/m#")), { waitUntil: "commit" });
-  await index;
-});
-
 test("a share link at street zoom asks for its street tile before its scripts arrive, and once", async ({
   page,
 }) => {

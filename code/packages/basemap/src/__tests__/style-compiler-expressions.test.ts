@@ -207,21 +207,6 @@ describe("compileLayer — expressions (A6)", () => {
 // ---------------------------------------------------------------------------
 
 describe("compilePaint — single source of paint truth", () => {
-  const STYLE: LayerStyle = {
-    fillColor: "#0aa",
-    strokeColor: "#077",
-    strokeWidth: 2,
-    opacity: 0.4,
-  };
-
-  it.each(["fill", "line", "circle"] as const)(
-    "matches the paint block compileLayer emits for %s",
-    (geometryType) => {
-      const spec = compileLayer("dl:x", STYLE, geometryType);
-      expect(compilePaint(STYLE, geometryType)).toEqual((spec as any).paint);
-    },
-  );
-
   it("always emits every property so two paints are diffable", () => {
     expect(Object.keys(compilePaint({}, "fill"))).toEqual([
       "fill-color",

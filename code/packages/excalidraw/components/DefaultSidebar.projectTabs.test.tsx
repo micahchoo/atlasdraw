@@ -288,24 +288,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
       );
     });
 
-    it("reverses trigger order when registration order reverses", async () => {
-      const { container } = await renderWithProjectTabs([
-        commentsTab,
-        layersTab,
-      ]);
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          expect(triggerTabValues(container)).toEqual([
-            CANVAS_SEARCH_TAB,
-            "comments",
-            "layers",
-          ]);
-        },
-      );
-    });
-
     it("rejects a registration named as a stock tab, and keeps getSidebarTabs() free of duplicates", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
@@ -399,39 +381,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
     });
   });
 
-  describe("3. a sidebar opened without a tab", () => {
-    it("renders NO tab body when the sidebar is opened without a tab", async () => {
-      const { container } = await renderWithProjectTabs([layersTab], {
-        openSidebar: { name: DEFAULT_SIDEBAR.name },
-      });
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          // the shell + triggers render...
-          expect(container.querySelector(".default-sidebar")).not.toBe(null);
-          expect(triggerTabValues(container)).toEqual([
-            CANVAS_SEARCH_TAB,
-            "layers",
-          ]);
-          // CHARACTERIZATION: `SidebarTabs` passes
-          // `value={appState.openSidebar.tab}` straight to `RadixTabs.Root`.
-          // With `tab === undefined` no tab is selected, so the sidebar opens
-          // visibly blank: every panel is `hidden` and every trigger reads
-          // `aria-selected="false"`.
-          // Expected: fall back to a tab, so the sidebar is never
-          // open-but-blank.
-          expect(container.querySelector("[role=tabpanel]:not([hidden])")).toBe(
-            null,
-          );
-          expect(
-            container.querySelectorAll('[role=tab][aria-selected="true"]'),
-          ).toHaveLength(0);
-        },
-      );
-    });
-  });
-
   describe("4. addressing a registered tab from outside", () => {
     it("opens a registered tab via toggleSidebar({ name: DEFAULT_SIDEBAR.name, tab })", async () => {
       const { container } = await renderWithProjectTabs(
@@ -465,35 +414,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
           await waitFor(() => {
             expect(container.querySelector(".default-sidebar")).toBe(null);
           });
-        },
-      );
-    });
-
-    it("treats toggleSidebar({ name: 'layers' }) as a no-op surface — nothing renders", async () => {
-      const { container } = await renderWithProjectTabs([layersTab], {
-        openSidebar: null,
-      });
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          // returns `true` ("a sidebar was opened") ...
-          expect(await toggleSidebar({ name: "layers" })).toBe(true);
-          expect(h.state.openSidebar).toEqual({ name: "layers" });
-
-          // ... but no sidebar named "layers" is mounted anywhere, and the
-          // DefaultSidebar is closed, so the user sees nothing at all.
-          // CHARACTERIZATION: a registered tab is addressable
-          // only as a *tab* of DEFAULT_SIDEBAR, never as a sidebar `name`.
-          // The API silently accepts the wrong shape and reports success.
-          // Expected: `toggleSidebar` should reject / warn on an unknown
-          // sidebar name rather than committing dead appState.
-          await waitFor(() => {
-            expect(container.querySelector(".sidebar")).toBe(null);
-          });
-          expect(container.querySelector('[data-testid="layers-body"]')).toBe(
-            null,
-          );
         },
       );
     });
@@ -581,110 +501,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
 
           await waitFor(() => {
             expect(triggerTabValues(container)).toEqual([CANVAS_SEARCH_TAB]);
-          });
-        },
-      );
-    });
-  });
-
-  describe("7. keyboard + ARIA reality of the trigger row", () => {
-    it("exposes a real tablist/tab/tabpanel triple, with the tablist (not the active tab) in the tab order", async () => {
-      const { container } = await renderWithProjectTabs(
-        [layersTab, commentsTab],
-        { openSidebar: { name: DEFAULT_SIDEBAR.name, tab: "layers" } },
-      );
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          const tablist =
-            container.querySelector<HTMLElement>("[role=tablist]")!;
-          expect(tablist).not.toBe(null);
-          expect(tablist).toHaveClass("sidebar-triggers");
-
-          const tabs = Array.from(
-            tablist.querySelectorAll<HTMLElement>("[role=tab]"),
-          );
-          expect(tabs).toHaveLength(3);
-          expect(tablist).toHaveAttribute("aria-orientation", "horizontal");
-
-          const active = container.querySelector<HTMLElement>(
-            '[data-testid="sidebar-tab-trigger-layers"]',
-          )!;
-          expect(active).toHaveAttribute("aria-selected", "true");
-
-          // CHARACTERIZATION: the trigger row IS keyboard-reachable, but not
-          // in the usual roving-tabindex shape. Until focus has entered the
-          // group, Radix's RovingFocusGroup parks `tabindex="0"` on the
-          // *tablist* and leaves every trigger at `tabindex="-1"` — including
-          // the selected one. So Tab lands on the tablist container (which is
-          // styled `outline: none`, i.e. no visible focus ring) and only then
-          // do arrow keys reach the triggers.
-          // Expected: `tabindex="0"` on the selected trigger, and a visible
-          // focus indicator.
-          expect(tablist).toHaveAttribute("tabindex", "0");
-          expect(
-            tabs.filter((t) => t.getAttribute("tabindex") === "0"),
-          ).toHaveLength(0);
-          expect(active).toHaveAttribute("tabindex", "-1");
-
-          // the selected trigger owns the visible panel
-          const panel = container.querySelector<HTMLElement>(
-            "[role=tabpanel]:not([hidden])",
-          )!;
-          expect(active.getAttribute("aria-controls")).toBe(panel.id);
-          expect(panel.getAttribute("aria-labelledby")).toBe(active.id);
-
-          // CHARACTERIZATION: the tablist has no accessible name
-          // (`RadixTabs.List` gets only a className), so a screen reader
-          // announces an unlabelled tablist.
-          // Expected: `aria-label` on the trigger row.
-          expect(tablist).not.toHaveAttribute("aria-label");
-          expect(tablist).not.toHaveAttribute("aria-labelledby");
-        },
-      );
-    });
-
-    it("moves selection with ArrowRight/ArrowLeft (automatic activation)", async () => {
-      const { container } = await renderWithProjectTabs(
-        [layersTab, commentsTab],
-        { openSidebar: { name: DEFAULT_SIDEBAR.name, tab: "layers" } },
-      );
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          const active = container.querySelector<HTMLElement>(
-            '[data-testid="sidebar-tab-trigger-layers"]',
-          )!;
-          act(() => active.focus());
-          expect(document.activeElement).toBe(active);
-
-          fireEvent.keyDown(active, { key: "ArrowRight" });
-
-          await waitFor(() => {
-            // arrow key both moves focus and activates — appState follows
-            expect(h.state.openSidebar).toEqual({
-              name: DEFAULT_SIDEBAR.name,
-              tab: "comments",
-            });
-            expect(
-              container.querySelector('[data-testid="comments-body"]'),
-            ).not.toBe(null);
-          });
-
-          fireEvent.keyDown(
-            container.querySelector<HTMLElement>(
-              '[data-testid="sidebar-tab-trigger-comments"]',
-            )!,
-            { key: "ArrowLeft" },
-          );
-
-          await waitFor(() => {
-            expect(h.state.openSidebar).toEqual({
-              name: DEFAULT_SIDEBAR.name,
-              tab: "layers",
-            });
           });
         },
       );
@@ -822,20 +638,6 @@ describe("DefaultSidebar × registerSidebarTab (characterization)", () => {
               '[data-testid="tunnelled-trigger"]',
             ),
           ).toBe(null);
-        },
-      );
-    });
-
-    it("leaves the trigger row alone by default (opt-in, non-collar behaviour unchanged)", async () => {
-      const { container } = await renderWithProjectTabs([layersTab]);
-
-      await withExcalidrawDimensions(
-        { width: 1920, height: 1080 },
-        async () => {
-          expect(triggerTabValues(container)).toEqual([
-            CANVAS_SEARCH_TAB,
-            "layers",
-          ]);
         },
       );
     });

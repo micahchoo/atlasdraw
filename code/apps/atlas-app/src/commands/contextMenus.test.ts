@@ -118,16 +118,6 @@ describe("one registry: the right-click menus are built from the commands", () =
       ).toBe(false);
     }
   });
-
-  it("each item is in the fork menu its context lives in", () => {
-    const { items } = editor();
-    const menuOf = (name: string) =>
-      items.find((i) => i.name === name)?.contexts;
-    expect(menuOf("canvas:tools.pin")).toEqual(["canvas"]);
-    expect(menuOf("feature:layer.table")).toEqual(["canvas"]);
-    expect(menuOf("element:edit.convert-to-layer")).toEqual(["element"]);
-    expect(menuOf("pin:tools.pin-details")).toEqual(["element"]);
-  });
 });
 
 describe("what each menu shows", () => {

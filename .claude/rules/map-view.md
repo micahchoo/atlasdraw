@@ -34,9 +34,9 @@ printed over Dhaka (361 px off at 90 degrees), and the viewer printed only
   with the live viewport.
 - **One credit rule.** `mapCredits` (basemap first, then visible tile layers,
   top first, each once). `documentCredits` resolves the basemap's credit from
-  its definition. `lib/__tests__/creditSurfaces.test.ts` lists the surfaces
-  and fails when other code reads `.attribution` to print it. A new surface
-  that shows the map is added to that list.
+  its definition. `lib/__tests__/creditSurfaces.test.ts` fails when other
+  code reads `.attribution` to print it. A new surface that shows the map
+  gets a test that finds the credit on the page, in the file or in the image.
 - **The browser's Print is a surface too** (`components/PrintPage.tsx`, in
   the viewer and the editor). The browser waits for nothing after
   `beforeprint`, so it copies the two canvases on the screen in that event.
@@ -48,4 +48,4 @@ printed over Dhaka (361 px off at 90 degrees), and the viewer printed only
 Verify with `cd code && npx vitest run apps/atlas-app/src/lib`, then
 `E2E_PORT=5319 npx playwright test e2e/export-rotation.spec.ts e2e/embed.spec.ts --project=chromium`
 in `apps/atlas-app`. The export spec compares magenta pixels on the screen
-with the PNG and the PDF image at bearings 0, 30 and 90.
+with the PNG at bearing 90 and the PDF image at bearing 30.

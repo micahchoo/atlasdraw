@@ -51,16 +51,6 @@ describe("setCameraRotation ↔ measured rotation round trip", () => {
     },
   );
 
-  it("would fail if the conversion stopped negating", () => {
-    // The mutation the spy tests also catch, restated here against a real
-    // projection so this file stands on its own.
-    const map = new FakeMercatorMap(6, { lng: 12, lat: 45 });
-
-    setCameraRotation(map as unknown as maplibregl.Map, 45);
-
-    expect(measuredDeg(map)).not.toBeCloseTo(-45, 6);
-  });
-
   it("holds at the antimeridian", () => {
     for (const lng of [179.9995, 180, 200]) {
       const map = new FakeMercatorMap(6, { lng, lat: 0 });

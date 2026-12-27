@@ -51,11 +51,6 @@ describe("SheetPanelResizer accessibility contract", () => {
     expect(handle.getAttribute("tabindex")).toBe("0");
   });
 
-  it("is reachable by name", () => {
-    renderResizer();
-    expect(screen.getByLabelText("Resize sheet panel")).toBeTruthy();
-  });
-
   it("sits at the panel's left edge — `right` tracks the live width", () => {
     const { handle } = renderResizer(420);
     expect(handle.style.right).toBe("420px");

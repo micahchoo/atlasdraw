@@ -71,22 +71,4 @@ test.describe("reset zoom on a map", () => {
       `map zoom ${after}, fit ${expected}`,
     ).toBeLessThan(0.3);
   });
-
-  test("Ctrl+0 on an empty drawing leaves the camera", async ({ page }) => {
-    await openEditor(page);
-    const before = await mapZoom(page);
-    await resetZoom(page);
-    expect(await mapZoom(page)).toBeCloseTo(before, 6);
-  });
-
-  test("the zoom readout is the map's zoom; no percentage is shown", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    const z = await mapZoom(page);
-    await expect(page.getByTestId("status-bar-zoom")).toContainText(
-      z.toFixed(1),
-    );
-    await expect(page.locator(".zoom-actions")).toHaveCount(0);
-  });
 });

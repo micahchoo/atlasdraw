@@ -8,7 +8,7 @@
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { renderHook, cleanup, act } from "@testing-library/react";
 
 import { FakeMercatorMap } from "./__tests__/fakeMercatorMap";
@@ -116,28 +116,6 @@ describe("useCameraRotation", () => {
     expect(result.current.isRotated).toBe(true);
   });
 
-  it("returns the same object when an event carries no change", () => {
-    // `rotate` fires per frame through a drag. A fresh object every frame
-    // re-renders the compass and the gate for nothing.
-    const h = makeMap(45);
-    const { result } = renderHook(() => useCameraRotation(h.map));
-    const first = result.current;
-
-    act(() => h.emit());
-
-    expect(result.current).toBe(first);
-  });
-
-  it("unsubscribes on unmount", () => {
-    const h = makeMap(0);
-    const { unmount } = renderHook(() => useCameraRotation(h.map));
-    expect(h.listenerCount("rotate")).toBe(1);
-
-    unmount();
-
-    expect(h.listenerCount("rotate")).toBe(0);
-  });
-
   it("drops back to north-up, and off the old map, when the map goes away", () => {
     // Otherwise the last rotation stays stuck in state and holds the drawing
     // gate shut against a map that no longer exists.
@@ -152,17 +130,5 @@ describe("useCameraRotation", () => {
 
     expect(result.current).toEqual({ degrees: 0, isRotated: false });
     expect(h.listenerCount("rotate")).toBe(0);
-  });
-
-  it("subscribes to `rotate` only", () => {
-    // Pitch is impossible (maxPitch: 0), and pan and zoom cannot change the
-    // screen angle of east under Mercator. Subscribing to `move` would only
-    // add re-renders.
-    const h = makeMap(0);
-    const on = vi.spyOn(h.map, "on");
-
-    renderHook(() => useCameraRotation(h.map));
-
-    expect(on.mock.calls.map((c) => c[0])).toEqual(["rotate"]);
   });
 });

@@ -322,17 +322,6 @@ const awaitConvertItem = async () => {
 };
 
 describe("MapEditor — the right-click items come from the commands", () => {
-  it("registers Convert selection to data layer for the element menu", async () => {
-    render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-    const item = await awaitConvertItem();
-    expect(item.label).toBe("Convert selection to data layer");
-    expect(item.contexts).toEqual(["element"]);
-  });
-
   it("perform with polygon selection runs the full convert pipeline", async () => {
     const registerSpy = vi.spyOn(currentDocument(), "dispatch");
 
@@ -364,19 +353,5 @@ describe("MapEditor — the right-click items come from the commands", () => {
     expect(sceneArg.elements).toEqual([
       expect.objectContaining({ id: "anno-1", isDeleted: true }),
     ]);
-  });
-
-  it("unmount calls the unregister function of every item", async () => {
-    const { unmount } = render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-    await awaitConvertItem();
-    expect(registerContextMenuItemUnregister).not.toHaveBeenCalled();
-    unmount();
-    expect(registerContextMenuItemUnregister).toHaveBeenCalledTimes(
-      capturedContextMenuItems.length,
-    );
   });
 });

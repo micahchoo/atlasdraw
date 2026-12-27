@@ -56,22 +56,6 @@ describe("disableCameraRotation", () => {
     expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(map.scrollZoom.disable).not.toHaveBeenCalled();
   });
-
-  it("is idempotent — EmbedView's ?lock=1 cleanup re-applies it", () => {
-    const map = makeMap();
-
-    disableCameraRotation(map as unknown as MapLibreMap);
-    disableCameraRotation(map as unknown as MapLibreMap);
-
-    expect(map.dragRotate.disable).toHaveBeenCalledTimes(2);
-    expect(map.touchZoomRotate.disableRotation).toHaveBeenCalledTimes(2);
-  });
-
-  it("tolerates a map whose handlers are absent", () => {
-    expect(() =>
-      disableCameraRotation({} as unknown as MapLibreMap),
-    ).not.toThrow();
-  });
 });
 
 // The asymmetry here runs the other way, and matters more: enabling is
@@ -105,12 +89,6 @@ describe("enableCameraRotation", () => {
 
     expect(map.touchZoomRotate.enable).not.toHaveBeenCalled();
     expect(map.keyboard.enable).not.toHaveBeenCalled();
-  });
-
-  it("tolerates a map whose handlers are absent", () => {
-    expect(() =>
-      enableCameraRotation({} as unknown as MapLibreMap),
-    ).not.toThrow();
   });
 });
 

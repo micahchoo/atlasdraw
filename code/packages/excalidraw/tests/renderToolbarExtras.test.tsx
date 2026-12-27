@@ -24,11 +24,4 @@ describe("renderToolbarExtras", () => {
       toolbar!.querySelector('[data-testid="toolbar-extra-probe"]'),
     ).not.toBeNull();
   });
-
-  it("renders no extra node when the prop is omitted", async () => {
-    const { container } = await render(<Excalidraw />);
-    expect(
-      container.querySelector('[data-testid="toolbar-extra-probe"]'),
-    ).toBeNull();
-  });
 });

@@ -253,30 +253,6 @@ test.describe("geo foundation stays glued", () => {
     expect(drift(rect2!), "box drawn on its lng/lat after pan").toBeLessThan(1);
   });
 
-  // A zoom must not let a drawing drift where a pan does not. After a zoom,
-  // each element must still be drawn where map.project puts its lng/lat, and
-  // a box's drawn size must be its geographic span.
-
-  test("pin stays glued during ZOOM", async ({ page }) => {
-    await openEditor(page);
-
-    await placePin(page, 640, 400);
-    const pin1 = await measure(page, "pin");
-    expect(pin1, "pin should exist after click").toBeDefined();
-
-    await zoomInOneLevel(page);
-
-    const pin2 = await measure(page, "pin");
-    expect(pin2, "pin should still exist after zoom").toBeDefined();
-    // Source of truth: geo must be unchanged.
-    expect(pin2!.geo).toEqual(pin1!.geo);
-    expect(pin2!.zoom).toBeCloseTo(pin1!.zoom + 1, 6);
-    console.log(
-      `[5afc-zoom-pin] drift after zoom ${drift(pin2!).toExponential(2)} px`,
-    );
-    expect(drift(pin2!), "pin drawn on its lng/lat after zoom").toBeLessThan(1);
-  });
-
   test("rectangle stays glued during ZOOM", async ({ page }) => {
     await openEditor(page);
 

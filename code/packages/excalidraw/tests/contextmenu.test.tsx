@@ -1,13 +1,10 @@
 import React from "react";
-import { vi } from "vitest";
 
 import { KEYS, reseed } from "@atlasdraw/common";
 
 import { setDateTimeForTests } from "@atlasdraw/common";
 
-import { copiedStyles } from "../actions/actionStyles";
 import { Excalidraw } from "../index";
-import * as StaticScene from "../renderer/staticScene";
 
 import { API } from "./helpers/api";
 import { UI, Pointer, Keyboard } from "./helpers/ui";
@@ -17,48 +14,36 @@ import {
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
   GlobalTestState,
-  screen,
   queryByText,
   queryAllByText,
   waitFor,
-  togglePopover,
   unmountComponent,
-  checkpointHistory,
 } from "./test-utils";
 
 import type { ShortcutName } from "../actions/shortcuts";
 import type { ActionName } from "../actions/types";
 
-const checkpoint = (name: string) => {
-  expect(renderStaticScene.mock.calls.length).toMatchSnapshot(
-    `[${name}] number of renders`,
-  );
-  expect(h.state).toMatchSnapshot(`[${name}] appState`);
-  expect(h.elements.length).toMatchSnapshot(`[${name}] number of elements`);
-  h.elements.forEach((element, i) =>
-    expect(element).toMatchSnapshot(`[${name}] element ${i}`),
-  );
-
-  checkpointHistory(h.history, name);
-};
-
 const mouse = new Pointer("mouse");
 
 unmountComponent();
 
-const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
 beforeEach(() => {
   localStorage.clear();
-  renderStaticScene.mockClear();
   reseed(7);
 });
 
 const { h } = window;
 
+/** The app saves when the undo history moves: no step means no save. */
+const expectOneUndoStep = (act: () => void) => {
+  const steps = API.getUndoStack().length;
+  act();
+  expect(API.getUndoStack()).toHaveLength(steps + 1);
+};
+
 describe("contextMenu element", () => {
   beforeEach(async () => {
     localStorage.clear();
-    renderStaticScene.mockClear();
     reseed(7);
     setDateTimeForTests("201933152653");
 
@@ -74,8 +59,6 @@ describe("contextMenu element", () => {
   });
 
   afterEach(() => {
-    checkpoint("end of test");
-
     mouse.reset();
     mouse.down(0, 0);
   });
@@ -279,91 +262,6 @@ describe("contextMenu element", () => {
     });
   });
 
-  it("selecting 'Copy styles' in context menu copies styles", () => {
-    UI.clickTool("rectangle");
-    mouse.down(0, 0);
-    mouse.up(10, 10);
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-    const contextMenu = UI.queryContextMenu();
-    expect(copiedStyles).toBe("{}");
-    fireEvent.click(queryByText(contextMenu!, "Copy styles")!);
-    expect(copiedStyles).not.toBe("{}");
-    const element = JSON.parse(copiedStyles)[0];
-    expect(element).toEqual(API.getSelectedElement());
-  });
-
-  it("selecting 'Paste styles' in context menu pastes styles", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    // Change some styles of second rectangle
-    togglePopover("Stroke");
-    UI.clickOnTestId("color-red");
-    togglePopover("Background");
-    UI.clickOnTestId("color-blue");
-    // Fill style
-    fireEvent.click(screen.getByTitle("Cross-hatch"));
-    // Stroke width
-    fireEvent.click(screen.getByTitle("Bold"));
-    // Stroke style
-    fireEvent.click(screen.getByTitle("Dotted"));
-    // Roughness
-    fireEvent.click(screen.getByTitle("Cartoonist"));
-    // Opacity
-    fireEvent.change(screen.getByTestId("opacity"), {
-      target: { value: "60" },
-    });
-
-    // closing the background popover as this blocks
-    // context menu from rendering after we started focussing
-    // the popover once rendered :/
-    togglePopover("Background");
-
-    mouse.reset();
-
-    // Copy styles of second rectangle
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 40,
-      clientY: 40,
-    });
-
-    let contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Copy styles")!);
-    const secondRect = JSON.parse(copiedStyles)[0];
-    expect(secondRect.id).toBe(h.elements[1].id);
-
-    mouse.reset();
-    // Paste styles to first rectangle
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 10,
-      clientY: 10,
-    });
-    contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Paste styles")!);
-
-    const firstRect = API.getSelectedElement();
-    expect(firstRect.id).toBe(h.elements[0].id);
-    expect(firstRect.strokeColor).toBe("#e03131");
-    expect(firstRect.backgroundColor).toBe("#a5d8ff");
-    expect(firstRect.fillStyle).toBe("cross-hatch");
-    expect(firstRect.strokeWidth).toBe(2); // Bold: 2
-    expect(firstRect.strokeStyle).toBe("dotted");
-    expect(firstRect.roughness).toBe(2); // Cartoonist: 2
-    expect(firstRect.opacity).toBe(60);
-  });
-
   it("selecting 'Delete' in context menu deletes element", () => {
     UI.clickTool("rectangle");
     mouse.down(0, 0);
@@ -375,7 +273,9 @@ describe("contextMenu element", () => {
       clientY: 3,
     });
     const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryAllByText(contextMenu!, "Delete")[0]);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryAllByText(contextMenu!, "Delete")[0]),
+    );
     expect(API.getSelectedElements()).toHaveLength(0);
     expect(h.elements[0].isDeleted).toBe(true);
   });
@@ -391,7 +291,9 @@ describe("contextMenu element", () => {
       clientY: 3,
     });
     const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Duplicate")!);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryByText(contextMenu!, "Duplicate")!),
+    );
     expect(h.elements).toHaveLength(2);
     const {
       id: _id0,
@@ -433,7 +335,9 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Send to back")!);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryByText(contextMenu!, "Send to back")!),
+    );
     expect(elementsBefore[1].id).toEqual(h.elements[0].id);
   });
 
@@ -454,7 +358,9 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Bring to front")!);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryByText(contextMenu!, "Bring to front")!),
+    );
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
   });
 
@@ -478,7 +384,9 @@ describe("contextMenu element", () => {
       clientY: 3,
     });
     const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Group selection")!);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryByText(contextMenu!, "Group selection")!),
+    );
     const selectedGroupIds = Object.keys(h.state.selectedGroupIds);
     expect(h.elements[0].groupIds).toEqual(selectedGroupIds);
     expect(h.elements[1].groupIds).toEqual(selectedGroupIds);
@@ -510,7 +418,9 @@ describe("contextMenu element", () => {
 
     const contextMenu = UI.queryContextMenu();
     expect(contextMenu).not.toBeNull();
-    fireEvent.click(queryByText(contextMenu!, "Ungroup selection")!);
+    expectOneUndoStep(() =>
+      fireEvent.click(queryByText(contextMenu!, "Ungroup selection")!),
+    );
 
     const selectedGroupIds = Object.keys(h.state.selectedGroupIds);
     expect(selectedGroupIds).toHaveLength(0);

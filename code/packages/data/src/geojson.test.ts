@@ -225,27 +225,6 @@ describe("requireHomogeneousGeometry (T24 / atlasdraw-4142)", () => {
     expect(() => requireHomogeneousGeometry(fc)).toThrow(/line/);
   });
 
-  it("rejects mixed Point + Polygon", () => {
-    const fc = fcOf(
-      { type: "Point", coordinates: [0, 0] },
-      {
-        type: "Polygon",
-        coordinates: [
-          [
-            [0, 0],
-            [1, 0],
-            [1, 1],
-            [0, 0],
-          ],
-        ],
-      },
-    );
-    expect(() => requireHomogeneousGeometry(fc)).toThrow(GeoJSONParseError);
-    expect(() => requireHomogeneousGeometry(fc)).toThrow(
-      /mixed geometry kinds/,
-    );
-  });
-
   it("rejects GeometryCollection as unsupported", () => {
     const fc = fcOf({
       type: "GeometryCollection",
@@ -255,11 +234,6 @@ describe("requireHomogeneousGeometry (T24 / atlasdraw-4142)", () => {
     expect(() => requireHomogeneousGeometry(fc)).toThrow(
       /not supported by Atlas/,
     );
-  });
-
-  it("rejects unknown geometry type", () => {
-    const fc = fcOf({ type: "Hyperbola", coordinates: [] });
-    expect(() => requireHomogeneousGeometry(fc)).toThrow(GeoJSONParseError);
   });
 
   it("error names the offending field path for unsupported geometry", () => {

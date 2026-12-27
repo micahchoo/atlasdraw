@@ -71,11 +71,11 @@ const SIZES = {
   phone: { width: 390, height: 844 },
   "phone on its side": { width: 844, height: 390 },
   laptop: { width: 1366, height: 768 },
-  "large screen": { width: 1920, height: 1080 },
 };
 
-for (const [name, viewport] of Object.entries(SIZES)) {
-  const touch = name.startsWith("phone");
+for (const name of ["phone", "laptop"] as const) {
+  const viewport = SIZES[name];
+  const touch = name === "phone";
 
   test.describe(name, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });

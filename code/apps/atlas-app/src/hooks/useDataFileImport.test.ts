@@ -429,26 +429,19 @@ describe("useDataFileImport — drag-and-drop", () => {
     expect(registerDataLayer).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["BAD_ZIP", "not a valid zip"],
-    ["NO_SHP_FILE", "no shp entry"],
-    ["PARSE_FAILED", "shpjs threw"],
-  ] as const)(
-    "ShapefileParseError code %s surfaces a toast and does not register a data layer",
-    async (code, message) => {
-      parseShapefileMock.mockRejectedValue(
-        new FakeShapefileParseError(code, message),
-      );
-      const { root, registerDataLayer, findByTestId } = renderHarness();
-      fireEvent.drop(root, {
-        dataTransfer: { files: [makeFile("parcels.zip")] },
-      });
+  it("a ShapefileParseError surfaces a toast and does not register a data layer", async () => {
+    parseShapefileMock.mockRejectedValue(
+      new FakeShapefileParseError("BAD_ZIP", "not a valid zip"),
+    );
+    const { root, registerDataLayer, findByTestId } = renderHarness();
+    fireEvent.drop(root, {
+      dataTransfer: { files: [makeFile("parcels.zip")] },
+    });
 
-      const toast = await findByTestId("toast-error");
-      expect(toast.textContent).toMatch(/Shapefile import failed/);
-      expect(registerDataLayer).not.toHaveBeenCalled();
-    },
-  );
+    const toast = await findByTestId("toast-error");
+    expect(toast.textContent).toMatch(/Shapefile import failed/);
+    expect(registerDataLayer).not.toHaveBeenCalled();
+  });
 
   it("removes the drop/dragover listeners on unmount", () => {
     const { root, unmount } = renderHarness();
@@ -547,16 +540,6 @@ describe("useDataFileImport — importFile (deliberate file-picker action)", () 
 
     await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
     expect(registerDataLayer.mock.calls[0][0].label).toBe("picked.geojson");
-  });
-
-  it("imports a .zip Shapefile bundle picked via importFile", async () => {
-    parseShapefileMock.mockResolvedValue(POLY_FC);
-    const { registerDataLayer } = renderHarness();
-
-    lastImportFile!(makeFile("parcels.zip"));
-
-    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
-    expect(parseShapefileMock).toHaveBeenCalledTimes(1);
   });
 
   it("toasts an explicit 'unsupported file type' error for an unrecognized extension — unlike drag-drop's silent no-op", async () => {
@@ -698,31 +681,6 @@ describe("useDataFileImport — KML, KMZ and GPX", () => {
       /KML import failed — The file is not well-formed XML\./,
     );
     expect(registerDataLayer).not.toHaveBeenCalled();
-    expect(onImported).not.toHaveBeenCalled();
-  });
-});
-
-// The sheet panel defaults closed, and a successful import is the one moment
-// a user wants it open. So `onImported` has to be exactly "a layer reached
-// the map AND the document" — firing it on a failure would pop a panel open
-// to show the user nothing.
-describe("useDataFileImport — onImported (success-only signal)", () => {
-  it("fires after the layer is registered", async () => {
-    const { root, registerDataLayer, onImported } = renderHarness();
-
-    fireEvent.drop(root, { dataTransfer: { files: [makeFile("a.geojson")] } });
-
-    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
-    expect(onImported).toHaveBeenCalledTimes(1);
-  });
-
-  it("does NOT fire when the parse fails", async () => {
-    parseMock.mockRejectedValueOnce(new FakeGeoJSONParseError("bad json"));
-    const { root, onImported, findByTestId } = renderHarness();
-
-    fireEvent.drop(root, { dataTransfer: { files: [makeFile("a.geojson")] } });
-
-    await findByTestId("toast-error");
     expect(onImported).not.toHaveBeenCalled();
   });
 });

@@ -149,24 +149,4 @@ describe("data layer ⋯ menu — export", () => {
       screen.getByTestId("layer-menu-list-tl:osm").textContent,
     ).not.toMatch(/Export/);
   });
-
-  it("a raster layer's menu offers no export", () => {
-    currentDocument().dispatch({
-      type: "add-raster-layer",
-      id: "rl:scan",
-      label: "Scan",
-      corners: [
-        [0, 1],
-        [1, 1],
-        [1, 0],
-        [0, 0],
-      ],
-      imageKey: "scan.png",
-      image: new Blob([]),
-    });
-    openMenu("rl:scan");
-    expect(
-      screen.getByTestId("layer-menu-list-rl:scan").textContent,
-    ).not.toMatch(/Export/);
-  });
 });

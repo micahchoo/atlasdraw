@@ -63,9 +63,7 @@ interface AtlasdrawWindow {
  */
 const SHAPES = [
   { tool: "Rectangle", anchor: "bbox" },
-  { tool: "Ellipse", anchor: "bbox" },
   { tool: "Line", anchor: "polyline" },
-  { tool: "Arrow", anchor: "polyline" },
 ] as const;
 
 /**

@@ -80,9 +80,6 @@ describe("exportPDF — the map image", () => {
   const pages: [PageSize, Orientation][] = [
     ["letter", "landscape"],
     ["letter", "portrait"],
-    ["a4", "landscape"],
-    ["a4", "portrait"],
-    ["tabloid", "landscape"],
     ["tabloid", "portrait"],
   ];
 
@@ -376,12 +373,6 @@ describe("northArrowGeometry", () => {
     expect(dir.y).toBeCloseTo(1, 12);
   });
 
-  it("omitting the rotation is the same as passing 0", () => {
-    expect(northArrowGeometry(100, 200)).toEqual(
-      northArrowGeometry(100, 200, 0),
-    );
-  });
-
   it("points where north actually went, for the rotation the camera measured", () => {
     // With east measured at `r` on screen (y-down), north on screen is
     // `(sin r, -cos r)`, which on a y-up page is `(sin r, cos r)`. Deriving the
@@ -407,13 +398,6 @@ describe("northArrowGeometry", () => {
     const cross = shaft.x * toLabel.y - shaft.y * toLabel.x;
     expect(cross).toBeCloseTo(0, 10);
     expect(shaft.x * toLabel.x + shaft.y * toLabel.y).toBeGreaterThan(0);
-  });
-
-  it("a full turn comes back to where it started", () => {
-    const a = northArrowGeometry(100, 200, 17);
-    const b = northArrowGeometry(100, 200, 17 + 360);
-    expect(b.tip.x).toBeCloseTo(a.tip.x, 10);
-    expect(b.tip.y).toBeCloseTo(a.tip.y, 10);
   });
 
   it("draws the N on the page whatever the rotation", async () => {

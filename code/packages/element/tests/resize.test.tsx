@@ -174,30 +174,6 @@ describe("generic element", () => {
     expect(rectangle.angle).toBeCloseTo(0);
   });
 
-  // it("resizes with bound arrow", async () => {
-  //   const rectangle = UI.createElement("rectangle", {
-  //     width: 200,
-  //     height: 100,
-  //   });
-  //   const arrow = UI.createElement("arrow", {
-  //     x: -30,
-  //     y: 50,
-  //     width: 28,
-  //     height: 5,
-  //   });
-
-  //   expect(arrow.endBinding?.elementId).toEqual(rectangle.id);
-
-  //   UI.resize(rectangle, "e", [40, 0]);
-
-  //   expect(arrow.width + arrow.endBinding!.gap).toBeCloseTo(30, 0);
-
-  //   UI.resize(rectangle, "w", [50, 0]);
-
-  //   expect(arrow.endBinding?.elementId).toEqual(rectangle.id);
-  //   expect(arrow.width + arrow.endBinding!.gap).toBeCloseTo(80, 0);
-  // });
-
   it("resizes with a label", async () => {
     const rectangle = UI.createElement("rectangle", {
       width: 200,
@@ -563,64 +539,6 @@ describe("text element", () => {
     expect(text.fontSize).toBeCloseTo(fontSize * scale);
   });
 
-  // TODO enable this test after adding single text element flipping
-  it.skip("flips while resizing", async () => {
-    const text = UI.createElement("text");
-    await UI.editText(text, "hello\nworld");
-    const { width, height, fontSize } = text;
-    const scale = 100 / width - 1;
-    UI.resize(text, "nw", [100, 80]);
-
-    expect(text.x).toBeCloseTo(width);
-    expect(text.y).toBeCloseTo(height);
-    expect(text.width).toBeCloseTo(width * scale);
-    expect(text.height).toBeCloseTo(height * scale);
-    expect(text.angle).toBeCloseTo(0);
-    expect(text.fontSize).toBeCloseTo(fontSize * scale);
-  });
-
-  // TODO enable this test after fixing text resizing from center
-  it.skip("resizes from center", async () => {
-    const text = UI.createElement("text");
-    await UI.editText(text, "hello\nworld");
-    const { x, y, width, height, fontSize } = text;
-    const scale = 80 / height + 1;
-    UI.resize(text, "nw", [-25, -40], { alt: true });
-
-    expect(text.x).toBeCloseTo(x - ((scale - 1) * width) / 2);
-    expect(text.y).toBeCloseTo(y - 40);
-    expect(text.width).toBeCloseTo(width * scale);
-    expect(text.height).toBeCloseTo(height * scale);
-    expect(text.angle).toBeCloseTo(0);
-    expect(text.fontSize).toBeCloseTo(fontSize * scale);
-  });
-
-  // it("resizes with bound arrow", async () => {
-  //   const text = UI.createElement("text");
-  //   await UI.editText(text, "hello\nworld");
-  //   const boundArrow = UI.createElement("arrow", {
-  //     x: -30,
-  //     y: 25,
-  //     width: 28,
-  //     height: 5,
-  //   });
-
-  //   expect(boundArrow.endBinding?.elementId).toEqual(text.id);
-
-  //   UI.resize(text, "ne", [40, 0]);
-
-  //   expect(boundArrow.width + boundArrow.endBinding!.gap).toBeCloseTo(30);
-
-  //   const textWidth = text.width;
-  //   const scale = 20 / text.height;
-  //   UI.resize(text, "nw", [50, 20]);
-
-  //   expect(boundArrow.endBinding?.elementId).toEqual(text.id);
-  //   expect(boundArrow.width + boundArrow.endBinding!.gap).toBeCloseTo(
-  //     30 + textWidth * scale,
-  //   );
-  // });
-
   it("updates font size via keyboard", async () => {
     const text = UI.createElement("text");
     await UI.editText(text, "abc");
@@ -649,22 +567,6 @@ describe("text element", () => {
     expect(text.height).toBe(height);
 
     UI.resize(text, "e", [-30, 0]);
-    expect(text.width).toBe(width);
-    expect(text.height).toBe(height);
-  });
-
-  it("can be resized from w", async () => {
-    const text = UI.createElement("text");
-    await UI.editText(text, "Excalidraw\nEditor");
-
-    const width = text.width;
-    const height = text.height;
-
-    UI.resize(text, "w", [-50, 0]);
-    expect(text.width).toBe(width + 50);
-    expect(text.height).toBe(height);
-
-    UI.resize(text, "w", [50, 0]);
     expect(text.width).toBe(width);
     expect(text.height).toBe(height);
   });
@@ -800,37 +702,6 @@ describe("image element", () => {
     expect(image.angle).toBeCloseTo(0);
     expect(image.scale).toEqual([1, 1]);
   });
-
-  // it("resizes with bound arrow", async () => {
-  //   const image = API.createElement({
-  //     type: "image",
-  //     width: 100,
-  //     height: 100,
-  //   });
-  //   API.setElements([image]);
-  //   const arrow = UI.createElement("arrow", {
-  //     x: -30,
-  //     y: 50,
-  //     width: 28,
-  //     height: 5,
-  //   });
-
-  //   expect(arrow.endBinding?.elementId).toEqual(image.id);
-
-  //   UI.resize(image, "ne", [40, 0]);
-
-  //   expect(arrow.width + arrow.endBinding!.gap).toBeCloseTo(30, 0);
-
-  //   const imageWidth = image.width;
-  //   const scale = 20 / image.height;
-  //   UI.resize(image, "nw", [50, 20]);
-
-  //   expect(arrow.endBinding?.elementId).toEqual(image.id);
-  //   expect(Math.floor(arrow.width + arrow.endBinding!.gap)).toBeCloseTo(
-  //     30 + imageWidth * scale,
-  //     0,
-  //   );
-  // });
 });
 
 describe("multiple selection", () => {

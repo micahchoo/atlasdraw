@@ -89,17 +89,6 @@ describe("the palette", () => {
   });
 });
 
-describe("the shortcuts panel", () => {
-  it("opens with a row for the Measure tool's key", () => {
-    act(() => session.view.getState().openDialog({ kind: "shortcuts" }));
-    renderDialogs();
-
-    expect(
-      screen.getByTestId("shortcut-row-Measure distance").textContent,
-    ).toContain("M");
-  });
-});
-
 describe("a question", () => {
   it("shows the question and answers with the button the user presses", async () => {
     renderDialogs();

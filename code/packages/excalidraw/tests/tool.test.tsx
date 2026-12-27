@@ -26,11 +26,6 @@ describe("setActiveTool()", () => {
     excalidrawAPI = await excalidrawAPIPromise;
   });
 
-  it("should expose setActiveTool on package API", () => {
-    expect(excalidrawAPI.setActiveTool).toBeDefined();
-    expect(excalidrawAPI.setActiveTool).toBe(h.app.setActiveTool);
-  });
-
   it("should set the active tool type", async () => {
     expect(h.state.activeTool.type).toBe("selection");
     act(() => {

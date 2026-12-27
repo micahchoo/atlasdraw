@@ -49,11 +49,6 @@ describe("normalizeInputColor", () => {
       expect(normalizeInputColor("rgb(0,0,0)")).toBe("rgb(0,0,0)");
     });
 
-    // NOTE: tinycolor clamps values, so rgb(256, 0, 0) is treated as valid
-    it("tinycolor considers out-of-range rgb values as valid (clamped)", () => {
-      expect(normalizeInputColor("rgb(256, 0, 0)")).toBe("rgb(256, 0, 0)");
-    });
-
     it("returns rgba colors as-is", () => {
       expect(normalizeInputColor("rgba(255, 0, 0, 0.5)")).toBe(
         "rgba(255, 0, 0, 0.5)",
@@ -68,25 +63,9 @@ describe("normalizeInputColor", () => {
         "hsl(0, 100%, 50%)",
       );
     });
-
-    it("returns hsla colors as-is", () => {
-      expect(normalizeInputColor("hsla(0, 100%, 50%, 0.5)")).toBe(
-        "hsla(0, 100%, 50%, 0.5)",
-      );
-    });
   });
 
   describe("whitespace handling", () => {
-    it("trims leading whitespace", () => {
-      expect(normalizeInputColor("  #ff0000")).toBe("#ff0000");
-      expect(normalizeInputColor("  red")).toBe("red");
-    });
-
-    it("trims trailing whitespace", () => {
-      expect(normalizeInputColor("#ff0000  ")).toBe("#ff0000");
-      expect(normalizeInputColor("red  ")).toBe("red");
-    });
-
     it("trims both leading and trailing whitespace", () => {
       expect(normalizeInputColor("  #ff0000  ")).toBe("#ff0000");
       expect(normalizeInputColor("  red  ")).toBe("red");

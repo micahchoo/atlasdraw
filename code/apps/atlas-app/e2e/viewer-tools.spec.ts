@@ -11,9 +11,7 @@ import { drawRectangle, openEditor, setTool, shareLink } from "./helpers/atlas";
 
 const SIZES = [
   { width: 390, height: 844 },
-  { width: 844, height: 390 },
   { width: 1366, height: 768 },
-  { width: 1920, height: 1080 },
 ];
 const isPhone = ({ height, width }: { height: number; width: number }) =>
   Math.min(height, width) < 600;

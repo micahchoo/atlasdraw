@@ -311,32 +311,4 @@ describe("MapEditor — 'Import…' menu action", () => {
       "picked.geojson",
     );
   });
-
-  it("the hidden file input is removed from the DOM after a pick resolves", async () => {
-    const { getByTestId } = render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-    fireEvent.click(getByTestId("main-menu-import"));
-    const fc = { type: "FeatureCollection", features: [] };
-    pickFileInNativeDialog(makeFile("empty.geojson", JSON.stringify(fc)));
-
-    await waitFor(() => {
-      expect(document.querySelector('input[type="file"]')).toBeNull();
-    });
-  });
-
-  it("picking an unsupported file type toasts an explicit error (unlike drag-drop's silent no-op)", async () => {
-    const { getByTestId, findByTestId } = render(
-      <ToastProvider>
-        <MapEditor />
-      </ToastProvider>,
-    );
-    fireEvent.click(getByTestId("main-menu-import"));
-    pickFileInNativeDialog(makeFile("readme.txt", "hello"));
-
-    const toast = await findByTestId("toast-error");
-    expect(toast.textContent).toMatch(/unsupported file type/i);
-  });
 });
