@@ -22,7 +22,7 @@
 //
 // Unknown fields pass through: a newer build may add one.
 
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { IMAGE_MIME_TYPES } from "@atlasdraw/common";
 import { WorldFrameSchema } from "@atlasdraw/data";
@@ -63,17 +63,24 @@ const MAX = {
  */
 const MAX_SCENE_NUMBER = 2 ** 40;
 
-const sceneNumber = z
-  .number()
-  .finite()
-  .refine((n) => Math.abs(n) <= MAX_SCENE_NUMBER);
-const finite = z.number().finite();
-const id = z.string().min(1).max(MAX.id);
-const short = z.string().max(MAX.short);
+// z.number() refuses NaN and Infinity.
+const finite = z.number();
+const sceneNumber = finite.check(
+  z.refine((n) => Math.abs(n) <= MAX_SCENE_NUMBER),
+);
+const count = z.int().check(z.nonnegative());
+const id = z.string().check(z.minLength(1), z.maxLength(MAX.id));
+const short = z.string().check(z.maxLength(MAX.short));
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const plainRecord = z.custom<Record<string, unknown>>(isPlainObject);
 const point = z.tuple([sceneNumber, sceneNumber]);
+
+/** An optional field whose wrong value is replaced by `fallback`. */
+const repaired = <T extends z.ZodMiniType>(
+  schema: T,
+  fallback: z.output<T> | undefined,
+) => z.catch(z.optional(schema), fallback);
 
 // ---------------------------------------------------------------------------
 // Elements
@@ -85,85 +92,83 @@ const point = z.tuple([sceneNumber, sceneNumber]);
  * hand-made record lacks one.
  */
 const style = {
-  strokeColor: short.optional().catch("#1e1e1e"),
-  backgroundColor: short.optional().catch("transparent"),
-  fillStyle: z
-    .enum(["hachure", "cross-hatch", "solid", "zigzag"])
-    .optional()
-    .catch("solid"),
-  strokeWidth: finite.nonnegative().optional().catch(2),
-  strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional().catch("solid"),
-  roughness: finite.optional().catch(1),
-  opacity: finite.min(0).max(100).optional().catch(100),
-  roundness: z
-    .object({ type: finite, value: finite.optional() })
-    .passthrough()
-    .nullable()
-    .optional()
-    .catch(null),
-  seed: z.number().int().optional().catch(1),
-  groupIds: z.array(id).max(MAX.short).optional().catch([]),
-  frameId: id.nullable().optional().catch(null),
-  boundElements: z
-    .array(z.object({ id, type: z.enum(["arrow", "text"]) }).passthrough())
-    .max(MAX.points)
-    .nullable()
-    .optional()
-    .catch(null),
-  updated: finite.optional().catch(0),
-  link: z.string().max(MAX.url).nullable().optional().catch(null),
-  locked: z.boolean().optional().catch(false),
-  customData: plainRecord.optional().catch(undefined),
-  index: z.string().max(MAX.id).nullable().optional().catch(null),
+  strokeColor: repaired(short, "#1e1e1e"),
+  backgroundColor: repaired(short, "transparent"),
+  fillStyle: repaired(
+    z.enum(["hachure", "cross-hatch", "solid", "zigzag"]),
+    "solid",
+  ),
+  strokeWidth: repaired(finite.check(z.nonnegative()), 2),
+  strokeStyle: repaired(z.enum(["solid", "dashed", "dotted"]), "solid"),
+  roughness: repaired(finite, 1),
+  opacity: repaired(finite.check(z.minimum(0), z.maximum(100)), 100),
+  roundness: repaired(
+    z.nullable(z.looseObject({ type: finite, value: z.optional(finite) })),
+    null,
+  ),
+  seed: repaired(z.int(), 1),
+  groupIds: repaired(z.array(id).check(z.maxLength(MAX.short)), []),
+  frameId: repaired(z.nullable(id), null),
+  boundElements: repaired(
+    z.nullable(
+      z
+        .array(z.looseObject({ id, type: z.enum(["arrow", "text"]) }))
+        .check(z.maxLength(MAX.points)),
+    ),
+    null,
+  ),
+  updated: repaired(finite, 0),
+  link: repaired(z.nullable(z.string().check(z.maxLength(MAX.url))), null),
+  locked: repaired(z.boolean(), false),
+  customData: repaired(plainRecord, undefined),
+  index: repaired(z.nullable(z.string().check(z.maxLength(MAX.id))), null),
 };
 
 /** Fields an element cannot be drawn without: wrong means dropped. */
-const base = z
-  .object({
-    id,
-    x: sceneNumber,
-    y: sceneNumber,
-    width: sceneNumber,
-    height: sceneNumber,
-    angle: finite.optional().catch(0),
-    version: z.number().int().nonnegative(),
-    versionNonce: z.number().int(),
-    isDeleted: z.boolean(),
-    ...style,
-  })
-  .passthrough();
+const base = z.looseObject({
+  id,
+  x: sceneNumber,
+  y: sceneNumber,
+  width: sceneNumber,
+  height: sceneNumber,
+  angle: repaired(finite, 0),
+  version: count,
+  versionNonce: z.int(),
+  isDeleted: z.boolean(),
+  ...style,
+});
 
-const points = z.array(point).min(1).max(MAX.points);
-const binding = plainRecord.nullable().optional().catch(null);
-const arrowhead = short.nullable().optional().catch(null);
+const points = z.array(point).check(z.minLength(1), z.maxLength(MAX.points));
+const binding = repaired(z.nullable(plainRecord), null);
+const arrowhead = repaired(z.nullable(short), null);
 
 const ElementSchema = z.discriminatedUnion("type", [
-  base.extend({ type: z.literal("rectangle") }),
-  base.extend({ type: z.literal("diamond") }),
-  base.extend({ type: z.literal("ellipse") }),
+  z.extend(base, { type: z.literal("rectangle") }),
+  z.extend(base, { type: z.literal("diamond") }),
+  z.extend(base, { type: z.literal("ellipse") }),
   // `iframe` and `embeddable` are refused: they rendered live web pages.
   // A type that is not listed fails the check.
-  base.extend({
+  z.extend(base, {
     type: z.literal("frame"),
-    name: short.nullable().optional().catch(null),
+    name: repaired(z.nullable(short), null),
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("magicframe"),
-    name: short.nullable().optional().catch(null),
+    name: repaired(z.nullable(short), null),
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("text"),
-    text: z.string().max(MAX.text),
-    originalText: z.string().max(MAX.text),
-    fontSize: finite.positive(),
-    fontFamily: z.number().int().optional().catch(1),
-    textAlign: z.enum(["left", "center", "right"]).optional().catch("left"),
-    verticalAlign: z.enum(["top", "middle", "bottom"]).optional().catch("top"),
-    containerId: id.nullable().optional().catch(null),
-    lineHeight: finite.positive().optional().catch(1.25),
-    autoResize: z.boolean().optional().catch(true),
+    text: z.string().check(z.maxLength(MAX.text)),
+    originalText: z.string().check(z.maxLength(MAX.text)),
+    fontSize: finite.check(z.positive()),
+    fontFamily: repaired(z.int(), 1),
+    textAlign: repaired(z.enum(["left", "center", "right"]), "left"),
+    verticalAlign: repaired(z.enum(["top", "middle", "bottom"]), "top"),
+    containerId: repaired(z.nullable(id), null),
+    lineHeight: repaired(finite.check(z.positive()), 1.25),
+    autoResize: repaired(z.boolean(), true),
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("line"),
     points,
     startBinding: binding,
@@ -171,27 +176,27 @@ const ElementSchema = z.discriminatedUnion("type", [
     startArrowhead: arrowhead,
     endArrowhead: arrowhead,
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("arrow"),
     points,
     startBinding: binding,
     endBinding: binding,
     startArrowhead: arrowhead,
     endArrowhead: arrowhead,
-    elbowed: z.boolean().optional().catch(false),
+    elbowed: repaired(z.boolean(), false),
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("freedraw"),
     points,
-    pressures: z.array(finite).max(MAX.points).optional().catch([]),
-    simulatePressure: z.boolean().optional().catch(true),
+    pressures: repaired(z.array(finite).check(z.maxLength(MAX.points)), []),
+    simulatePressure: repaired(z.boolean(), true),
   }),
-  base.extend({
+  z.extend(base, {
     type: z.literal("image"),
-    fileId: id.nullable().optional().catch(null),
-    status: z.enum(["pending", "saved", "error"]).optional().catch("pending"),
-    scale: z.tuple([finite, finite]).optional().catch([1, 1]),
-    crop: plainRecord.nullable().optional().catch(null),
+    fileId: repaired(z.nullable(id), null),
+    status: repaired(z.enum(["pending", "saved", "error"]), "pending"),
+    scale: repaired(z.tuple([finite, finite]), [1, 1]),
+    crop: repaired(z.nullable(plainRecord), null),
   }),
 ]);
 
@@ -235,61 +240,52 @@ export function isImageType(mimeType: string): boolean {
 // Layers
 // ---------------------------------------------------------------------------
 
-const label = z.string().max(MAX.short);
-const order = z.number().int().nonnegative().max(1_000_000);
-const opacity = finite.min(0).max(1);
-const provenance = z
-  .object({
-    sourceFile: z.string().max(MAX.short),
-    droppedCount: z.number().int().nonnegative(),
-  })
-  .optional();
+const label = short;
+const order = count.check(z.maximum(1_000_000));
+const opacity = finite.check(z.minimum(0), z.maximum(1));
+const provenance = z.optional(
+  z.object({ sourceFile: short, droppedCount: count }),
+);
 const lngLat = z.tuple([finite, finite]);
 
 const OverlaySchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("data"),
-      id: id.regex(/^dl:/),
-      label,
-      visible: z.boolean(),
-      order,
-      featureCount: z.number().int().nonnegative(),
-      geometryKind: z.enum(["fill", "line", "circle"]),
-      style: plainRecord,
-      provenance,
-    })
-    .passthrough(),
-  z
-    .object({
-      kind: z.literal("raster"),
-      id: id.regex(/^rl:/),
-      label,
-      visible: z.boolean(),
-      order,
-      corners: z.tuple([lngLat, lngLat, lngLat, lngLat]),
-      opacity,
-      imageKey: id,
-      provenance,
-    })
-    .passthrough(),
-  z
-    .object({
-      kind: z.literal("tile"),
-      id: id.regex(/^tl:/),
-      label,
-      visible: z.boolean(),
-      order,
-      opacity,
-      // The same check as when a user adds a tile layer: https, or http
-      // on localhost, with {z}, {x} and {y}.
-      url: z
-        .string()
-        .max(MAX.url)
-        .refine((url) => validateTileTemplate(url).ok),
-      attribution: z.string().max(MAX.short).optional(),
-    })
-    .passthrough(),
+  z.looseObject({
+    kind: z.literal("data"),
+    id: id.check(z.regex(/^dl:/)),
+    label,
+    visible: z.boolean(),
+    order,
+    featureCount: count,
+    geometryKind: z.enum(["fill", "line", "circle"]),
+    style: plainRecord,
+    provenance,
+  }),
+  z.looseObject({
+    kind: z.literal("raster"),
+    id: id.check(z.regex(/^rl:/)),
+    label,
+    visible: z.boolean(),
+    order,
+    corners: z.tuple([lngLat, lngLat, lngLat, lngLat]),
+    opacity,
+    imageKey: id,
+    provenance,
+  }),
+  z.looseObject({
+    kind: z.literal("tile"),
+    id: id.check(z.regex(/^tl:/)),
+    label,
+    visible: z.boolean(),
+    order,
+    opacity,
+    // The same check as when a user adds a tile layer: https, or http
+    // on localhost, with {z}, {x} and {y}.
+    url: z.string().check(
+      z.maxLength(MAX.url),
+      z.refine((url) => validateTileTemplate(url).ok),
+    ),
+    attribution: z.optional(short),
+  }),
 ]);
 
 /** A layer entry the map can draw, or null. */

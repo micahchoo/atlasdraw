@@ -60,9 +60,12 @@ const KB = 1024;
 // a debug class and the text of features that are gone. Editor 921 KB to
 // 914 KB, viewer 579 KB to 578 KB. The editor's margin is smaller than the
 // icons, so they fail if they come back.
+// Lowered 2026-12-27: the schemas are zod/mini, not zod (17 KB in both).
+// Editor 916 KB to 899 KB, viewer 579 KB to 562 KB. The margins are about
+// 5 KB, so zod fails if it comes back.
 const BUDGETS: Record<string, number> = {
-  editor: 917 * KB,
-  viewer: 588 * KB,
+  editor: 905 * KB,
+  viewer: 567 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };

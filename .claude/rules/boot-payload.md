@@ -13,6 +13,8 @@ paths:
   - code/packages/excalidraw/components/icons.tsx
   - code/packages/excalidraw/components/sharedIcons.tsx
   - code/apps/atlas-app/src/lib/icons.tsx
+  - code/apps/atlas-app/src/config/app-config.ts
+  - code/apps/atlas-app/src/state/recordChecks.ts
   - code/apps/atlas-app/src/state/documentGate.ts
   - code/apps/atlas-app/src/state/loadShareDocument.ts
   - code/packages/excalidraw/data/addNewFiles.ts
@@ -24,6 +26,7 @@ paths:
   - code/packages/data/src/atlasdraw.ts
   - code/packages/data/src/format.ts
   - code/packages/data/src/link.ts
+  - code/packages/data/src/manifest-schema.ts
   - code/packages/data/src/geoxml.ts
   - code/packages/data/src/shapefile.ts
   - code/packages/data/src/geotiff.ts
@@ -37,7 +40,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
-budget (`scripts/check-boot-size.ts`). Fifteen things hold the numbers down or the map
+budget (`scripts/check-boot-size.ts`). Sixteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -100,6 +103,11 @@ up. Each fails silently.
   them from an open tab. The idle load and `lazy()` must share one `import()`
   call: Vite fetches the dialog's CSS only through that call. A static import
   puts about 8 KB gzip in the editor's boot.
+- **Schemas use `zod/mini`, never `zod`**, in the app and in `packages/data`.
+  One import of `zod` puts 17 KB gzip in both boots: each of its schemas
+  carries every method, and the JSON Schema writer. `zod/mini` has no message
+  texts ("Invalid input"), so give a check its own text if a person reads it.
+  `zod` also calls `new Function`, which the page's policy forbids.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to
