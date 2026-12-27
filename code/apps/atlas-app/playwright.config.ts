@@ -37,7 +37,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   fullyParallel: true,
-  workers: process.env.CI ? 3 : 2,
+  workers: 2,
   // One retry on CI: one slow boot must not fail CI and so block the Pages
   // deploy. The failed try keeps its trace and video.
   retries: process.env.CI ? 1 : 0,
