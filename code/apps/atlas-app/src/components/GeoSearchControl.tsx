@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The place search box in the collar's head bar: a combobox with its list
-// under it. A pick goes to the place and marks it (session/places.ts).
+// under it. A pick goes to the place and marks it (session/places.ts). The
+// words and the list stay for the next pick; Escape empties the box.
 //
 // The words the user types stay in the page. The last row sends them to the
 // outside search service, and says so; Enter does the same, unless the words
@@ -56,11 +57,15 @@ export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
     named >= 0 || !searchStreets ? Math.max(named, 0) : streetRow;
   const active = rows === 0 ? -1 : Math.min(picked ?? byDefault, rows - 1);
 
-  const leave = () => {
-    reset();
+  const close = () => {
     setPicked(null);
     setOpen(false);
     inputRef.current?.blur();
+  };
+
+  const leave = () => {
+    reset();
+    close();
   };
 
   const choose = (index: number) => {
@@ -71,8 +76,22 @@ export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
     }
     const hit: PlaceHit | undefined = results[index];
     if (hit) {
-      leave();
+      // The words and the list stay: after a wrong pick, the right row is one
+      // press away.
+      close();
       showPlace(session, { ...hit, name: hit.label });
+    }
+  };
+
+  // A press that enters the box selects the words in it, so new words take
+  // their place. Not on focus or click: with a mouse, Chromium then puts the
+  // caret in the words and the selection is gone.
+  const onMouseDown = (e: React.MouseEvent) => {
+    const input = inputRef.current;
+    if (e.button === 0 && input && document.activeElement !== input) {
+      e.preventDefault();
+      input.focus();
+      input.select();
     }
   };
 
@@ -140,7 +159,7 @@ export function GeoSearchControl({ sources }: { sources?: PlaceSources }) {
       }}
       data-testid="geo-search"
     >
-      <label className={styles.field}>
+      <label className={styles.field} onMouseDown={onMouseDown}>
         <SearchIcon className={styles.icon} />
         <input
           ref={inputRef}
