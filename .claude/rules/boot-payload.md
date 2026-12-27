@@ -36,8 +36,8 @@ source: hand-written
 
 # What the editor and the viewer download before the map paints
 
-CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Fifteen things hold the numbers down or the map
+CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
+budget (`scripts/check-boot-size.ts`). Fifteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
