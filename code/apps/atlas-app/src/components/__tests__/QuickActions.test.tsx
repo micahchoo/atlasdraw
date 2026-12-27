@@ -48,3 +48,35 @@ describe("QuickActions places", () => {
     expect(screen.queryByText(/no action or place/i)).toBeNull();
   });
 });
+
+describe("QuickActions commands", () => {
+  const commands = () =>
+    ["Export", "Share", "About"].map((label) => ({
+      id: label,
+      label,
+      category: "File",
+      onSelect: vi.fn(),
+    }));
+  const palette = (actions: ReturnType<typeof commands>) => (
+    <QuickActions actions={actions} onPlace={() => {}} onClose={() => {}} />
+  );
+  const activeRow = () =>
+    screen.getByRole("option", { selected: true }).textContent;
+
+  it("keeps the active row when the app makes its commands again", () => {
+    const { rerender } = render(palette(commands()));
+    const box = screen.getByTestId("quick-actions-search");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(activeRow()).toBe("Share");
+    rerender(palette(commands()));
+    expect(activeRow()).toBe("Share");
+  });
+
+  it("goes back to the first row when the words change", () => {
+    render(palette(commands()));
+    const box = screen.getByTestId("quick-actions-search");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.change(box, { target: { value: "e" } });
+    expect(activeRow()).toBe("Export");
+  });
+});
