@@ -8,6 +8,7 @@
 import { useState } from "react";
 
 import { WholeMapIcon, WhereIAmIcon } from "../lib/icons";
+import { isShortFlight } from "../lib/shortFlight";
 import { askWhereIAm, cameraFor } from "../lib/whereIAm";
 
 import styles from "../styles/EmbedView.module.css";
@@ -47,7 +48,13 @@ export function ViewerTools({
         setPlace({ ...here, name: "You are here" });
         // The reader's own move, as a drag is: the first view must not come
         // back when the phone turns.
-        map.flyTo(cameraFor(map, here), { originalEvent: press.nativeEvent });
+        const byReader = { originalEvent: press.nativeEvent };
+        const camera = cameraFor(map, here);
+        if (isShortFlight(map, camera)) {
+          map.flyTo(camera, byReader);
+        } else {
+          map.jumpTo(camera, byReader);
+        }
       },
       failed: (message) => {
         setLocating(false);
