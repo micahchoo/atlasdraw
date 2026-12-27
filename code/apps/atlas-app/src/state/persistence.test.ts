@@ -274,6 +274,38 @@ describe("startAutoSave — driven by the history", () => {
     autosave.stop();
   });
 
+  it("a failed save is tried again, with no new edit, until one works", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    saveSpy.mockRejectedValueOnce(new Error("no space"));
+    saveSpy.mockRejectedValueOnce(new Error("no space"));
+    const autosave = startAutoSave(store, history, () => makeDoc());
+
+    edit();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(history.dirty).toBe(false);
+    expect(saveSpy).toHaveBeenCalledTimes(3);
+    autosave.stop();
+  });
+
+  it("a failed save is not tried again after another map opened, or after stop()", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    saveSpy.mockRejectedValue(new Error("no space"));
+    let doc = makeDoc();
+    const autosave = startAutoSave(store, history, () => doc);
+    const fail = () => autosave.saveNow()!.catch(() => {});
+
+    await fail();
+    doc = makeDoc(undefined, "01J0000000000000000000000B");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+
+    await fail();
+    autosave.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("a conflict leaves the history dirty and goes to onConflict", async () => {
     const conflict = {
       kind: "conflict",
@@ -358,6 +390,21 @@ describe("saveToDisk / openFromDisk — fallback path", () => {
         "write:Test.atlasdraw",
         "write:Test.atlasdraw",
       ]);
+    });
+
+    it("saves to a file when the browser refuses its storage", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const refused = vi.spyOn(indexedDB, "open").mockImplementation(() => {
+        throw new DOMException("denied", "SecurityError");
+      });
+
+      try {
+        await store.saveToDisk(makeDoc());
+      } finally {
+        refused.mockRestore();
+      }
+
+      expect(picked).toContain("write:Test.atlasdraw");
     });
 
     it("asks for a file for a document imported from .excalidraw, not the previous document's file", async () => {
