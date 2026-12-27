@@ -594,6 +594,26 @@ describe("useBasemapStyle — after the network was away", () => {
       expect(map.setStyle.mock.calls).toEqual([[DRAWN], [REDRAWN]]);
     });
 
+    it("draws the new one next to streets when the host refuses the old tiles", async () => {
+      const { map } = await drawBright();
+      // OpenFreeMap answers a path that it does not know with a 403 that the
+      // page cannot read, so it looks like a tile that the network lost.
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url !== BRIGHT.sources.roads.url) {
+          throw new TypeError("Failed to fetch");
+        }
+        return Response.json(NEW_INDEX);
+      });
+      map.fire("sourcedata", tileEnd("roads", {}));
+      map.fire("error", failed("roads"));
+      await passTime(1);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      await passTime(2);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN], [REDRAWN]]);
+      await passTime(60);
+      expect(indexRequests()).toHaveLength(1);
+    });
+
     it("keeps the streets that come while it asks for the new index", async () => {
       const { map } = await drawBright();
       fetchMock.mockImplementation(async () => Response.json(NEW_INDEX));
