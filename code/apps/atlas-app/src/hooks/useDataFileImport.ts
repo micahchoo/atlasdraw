@@ -247,6 +247,7 @@ export function useDataFileImport(
       }
 
       let features = 0;
+      let dropped = 0;
       let box: LngLatBox | null = null;
       for (const layer of outcome.layers) {
         box = union(box, computeFeatureCollectionBounds(layer.fc));
@@ -261,17 +262,26 @@ export function useDataFileImport(
           },
         });
         features += layer.fc.features.length;
+        dropped += layer.droppedCount;
       }
       const asLayers =
         outcome.layers.length > 1 ? ` as ${outcome.layers.length} layers` : "";
       const converted = outcome.reprojectedFrom
         ? `, converted from ${outcome.reprojectedFrom} to longitude and latitude`
         : "";
-      toast.success(
-        `${file.name}: ${features} ${
-          features === 1 ? "place" : "places"
-        } imported${asLayers}${converted}`,
-      );
+      const imported = `${file.name}: ${features} ${
+        features === 1 ? "place" : "places"
+      } imported${asLayers}${converted}`;
+      if (dropped > 0) {
+        const record = format === "csv" ? "row" : "item";
+        toast.warning(
+          `${imported}. ${dropped} ${
+            dropped === 1 ? record : `${record}s`
+          } had no place on the map.`,
+        );
+      } else {
+        toast.success(imported);
+      }
       onImported?.(box);
       return true;
     },

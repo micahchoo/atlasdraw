@@ -163,6 +163,32 @@ describe("EmbedView", () => {
     }
   });
 
+  it("tells the reader what was left out, in both chromes", async () => {
+    const image = {
+      id: "img",
+      type: "image",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      version: 1,
+      versionNonce: 1,
+      isDeleted: false,
+      fileId: "gone",
+    };
+    const holed = { ...mapDoc, scene: [{ id: "a", type: "hologram" }, image] };
+    for (const chrome of ["minimal", "share"] as const) {
+      render(<EmbedView chrome={chrome} map={hashMap(holed)} />);
+      const notes = await screen.findByRole("status");
+      expect(notes.textContent).toBe(
+        "Some parts of this map could not be read and were left out: 1 drawing element, 1 image.",
+      );
+      cleanup();
+    }
+    render(<EmbedView chrome="share" map={hashMap(mapDoc)} />);
+    expect((await screen.findByRole("status")).textContent).toBe("");
+  });
+
   it("minimal chrome shows the map alone", async () => {
     render(<EmbedView chrome="minimal" map={hashMap(mapDoc)} />);
     await screen.findByTestId("viewer-canvas");

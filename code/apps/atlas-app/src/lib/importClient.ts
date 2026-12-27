@@ -84,7 +84,9 @@ export function importFileOffThread(
       run.signal?.removeEventListener("abort", onAbort);
     };
     run.signal?.addEventListener("abort", onAbort, { once: true });
+    let started = false;
     worker.onmessage = (event: MessageEvent<ImportWorkerReply>) => {
+      started = true;
       if (event.data.type === "progress") {
         run.onProgress?.(event.data.progress);
         return;
@@ -95,9 +97,14 @@ export function importFileOffThread(
     worker.onerror = (event) => {
       finish();
       console.error(`[import] worker failed for ${file.name}:`, event.message);
+      // A crash in the worker has a message. A script that did not load, after
+      // a deploy or with no connection, has none; the file is not at fault.
+      const notLoaded = !started && !event.message;
       resolve({
         ok: false,
-        message: `${file.name}: import failed unexpectedly`,
+        message: notLoaded
+          ? "The importer did not load. Check your connection, then reload the page."
+          : `${file.name}: import failed unexpectedly`,
       });
     };
     const request: ImportWorkerRequest = {

@@ -494,3 +494,51 @@ test("a pin of the empty map does not ask the bundled basemap for its font", asy
   await expect.poll(() => fonts.join()).toContain("Noto Sans Medium");
   expect(fonts.join()).not.toContain("Noto Sans Bold");
 });
+
+/** Without streets, the place in a shared map cannot be recognized. */
+test("the editor, the viewer and the embed say that the streets are missing, until they are back", async ({
+  page,
+}) => {
+  let up = false;
+  await page.context().route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (up && pathname === "/planet") {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (up && pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  const words = /The street map did not load/;
+
+  await openEditor(page);
+  await expect(page.getByText(words)).toBeVisible({ timeout: 20_000 });
+  const hash = new URL(await shareLink(page)).hash;
+
+  const viewer = await page.context().newPage();
+  await viewer.setViewportSize({ width: 390, height: 800 });
+  await viewer.goto(`/m${hash}`);
+  await expect(viewer.getByText(words)).toBeVisible({ timeout: 20_000 });
+  await viewer.screenshot({ path: test.info().outputPath("viewer.png") });
+
+  const embed = await page.context().newPage();
+  await embed.goto(`/embed${hash}`);
+  await expect(embed.getByText(words)).toBeVisible({ timeout: 20_000 });
+
+  up = true;
+  for (const each of [page, viewer, embed]) {
+    await each.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(each.getByText(words)).toHaveCount(0, { timeout: 20_000 });
+  }
+});
