@@ -15,7 +15,10 @@ import {
   write,
 } from "@atlasdraw/data";
 
+import { DEFAULT_DOCUMENT_TITLE } from "./document";
 import { admit } from "./documentGate";
+import { distinctTitles } from "./myMaps";
+import { isNewerBuildError } from "./persistence";
 
 import type { PersistenceStore } from "./persistence";
 
@@ -35,6 +38,8 @@ export interface RestoreResult {
   added: number;
   /** Maps this browser already had, kept as they are. */
   kept: number;
+  /** The titles of the maps in the file that could not be read. */
+  unreadable: string[];
 }
 
 /** A Blob's bytes. jsdom's Blob has no arrayBuffer(). */
@@ -50,23 +55,37 @@ function bytesOf(blob: Blob): Promise<Uint8Array> {
   });
 }
 
-/** Every saved map, as one file to download. */
+/**
+ * Every saved map, as one file to download. `unreadable` has the titles, as
+ * My maps shows them, of the maps that are not in it: damaged, or saved by a
+ * newer Atlasdraw.
+ */
 export async function makeBackup(
   store: PersistenceStore,
   now: Date = new Date(),
-): Promise<{ blob: Blob; fileName: string; maps: number }> {
+): Promise<{
+  blob: Blob;
+  fileName: string;
+  maps: number;
+  unreadable: string[];
+}> {
   const maps: BackupBody["maps"] = [];
-  for (const summary of await store.list()) {
-    if (summary.needsNewerBuild) {
-      continue;
-    }
-    const doc = await store.read(summary.id);
-    if (doc) {
-      maps.push({
-        id: doc.manifest.id,
-        title: doc.manifest.title,
-        bytes: uint8ArrayToBase64Url(await bytesOf(await write(doc))),
-      });
+  const unreadable: string[] = [];
+  const summaries = await store.list();
+  const titles = distinctTitles(summaries);
+  for (const summary of summaries) {
+    try {
+      const doc = await store.read(summary.id);
+      if (doc) {
+        maps.push({
+          id: doc.manifest.id,
+          title: doc.manifest.title,
+          bytes: uint8ArrayToBase64Url(await bytesOf(await write(doc))),
+        });
+      }
+    } catch (err) {
+      console.warn("[atlasdraw] a map is not in the backup", err);
+      unreadable.push(titles.get(summary.id) ?? summary.title);
     }
   }
   const body: BackupBody = {
@@ -79,6 +98,7 @@ export async function makeBackup(
     blob: new Blob([JSON.stringify(body)], { type: "application/json" }),
     fileName: `atlasdraw-backup-${now.toISOString().slice(0, 10)}.json`,
     maps: maps.length,
+    unreadable,
   };
 }
 
@@ -103,32 +123,69 @@ function parse(text: string): BackupBody {
   return b as BackupBody;
 }
 
+/** The map in one entry of a backup; null when the gate refuses it. */
+async function readEntry(map: BackupBody["maps"][number]) {
+  let bytes: Uint8Array;
+  try {
+    bytes = base64UrlToUint8Array(map.bytes);
+  } catch {
+    return null;
+  }
+  const admitted = await admit(new Blob([bytes as BlobPart]), "file");
+  return admitted.ok && admitted.doc.manifest.id === map.id
+    ? admitted.doc
+    : null;
+}
+
+/** What this browser has of a map. */
+async function heldHere(
+  store: PersistenceStore,
+  id: string,
+): Promise<"none" | "good" | "damaged"> {
+  try {
+    return (await store.read(id)) ? "good" : "none";
+  } catch (err) {
+    // A newer Atlasdraw can still open it.
+    return isNewerBuildError(err) ? "good" : "damaged";
+  }
+}
+
 /**
- * Add a backup's maps to this browser. Every map goes through the
- * document gate; a map the gate refuses is left out and counted as kept
- * by nobody, so the result says less than the file holds.
+ * Add a backup's maps to this browser. Every map goes through the document
+ * gate; one that the gate refuses is left out and named in the result. A map
+ * that is damaged in this browser is moved aside, then added.
  */
 export async function restoreBackupFile(
   store: PersistenceStore,
   file: Blob,
 ): Promise<RestoreResult> {
   const body = parse(new TextDecoder().decode(await bytesOf(file)));
-  const result: RestoreResult = { added: 0, kept: 0 };
-  for (const map of body.maps) {
-    if (await store.read(map.id)) {
+  const result: RestoreResult = { added: 0, kept: 0, unreadable: [] };
+  for (const entry of body.maps) {
+    // From a file: an entry can be anything.
+    const map = { ...entry };
+    const held = await heldHere(store, map.id);
+    if (held === "good") {
       result.kept += 1;
       continue;
     }
-    const admitted = await admit(
-      new Blob([base64UrlToUint8Array(map.bytes) as BlobPart]),
-      "file",
-    );
-    if (admitted.ok && admitted.doc.manifest.id === map.id) {
-      const saved = await store.save(admitted.doc);
-      if (saved.kind === "saved") {
-        result.added += 1;
-      }
+    const doc = await readEntry(map);
+    if (!doc) {
+      result.unreadable.push(String(map.title || DEFAULT_DOCUMENT_TITLE));
+      continue;
     }
+    // This moves a damaged copy aside, then throws. If the map can be read
+    // after all (a page that closed saved it again), that copy stays.
+    if (
+      held === "damaged" &&
+      (await store.read(map.id, { setAside: true }).catch(() => null)) !== null
+    ) {
+      result.kept += 1;
+      continue;
+    }
+    const saved = await store.save(doc);
+    // A conflict: another tab saved the map meanwhile, and it stays.
+    result[saved.kind === "saved" ? "added" : "kept"] += 1;
   }
   return result;
 }

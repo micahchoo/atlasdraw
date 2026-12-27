@@ -55,6 +55,22 @@ type Prompt =
   | { kind: "delete"; map: DocumentSummary }
   | { kind: "loss"; answer: (yes: boolean) => void };
 
+const count = (n: number): string => `${n} ${n === 1 ? "map" : "maps"}`;
+
+/** How many maps a message names, so that it stays short. */
+const NAMED = 3;
+
+/** The sentence that names the maps left out; empty when there are none. */
+function leftOut(titles: readonly string[]): string {
+  if (titles.length === 0) {
+    return "";
+  }
+  const more = titles.length - NAMED;
+  return ` ${titles.length} could not be read: ${titles
+    .slice(0, NAMED)
+    .join(", ")}${more > 0 ? `, and ${more} more` : ""}.`;
+}
+
 export function MyMapsDialog({
   excalidrawAPI,
   map = null,
@@ -128,12 +144,19 @@ export function MyMapsDialog({
     }
     try {
       const backup = await makeBackup(store);
+      const missing = leftOut(backup.unreadable);
+      if (missing && backup.maps === 0) {
+        notify?.error(`No backup was made.${missing}`);
+        return;
+      }
       downloadBlob(backup.blob, backup.fileName);
-      notify?.success(
-        `Downloaded a backup of ${backup.maps} ${
-          backup.maps === 1 ? "map" : "maps"
-        }`,
-      );
+      if (missing) {
+        notify?.error(
+          `Downloaded a backup of ${count(backup.maps)}.${missing}`,
+        );
+      } else {
+        notify?.success(`Downloaded a backup of ${count(backup.maps)}`);
+      }
     } catch (err) {
       console.warn("[atlasdraw] backup failed", err);
       notify?.error("Could not make the backup. Your maps did not change.");
@@ -147,8 +170,9 @@ export function MyMapsDialog({
     }
     try {
       const result = await restoreBackupFile(store, file);
-      notify?.success(
-        `Added ${result.added} ${result.added === 1 ? "map" : "maps"}.${
+      const missing = leftOut(result.unreadable);
+      notify?.[missing ? "error" : "success"](
+        `Added ${count(result.added)}.${missing}${
           result.kept > 0
             ? " What this browser already had is kept as it is."
             : ""

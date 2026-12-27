@@ -119,6 +119,7 @@ export function usePersistenceWiring(
     const ownership = {
       view,
       persistence,
+      history,
       notify: {
         success: documentNotify.success ?? (() => {}),
         error: documentNotify.error,
