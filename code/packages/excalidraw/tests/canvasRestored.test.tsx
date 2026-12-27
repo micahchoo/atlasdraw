@@ -5,7 +5,13 @@ import { ReadOnlyScene } from "../components/ReadOnlyScene";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { act, render, waitFor } from "./test-utils";
+import {
+  act,
+  mockBoundingClientRect,
+  render,
+  restoreOriginalGetBoundingClientRect,
+  waitFor,
+} from "./test-utils";
 
 import type { ReadOnlySceneAPI } from "../components/ReadOnlyScene";
 
@@ -17,6 +23,8 @@ const linkedShape = () => ({
 });
 
 const openEditor = async (viewModeEnabled: boolean) => {
+  // jsdom has no layout, and a shape larger than the screen has no bitmap.
+  mockBoundingClientRect();
   await render(<Excalidraw viewModeEnabled={viewModeEnabled} />);
   API.setElements([linkedShape()]);
 };
@@ -40,6 +48,7 @@ const openReader = async () => {
 };
 
 afterEach(() => {
+  restoreOriginalGetBoundingClientRect();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
