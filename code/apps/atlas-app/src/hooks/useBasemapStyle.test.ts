@@ -91,6 +91,7 @@ function makeMockMap(): MockMap {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   openDocument(createDocument());
   resolveStyleMock.mockResolvedValue(FAKE_STYLE);
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -499,6 +500,141 @@ describe("useBasemapStyle — after the network was away", () => {
     expect(map.refreshTiles).not.toHaveBeenCalled();
     // MapLibre prints an error only when nothing listens for it.
     expect(console.error).toHaveBeenCalledWith(event.error);
+  });
+
+  describe("with the tile index of an earlier visit", () => {
+    const NEW_INDEX = {
+      ...INDEX,
+      tiles: ["https://roads.test/v2/{z}/{x}/{y}"],
+    };
+    const REDRAWN = {
+      ...FAKE_STYLE,
+      sources: { roads: { type: "vector", ...NEW_INDEX } },
+    };
+    /** MapLibre's event for a tile that ended, and what the file held. */
+    const tileEnd = (sourceId: string, content: object | null) => ({
+      ...tileEvent(sourceId, 1),
+      type: "sourcedata",
+      tile: { ...tileEvent(sourceId, 1).tile, latestFeatureIndex: content },
+    });
+    const failed = (sourceId: string) => ({
+      ...tileEvent(sourceId, 1),
+      type: "error",
+    });
+    const indexRequests = () =>
+      fetchMock.mock.calls.filter(([url]) => url === BRIGHT.sources.roads.url);
+
+    beforeEach(async () => {
+      const { unmount } = await drawBright();
+      unmount();
+      fetchMock.mockClear();
+    });
+
+    it("draws it and asks the host for nothing", async () => {
+      const { map } = await drawBright();
+      map.fire("sourcedata", tileEnd("roads", {}));
+      await passTime(60);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["fails", "error", failed("roads")],
+      ["is not at the host", "sourcedata", tileEnd("roads", null)],
+    ])("draws the new one when a tile %s", async (_, type, event) => {
+      const { map } = await drawBright();
+      fetchMock.mockImplementation(async () => Response.json(NEW_INDEX));
+      map.fire(type, event);
+      map.fire(type, event);
+      await passTime(0);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN], [REDRAWN]]);
+      expect(indexRequests()).toHaveLength(1);
+      // And the next visit starts with the new one.
+      const next = await drawBright();
+      expect(next.map.setStyle.mock.calls).toEqual([[REDRAWN]]);
+    });
+
+    it("draws the bundled basemap and says so when the host is away", async () => {
+      online = false;
+      const { map, result } = await drawBright();
+      map.fire("error", failed("roads"));
+      await act(() => passTime(3));
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN], [FAKE_STYLE]]);
+      expect(result.current).toBe(true);
+
+      online = true;
+      await act(() => passTime(10));
+      expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
+      expect(result.current).toBe(false);
+    });
+
+    it("keeps the streets on the screen when the network goes away later", async () => {
+      const { map, result } = await drawBright();
+      map.fire("sourcedata", tileEnd("roads", {}));
+      online = false;
+      map.fire("error", failed("roads"));
+      await act(() => passTime(60));
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(result.current).toBe(false);
+    });
+
+    it("keeps the streets on the screen when one tile fails after a new release", async () => {
+      const { map } = await drawBright();
+      fetchMock.mockImplementation(async () => Response.json(NEW_INDEX));
+      map.fire("sourcedata", tileEnd("roads", {}));
+      map.fire("error", failed("roads"));
+      await passTime(3);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(indexRequests()).toHaveLength(0);
+      expect(map.refreshTiles).toHaveBeenCalledTimes(1);
+
+      // The failed tile, loaded again, is not at the host any more.
+      map.fire("sourcedata", tileEnd("roads", null));
+      await passTime(0);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN], [REDRAWN]]);
+    });
+
+    it("keeps the streets that come while it asks for the new index", async () => {
+      const { map } = await drawBright();
+      fetchMock.mockImplementation(async () => Response.json(NEW_INDEX));
+      map.fire("error", failed("roads"));
+      map.fire("sourcedata", tileEnd("roads", {}));
+      await passTime(3);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+
+      map.fire("sourcedata", tileEnd("roads", null));
+      await passTime(0);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN], [REDRAWN]]);
+    });
+
+    it("does not draw again when the host still has the same index", async () => {
+      const { map } = await drawBright();
+      map.fire("error", failed("roads"));
+      await passTime(3);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(indexRequests()).toHaveLength(1);
+      expect(map.refreshTiles).toHaveBeenCalledTimes(1);
+    });
+
+    it("a tile layer of the user that fails changes nothing", async () => {
+      const { map } = await drawBright();
+      map.fire("error", failed("aerial"));
+      map.fire("sourcedata", tileEnd("aerial", null));
+      await passTime(60);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does nothing for a view that closed while it asked", async () => {
+      const { map, unmount } = await drawBright();
+      fetchMock.mockImplementation(async () => Response.json(NEW_INDEX));
+      map.fire("error", failed("roads"));
+      unmount();
+      await passTime(60);
+      expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+      expect(map.listenerCount("error")).toBe(0);
+      expect(map.listenerCount("sourcedata")).toBe(0);
+    });
   });
 
   it.each([

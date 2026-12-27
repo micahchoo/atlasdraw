@@ -2,10 +2,10 @@
 //
 // Ask for the default basemap's tile index as soon as a shared map's page
 // starts. useBasemapStyle asks for it only after the map code has arrived
-// and run; by then the answer is in the HTTP cache and the connection to the
-// tile host is open, so the first tile waits for neither. A map at street zoom
-// asks for the tile under its middle too, the last big file before the reader
-// sees streets.
+// and run; by then this browser keeps the answer (keptTileIndex.ts) and the
+// connection to the tile host is open, so the first tile waits for neither. A
+// map at street zoom asks for the tile under its middle too, the last big file
+// before the reader sees streets.
 //
 // The build compiles this file to an inline script in index.html
 // (earlyBasemapScript.ts): on a line with a long round trip the entry script
@@ -19,6 +19,8 @@
 import { askEarly, tileAt } from "@atlasdraw/basemap/src/early-tile";
 
 import { parseRoute } from "../routes";
+
+import { tileIndex } from "./keptTileIndex";
 
 import type { AppConfig } from "../config/app-config";
 
@@ -79,8 +81,7 @@ export async function warmBasemap(
     if (!camera) {
       return;
     }
-    // The body is read to its end, so that the cache keeps the answer.
-    const index = await (await fetch(TILE_INDEX)).json();
+    const { index } = await tileIndex(TILE_INDEX);
     const [lng, lat, zoom] = JSON.parse(camera);
     if (zoom >= STREET_ZOOM) {
       askEarly(tileAt(index.tiles[0], index.maxzoom, lng, lat));

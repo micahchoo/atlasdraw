@@ -15,6 +15,7 @@ import {
 
 import { getAppConfig } from "../config/app-config";
 import { askAgain, askAgainForTiles } from "../lib/askAgain";
+import { tileIndex } from "../lib/keptTileIndex";
 // For its effect: MapLibre's worker URL, set before the first map is made.
 import "../lib/maplibreWorker";
 
@@ -29,10 +30,17 @@ const BUNDLED_BASEMAP_ID = "protomaps-light";
  * fails, and then draws an empty map. Given a URL, it also asks for the index
  * again each time the browser took the map's WebGL context away, which a phone
  * can do in its sleep and before its network is back.
+ *
+ * `kept` names the sources whose index is from an earlier visit. `askHost`
+ * takes none of those.
  */
 async function withTileIndexes(
   style: maplibregl.StyleSpecification,
-): Promise<maplibregl.StyleSpecification | undefined> {
+  askHost: boolean,
+): Promise<
+  { style: maplibregl.StyleSpecification; kept: string[] } | undefined
+> {
+  const kept: string[] = [];
   try {
     const sources = await Promise.all(
       Object.entries(style.sources).map(async ([id, source]) => {
@@ -40,18 +48,51 @@ async function withTileIndexes(
           return [id, source];
         }
         const { url, ...rest } = source;
-        const answer = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        if (!answer.ok) {
-          throw new Error(`HTTP ${answer.status}`);
+        const found = await tileIndex(url, {
+          askHost,
+          signal: AbortSignal.timeout(5000),
+        });
+        if (found.kept) {
+          kept.push(id);
         }
-        // A Wi-Fi login page answers 200 with no index.
-        return [id, { ...(await answer.json()), ...rest }];
+        return [id, { ...found.index, ...rest }];
       }),
     );
-    return { ...style, sources: Object.fromEntries(sources) };
+    return { style: { ...style, sources: Object.fromEntries(sources) }, kept };
   } catch {
     return undefined;
   }
+}
+
+/** How a tile ended. "gone": the host answered that it has no such tile. */
+type TileEnd = "came" | "failed" | "gone";
+
+/** Calls `onEnd` for each tile of `sources`. Returns the stop function. */
+function onTileEnd(
+  map: maplibregl.Map,
+  sources: readonly string[],
+  onEnd: (end: TileEnd) => void,
+): () => void {
+  const listen = (event: {
+    type: string;
+    tile?: maplibregl.Tile;
+    sourceId?: string;
+  }) => {
+    if (event.tile && sources.includes(event.sourceId!)) {
+      if (event.type === "error") {
+        onEnd("failed");
+      } else {
+        // MapLibre reports a 404 as a tile that came, with nothing in it.
+        onEnd(event.tile.latestFeatureIndex ? "came" : "gone");
+      }
+    }
+  };
+  map.on("error", listen);
+  map.on("sourcedata", listen);
+  return () => {
+    map.off("error", listen);
+    map.off("sourcedata", listen);
+  };
 }
 
 /**
@@ -111,7 +152,8 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
  * Returns true while the bundled map stands in for the chosen one, because the
  * chosen one's tile index does not come. It waits for a second try to fail, so
  * a slow line shows no message that goes away at once. Tiles that fail after
- * the index came do not count.
+ * the index came do not count. When the index is a kept one and no tile of it
+ * came, the host is asked for the index, and that answer counts.
  */
 export function useBasemapStyle(
   map: maplibregl.Map | null,
@@ -158,8 +200,18 @@ export function useBasemapStyle(
       }
     };
 
-    const apply = async () => {
+    /** A tile of a kept tile index came, so the reader sees some streets. */
+    let hasStreets = false;
+    /** The host no longer has a tile that a kept tile index names. */
+    let isGone = false;
+    /** The host was asked for the index again. */
+    let isAsked = false;
+
+    // With `drawn`, a second run: the style on the map has a kept tile index,
+    // and one of its tiles did not come.
+    const apply = async (drawn?: maplibregl.StyleSpecification) => {
       let style: maplibregl.StyleSpecification;
+      let kept: string[] = [];
       let missed: maplibregl.StyleSpecification | undefined;
       try {
         const { pmtilesPath, basemapAssetsPath } = getAppConfig();
@@ -171,9 +223,15 @@ export function useBasemapStyle(
           assetsPath: new URL(basemapAssetsPath, window.location.href).href,
         };
         style = await resolveStyle(activeBasemapId, options);
-        const filled = await withTileIndexes(style);
+        const filled = await withTileIndexes(style, !!drawn);
+        if (hasStreets && !(filled && isGone)) {
+          // A new style takes these streets away and loads the view again.
+          // askAgainForTiles still asks for the tile that failed.
+          isAsked = false;
+          return;
+        }
         if (filled) {
-          style = filled;
+          ({ style, kept } = filled);
         } else {
           console.warn(
             `[basemap] '${activeBasemapId}' does not answer; drawing the bundled basemap`,
@@ -199,14 +257,36 @@ export function useBasemapStyle(
       if (cancelled) {
         return;
       }
+      // The same index again: askAgainForTiles still asks for its tiles.
+      if (JSON.stringify(style.sources) === JSON.stringify(drawn?.sources)) {
+        return;
+      }
       draw(style);
+      if (kept.length) {
+        const stopTiles = stopAsking;
+        const stopKept = onTileEnd(map, kept, (end) => {
+          if (end === "came") {
+            hasStreets = true;
+            return;
+          }
+          isGone ||= end === "gone";
+          if (!isAsked && (end === "gone" || !hasStreets)) {
+            isAsked = true;
+            void apply(style);
+          }
+        });
+        stopAsking = () => {
+          stopTiles();
+          stopKept();
+        };
+      }
       if (missed) {
         const wanted = missed;
         const stopTiles = stopAsking;
         let filled: maplibregl.StyleSpecification | undefined;
         const index = askAgain(
           async () => {
-            filled = await withTileIndexes(wanted);
+            filled = (await withTileIndexes(wanted, true))?.style;
             // Not on the map's "idle": a data layer whose host hangs too
             // would hold the message back.
             if (!filled && !cancelled) {

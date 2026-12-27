@@ -11,19 +11,19 @@ import { makeShareLink } from "./shareLink";
 import { warmBasemap } from "./warmBasemap";
 
 const TILES = "https://tiles.openfreemap.org/planet/20261220_pt";
-const fetchMock = vi.fn(
-  async (_url: string) =>
-    new Response(
-      JSON.stringify({ tiles: [`${TILES}/{z}/{x}/{y}.pbf`], maxzoom: 14 }),
-    ),
-);
+const answerIndex = async (_url: string) =>
+  Response.json({ tiles: [`${TILES}/{z}/{x}/{y}.pbf`], maxzoom: 14 });
+const fetchMock = vi.fn(answerIndex);
 
 beforeEach(() => {
+  localStorage.clear();
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -165,5 +165,74 @@ describe("warmBasemap", () => {
     expect(
       await asked("/m", await linkHash("openfreemap-bright")),
     ).toHaveLength(1);
+  });
+
+  describe("on a later visit", () => {
+    const INDEX = "https://tiles.openfreemap.org/planet";
+    const NEXT = `${INDEX}/20261227_pt`;
+    const DAY = 24 * 60 * 60 * 1000;
+
+    /** What a visit asks for, `days` after the host answered the last one. */
+    async function askedAfter(days: number, prepare = () => {}) {
+      const hash = await lisbonHash(17);
+      await asked("/m", hash);
+      fetchMock.mockClear();
+      // The host made a new release, which renames every tile.
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ tiles: [`${NEXT}/{z}/{x}/{y}.pbf`], maxzoom: 14 }),
+      );
+      prepare();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + days * DAY });
+      const urls = await asked("/m", hash);
+      fetchMock.mockReset().mockImplementation(answerIndex);
+      return urls;
+    }
+
+    it("asks for the tile that the browser has, and for no index", async () => {
+      expect(await askedAfter(13.9)).toEqual([`${TILES}/14/7775/6278.pbf`]);
+    });
+
+    it.each([
+      ["the index is 14 days old", 14, () => {}],
+      ["the device's clock was wrong", -1, () => {}],
+      [
+        "the kept index is damaged",
+        1,
+        () => {
+          for (const key of Object.keys(localStorage)) {
+            localStorage.setItem(key, "{");
+          }
+        },
+      ],
+      [
+        "the browser refuses storage",
+        1,
+        () =>
+          vi.stubGlobal("localStorage", {
+            getItem() {
+              throw new DOMException("denied", "SecurityError");
+            },
+          }),
+      ],
+    ])("asks the host when %s", async (_, days, prepare) => {
+      expect(await askedAfter(days, prepare)).toEqual([
+        INDEX,
+        `${NEXT}/14/7775/6278.pbf`,
+      ]);
+    });
+
+    it.each(["<html>", "{}"])(
+      "keeps no answer that is not an index: %s",
+      async (body) => {
+        const hash = await lisbonHash(17);
+        fetchMock.mockResolvedValueOnce(new Response(body));
+        expect(await asked("/m", hash)).toEqual([INDEX]);
+        expect(await asked("/m", hash)).toEqual([
+          INDEX,
+          INDEX,
+          `${TILES}/14/7775/6278.pbf`,
+        ]);
+      },
+    );
   });
 });
