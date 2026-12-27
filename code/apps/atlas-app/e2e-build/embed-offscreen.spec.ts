@@ -33,11 +33,16 @@ test.afterAll(() => {
 
 test("an embed below the fold draws its map before the reader gets there, then rests", async ({
   page,
+  baseURL,
 }) => {
   const foreign = new Set<string>();
   const tiles: string[] = [];
   await page.route(/^https:/, (route) => {
     const url = route.request().url();
+    // The app itself, when E2E_BUILD_URL is the live site.
+    if (url.startsWith(baseURL!)) {
+      return route.continue();
+    }
     foreign.add(new URL(url).host);
     if (url.endsWith("/planet")) {
       return route.fulfill({
