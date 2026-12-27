@@ -165,15 +165,31 @@ describe("GeoSearchControl", () => {
     expect(mark()?.name).toBe("Parismina");
   });
 
-  it("picking a place marks it, goes there, and empties the box", async () => {
+  it("picking a place marks it, goes there, closes the list and keeps the words", async () => {
     places.mockResolvedValue([PARIS]);
     const { box, map, type, mark } = open();
     type("par");
     fireEvent.click(await screen.findByText("Paris"));
     expect(mark()).toMatchObject({ name: "Paris", lng: 2.35, lat: 48.85 });
     expect(map.jumpTo).toHaveBeenCalledTimes(1);
-    expect((box as HTMLInputElement).value).toBe("");
+    expect((box as HTMLInputElement).value).toBe("par");
     expect(rows()).toEqual([]);
+  });
+
+  it("after a wrong pick, the list is there again and no search runs", async () => {
+    streets.mockResolvedValue([ROSSIO, { ...ROSSIO, label: "Rossio Square" }]);
+    const { box, type, mark } = open();
+    type("Rossio");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.click(await screen.findByText("Rossio"));
+    expect(mark()?.name).toBe("Rossio");
+    expect(rows()).toEqual([]);
+
+    fireEvent.focus(box);
+    fireEvent.click(screen.getByText("Rossio Square"));
+    expect(mark()?.name).toBe("Rossio Square");
+    expect(places).toHaveBeenCalledTimes(1);
+    expect(streets).toHaveBeenCalledTimes(1);
   });
 
   it("the next search takes the old mark away", async () => {

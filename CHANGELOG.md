@@ -64,6 +64,8 @@ Atlasdraw is now a static app. The link is the map
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
 - A place search lists each city once, and says which result is the region.
+- After a pick, the place search keeps the words and the list. Press the box to
+  pick another result.
 - A street search or an address lookup waits at most 10 seconds for each answer.
   Then the search says that the service did not answer, and you can try again.
 - A pin is a dot of one size at every zoom, also on older maps. A drag on it
