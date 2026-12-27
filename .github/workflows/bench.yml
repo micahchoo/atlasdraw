@@ -32,6 +32,10 @@ concurrency:
   group: bench-${{ github.ref }}
   cancel-in-progress: true
 
+# As in ci.yml, whose `check` job asks the registry about the lockfile.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
   bench:
     name: Bench, merge base vs head (report only)
