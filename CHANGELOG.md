@@ -60,6 +60,8 @@ Atlasdraw is now a static app. The link is the map
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
 - Autosave waits 1 second. It waited 5.
+- When the browser cannot save a map, the page says so until the map is saved,
+  offers a file, tries again every 15 seconds, and asks before it closes.
 - The scale bar, the measurements and the PDF use one choice of units.
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
@@ -138,6 +140,8 @@ Atlasdraw is now a static app. The link is the map
   backup left that map out without a word. Now a backup or a restore goes on with
   the other maps, and says which ones it could not read.
 - A pin's photo was lost when you pressed Save right after you picked it.
+- A pin copied into another map lost its photo, with no message. The photo goes
+  with the pin now.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.

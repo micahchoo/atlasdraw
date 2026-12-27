@@ -189,7 +189,7 @@ async function openInPlace(
       .getState()
       .forceSave()
       .catch(() => {
-        /* the autosave reports a failed save */
+        /* usePersistenceWiring says so and tries again */
       });
   } catch (err) {
     if (isPickerCancel(err)) {

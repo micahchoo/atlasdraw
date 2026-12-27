@@ -139,8 +139,8 @@ async function saveOpened(ctx: MapActionContext): Promise<void> {
   try {
     await ctx.persistence.getState().forceSave();
   } catch (err) {
+    // The user hears it from the save itself (usePersistenceWiring).
     console.warn("[atlasdraw] could not save the opened map", err);
-    ctx.notify?.error("Couldn't save the map in this browser.");
   }
 }
 

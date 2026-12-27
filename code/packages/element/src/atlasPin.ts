@@ -10,7 +10,7 @@
 // Its words are its details, not a text inside the ellipse, so a pin is no
 // text container (typeChecks.ts#isTextBindableContainer).
 
-import type { ExcalidrawElement } from "./types";
+import type { ExcalidrawElement, FileId } from "./types";
 
 export const isPin = (element: {
   readonly type: string;
@@ -18,6 +18,24 @@ export const isPin = (element: {
 }): boolean =>
   element.type === "ellipse" &&
   (element.customData as { tool?: unknown } | null | undefined)?.tool === "pin";
+
+/** The longest file id, as the app's recordChecks.ts caps it. */
+const PHOTO_ID_MAX = 256;
+
+/**
+ * The id of a pin's photo, a file of the drawing: `customData.pin.photo`.
+ * Null when the pin has none, or when the field is no file id.
+ */
+export const pinPhotoId = (customData: unknown): FileId | null => {
+  const photo = (
+    customData as { pin?: { photo?: unknown } | null } | null | undefined
+  )?.pin?.photo;
+  return typeof photo === "string" &&
+    photo.trim() !== "" &&
+    photo.length <= PHOTO_ID_MAX
+    ? (photo as FileId)
+    : null;
+};
 
 /** The width of a pin's element, in scene units: never seen beside the dot. */
 export const PIN_SIZE = 1;

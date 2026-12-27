@@ -61,7 +61,7 @@ import { pressMap } from "../lib/pressMap";
 import { createSession } from "../session/EditorSession";
 import { historyHost } from "../session/history";
 import { SessionProvider } from "../session/SessionContext";
-import { openSceneFile } from "../session/fileActions";
+import { openSceneFile, saveMap } from "../session/fileActions";
 import { askPinDetails } from "../session/view";
 import { useDocument, useDocumentStore } from "../state/document";
 import { editorScene, useSceneBinding } from "../state/scene";
@@ -202,7 +202,25 @@ export function MapEditor({ open }: MapEditorProps) {
     () => historyHost(session.history),
     [session],
   );
-  usePersistenceWiring(session, api, session.notify, open);
+  // Stable: the wiring starts again when it changes.
+  const { problem } = toast;
+  const saveNotify = useMemo(
+    () => ({
+      ...session.notify,
+      notSaved: (trying: boolean) =>
+        problem(
+          trying
+            ? "This browser could not save your map. Atlasdraw keeps trying. To be safe, save the map as a file."
+            : "This browser could not save your map, and this tab is read-only now. To keep your work, save the map as a file.",
+          {
+            label: "Save as a file",
+            onClick: () => void saveMap(session, session.notify),
+          },
+        ),
+    }),
+    [session, problem],
+  );
+  usePersistenceWiring(session, api, saveNotify, open);
   // Not before the saved map is open: the blank document that holds its place
   // is on a remote basemap (state/persistenceState.ts#settled).
   const settled = useStore(session.persistence, (s) => s.settled);

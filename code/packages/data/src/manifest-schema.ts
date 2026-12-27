@@ -4,7 +4,9 @@
 // This is the single source of truth for the persisted manifest shape. The
 // `.atlasdraw` zip reader and writer (`atlasdraw.ts`) parse against it.
 
-import { z } from "zod";
+// zod/mini, not zod: the same checks, 17 KB gzip less in both boots
+// (.claude/rules/boot-payload.md).
+import * as z from "zod/mini";
 
 import { CURRENT_MANIFEST_VERSION } from "./migrations.js";
 
@@ -13,21 +15,21 @@ import type { FeatureCollection } from "geojson";
 // ULID = 26 characters in Crockford base32 (digits + uppercase letters minus
 // I, L, O, U). https://github.com/ulid/spec
 const ULID_REGEX = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-export const ULIDSchema = z.string().regex(ULID_REGEX, "Invalid ULID");
+export const ULIDSchema = z.string().check(z.regex(ULID_REGEX, "Invalid ULID"));
 
-const ISOTimestampSchema = z.string().datetime({ offset: true });
+const ISOTimestampSchema = z.iso.datetime({ offset: true });
 
 export const BasemapRefSchema = z.object({
   type: z.literal("registry"),
-  id: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
 });
 export type BasemapRef = z.infer<typeof BasemapRefSchema>;
 
 export const CameraSchema = z.object({
   center: z.tuple([z.number(), z.number()]),
   zoom: z.number(),
-  bearing: z.number().default(0),
-  pitch: z.number().default(0),
+  bearing: z._default(z.number(), 0),
+  pitch: z._default(z.number(), 0),
 });
 export type Camera = z.infer<typeof CameraSchema>;
 
@@ -40,28 +42,28 @@ const DataLayerEntrySchema = z.object({
   // `dl:` prefix matches the runtime convention in
   // apps/atlas-app/src/state/document.ts so a layer id can never
   // collide with an Excalidraw element id.
-  id: z.string().regex(/^dl:/, "data layer id must start with 'dl:'"),
+  id: z.string().check(z.regex(/^dl:/, "data layer id must start with 'dl:'")),
   label: z.string(),
   visible: z.boolean(),
-  featureCount: z.number().int().nonnegative(),
+  featureCount: z.int().check(z.nonnegative()),
   // The geometry kind the layer draws, decided at import. Optional because
   // older files do not have it; a reader then takes it from the GeoJSON.
-  geometryKind: z.enum(["fill", "line", "circle"]).optional(),
+  geometryKind: z.optional(z.enum(["fill", "line", "circle"])),
   style: LayerStyleSchema,
   // Path within the zip to the layer's GeoJSON. The atlasdraw.ts writer follows
   // the convention `data/layer-<id>.geojson`.
-  source: z.string().min(1),
+  source: z.string().check(z.minLength(1)),
   // Import provenance — the original file name and how many input records the
   // import dropped. Optional because documents written before this field
   // existed, and converted annotations, have no import event
   // to describe; the panel renders "unknown" rather than
   // inventing one.
-  provenance: z
-    .object({
-      sourceFile: z.string().min(1),
-      droppedCount: z.number().int().nonnegative(),
-    })
-    .optional(),
+  provenance: z.optional(
+    z.object({
+      sourceFile: z.string().check(z.minLength(1)),
+      droppedCount: z.int().check(z.nonnegative()),
+    }),
+  ),
 });
 
 /** lng/lat, in the order MapLibre's `image` source wants: TL, TR, BR, BL. */
@@ -85,19 +87,21 @@ const RasterLayerEntrySchema = z.object({
   kind: z.literal("raster"),
   // `rl:` for the same reason `dl:` exists — the stack an id belongs to should
   // be answerable from the id alone.
-  id: z.string().regex(/^rl:/, "raster layer id must start with 'rl:'"),
+  id: z
+    .string()
+    .check(z.regex(/^rl:/, "raster layer id must start with 'rl:'")),
   label: z.string(),
   visible: z.boolean(),
   corners: RasterCornersSchema,
-  opacity: z.number().min(0).max(1),
+  opacity: z.number().check(z.minimum(0), z.maximum(1)),
   /** Name within the zip's `files/` bag. */
-  imageKey: z.string().min(1),
-  provenance: z
-    .object({
-      sourceFile: z.string().min(1),
-      droppedCount: z.number().int().nonnegative(),
-    })
-    .optional(),
+  imageKey: z.string().check(z.minLength(1)),
+  provenance: z.optional(
+    z.object({
+      sourceFile: z.string().check(z.minLength(1)),
+      droppedCount: z.int().check(z.nonnegative()),
+    }),
+  ),
 });
 
 /**
@@ -114,13 +118,13 @@ const RasterLayerEntrySchema = z.object({
  */
 const TileLayerEntrySchema = z.object({
   kind: z.literal("tile"),
-  id: z.string().regex(/^tl:/, "tile layer id must start with 'tl:'"),
+  id: z.string().check(z.regex(/^tl:/, "tile layer id must start with 'tl:'")),
   label: z.string(),
   visible: z.boolean(),
-  opacity: z.number().min(0).max(1),
+  opacity: z.number().check(z.minimum(0), z.maximum(1)),
   /** The tile URL template, with {z}, {x} and {y}. */
-  url: z.string().min(1),
-  attribution: z.string().optional(),
+  url: z.string().check(z.minLength(1)),
+  attribution: z.optional(z.string()),
 });
 export type TileLayerEntry = z.infer<typeof TileLayerEntrySchema>;
 
@@ -143,13 +147,13 @@ export type LayerEntry = z.infer<typeof LayerEntrySchema>;
  * adds no rounding error.
  */
 export const WorldFrameSchema = z.object({
-  z0: z.number().int().min(0).max(30),
-  origin: z.object({ x: z.number().int(), y: z.number().int() }),
+  z0: z.int().check(z.minimum(0), z.maximum(30)),
+  origin: z.object({ x: z.int(), y: z.int() }),
 });
 export type WorldFrameData = z.infer<typeof WorldFrameSchema>;
 
 export const PermissionsSchema = z.object({
-  publicView: z.boolean().default(false),
+  publicView: z._default(z.boolean(), false),
 });
 export type Permissions = z.infer<typeof PermissionsSchema>;
 
@@ -159,7 +163,7 @@ export const ManifestSchema = z
     // Readers run migrations.ts first, so an older file arrives here at the
     // current version.
     version: z.literal(CURRENT_MANIFEST_VERSION),
-    title: z.string().min(1),
+    title: z.string().check(z.minLength(1)),
     createdAt: ISOTimestampSchema,
     updatedAt: ISOTimestampSchema,
     basemap: BasemapRefSchema,
@@ -167,18 +171,15 @@ export const ManifestSchema = z
     world: WorldFrameSchema,
     layers: z.array(LayerEntrySchema),
     /** Optional: see TileLayerEntrySchema. */
-    tileLayers: z.array(TileLayerEntrySchema).optional(),
+    tileLayers: z.optional(z.array(TileLayerEntrySchema)),
     permissions: PermissionsSchema,
   })
-  .superRefine((m, ctx) => {
-    if (Date.parse(m.updatedAt) < Date.parse(m.createdAt)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["updatedAt"],
-        message: "updatedAt must be >= createdAt",
-      });
-    }
-  });
+  .check(
+    z.refine((m) => !(Date.parse(m.updatedAt) < Date.parse(m.createdAt)), {
+      path: ["updatedAt"],
+      message: "updatedAt must be >= createdAt",
+    }),
+  );
 
 export type Manifest = z.infer<typeof ManifestSchema>;
 

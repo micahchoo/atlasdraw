@@ -25,6 +25,9 @@ open or list.
   the slot is dropped. At the base, do not compare times: the clock may have
   been moved back. Never pass a null base when one is known: a null base is
   compared by time only, and a stale tab wins.
+- **"Replace the newer copy" moves the base before the write.** If the write
+  fails, the retry and a kept record then replace that revision without a
+  second question; a later revision still asks.
 - **Only a map that goes on screen gets a base** (`load`, `open`, a save,
   `read` with `toShow`). A plain `read` sets none, and moves nothing aside
   unless a restore asks (`setAside`): a backup reads every map, and a base

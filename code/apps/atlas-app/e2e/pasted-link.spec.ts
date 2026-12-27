@@ -126,8 +126,9 @@ test("the editor opens a copy, and keeps the edit made just before", async ({
   });
   await expectDrawing(page, "tall");
   expect(await shapes()).toBe(1);
-  // The app takes the link out of the address; that is no reason to load.
-  expect(new URL(page.url()).hash).toBe("");
+  // The app takes the link out of the address once the copy is stored; that
+  // is no reason to load.
+  await expect.poll(() => new URL(page.url()).hash).toBe("");
   await page.waitForTimeout(1000);
   expect(loads()).toBe(1);
 
