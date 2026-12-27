@@ -326,3 +326,80 @@ test("the map draws before its icons are here, and gets them later", async ({
   sendIcons();
   await expect.poll(() => drawn("poi")).toBeGreaterThan(0);
 });
+
+/**
+ * MapLibre draws names at once until its first "idle", and after that with a
+ * wait and a fade. The empty map that waits for its style must not use that up.
+ */
+test("the empty map does not go idle, and the drawn one rests", async ({
+  page,
+}) => {
+  let sendIndex = () => {};
+  const indexSent = new Promise<void>((resolve) => {
+    sendIndex = resolve;
+  });
+  await page.route(`${REMOTE_BASEMAP}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/planet") {
+      await indexSent;
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => "__atlasdraw__" in window);
+
+  const seen = await page.evaluateHandle(() => {
+    const { map } = (
+      window as unknown as {
+        __atlasdraw__: {
+          map: {
+            on(type: "idle" | "render", fn: () => void): void;
+            getStyle(): { sources: object };
+            triggerRepaint(): void;
+          };
+        };
+      }
+    ).__atlasdraw__;
+    const counts = { emptyIdles: 0, drawnIdles: 0, frames: 0 };
+    map.on("render", () => counts.frames++);
+    map.on("idle", () => {
+      if ("openmaptiles" in map.getStyle().sources) {
+        counts.drawnIdles++;
+      } else {
+        counts.emptyIdles++;
+      }
+    });
+    map.triggerRepaint();
+    return counts;
+  });
+  await expect
+    .poll(() => seen.evaluate((s) => s.emptyIdles > 0 || s.frames > 3))
+    .toBe(true);
+  expect(await seen.evaluate((s) => s.emptyIdles)).toBe(0);
+
+  sendIndex();
+  await expect
+    .poll(() => seen.evaluate((s) => s.drawnIdles))
+    .toBeGreaterThan(0);
+  const framesInHalfASecond = () =>
+    seen.evaluate(async (s) => {
+      const before = s.frames;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return s.frames - before;
+    });
+  await expect.poll(framesInHalfASecond).toBe(0);
+});

@@ -11,6 +11,10 @@
  * prop. A default that fetches tiles sends a request before the caller's
  * style replaces it, and fails offline.
  *
+ * The empty default map draws every frame (`map.repaint`), so that it never
+ * goes idle. A caller that sets the real style, or has none to set, must then
+ * set `map.repaint = false`.
+ *
  * Constraints set at construction:
  *   maxPitch: 0          — the drawing is a flat world map; at pitch 0 it is a
  *                          2D transform of the map
@@ -99,6 +103,10 @@ const DEFAULT_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
+// The empty map stops drawing every frame after this time, whatever the caller
+// does. Longer than useBasemapStyle waits for a tile index (5 s).
+const HOLD_IDLE_MS = 10_000;
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -178,6 +186,20 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 
     mapRef.current = map;
 
+    // Until its first "idle", MapLibre draws place names with no wait and no
+    // fade. The empty map must not use that up: the names of the first real map
+    // would come 0.3 to 0.6 s after its last tile.
+    let holdTimer: ReturnType<typeof setTimeout> | undefined;
+    if (styleUrl === DEFAULT_STYLE) {
+      map.repaint = true;
+      // From the first frame: a tab in the background draws none.
+      map.once("render", () => {
+        holdTimer = setTimeout(() => {
+          map.repaint = false;
+        }, HOLD_IDLE_MS);
+      });
+    }
+
     applyRotationPolicy(map, allowRotation);
 
     if (onMapReady) {
@@ -188,6 +210,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 
     return () => {
       ro.disconnect();
+      clearTimeout(holdTimer);
       map.remove();
       mapRef.current = null;
     };

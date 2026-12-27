@@ -55,6 +55,8 @@ function makeMockMap(): MockMap {
   // all — a stub with `once` semantics would hide a leaked listener.
   const handlers = new Map<string, Array<(e: object) => void>>();
   const map = {
+    // As MapCanvas gives it: the empty map must not go idle.
+    repaint: true,
     setStyle: vi.fn(),
     refreshTiles: vi.fn(),
     addSprite: vi.fn(),
@@ -203,6 +205,46 @@ describe("useBasemapStyle", () => {
       "protomaps-dark",
       expect.anything(),
     );
+  });
+});
+
+// A map left with repaint on draws on every screen refresh.
+describe("useBasemapStyle — lets the map go idle", () => {
+  it("once the style is on the map, and not before", async () => {
+    const map = makeMockMap();
+    let during: boolean | undefined;
+    map.setStyle.mockImplementation(() => {
+      during = map.repaint;
+    });
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+    expect(during).toBe(true);
+  });
+
+  it.each([
+    ["the basemap is gated", new GatedErrorCtor("openfreemap-bright")],
+    ["the style does not resolve", new Error("network unreachable")],
+  ])("when %s", async (_, error) => {
+    const map = makeMockMap();
+    resolveStyleMock.mockRejectedValue(error);
+    renderHook(() => useBasemapStyle(map, "openfreemap-bright", false));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+  });
+
+  it("when MapLibre refuses the style", async () => {
+    const map = makeMockMap();
+    map.setStyle.mockImplementationOnce(() => {
+      throw new Error("style is not valid");
+    });
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+  });
+
+  it("when the view closes before the style is here", async () => {
+    const map = makeMockMap();
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true)).unmount();
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+    expect(map.setStyle).not.toHaveBeenCalled();
   });
 });
 
