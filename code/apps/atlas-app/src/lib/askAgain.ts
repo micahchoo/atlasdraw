@@ -63,13 +63,12 @@ interface FailedTile {
 }
 
 /**
- * Loads each failed tile of `sources` again when its host answers. Calls
- * `onNoAnswer` each time it does not. Returns the stop function.
+ * Loads each failed tile of `sources` again when its host answers. Returns
+ * the stop function.
  */
 export function askAgainForTiles(
   map: maplibregl.Map,
   sources: readonly string[],
-  onNoAnswer?: () => void,
 ): () => void {
   const failed = new Map<string, FailedTile>();
 
@@ -88,14 +87,10 @@ export function askAgainForTiles(
       const signal = AbortSignal.timeout(10_000);
       const { ok, status } = await fetch(tile.url, { method: "HEAD", signal });
       // 404 is an answer: the host has no such tile, and MapLibre accepts that.
-      if (ok || status === 404) {
-        return true;
-      }
+      return ok || status === 404;
     } catch {
-      // No network, or an answer that the page may not read.
+      return false;
     }
-    onNoAnswer?.();
-    return false;
   };
   const host = askAgain(hostAnswers, () => {
     const tiles = [...failed.values()];

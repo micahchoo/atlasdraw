@@ -96,10 +96,10 @@ map drew roads and water and no name, and only the console said why.
   fails and no street has come, or when a tile is a 404. MapLibre reports a 404
   as a tile that came, with no `latestFeatureIndex`. A failed tile next to
   streets must not start this: a new index replaces the style, and the reader
-  loses the streets on the screen. `askAgainForTiles` gets that tile. If its
-  question fails too, the hook asks for the index: OpenFreeMap answers a path
-  that it does not know with a 403 that the page cannot read, which looks the
-  same as a lost network. Only
+  loses the streets on the screen. `askAgainForTiles` gets that tile. So a
+  host that refuses old tiles with an answer that the page cannot read leaves
+  part of the map blank until the kept index is 14 days old. To take a failed
+  retry as "gone" was tried: a short network loss then wiped good streets. Only
   sources with a kept index count, not a layer of the user. Tests that count
   index requests must clear localStorage.
 - **The empty map draws every frame until the style is set**

@@ -173,16 +173,9 @@ export function useBasemapStyle(
     let cancelled = false;
     let stopAsking = () => {};
 
-    const draw = (
-      style: maplibregl.StyleSpecification,
-      onNoAnswer?: () => void,
-    ) => {
+    const draw = (style: maplibregl.StyleSpecification) => {
       stopAsking();
-      const stopTiles = askAgainForTiles(
-        map,
-        Object.keys(style.sources),
-        onNoAnswer,
-      );
+      const stopTiles = askAgainForTiles(map, Object.keys(style.sources));
       stopAsking = stopTiles;
       const { sprite, ...withoutSprite } = style;
       try {
@@ -268,20 +261,7 @@ export function useBasemapStyle(
       if (JSON.stringify(style.sources) === JSON.stringify(drawn?.sources)) {
         return;
       }
-      const askForIndex = () => {
-        if (!isAsked) {
-          isAsked = true;
-          void apply(style);
-        }
-      };
-      // The host can refuse an old tile with an answer that the page may not
-      // read. If it still gives an index, the network works and the tile is
-      // gone.
-      const onNoAnswer = () => {
-        isGone = true;
-        askForIndex();
-      };
-      draw(style, kept.length ? onNoAnswer : undefined);
+      draw(style);
       if (kept.length) {
         const stopTiles = stopAsking;
         const stopKept = onTileEnd(map, kept, (end) => {
@@ -290,8 +270,9 @@ export function useBasemapStyle(
             return;
           }
           isGone ||= end === "gone";
-          if (end === "gone" || !hasStreets) {
-            askForIndex();
+          if (!isAsked && (end === "gone" || !hasStreets)) {
+            isAsked = true;
+            void apply(style);
           }
         });
         stopAsking = () => {
