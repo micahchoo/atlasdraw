@@ -53,7 +53,13 @@ function setup(details: Record<string, unknown> = {}, dropped = false) {
     );
   /** The photo the saved pin names, as a data URL. */
   const photo = () => photoUrlOf(saved(), fx.api.getFiles());
-  return { saved, photo, closed: () => closed, pins: () => fx.all().length };
+  return {
+    saved,
+    photo,
+    closed: () => closed,
+    pins: () => fx.api.getSceneElements().length,
+    files: () => Object.keys(fx.api.getFiles()).length,
+  };
 }
 
 // A GIF is stored as picked, so jsdom, which has no image decoder, can read
@@ -225,5 +231,75 @@ describe("PinDetailsDialog", () => {
 
     await waitFor(() => expect(closed()).toBe(1));
     expect(photo()).toBe(gifUrl("GIF89a second"));
+  });
+
+  describe("when the page is left with words in the form", () => {
+    const leave = () => fireEvent(window, new Event("pagehide"));
+    const type = (field: string, value: string) =>
+      fireEvent.change(screen.getByTestId(`pin-details-${field}`), {
+        target: { value },
+      });
+
+    it("the pin has the words, and the form stays open", () => {
+      const { saved, closed } = setup({}, true);
+      type("title", "Gate 3");
+      leave();
+      expect(saved()).toEqual({ title: "Gate 3" });
+      expect(closed()).toBe(0);
+    });
+
+    it("a link that Save refuses and a photo still being read do not block them", () => {
+      const { saved } = setup({ link: "https://example.org/" });
+      pick(gif("GIF89a gate"));
+      type("title", "Gate 3");
+      type("link", "example");
+      leave();
+      expect(saved()).toEqual({
+        title: "Gate 3",
+        link: "https://example.org/",
+      });
+    });
+
+    it("a dropped pin with nothing typed is left alone", () => {
+      const { saved, pins } = setup({}, true);
+      leave();
+      expect(saved()).toEqual({});
+      fireEvent.click(screen.getByTestId("pin-details-cancel"));
+      expect(pins()).toBe(0);
+    });
+
+    it("after the return, a press beside the dialog keeps the pin", () => {
+      const { saved, pins } = setup({}, true);
+      type("title", "Gate 3");
+      leave();
+      fireEvent.mouseDown(screen.getByTestId("pin-details-dialog"));
+      expect([pins(), saved().title]).toEqual([1, "Gate 3"]);
+    });
+
+    it("after the return, Cancel takes a dropped pin away and gives an old one its words back", () => {
+      const dropped = setup({}, true);
+      type("title", "Gate 3");
+      leave();
+      fireEvent.click(screen.getByTestId("pin-details-cancel"));
+      expect(dropped.pins()).toBe(0);
+      cleanup();
+
+      const old = setup({ title: "Well", description: "Dug 1902." });
+      type("title", "Changed");
+      leave();
+      fireEvent.click(screen.getByTestId("pin-details-cancel"));
+      expect(old.saved()).toEqual({ title: "Well", description: "Dug 1902." });
+    });
+
+    it("a photo is stored once when Save follows", async () => {
+      const { photo, files } = setup();
+      pick(gif("GIF89a gate"));
+      await screen.findByTestId("pin-details-photo");
+      leave();
+      expect(photo()).toBe(gifUrl("GIF89a gate"));
+      fireEvent.click(screen.getByTestId("pin-details-save"));
+      expect(photo()).toBe(gifUrl("GIF89a gate"));
+      expect(files()).toBe(1);
+    });
   });
 });

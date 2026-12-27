@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/components/FeaturePopup.tsx
   - code/apps/atlas-app/src/components/PinDetailsDialog.tsx
   - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/apps/atlas-app/src/hooks/useCommitOnLeave.ts
   - code/apps/atlas-app/src/hooks/useMapSelect.ts
   - code/apps/atlas-app/src/hooks/useAtlasdrawTool.ts
   - code/apps/atlas-app/src/state/pinPoints.ts
@@ -59,6 +60,12 @@ not write.
 - **A dropped pin is no history step until its dialog is answered.** It goes
   in with `EVENTUALLY`; Save calls `keepPin` (a step), Cancel `discardPin`.
   Placed with `IMMEDIATELY`, a cancelled pin came back with Redo.
+- **Leaving the page answers for the user, and Cancel can take it back.**
+  When the page is hidden or left, the dialog writes a changed form onto the
+  pin (`hooks/useCommitOnLeave.ts`) before the save on leave, and stays open.
+  That pin is a step and may be saved, so Cancel then calls `removeKeptPin`
+  (a step), not `discardPin`: without a step nothing is dirty, and the
+  canceled pin comes back on the next visit.
 - **A pin is a point, and the drawing draws its dot.** The element is
   `PIN_SIZE` (one scene unit) wide at every zoom; `drawPin` draws the dot,
   `PIN_REACH_PX` from its middle to its edge. Every gesture asks `isPin` and
@@ -82,6 +89,6 @@ not write.
 Verify with `cd code && npx vitest run apps/atlas-app/src/state
 apps/atlas-app/src/components`, then in `apps/atlas-app`:
 `E2E_PORT=5360 npx playwright test e2e/pin-details.spec.ts
-e2e/pins-and-notes.spec.ts --project=chromium`. The fork's gestures:
+e2e/pins-and-notes.spec.ts e2e/leave-save.spec.ts --project=chromium`. The fork's gestures:
 `npx vitest run packages/excalidraw/tests/atlasMapMarks.test.tsx`. Real
 photos: `npx playwright test --config=playwright.build.config.ts -g "a pin's"`.
