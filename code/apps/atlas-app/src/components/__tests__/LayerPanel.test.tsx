@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -733,5 +734,86 @@ describe("LayerPanel — a style the map cannot draw", () => {
       .overlays.find((e) => e.id === "dl:roads");
     expect(entry?.kind === "data" && entry.style.strokeWidth).toBe(2);
     expect(screen.getByTestId("style-rejected").textContent).toMatch(/width/i);
+  });
+});
+
+describe("LayerPanel in a read-only tab", () => {
+  it("only looks: every control that is on leaves the map as it is", () => {
+    seedTwo();
+    for (const id of ["dl:a", "dl:b"]) {
+      currentDocument().dispatch({
+        type: "add-data-layer",
+        id,
+        fc: emptyFc(1),
+        label: id,
+        style: { opacity: 1 },
+      });
+    }
+    currentDocument().dispatch({
+      type: "add-tile-layer",
+      id: "tl:a",
+      label: "Aerial",
+      url: "https://tiles.test/{z}/{x}/{y}.png",
+      attribution: "Test",
+    });
+    const session = testSession();
+    session.persistence.getState().setReadOnly(true);
+    render(withSession(<LayerPanel />, session));
+    fireEvent.click(screen.getByTestId("layer-disclosure-dl:a"));
+
+    const on = Array.from(
+      screen
+        .getByTestId("layer-panel-body")
+        .querySelectorAll("button, input, select"),
+    )
+      .filter((el) => !el.matches(":disabled"))
+      .map((el) => el.getAttribute("aria-label") ?? el.textContent);
+    expect(
+      on.filter((name) => !/^(Actions for|Expand|Collapse)/.test(name!)),
+    ).toEqual(["Zoom to layer"]);
+    expect(on).not.toContain("Actions for Aerial");
+    expect(screen.getByTestId("layer-drag-dl:a").draggable).toBe(false);
+    expect(screen.getByTestId("layer-panel-body").textContent).toContain(
+      "This tab is read-only. Reload it to edit here.",
+    );
+  });
+
+  it("a row dropped after the tab lost the map stays where it was", () => {
+    seedTwo();
+    const session = testSession();
+    render(withSession(<LayerPanel />, session));
+    const target = screen.getByTestId("layer-row-el-2");
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => "el-1",
+      setDragImage: () => {},
+    };
+    fireEvent.dragStart(screen.getByTestId("layer-drag-el-1"), {
+      dataTransfer,
+    });
+    fireEvent.dragOver(target, { dataTransfer, clientY: 1000 });
+    act(() => session.persistence.getState().setReadOnly(true));
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(sceneAnnotationIds()).toEqual(["el-1", "el-2"]);
+  });
+
+  it("the row menu keeps what only looks or exports", () => {
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id: "dl:a",
+      fc: emptyFc(1),
+      label: "Roads",
+      style: { opacity: 1 },
+    });
+    const session = testSession();
+    session.persistence.getState().setReadOnly(true);
+    render(withSession(<LayerPanel />, session));
+    fireEvent.click(screen.getByTestId("layer-menu-dl:a"));
+
+    expect(screen.getByTestId("layer-zoom-dl:a")).toBeTruthy();
+    expect(screen.getByTestId("layer-table-dl:a")).toBeTruthy();
+    expect(screen.queryByTestId("layer-rename-dl:a")).toBeNull();
+    expect(screen.queryByTestId("layer-delete-dl:a")).toBeNull();
   });
 });

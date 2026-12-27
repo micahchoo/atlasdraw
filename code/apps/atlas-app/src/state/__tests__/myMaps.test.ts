@@ -239,6 +239,44 @@ describe("copyOfSharedMap", () => {
 });
 
 describe("startNewMap", () => {
+  it("asks before it drops changes that a read-only tab cannot save, and a no keeps the map", async () => {
+    const before = openEditedMap();
+    // As usePersistenceWiring: a read-only tab saves nothing, without an error.
+    persistence.getState().setForceSave(async () => {});
+    persistence.getState().setReadOnly(true);
+    const confirmLoss = vi.fn(async () => false);
+
+    const opened = await startNewMap({
+      api: fx.api,
+      persistence,
+      history,
+      notify,
+      confirmLoss,
+    });
+
+    expect(confirmLoss).toHaveBeenCalledTimes(1);
+    expect(opened).toBe(false);
+    expect(currentDocument().id).toBe(before);
+  });
+
+  it("opens from a read-only tab with no changes, without a question", async () => {
+    const before = openEditedMap();
+    history.markSaved(history.position);
+    persistence.getState().setReadOnly(true);
+    const confirmLoss = vi.fn(async () => false);
+
+    await startNewMap({
+      api: fx.api,
+      persistence,
+      history,
+      notify,
+      confirmLoss,
+    });
+
+    expect(confirmLoss).not.toHaveBeenCalled();
+    expect(currentDocument().id).not.toBe(before);
+  });
+
   it("opens a blank map and saves it in My maps", async () => {
     const before = openEditedMap();
 

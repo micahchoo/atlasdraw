@@ -98,6 +98,10 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- A tab that is read-only, because another tab holds its map, still took a new
+  name, an import, a dropped picture, a kept measurement and changes in the
+  Layers panel, and could not save them. Now those controls are off or gone, and
+  the Layers panel says why.
 - When the street map's host does not answer, and the bundled map without
   streets is drawn in its place, the editor, the shared view and the embed say
   so until the streets are back. Before, a reader saw a drawing on plain grey.

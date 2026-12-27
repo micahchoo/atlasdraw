@@ -8,7 +8,7 @@ import { MainMenu } from "@atlasdraw/excalidraw";
 
 import { MAIN_MENU, commandById } from "../commands/commands";
 import { keyText } from "../commands/keys";
-import { useSession, useView } from "../session/SessionContext";
+import { usePersistence, useSession, useView } from "../session/SessionContext";
 
 /** `main-menu-<name>`: the part of the command id after the group. */
 export function menuTestId(id: string): string {
@@ -17,6 +17,8 @@ export function menuTestId(id: string): string {
 
 export function EditorMenu() {
   const session = useSession();
+  // The commands that edit go when the tab becomes read-only.
+  usePersistence((s) => s.readOnly);
   // Render again when a command comes or goes, not on every view change.
   const shown = useView(() =>
     MAIN_MENU.map((id) =>
@@ -24,7 +26,9 @@ export function EditorMenu() {
     ).join(" "),
   )
     .split(" ")
-    .filter(Boolean);
+    .filter(Boolean)
+    // A group can be gone: no two separators in a row.
+    .filter((id, i, all) => id !== "---" || all[i - 1] !== "---");
 
   return (
     <MainMenu>

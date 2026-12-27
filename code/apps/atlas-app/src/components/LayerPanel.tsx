@@ -44,7 +44,7 @@ import React, {
 
 import { BASEMAPS, getBasemap } from "@atlasdraw/basemap";
 
-import { useSession, useView } from "../session/SessionContext";
+import { usePersistence, useSession, useView } from "../session/SessionContext";
 import { currentDocument, dispatch, useDocument } from "../state/document";
 import { useSceneStore } from "../state/scene";
 import {
@@ -60,6 +60,7 @@ import {
   fitMapToLayer,
 } from "../lib/fitMapToContent";
 import { useOverlayOutcome } from "../hooks/useMapOverlays";
+import { READ_ONLY_REASON } from "../state/persistenceState";
 
 import styles from "../styles/LayerPanel.module.css";
 
@@ -241,6 +242,7 @@ function SortableRow({
   expanded?: boolean;
 }) {
   const { id } = entry;
+  const readOnly = usePersistence((s) => s.readOnly);
   // Position inside this section's list. `allIds` is the one section's ids, and
   // the store's reorder is kind-scoped, so this index is the only coordinate
   // system in play — reading entry.order directly would be the same number
@@ -312,7 +314,8 @@ function SortableRow({
       e.preventDefault();
       setDragOverPos(null);
       const draggedId = e.dataTransfer.getData("text/plain");
-      if (!draggedId || draggedId === id) {
+      // Another tab can take the map in the middle of a drag.
+      if (!draggedId || draggedId === id || readOnly) {
         return;
       }
 
@@ -333,7 +336,7 @@ function SortableRow({
 
       mutators.reorder(draggedId, nextIndex);
     },
-    [id, allIds, mutators, dragOverPos],
+    [id, allIds, mutators, dragOverPos, readOnly],
   );
 
   // Bounds are the section's, not the whole panel's: a row can only move within
@@ -386,8 +389,9 @@ function SortableRow({
             aria-label={`Drag to reorder ${entry.label}`}
             data-testid={`layer-drag-${id}`}
             role="button"
+            aria-disabled={readOnly || undefined}
             tabIndex={0}
-            draggable
+            draggable={!readOnly}
             onDragStart={handleDragStart}
           >
             <GripIcon className={styles.icon} />
@@ -404,7 +408,7 @@ function SortableRow({
               className={styles.reorderBtn}
               aria-label={`Move ${entry.label} up`}
               data-testid={`layer-up-${id}`}
-              disabled={isFirst}
+              disabled={isFirst || readOnly}
               onClick={(e) => {
                 e.stopPropagation();
                 mutators.reorder(id, index - 1);
@@ -417,7 +421,7 @@ function SortableRow({
               className={styles.reorderBtn}
               aria-label={`Move ${entry.label} down`}
               data-testid={`layer-down-${id}`}
-              disabled={isLast}
+              disabled={isLast || readOnly}
               onClick={(e) => {
                 e.stopPropagation();
                 mutators.reorder(id, index + 1);
@@ -524,7 +528,8 @@ function LayerNameField({
   onEditingChange: (editing: boolean) => void;
   onCommit: (label: string) => void;
 }) {
-  if (editing) {
+  const readOnly = usePersistence((s) => s.readOnly);
+  if (editing && !readOnly) {
     return (
       <LayerNameInput
         id={id}
@@ -566,7 +571,9 @@ function OverflowMenu({
   onStartRename: () => void;
 }) {
   const { open, setOpen } = useContext(RowMenu);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const readOnly = usePersistence((s) => s.readOnly);
+  const [deleteAsked, setConfirmingDelete] = useState(false);
+  const confirmingDelete = deleteAsked && !readOnly;
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -658,16 +665,20 @@ function OverflowMenu({
               },
             ]
           : []),
-        {
-          key: "rename",
-          testid: `layer-rename-${entry.id}`,
-          label: "Rename…",
-          danger: false,
-          onSelect: () => {
-            close();
-            onStartRename();
-          },
-        },
+        ...(readOnly
+          ? []
+          : [
+              {
+                key: "rename",
+                testid: `layer-rename-${entry.id}`,
+                label: "Rename…",
+                danger: false,
+                onSelect: () => {
+                  close();
+                  onStartRename();
+                },
+              },
+            ]),
         // Only a data layer has features to write. A raster is a
         // picture and a tile layer stays on its server, so neither is offered.
         ...exports.map(({ format, label }) => ({
@@ -680,13 +691,17 @@ function OverflowMenu({
             actions.exportData(entry.id, format);
           },
         })),
-        {
-          key: "delete",
-          testid: `layer-delete-${entry.id}`,
-          label: "Delete…",
-          danger: true,
-          onSelect: () => setConfirmingDelete(true),
-        },
+        ...(readOnly
+          ? []
+          : [
+              {
+                key: "delete",
+                testid: `layer-delete-${entry.id}`,
+                label: "Delete…",
+                danger: true,
+                onSelect: () => setConfirmingDelete(true),
+              },
+            ]),
       ];
 
   // The menu is in the browser's top layer: the panel cuts off what goes past
@@ -812,6 +827,8 @@ function OverflowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid={`layer-menu-${entry.id}`}
+        // A web map in a read-only tab has no action left.
+        disabled={items.length === 0}
         onClick={(e) => {
           e.stopPropagation();
           open ? close() : setOpen(true);
@@ -819,7 +836,7 @@ function OverflowMenu({
       >
         <DotsIcon className={styles.icon} />
       </Button>
-      {open && (
+      {open && items.length > 0 && (
         <div
           ref={menuRef}
           popover="manual"
@@ -992,6 +1009,7 @@ function DataLayerCard({
   );
   const narrowed =
     style.filter !== undefined || shown.length < (fc?.features.length ?? 0);
+  const readOnly = usePersistence((s) => s.readOnly);
   const [renaming, setRenaming] = useState(false);
   const bodyId = `layer-card-body-${id}`;
 
@@ -1013,7 +1031,9 @@ function DataLayerCard({
             <h4 className={styles.detailHeading}>Style</h4>
             {/* In normal flow: a floating dialog is clipped by this panel's
                 own overflow. See StylePanel.tsx's header. */}
-            <StylePanel layerId={id} />
+            <fieldset className={styles.edits} disabled={readOnly}>
+              <StylePanel layerId={id} />
+            </fieldset>
 
             <h4 className={styles.detailHeading}>Table</h4>
             <AttributePreview entry={entry} features={shown} />
@@ -1029,6 +1049,7 @@ function DataLayerCard({
               <Button
                 size="sm"
                 data-testid={`layer-rename-inline-${id}`}
+                disabled={readOnly}
                 onClick={() => setRenaming(true)}
               >
                 Rename
@@ -1096,6 +1117,7 @@ function DataLayerCard({
           variant="ghost-icon"
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
+          disabled={readOnly}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -1158,6 +1180,7 @@ function AnnotationLayerRow({
 }) {
   const { setVisibility } = mutators;
   const { id, label, visible } = entry;
+  const readOnly = usePersistence((s) => s.readOnly);
   const [renaming, setRenaming] = useState(false);
 
   // An annotation has no style, no FeatureCollection and no attributes, so it
@@ -1176,6 +1199,7 @@ function AnnotationLayerRow({
           variant="ghost-icon"
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
+          disabled={readOnly}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -1234,6 +1258,7 @@ function RasterLayerRow({
 }) {
   const { setVisibility } = mutators;
   const { id, label, visible } = entry;
+  const readOnly = usePersistence((s) => s.readOnly);
   const [renaming, setRenaming] = useState(false);
 
   return (
@@ -1249,6 +1274,7 @@ function RasterLayerRow({
           variant="ghost-icon"
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
+          disabled={readOnly}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -1301,6 +1327,7 @@ function TileLayerRow({
 }) {
   const { setVisibility } = mutators;
   const { id, label, visible, opacity } = entry;
+  const readOnly = usePersistence((s) => s.readOnly);
   const [renaming, setRenaming] = useState(false);
 
   return (
@@ -1317,6 +1344,7 @@ function TileLayerRow({
             max={1}
             step={0.05}
             value={opacity}
+            disabled={readOnly}
             aria-label={`Opacity of ${label}`}
             data-testid={`layer-opacity-${id}`}
             onChange={(e) =>
@@ -1341,6 +1369,7 @@ function TileLayerRow({
           variant="ghost-icon"
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
           pressed={visible}
+          disabled={readOnly}
           data-testid={`layer-visibility-${id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -1389,6 +1418,7 @@ function TileLayersSection({
   selectedLayerIds: Readonly<Record<string, true>>;
   selectLayer: (id: string) => void;
 }) {
+  const readOnly = usePersistence((s) => s.readOnly);
   const [adding, setAdding] = useState(false);
   const tileIds = tiles.map((e) => e.id);
   return (
@@ -1406,12 +1436,15 @@ function TileLayersSection({
         />
       ))}
       {adding ? (
-        <AddTileLayerForm onDone={() => setAdding(false)} />
+        <fieldset className={styles.edits} disabled={readOnly}>
+          <AddTileLayerForm onDone={() => setAdding(false)} />
+        </fieldset>
       ) : (
         <div className={styles.tileAddRow}>
           <Button
             size="sm"
             data-testid="tile-add-open"
+            disabled={readOnly}
             onClick={() => setAdding(true)}
           >
             Add a web map…
@@ -1431,6 +1464,7 @@ function BasemapSection() {
   const activeBasemapId = useDocument((s) => s.basemap);
   const setActiveBasemapId = (id: string) =>
     dispatch({ type: "set-basemap", id });
+  const readOnly = usePersistence((s) => s.readOnly);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const active = getBasemap(activeBasemapId);
@@ -1442,6 +1476,7 @@ function BasemapSection() {
         <button
           type="button"
           className={styles.basemapToggle}
+          disabled={readOnly}
           onClick={() => setPickerOpen((p) => !p)}
           aria-expanded={pickerOpen}
           data-testid="layer-basemap-toggle"
@@ -1452,7 +1487,7 @@ function BasemapSection() {
           </span>
         </button>
       </div>
-      {pickerOpen && (
+      {pickerOpen && !readOnly && (
         <div
           className={styles.basemapOptions}
           role="listbox"
@@ -1498,6 +1533,7 @@ const topFirst = (a: OverlayEntry, b: OverlayEntry) => b.order - a.order;
 
 export function LayerPanel() {
   const session = useSession();
+  const readOnly = usePersistence((s) => s.readOnly);
   const entries = useDocument((s) => s.overlays);
   /** `index` is the row's position in its top-first section. */
   const reorder = (id: string, index: number) => {
@@ -1688,6 +1724,7 @@ export function LayerPanel() {
 
   return (
     <div data-testid="layer-panel-body" className={styles.body}>
+      {readOnly && <p className={styles.empty}>{READ_ONLY_REASON}</p>}
       <section aria-label="Drawing" className={styles.section}>
         <h3 className={styles.heading}>Drawing</h3>
         {annotations.length === 0 ? (
