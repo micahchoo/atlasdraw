@@ -469,9 +469,15 @@ const getArrowheadShapes = (
   const strokeColor = isDarkMode
     ? applyDarkModeFilter(element.strokeColor)
     : element.strokeColor;
-  const backgroundFillColor = isDarkMode
-    ? applyDarkModeFilter(canvasBackgroundColor)
+  // Atlasdraw: the map is under the canvas, so the canvas colour is always
+  // transparent and cannot hide the line behind a hollow head. White is what
+  // the screen shows; an export must not differ.
+  const background = isTransparent(canvasBackgroundColor)
+    ? COLOR_PALETTE.white
     : canvasBackgroundColor;
+  const backgroundFillColor = isDarkMode
+    ? applyDarkModeFilter(background)
+    : background;
   const cardinalityOneOrManyOffset = -0.25;
   const cardinalityZeroCircleScale = 0.8;
 
