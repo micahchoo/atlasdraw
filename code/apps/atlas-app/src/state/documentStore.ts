@@ -3,18 +3,19 @@
 // The DocumentStore: the maps saved in this browser, one slot per map, and
 // the two rules that keep a slot honest.
 //
-//   save(id, bytes, baseRevision, meta)  Saved | Conflict
+//   save(id, bytes, baseRevision, meta)  Saved | Conflict | Deleted
 //       Writes `doc:<id>` and its summary in one transaction, unless the
 //       stored copy is newer than the one being saved. "Newer" is the
 //       stored revision above `baseRevision` (the revision this copy was
 //       read at), or, for a copy not read from the slot (a file, a link),
-//       a stored updatedAt after the copy's own.
+//       a stored updatedAt after the copy's own. A copy read from a slot
+//       that is gone is Deleted: a save does not bring the map back.
 //   claim(id)                            Lease | HeldElsewhere
 //       One Web Lock per map, so one tab edits a map. `steal` takes it from
 //       the other tab, whose lease is then `lost`.
 //
 // The store decides; it never asks. The editor asks only when it gets a
-// Conflict or a HeldElsewhere back (hooks/usePersistenceWiring.ts).
+// Conflict, a Deleted or a HeldElsewhere back (hooks/usePersistenceWiring.ts).
 
 import { ulid } from "ulid";
 
@@ -124,7 +125,14 @@ export type Conflict = {
   /** The newer copy that is in the slot, and stays there. */
   stored: { revision: number; updatedAt: string };
 };
-export type SaveResult = Saved | Conflict;
+/**
+ * The copy was read from a slot, and there is no slot now. Another tab
+ * deleted the map, or moved it aside because it was damaged.
+ */
+export type Deleted = { kind: "deleted" };
+/** Nothing was written; the editor asks the user. */
+export type NotSaved = Conflict | Deleted;
+export type SaveResult = Saved | NotSaved;
 
 export type Lease = {
   kind: "lease";
@@ -219,6 +227,11 @@ export function createDocumentStore(
       | StoredSummary
       | undefined;
     const hasSlot = (await tx.store.getKey(docKey(id))) !== undefined;
+    if (!hasSlot && baseRevision !== null) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      return { kind: "deleted" };
+    }
     const storedRevision = hasSlot ? summary?.revision ?? 0 : 0;
     const newer =
       hasSlot &&

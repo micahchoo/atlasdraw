@@ -38,7 +38,7 @@ import { buildRoute, type SharedMap } from "../routes";
 import { trackSave } from "../state/lastSave";
 
 import type { EditorSession } from "../session/EditorSession";
-import type { Conflict } from "../state/documentStore";
+import type { NotSaved } from "../state/documentStore";
 import type { HistoryPosition } from "../session/history";
 
 export interface PersistenceWiringNotify {
@@ -114,8 +114,8 @@ export function usePersistenceWiring(
         ? null
         : toFile(doc, undefined, liveCamera(view.getState().map));
     };
-    // A save that met a newer copy asks the user, once at a time; the
-    // autosave's later saves of the same map wait for the answer.
+    // A save that met a newer copy, or no copy, asks the user, once at a
+    // time; the autosave's later saves of the same map wait for the answer.
     const ownership = {
       view,
       persistence,
@@ -127,11 +127,11 @@ export function usePersistenceWiring(
     };
     let answering: Promise<void> | null = null;
     const onConflict = (
-      conflict: Conflict,
+      refused: NotSaved,
       doc: AtlasdrawDocument,
       at: HistoryPosition,
     ) => {
-      answering ??= answerConflict(ownership, store, conflict, doc, () =>
+      answering ??= answerConflict(ownership, store, refused, doc, () =>
         history.markSaved(at),
       )
         .catch((err) => {
@@ -181,7 +181,7 @@ export function usePersistenceWiring(
           "Auto-save failed — recent changes may not be saved",
         );
       },
-      onConflict: (conflict, doc, at) => void onConflict(conflict, doc, at),
+      onConflict: (refused, doc, at) => void onConflict(refused, doc, at),
     });
     persistence.getState().setForceSave(async () => {
       const saving = autosave.saveNow();
@@ -189,7 +189,7 @@ export function usePersistenceWiring(
         return;
       }
       const { result, doc, at } = await saving;
-      if (result.kind === "conflict") {
+      if (result.kind !== "saved") {
         await onConflict(result, doc, at);
       }
       persistence.getState().setLastSavedAt(Date.now());

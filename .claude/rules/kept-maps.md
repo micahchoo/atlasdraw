@@ -42,6 +42,11 @@ open or list.
 - **A deleted map stays deleted without a lock.** `remove` deletes the slot
   and the record in one transaction, and a settle saves only while its record
   is there (`source`). Keep both halves.
+- **A save does not bring a deleted map back.** A base and no slot gives
+  `deleted`, and the tab asks: keep the open map as a new map, or open a blank
+  one. The question does not say who deleted it: a damaged map that was moved
+  aside has no slot either. A restore from a file saves with `over: null`,
+  because the tab can still have the base of the deleted map.
 - **A save deletes only what its own page kept**, and only when it is as new.
 - **A record that cannot be read stays**, and the load goes on. The record is
   the plain document, not `.atlasdraw` bytes: if a change to the document's
@@ -57,8 +62,8 @@ open or list.
 - **The tab that loses the map makes one normal save, with its own base,
   before `setReadOnly(true)`.** `getDoc` gives nothing after it. Do not use
   `keep` here: settling drops a record when the slot moved on and is newer.
-- **A read-only tab never asks about a conflict.** Its version, with the last
-  edit, becomes a new map.
+- **A read-only tab never asks about a conflict or a deleted map.** Its
+  version, with the last edit, becomes a new map.
 - The two tabs do not wait for each other. When the last save lands after the
   reread, the first edit in the new tab asks about a newer copy.
 

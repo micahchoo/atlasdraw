@@ -34,6 +34,7 @@ import {
 } from "./documentIO";
 import { isNewerBuildError } from "./persistence";
 
+import type { PersistenceStore } from "./persistence";
 import type { PersistenceStateStore } from "./persistenceState";
 import type { History } from "../session/history";
 import type * as maplibregl from "maplibre-gl";
@@ -75,6 +76,16 @@ async function keepOpenMap(ctx: MapActionContext): Promise<boolean> {
   }
 }
 
+/**
+ * The title that My maps shows for each saved map, by id. Empty when the
+ * maps cannot be listed: a name is no reason to stop an action.
+ */
+async function shownTitles(
+  store: PersistenceStore | null,
+): Promise<Map<string, string>> {
+  return distinctTitles((await store?.list().catch(() => [])) ?? []);
+}
+
 /** Open a saved map in place of the open one. True when it opened. */
 export async function openSavedMap(
   ctx: MapActionContext,
@@ -106,7 +117,8 @@ export async function openSavedMap(
     if (!opened) {
       return false;
     }
-    ctx.notify?.success(`Opened "${file.manifest.title}"`);
+    const title = (await shownTitles(store)).get(id) ?? file.manifest.title;
+    ctx.notify?.success(`Opened "${title}"`);
     return true;
   } catch (err) {
     console.warn("[atlasdraw] could not open a saved map", err);
@@ -132,16 +144,26 @@ async function saveOpened(ctx: MapActionContext): Promise<void> {
   }
 }
 
-/** Open a new, blank map in the editor; null when the open was overtaken. */
-async function openBlank(ctx: MapActionContext) {
-  const blank = await admit(blankFile(ctx), "file");
+/**
+ * Open a new, blank map in place of the open one, which is not kept, and
+ * save it. False when another open overtook it.
+ */
+export async function openNewMap(ctx: MapActionContext): Promise<boolean> {
+  // Its name is stored with it, so the head bar and My maps show the same.
+  const taken = await shownTitles(ctx.persistence.getState().persistenceStore);
+  const title = freshNames(taken.values())(DEFAULT_DOCUMENT_TITLE);
+  const blank = await admit(blankFile(ctx, title), "file");
   if (!blank.ok) {
     throw new Error(`a blank map was refused: ${blank.reason}`);
   }
-  return loadDocument(blank, ctx.api, { map: ctx.map });
+  if (!(await loadDocument(blank, ctx.api, { map: ctx.map }))) {
+    return false;
+  }
+  await saveOpened(ctx);
+  return true;
 }
 
-function blankFile(ctx: MapActionContext): AtlasdrawDocument {
+function blankFile(ctx: MapActionContext, title: string): AtlasdrawDocument {
   const now = new Date().toISOString();
   // A new map starts where the user is looking.
   const camera = liveCamera(ctx.map ?? null) ?? DEFAULT_CAMERA;
@@ -149,7 +171,7 @@ function blankFile(ctx: MapActionContext): AtlasdrawDocument {
     manifest: {
       id: ulid(),
       version: CURRENT_MANIFEST_VERSION,
-      title: DEFAULT_DOCUMENT_TITLE,
+      title,
       createdAt: now,
       updatedAt: now,
       basemap: { type: "registry", id: currentDocument().snapshot().basemap },
@@ -224,12 +246,7 @@ export async function startNewMap(ctx: MapActionContext): Promise<boolean> {
   if (!(await keepOpenMap(ctx))) {
     return false;
   }
-  const opened = await openBlank(ctx);
-  if (!opened) {
-    return false;
-  }
-  await saveOpened(ctx);
-  return true;
+  return openNewMap(ctx);
 }
 
 /**
@@ -245,14 +262,12 @@ export async function deleteSavedMap(
   if (!store) {
     return;
   }
-  const title = (await store.list()).find((m) => m.id === id)?.title;
+  const title = (await shownTitles(store)).get(id);
   if (id === currentDocument().id) {
     // Its changes go with it: nothing to keep, nothing to ask.
-    const opened = await openBlank(ctx);
-    if (!opened) {
+    if (!(await openNewMap(ctx))) {
       return;
     }
-    await saveOpened(ctx);
   }
   try {
     await store.remove(id);

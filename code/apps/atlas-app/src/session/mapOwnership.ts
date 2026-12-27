@@ -6,7 +6,8 @@
 //   answerConflict  the slot holds a newer copy than the one being saved
 //                   (an older file of the same map was opened, or another
 //                   tab saved). Replace the newer copy, or keep both: the
-//                   open map becomes a new map.
+//                   open map becomes a new map. Or the slot is gone: keep
+//                   the open map as a new map, or open a blank one.
 //   holdOpenMaps    one tab per map. A map another tab holds opens
 //                   read-only, or this tab takes it over; both show the
 //                   newest saved copy. A tab whose map was taken over saves
@@ -16,10 +17,10 @@ import type { AtlasdrawDocument } from "@atlasdraw/data";
 
 import { currentDocument, followDocument } from "../state/document";
 import { liveCamera, loadDocument, toFile } from "../state/documentIO";
-import { copyOfSharedMap } from "../state/myMaps";
+import { copyOfSharedMap, openNewMap } from "../state/myMaps";
 import { admit } from "../state/documentGate";
 
-import type { Conflict, Lease } from "../state/documentStore";
+import type { Conflict, Lease, NotSaved } from "../state/documentStore";
 import type { PersistenceStore } from "../state/persistence";
 import type { EditorSession } from "./EditorSession";
 import type { Question } from "./view";
@@ -52,7 +53,19 @@ export function conflictQuestion(conflict: Conflict): Question {
 }
 
 /**
- * Answer a Conflict from a save of `file`. "Keep both", and Escape, open
+ * Asked when a save finds that its map is gone. The other tab that deleted
+ * it is a guess: a damaged map that was moved aside is gone too.
+ */
+export const DELETED_QUESTION: Question = {
+  title: "This map is not saved in this browser now",
+  body: "Another tab may have deleted it. Keep it: the open map becomes a new map in My maps. Or do not keep it: you lose this map, and a blank map opens.",
+  cancelLabel: "Keep as a new map",
+  confirmLabel: "Do not keep it",
+  tone: "destructive",
+};
+
+/**
+ * Answer a save of `file` that wrote nothing. "Keep both", and Escape, open
  * the map as a copy with a new id and save that; nothing is lost. A tab that
  * lost the map to another tab may not replace it, so it is not asked: its
  * version, with the last edit, becomes a new map.
@@ -62,15 +75,22 @@ export function conflictQuestion(conflict: Conflict): Question {
 export async function answerConflict(
   s: OwnershipSession,
   store: Pick<OwnershipStore, "save">,
-  conflict: Conflict,
+  refused: NotSaved,
   file: AtlasdrawDocument,
   saved: () => void = () => {},
 ): Promise<void> {
   const { readOnly } = s.persistence.getState();
-  const replace =
-    !readOnly && (await s.view.getState().ask(conflictQuestion(conflict)));
-  if (replace) {
-    const result = await store.save(file, { over: conflict.stored.revision });
+  const gone = refused.kind === "deleted";
+  const confirmed =
+    !readOnly &&
+    (await s.view
+      .getState()
+      .ask(gone ? DELETED_QUESTION : conflictQuestion(refused)));
+  if (confirmed && !gone) {
+    const result = await store.save(file, { over: refused.stored.revision });
+    if (result.kind === "deleted") {
+      return answerConflict(s, store, result, file, saved);
+    }
     if (result.kind === "conflict") {
       // Saved again in another tab while the user read the question.
       s.notify.error(
@@ -83,6 +103,10 @@ export async function answerConflict(
   }
   const { api, map } = s.view.getState();
   if (!api) {
+    return;
+  }
+  if (confirmed) {
+    await openNewMap({ ...s, api, map });
     return;
   }
   // A save that was under way when the map was lost has an older `file`.
@@ -102,9 +126,9 @@ export async function answerConflict(
     insteadOf: file.manifest.id,
   });
   s.notify.success(
-    `"${
-      opened.snapshot().title
-    }" is now a new map. The newer copy is in My maps.`,
+    `"${opened.snapshot().title}" is now a new map.${
+      gone ? "" : " The newer copy is in My maps."
+    }`,
   );
 }
 

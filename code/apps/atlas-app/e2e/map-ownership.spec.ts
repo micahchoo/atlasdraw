@@ -7,6 +7,8 @@
  *   "Take over" leaves the first tab read-only.
  * - The question can wait while the first tab is drawn on. The answer shows
  *   the map as it is then, and the first tab's last edit is saved.
+ * - A map deleted in one tab does not come back when another tab that has it
+ *   open draws on it. That tab asks what to do with the work.
  */
 
 import { readFileSync } from "fs";
@@ -213,4 +215,77 @@ test("the edit made just before another tab takes the map over is saved", async 
   await saved(page);
   await openEditor(page);
   await expect.poll(() => elementCount(page)).toBe(2);
+});
+
+/**
+ * The map is open in both tabs and deleted in the second; then the first tab
+ * draws on it. Gives the second tab, with My maps open.
+ */
+async function deletedElsewhere(page: Page) {
+  const second = await twoTabs(page);
+  const id = await docId(page);
+  await second.bringToFront();
+  await second.getByTestId("confirm-dialog-cancel").click();
+  await expect.poll(() => readOnly(second)).toBe(true);
+  const openMyMaps = async () => {
+    await second.getByTestId("main-menu-trigger").click();
+    await second.getByTestId("main-menu-my-maps").click();
+  };
+  await openMyMaps();
+  await second.getByTestId("my-maps-new").click();
+  await expect.poll(() => docId(second)).not.toBe(id);
+  await openMyMaps();
+  await second
+    .locator(`[data-map-id="${id}"]`)
+    .getByTestId("my-maps-delete")
+    .click();
+  await second.getByTestId("confirm-dialog-confirm").click();
+  await expect(second.getByTestId("my-maps-row")).toHaveCount(1);
+
+  await page.bringToFront();
+  await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
+  await expect(page.getByTestId("confirm-dialog")).toContainText(
+    "This map is not saved in this browser now",
+  );
+  return { id, second, openMyMaps };
+}
+
+/** The ids My maps lists in the second tab, read again. */
+async function listed(second: Page, openMyMaps: () => Promise<void>) {
+  await second.bringToFront();
+  await second.getByTestId("my-maps-close").click();
+  await openMyMaps();
+  const rows = second.getByTestId("my-maps-row");
+  await expect(rows).toHaveCount(2);
+  return rows.evaluateAll((all) =>
+    all.map((row) => row.getAttribute("data-map-id")),
+  );
+}
+
+test("a map deleted in another tab is kept only as a new map", async ({
+  page,
+}) => {
+  const { id, second, openMyMaps } = await deletedElsewhere(page);
+
+  await page.getByTestId("confirm-dialog-cancel").click();
+  await expect.poll(() => docId(page)).not.toBe(id);
+  expect(await elementCount(page)).toBe(2);
+  await saved(page);
+
+  const ids = await listed(second, openMyMaps);
+  expect(ids).toContain(await docId(page));
+  expect(ids).not.toContain(id);
+});
+
+test("a map deleted in another tab stays deleted, and a blank map opens", async ({
+  page,
+}) => {
+  const { id, second, openMyMaps } = await deletedElsewhere(page);
+
+  await page.getByTestId("confirm-dialog-confirm").click();
+  await expect.poll(() => docId(page)).not.toBe(id);
+  expect(await elementCount(page)).toBe(0);
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+
+  expect(await listed(second, openMyMaps)).not.toContain(id);
 });

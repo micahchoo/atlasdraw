@@ -106,6 +106,55 @@ describe("answerConflict", () => {
   });
 });
 
+describe("answerConflict, for a map that is not saved here now", () => {
+  it("keep: the open map becomes a new map, with its last edit", async () => {
+    const s = session(false);
+    const store = fakeStore(async (id) => lease(id).lease);
+    const file = toFile(currentDocument());
+
+    await answerConflict(s, store, { kind: "deleted" }, file);
+
+    const copy = currentDocument();
+    expect(copy.id).not.toBe(file.manifest.id);
+    expect(copy.snapshot().title).toBe("Plan");
+    expect(store.save.mock.calls[0][0].manifest.id).toBe(copy.id);
+  });
+
+  it("do not keep: a blank map opens, and the deleted map is not saved", async () => {
+    const s = session(true);
+    const store = fakeStore(async (id) => lease(id).lease);
+    const forceSave = vi.fn(async () => {});
+    s.persistence.getState().setForceSave(forceSave);
+    const file = toFile(currentDocument());
+
+    await answerConflict(s, store, { kind: "deleted" }, file);
+
+    expect(currentDocument().id).not.toBe(file.manifest.id);
+    expect(currentDocument().snapshot().title).toBe("Untitled map");
+    expect(store.save).not.toHaveBeenCalled();
+    expect(forceSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("deleted while the question about a newer copy waited: it asks again", async () => {
+    const s = session(true);
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    s.view.setState({ ask });
+    const store = fakeStore(async (id) => lease(id).lease);
+    store.save.mockResolvedValueOnce({ kind: "deleted" });
+    const file = toFile(currentDocument());
+    const saved = vi.fn();
+
+    await answerConflict(s, store, conflict, file, saved);
+
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(saved).not.toHaveBeenCalled();
+    expect(currentDocument().id).not.toBe(file.manifest.id);
+  });
+});
+
 describe("holdOpenMaps", () => {
   beforeEach(() => {
     openDocument(createDocument({ title: "First" }));
