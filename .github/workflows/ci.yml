@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck, lint, format, unit tests
+    name: Typecheck, lint, format
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -41,6 +41,25 @@ jobs:
       - run: yarn test:code
       - run: yarn test:other
       - run: yarn test:falsifiable
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    # Its own job: Vitest needs nothing that `check` builds, and at the end of
+    # `check` it made that job as long as the slowest browser shard.
+    defaults:
+      run:
+        working-directory: code
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: code/yarn.lock
+      - run: yarn install --immutable
       - run: yarn test:app --watch=false
 
   bench:
@@ -92,8 +111,8 @@ jobs:
     name: Browser tests on the dev server (chromium, ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     # The longest job, so it is split. Each shard has its own runner and its
-    # own dev server, so workers: 1 in playwright.config.ts still holds.
-    # Seven: an eighth saves almost nothing, and a run already takes 12 of the
+    # own dev server, which its two workers share (playwright.config.ts).
+    # Seven: an eighth saves almost nothing, and a run already takes 13 of the
     # 20 jobs that GitHub's free plan runs at once.
     # strategy.job-total is the length of the list, so every test has a shard.
     strategy:
