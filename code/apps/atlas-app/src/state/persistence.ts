@@ -274,7 +274,8 @@ export function createPersistenceStore(
       });
       void dbPromise.then(
         (database) => (connection = database),
-        () => undefined,
+        // The next call opens it again; a failed save is tried again.
+        () => (dbPromise = null),
       );
     }
     return dbPromise;
@@ -343,10 +344,15 @@ export function createPersistenceStore(
           const at = kept.get(k);
           return at !== undefined && at <= updatedAt;
         });
+      if (saveOptions.over !== undefined) {
+        // The user's answer about this revision holds if the write fails, so
+        // the next try does not meet the same conflict.
+        bases.set(id, saveOptions.over);
+      }
       const result = await documents.save(
         id,
         blob,
-        saveOptions.over ?? bases.get(id) ?? null,
+        bases.get(id) ?? null,
         {
           title: doc.manifest.title,
           updatedAt,
@@ -710,10 +716,17 @@ export function createPersistenceStore(
     if (held) {
       return held;
     }
-    const database = await db();
-    return (await database.get(STORE, handleKey(documentId))) as
-      | FSAFileHandle
-      | undefined;
+    // Best-effort, as below: a browser that refuses its storage must still
+    // let the user save to a file.
+    try {
+      const database = await db();
+      return (await database.get(STORE, handleKey(documentId))) as
+        | FSAFileHandle
+        | undefined;
+    } catch (err) {
+      console.warn("[persistence] could not read the file handle", err);
+      return undefined;
+    }
   };
 
   const setStoredFileHandle = async (
@@ -916,7 +929,8 @@ export interface AutoSave {
    * Save the document now, dirty or not, past the delay. On success the
    * history is saved at the position read before the document was. Null
    * when there is nothing to save here (`getDoc` gave null). `leaving`: the
-   * page may end before the save does, so keep the document first.
+   * page may end before the save does, so keep the document first. A save
+   * that fails is tried again (`retryMs`), and `onSaveError` hears it.
    */
   saveNow(options?: { leaving?: boolean }): Promise<AutoSaved> | null;
   /** Clear the timers and stop following the history. */
@@ -931,7 +945,13 @@ export interface AutoSaveOptions {
   intervalMs?: number;
   /** The longest an edit waits while edits keep coming. */
   maxFlushMs?: number;
+  /** The wait before a failed save is tried again. */
+  retryMs?: number;
+  /** An autosave wrote the document. */
   onSaved?: () => void;
+  /** Any save wrote the document, one that `saveNow` asked for too. */
+  onStored?: () => void;
+  /** Any save failed. */
   onSaveError?: (err: unknown) => void;
   /** The slot held a newer copy; nothing was written. */
   onConflict?: (
@@ -951,6 +971,9 @@ export interface AutoSaveOptions {
  *     for longer than `maxFlushMs`.
  *   - A move back to the saved position (undo to it) cancels both: there is
  *     nothing to save.
+ *   - A failed save, one that was asked for too, is tried again every
+ *     `retryMs` until a save works or another document is open. The history
+ *     can be clean then: a file that was opened and not stored is no edit.
  *
  * The history position is read before the document, and a save marks the
  * history saved at that position, so an edit made while a save is written
@@ -967,13 +990,24 @@ export function startAutoSave(
   const {
     intervalMs = 1000,
     maxFlushMs = 5000,
+    retryMs = 15_000,
     onSaved,
+    onStored,
     onSaveError,
     onConflict,
   } = options;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let ceilingTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
   let lastPosition = history.position;
+
+  const clearRetry = (): void => {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
 
   const clearTimers = (): void => {
     if (debounceTimer !== null) {
@@ -986,11 +1020,15 @@ export function startAutoSave(
     }
   };
 
-  const saveNow = ({ leaving = false } = {}): Promise<AutoSaved> | null => {
+  /** `only`: save nothing when another document is open. */
+  const save = ({
+    leaving = false,
+    only,
+  }: { leaving?: boolean; only?: string } = {}): Promise<AutoSaved> | null => {
     clearTimers();
     const at = history.position;
     const doc = getDoc();
-    if (!doc) {
+    if (!doc || (only !== undefined && doc.manifest.id !== only)) {
       return null;
     }
     if (leaving) {
@@ -998,12 +1036,34 @@ export function startAutoSave(
     }
     // The store's write chain serializes writes. The history is marked only
     // after the IDB write commits: "saved" before durability is dishonest.
-    return store.save(doc).then((result) => {
-      if (result.kind === "saved") {
-        history.markSaved(at);
-      }
-      return { result, doc, at };
-    });
+    return store.save(doc).then(
+      (result) => {
+        clearRetry();
+        if (result.kind === "saved") {
+          history.markSaved(at);
+          onStored?.();
+        }
+        return { result, doc, at };
+      },
+      (err) => {
+        clearRetry();
+        if (!stopped) {
+          retryTimer = setTimeout(() => autoSave(doc.manifest.id), retryMs);
+          onSaveError?.(err);
+        }
+        throw err;
+      },
+    );
+  };
+
+  const autoSave = (only?: string): void => {
+    void save({ only })
+      ?.then(({ result, doc, at }) =>
+        result.kind === "saved" ? onSaved?.() : onConflict?.(result, doc, at),
+      )
+      .catch((err) => {
+        console.error("[persistence] auto-save failed", err);
+      });
   };
 
   const flush = (): void => {
@@ -1011,14 +1071,7 @@ export function startAutoSave(
       clearTimers();
       return;
     }
-    void saveNow()
-      ?.then(({ result, doc, at }) =>
-        result.kind === "saved" ? onSaved?.() : onConflict?.(result, doc, at),
-      )
-      .catch((err) => {
-        console.error("[persistence] auto-save failed", err);
-        onSaveError?.(err);
-      });
+    autoSave();
   };
 
   const unsubscribe = history.subscribe(() => {
@@ -1042,9 +1095,11 @@ export function startAutoSave(
   });
 
   return {
-    saveNow,
+    saveNow: (saveOptions) => save({ leaving: saveOptions?.leaving }),
     stop: () => {
+      stopped = true;
       clearTimers();
+      clearRetry();
       unsubscribe();
     },
   };

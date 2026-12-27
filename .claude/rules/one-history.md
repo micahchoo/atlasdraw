@@ -31,6 +31,11 @@ drawing's undo and redo keys and buttons to the history.
 
 - **Never add a dirty flag.** An edit is a step. A thing that needs a save
   but is no edit (a new map, an opened file, a copy of a shared map) calls `persistence.forceSave()` after it opens.
+- **Every save reports its own failure.** `usePersistenceWiring` hears each
+  one from `startAutoSave` (`onSaveError`), shows one message that stays until
+  a save works or another map opens, and the save is tried again. A caller of
+  `forceSave()` handles only what it does next; it shows no message of its own
+  for a map that stays open.
 - **A new `DocumentCommand` needs a case in `inverseOf`.** The switch is
   exhaustive, so the compiler asks. A layer command's inverse is
   `put-layer` with the entry and payload from the state before, which keeps
