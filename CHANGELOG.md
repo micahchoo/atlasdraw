@@ -105,7 +105,7 @@ Atlasdraw is now a static app. The link is the map
   step to undo.
 - Words typed for a pin, and a new map name, were lost when the page closed or
   reloaded before you saved them. Now they are saved when you leave the page or
-  go to another app, and Cancel still takes them back.
+  go to another app. Cancel in the form of the pin still takes them back.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It

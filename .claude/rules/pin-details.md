@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/components/FeaturePopup.tsx
   - code/apps/atlas-app/src/components/PinDetailsDialog.tsx
   - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/apps/atlas-app/src/hooks/useCommitOnLeave.ts
   - code/apps/atlas-app/src/hooks/useMapSelect.ts
   - code/apps/atlas-app/src/hooks/useAtlasdrawTool.ts
   - code/apps/atlas-app/src/state/pinPoints.ts
