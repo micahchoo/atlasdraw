@@ -10,7 +10,7 @@
 // absent, so a bare negative assertion proves nothing.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import { App } from "../App";
 
@@ -55,7 +55,8 @@ describe("App before the route's code is there", () => {
     expect(container.innerHTML).toBe("");
     expect(shell.isConnected).toBe(true);
     expect(await screen.findByTestId("route-map-editor")).not.toBeNull();
-    expect(shell.isConnected).toBe(false);
+    // An effect removes the shell, so it can go a moment after the page shows.
+    await waitFor(() => expect(shell.isConnected).toBe(false));
   });
 });
 
