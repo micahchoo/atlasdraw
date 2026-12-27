@@ -210,6 +210,9 @@ export function useBasemapStyle(
       }
     };
     void apply().then(() => {
+      // MapCanvas keeps the empty map from going idle. End that here, on every
+      // way out of apply(), or the map draws on every screen refresh.
+      map.repaint = false;
       // Not before: the map is also idle while it waits for its style.
       if (onDrawn && !cancelled) {
         map.once("idle", onDrawn);

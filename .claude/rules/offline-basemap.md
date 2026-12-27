@@ -70,6 +70,18 @@ map drew roads and water and no name, and only the console said why.
   its network lost the streets until a reload, because a failed index has no
   tile and `askAgainForTiles` skips it. So the live style's source has `tiles`
   and no `url`.
+- **The empty map draws every frame until the style is set**
+  (`map.repaint`, `MapCanvas.tsx`). MapLibre shows names with no wait and no
+  fade only until its first `idle`; when the empty map took that `idle`, the
+  first names came 0.3 to 0.6 s late. `useBasemapStyle` ends it on every way
+  out, after `setStyle`. A new way out, or a new user of `MapCanvas`, must end
+  it too; a 10 s limit in `MapCanvas` is only the safety net.
+- **A font that no layer of the live style uses is not asked for**
+  (`MapCanvas.tsx#refuseOldFont`). A worker can still read a tile of the last
+  style when the style changes, and MapLibre sends that tile's glyph request to
+  the new style's glyphs URL. The first pins are on the empty map in "Noto Sans
+  Bold", which the bundled folder does not have: a 404 in 27 of 184 test
+  loads.
 - **The map has an "error" listener now, so MapLibre prints no error itself.**
   `askAgainForTiles` prints each one. Keep that line, or a broken style fails
   with nothing in the console.
