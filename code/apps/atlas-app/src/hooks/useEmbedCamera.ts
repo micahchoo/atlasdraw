@@ -45,6 +45,7 @@ export type EmbedMap = Pick<
   | "touchZoomRotate"
   | "cooperativeGestures"
   | "fitBounds"
+  | "cameraForBounds"
   | "getBounds"
   | "getZoom"
   | "getCenter"

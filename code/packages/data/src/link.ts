@@ -440,8 +440,9 @@ export async function packLink(
   }
   const scene = doc.scene.filter((el) => !el.isDeleted);
   const names = namesFor(scene);
-  // The page's entry reads the basemap from the first bytes of a link
-  // (warmBasemap.ts in atlas-app), so what can be long comes after `camera`.
+  // The page reads the basemap from the first bytes of a link before its code
+  // is here (warmBasemap.ts in atlas-app), so what can be long comes after
+  // `camera`.
   const packed: Packed = {
     ...(manifest.title === TITLE ? {} : { title: manifest.title }),
     ...(manifest.basemap.id === BASEMAP

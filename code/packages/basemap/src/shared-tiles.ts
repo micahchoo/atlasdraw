@@ -8,7 +8,7 @@
 
 import * as maplibregl from "maplibre-gl";
 
-import { takeEarly } from "./early-tile";
+import { readTile, takeEarly } from "./early-tile";
 import { dropOldest } from "./pmtiles-protocol";
 
 interface SharedTile {
@@ -23,26 +23,49 @@ interface SharedTile {
 
 const tiles = new Map<string, SharedTile>();
 
+/**
+ * How long a download may bring no bytes. A request that is never answered
+ * does not fail by itself, and the app asks again only for a tile that failed.
+ * This limits silence, not the total time: a big tile on a slow phone may take
+ * minutes, and must not be stopped while it still moves.
+ */
+const SILENT_MS = 15_000;
+
 async function download(url: string, tile: SharedTile): Promise<void> {
   let status = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onBytes = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => tile.stop.abort(new Error(`No bytes for ${SILENT_MS / 1000} s`)),
+      SILENT_MS,
+    );
+  };
+  onBytes();
   try {
-    let data = await takeEarly(url, tile.stop.signal);
+    let data = await takeEarly(url, tile.stop.signal, onBytes);
     if (!data) {
+      // The limit starts again for a new request.
+      onBytes();
       const answer = await fetch(url, { signal: tile.stop.signal });
       if (!answer.ok) {
         status = answer.status;
         throw new Error(answer.statusText);
       }
-      data = await answer.arrayBuffer();
+      data = await readTile(answer, onBytes);
     }
     tile.data = data;
     dropOldest(tiles);
   } catch (err) {
-    tile.stop.abort();
+    tile.stop.abort(err);
     // The error that MapLibre makes itself. It names the tile in the console,
     // and MapLibre reads the status: 404 is an empty tile, not an error.
-    const { message } = err as Error;
+    // The signal has the reason of the first stop; the browser's own error may
+    // say only "aborted".
+    const { message } = tile.stop.signal.reason as Error;
     throw new maplibregl.AJAXError(status, message, url, new Blob());
+  } finally {
+    clearTimeout(timer);
   }
 }
 

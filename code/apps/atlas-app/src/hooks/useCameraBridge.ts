@@ -31,7 +31,11 @@ import type {
 
 import { currentDocument, useDocumentStore } from "../state/document";
 import { contentBox } from "../lib/embed";
-import { fitMapToBox, fitMapToContent } from "../lib/fitMapToContent";
+import {
+  fitMapToBox,
+  fitMapToContent,
+  type FitBoundsSurface,
+} from "../lib/fitMapToContent";
 
 import type * as maplibregl from "maplibre-gl";
 
@@ -53,7 +57,7 @@ type FitElements = Extract<ZoomAction, { type: "zoomToFit" }>["elements"];
  * camera.
  */
 export function zoomActionOnMap(
-  map: Pick<maplibregl.Map, "zoomIn" | "zoomOut" | "fitBounds">,
+  map: FitBoundsSurface & Pick<maplibregl.Map, "zoomIn" | "zoomOut">,
   action: ZoomAction,
   drawn: () => FitElements = () => [],
 ): boolean {

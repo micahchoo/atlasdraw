@@ -4,13 +4,13 @@
 //
 // Every assertion is async because App.tsx loads the route roots through
 // React.lazy (see the code-splitting comment there). `findByTestId` waits for
-// Suspense to resolve; a synchronous `queryByTestId` would see the null
-// fallback and pass or fail for the wrong reason. Check the POSITIVE route
+// the route's code; a synchronous `queryByTestId` would see an empty page and
+// pass or fail for the wrong reason. Check the POSITIVE route
 // first, then the negative — before the chunk resolves every sentinel is
 // absent, so a bare negative assertion proves nothing.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import { App } from "../App";
 
@@ -34,6 +34,31 @@ function setLocation(
     writable: true,
   });
 }
+
+describe("App before the route's code is there", () => {
+  afterEach(() => {
+    cleanup();
+    document.getElementById("boot-shell")?.remove();
+  });
+
+  // React holds a page back for 300 ms after it shows a Suspense fallback,
+  // an empty one too. This test stays first: the route's code loads once for
+  // the whole file.
+  it("shows nothing and keeps the boot shell, then swaps the two", async () => {
+    const shell = document.createElement("div");
+    shell.id = "boot-shell";
+    document.body.append(shell);
+    setLocation("/", "");
+
+    const { container } = render(<App />);
+
+    expect(container.innerHTML).toBe("");
+    expect(shell.isConnected).toBe(true);
+    expect(await screen.findByTestId("route-map-editor")).not.toBeNull();
+    // An effect removes the shell, so it can go a moment after the page shows.
+    await waitFor(() => expect(shell.isConnected).toBe(false));
+  });
+});
 
 describe("App path routing", () => {
   beforeEach(() => {

@@ -55,6 +55,8 @@ function makeMockMap(): MockMap {
   // all — a stub with `once` semantics would hide a leaked listener.
   const handlers = new Map<string, Array<(e: object) => void>>();
   const map = {
+    // As MapCanvas gives it: the empty map must not go idle.
+    repaint: true,
     setStyle: vi.fn(),
     refreshTiles: vi.fn(),
     addSprite: vi.fn(),
@@ -137,11 +139,15 @@ describe("useBasemapStyle", () => {
       await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalledTimes(1));
       expect(map.setStyle).toHaveBeenCalledWith(FAKE_STYLE);
 
-      fetchMock.mockImplementation(async () => new Response("{}"));
+      const tiles = ["https://tiles.test/{z}/{x}/{y}.pbf"];
+      fetchMock.mockImplementation(async () => Response.json({ tiles }));
       const reachable = makeMockMap();
       renderHook(() => useBasemapStyle(reachable, "openfreemap-bright", true));
       await vi.waitFor(() =>
-        expect(reachable.setStyle).toHaveBeenCalledWith(remote),
+        expect(reachable.setStyle).toHaveBeenCalledWith({
+          ...remote,
+          sources: { tiles: { type: "vector", tiles } },
+        }),
       );
     } finally {
       vi.unstubAllGlobals();
@@ -202,6 +208,46 @@ describe("useBasemapStyle", () => {
   });
 });
 
+// A map left with repaint on draws on every screen refresh.
+describe("useBasemapStyle — lets the map go idle", () => {
+  it("once the style is on the map, and not before", async () => {
+    const map = makeMockMap();
+    let during: boolean | undefined;
+    map.setStyle.mockImplementation(() => {
+      during = map.repaint;
+    });
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+    expect(during).toBe(true);
+  });
+
+  it.each([
+    ["the basemap is gated", new GatedErrorCtor("openfreemap-bright")],
+    ["the style does not resolve", new Error("network unreachable")],
+  ])("when %s", async (_, error) => {
+    const map = makeMockMap();
+    resolveStyleMock.mockRejectedValue(error);
+    renderHook(() => useBasemapStyle(map, "openfreemap-bright", false));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+  });
+
+  it("when MapLibre refuses the style", async () => {
+    const map = makeMockMap();
+    map.setStyle.mockImplementationOnce(() => {
+      throw new Error("style is not valid");
+    });
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true));
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+  });
+
+  it("when the view closes before the style is here", async () => {
+    const map = makeMockMap();
+    renderHook(() => useBasemapStyle(map, "protomaps-light", true)).unmount();
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+    expect(map.setStyle).not.toHaveBeenCalled();
+  });
+});
+
 describe("useBasemapStyle — switching", () => {
   it("does not apply a stale style when the basemap changed mid-resolve", async () => {
     const map = makeMockMap();
@@ -249,6 +295,16 @@ describe("useBasemapStyle — after the network was away", () => {
     ...FAKE_STYLE,
     sources: { roads: { type: "vector", url: "https://roads.test/index" } },
   };
+  const INDEX = {
+    tiles: ["https://roads.test/{z}/{x}/{y}.pbf"],
+    maxzoom: 14,
+    attribution: "Roads",
+  };
+  /** BRIGHT with its index written in, so that MapLibre never asks for it. */
+  const DRAWN = {
+    ...FAKE_STYLE,
+    sources: { roads: { type: "vector", ...INDEX } },
+  };
   const fetchMock = vi.fn();
   let online = true;
 
@@ -288,7 +344,7 @@ describe("useBasemapStyle — after the network was away", () => {
       if (!online) {
         throw new TypeError("Failed to fetch");
       }
-      return new Response("{}");
+      return Response.json(INDEX);
     });
     resolveStyleMock.mockImplementation(async (id: string) =>
       id === "openfreemap-bright" ? BRIGHT : FAKE_STYLE,
@@ -300,6 +356,24 @@ describe("useBasemapStyle — after the network was away", () => {
     vi.unstubAllGlobals();
   });
 
+  it("gives MapLibre the index it read, and leaves the shared style as it was", async () => {
+    const before = structuredClone(BRIGHT);
+    const { map } = await drawBright();
+    expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(BRIGHT).toEqual(before);
+  });
+
+  it("keeps what the style itself says about a source", async () => {
+    const roads = { ...BRIGHT.sources.roads, maxzoom: 12 };
+    resolveStyleMock.mockResolvedValue({ ...BRIGHT, sources: { roads } });
+    const { map } = await drawBright();
+    expect(map.setStyle).toHaveBeenCalledWith({
+      ...DRAWN,
+      sources: { roads: { ...DRAWN.sources.roads, maxzoom: 12 } },
+    });
+  });
+
   it("draws the chosen basemap when its index answers later", async () => {
     online = false;
     const { map } = await drawBright();
@@ -307,7 +381,7 @@ describe("useBasemapStyle — after the network was away", () => {
 
     online = true;
     await passTime(3);
-    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
 
     await passTime(600);
     expect(map.setStyle).toHaveBeenCalledTimes(2);
@@ -322,7 +396,7 @@ describe("useBasemapStyle — after the network was away", () => {
     online = true;
     window.dispatchEvent(new Event("online"));
     await passTime(0);
-    expect(map.setStyle).toHaveBeenLastCalledWith(BRIGHT);
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
   });
 
   it("leaves the map alone until the host answers, then loads the failed tiles", async () => {

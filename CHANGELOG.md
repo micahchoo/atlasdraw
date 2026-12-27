@@ -74,6 +74,8 @@ Atlasdraw is now a static app. The link is the map
 - A new map opens on the whole world.
 - A shared map fills the width of a phone.
 - A shared map downloads 46 KB less before it starts.
+- "Reset north" turns the map back in 0.3 seconds. It took 1 second, and drawing
+  is off until the turn ends.
 - The map on the screen has its true colors. A tint made it differ from the
   exports and from its own legend.
 - The first unit is miles only where the language and the time zone are both of
@@ -108,9 +110,19 @@ Atlasdraw is now a static app. The link is the map
   also empty: an older map with such a shape shows its pattern now.
 - A JPEG photo put on the drawing kept the camera's metadata, also the place
   where it was taken, in the file and in the link. It is removed now, and the
-  photo takes less room. If the browser cannot resize the photo, the original
-  file goes in with its metadata, as before. A photo already in a map does not
-  change.
+  photo takes less room. This also works without a connection, and in a tab that
+  was open when a new version came out. Only if the browser itself cannot read
+  or write the photo does the original file go in with its metadata. A photo
+  already in a map does not change.
+- When the browser dropped its graphics memory, the streets came back but the
+  drawing did not. Now the drawing comes back too, in browsers that report the
+  loss. The Safari engine we tried does not report it, so nothing changes there.
+- When the street map's host took a request and never answered it, the map
+  stayed blank. Now the app gives up after 15 seconds with no data and asks
+  again. A slow download that still moves is not stopped.
+- An arrow with words on it was missing from the PNG and the PDF when it was drawn
+  on a zoomed-out map; only its words were there. In Firefox, and in Safari's
+  engine at some zooms, more of the drawing was lost with it.
 
 ## [1.0.0] — 2026-05-15
 

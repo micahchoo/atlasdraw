@@ -2,7 +2,7 @@
 // App — top-level mount. routes.ts decides what the URL opens; the page reads
 // the location once, at mount.
 
-import { Suspense, lazy, useEffect } from "react";
+import { lazy, useEffect } from "react";
 
 import { dismissBootShell } from "./bootShell";
 import { getAppConfig } from "./config/app-config";
@@ -52,16 +52,14 @@ export function App() {
     <ErrorBoundary>
       <ToastProvider>
         <div style={{ position: "relative", width: "100%", height: "100%" }}>
-          {/* fallback={null} deliberately: the boot shell painted by
-              index.html is still on screen underneath and stays there until
-              the route mounts (see bootShell.ts). A fallback here would
-              replace that shell with a second, different blank.
-              BootShellDismiss is a SIBLING of the route inside the boundary,
-              so it mounts only once the route chunk has resolved. */}
-          <Suspense fallback={null}>
-            {pickView()}
-            <BootShellDismiss />
-          </Suspense>
+          {/* No <Suspense> here on purpose. After React shows a fallback, an
+              empty one too, it holds the real content back for 300 ms.
+              Without a boundary it commits nothing until the route's code is
+              there, so BootShellDismiss runs only then, and index.html's
+              boot shell stays on screen (see bootShell.ts). A component
+              below that can suspend needs its own boundary. */}
+          {pickView()}
+          <BootShellDismiss />
           {/* Single hidden aria-live region for screen-reader
               announcements. See components/AriaAnnouncer.tsx. */}
           <AriaAnnouncer />

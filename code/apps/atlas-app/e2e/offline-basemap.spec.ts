@@ -11,7 +11,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { openEditor } from "./helpers/atlas";
+import { openEditor, shareLink } from "./helpers/atlas";
 
 const REMOTE_BASEMAP = "https://tiles.openfreemap.org";
 
@@ -186,6 +186,66 @@ test("the chosen basemap comes back by itself when the network does", async ({
   await expect.poll(async () => (await drawn()).wells).toBeGreaterThan(0);
 });
 
+/**
+ * A phone that sleeps can take the map's WebGL context away. MapLibre then
+ * loads the style again on wake, often before the network is back.
+ */
+test("the basemap comes back after a lost WebGL context with no network", async ({
+  page,
+}) => {
+  let up = true;
+  await page.route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (up && pathname === "/planet") {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (up && pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  const water = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __atlasdraw__: {
+              map: {
+                queryRenderedFeatures(): Array<{ sourceLayer?: string }>;
+              };
+            };
+          }
+        ).__atlasdraw__.map
+          .queryRenderedFeatures()
+          .filter((f) => f.sourceLayer === "water").length,
+    );
+  await openEditor(page);
+  await expect.poll(water).toBeGreaterThan(0);
+
+  up = false;
+  const context = await page.evaluateHandle(
+    () =>
+      document
+        .querySelector<HTMLCanvasElement>("canvas.maplibregl-canvas")!
+        .getContext("webgl2")!
+        .getExtension("WEBGL_lose_context")!,
+  );
+  await context.evaluate((c) => c.loseContext());
+  await expect.poll(water).toBe(0);
+  await context.evaluate((c) => c.restoreContext());
+  await expect.poll(water).toBeGreaterThan(0);
+});
+
 /** The same square of water, and a bus stop, whose icon is in the sprite. */
 const BUS_STOP_TILE = Buffer.concat([
   WATER_TILE,
@@ -265,4 +325,169 @@ test("the map draws before its icons are here, and gets them later", async ({
 
   sendIcons();
   await expect.poll(() => drawn("poi")).toBeGreaterThan(0);
+});
+
+/**
+ * MapLibre draws names at once until its first "idle", and after that with a
+ * wait and a fade. The empty map that waits for its style must not use that up.
+ */
+test("the empty map does not go idle, and the drawn one rests", async ({
+  page,
+}) => {
+  let sendIndex = () => {};
+  const indexSent = new Promise<void>((resolve) => {
+    sendIndex = resolve;
+  });
+  await page.route(`${REMOTE_BASEMAP}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/planet") {
+      await indexSent;
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => "__atlasdraw__" in window);
+
+  const seen = await page.evaluateHandle(() => {
+    const { map } = (
+      window as unknown as {
+        __atlasdraw__: {
+          map: {
+            on(type: "idle" | "render", fn: () => void): void;
+            getStyle(): { sources: object };
+            triggerRepaint(): void;
+          };
+        };
+      }
+    ).__atlasdraw__;
+    const counts = { emptyIdles: 0, drawnIdles: 0, frames: 0 };
+    map.on("render", () => counts.frames++);
+    map.on("idle", () => {
+      if ("openmaptiles" in map.getStyle().sources) {
+        counts.drawnIdles++;
+      } else {
+        counts.emptyIdles++;
+      }
+    });
+    map.triggerRepaint();
+    return counts;
+  });
+  await expect
+    .poll(() => seen.evaluate((s) => s.emptyIdles > 0 || s.frames > 3))
+    .toBe(true);
+  expect(await seen.evaluate((s) => s.emptyIdles)).toBe(0);
+
+  sendIndex();
+  await expect
+    .poll(() => seen.evaluate((s) => s.drawnIdles))
+    .toBeGreaterThan(0);
+  const framesInHalfASecond = () =>
+    seen.evaluate(async (s) => {
+      const before = s.frames;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return s.frames - before;
+    });
+  await expect.poll(framesInHalfASecond).toBe(0);
+});
+
+/**
+ * A pin is on the empty map in bold, a font that the bundled basemap does not
+ * have. Its tile can ask for its letters after the bundled style is on the map,
+ * and that style's glyphs URL then answered 404. The test holds the request
+ * back until then, because by itself it is late only now and then.
+ */
+test("a pin of the empty map does not ask the bundled basemap for its font", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await page.getByTestId("pin-tool-button").click();
+  await page.mouse.click(640, 400);
+  await page.getByTestId("pin-details-save").click();
+  const url = await shareLink(page);
+
+  const viewer = await page.context().newPage();
+  const fonts: string[] = [];
+  viewer.on("request", (r) => {
+    if (r.url().includes("/basemap/fonts/")) {
+      fonts.push(decodeURI(r.url()));
+    }
+  });
+  let failIndex = () => {};
+  const indexFailed = new Promise<void>((resolve) => {
+    failIndex = resolve;
+  });
+  await viewer.route(`${REMOTE_BASEMAP}/**`, async (route) => {
+    await indexFailed;
+    await route.abort();
+  });
+  // "GG" is MapLibre's name for a worker's request for glyphs.
+  await viewer.addInitScript(() => {
+    const open = new Set<string>();
+    const late: Array<() => void> = [];
+    let hold = true;
+    const { postMessage, addEventListener } = Worker.prototype;
+    Worker.prototype.addEventListener = function (
+      this: Worker,
+      type: string,
+      listener: (e: MessageEvent) => void,
+    ) {
+      addEventListener.call(this, type, (e) => {
+        const { data } = e as MessageEvent;
+        if (hold && data?.type === "GG") {
+          open.add(data.id);
+          late.push(() => listener(e as MessageEvent));
+        } else {
+          listener(e as MessageEvent);
+        }
+      });
+    } as typeof addEventListener;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: { type?: string; id: string },
+      options?: StructuredSerializeOptions,
+    ) {
+      if (message.type === "<response>") {
+        open.delete(message.id);
+      }
+      postMessage.call(this, message, options);
+    } as typeof postMessage;
+    const send = () => {
+      hold = false;
+      late.forEach((give) => give());
+    };
+    Object.assign(window, { __glyphs: { open, send } });
+  });
+  const openRequests = () =>
+    viewer.evaluate(
+      () =>
+        (window as unknown as { __glyphs: { open: Set<string> } }).__glyphs.open
+          .size,
+    );
+
+  await viewer.goto(url);
+  await expect.poll(openRequests).toBeGreaterThan(0);
+  const styled = viewer.waitForRequest((r) => r.url().includes("/sprites/"));
+  failIndex();
+  await styled;
+  await viewer.evaluate(() =>
+    (window as unknown as { __glyphs: { send(): void } }).__glyphs.send(),
+  );
+  await expect.poll(openRequests).toBe(0);
+  // The pin has its name in the new basemap's own font.
+  await expect.poll(() => fonts.join()).toContain("Noto Sans Medium");
+  expect(fonts.join()).not.toContain("Noto Sans Bold");
 });

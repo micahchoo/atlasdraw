@@ -304,7 +304,10 @@ describe("data layer card — the three missing actions", () => {
   it("zoom to layer fits the map to the layer's own bbox", () => {
     const id = seedParcels();
     const fitBounds = vi.fn();
-    const map = { fitBounds } as unknown as maplibregl.Map;
+    const map = {
+      fitBounds,
+      cameraForBounds: () => undefined,
+    } as unknown as maplibregl.Map;
 
     render(withSession(<LayerPanel />, testSession({ map })));
     fireEvent.click(screen.getByTestId(`layer-menu-${id}`));
@@ -342,7 +345,10 @@ describe("data layer card — the three missing actions", () => {
       unbind = bindScene(fx.api);
     });
     const fitBounds = vi.fn();
-    const map = { fitBounds } as unknown as maplibregl.Map;
+    const map = {
+      fitBounds,
+      cameraForBounds: () => undefined,
+    } as unknown as maplibregl.Map;
     const session = testSession({ map });
 
     render(withSession(<LayerPanel />, session));

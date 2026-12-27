@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/warmBasemap.ts
+  - code/apps/atlas-app/src/lib/earlyBasemapScript.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
   - code/apps/atlas-app/src/components/AddTileLayerForm.tsx
@@ -64,6 +65,24 @@ map drew roads and water and no name, and only the console said why.
   A self-hosted tile host must answer HEAD, also across origins (CORS): only
   2xx or 404 counts, so a host that allows only GET never gets its failed
   tiles loaded again.
+- **MapLibre gets the tile index, not its URL**
+  (`useBasemapStyle.ts#withTileIndexes`). After a lost WebGL context MapLibre
+  loads its saved style again. With a `url` in it, a phone that woke before
+  its network lost the streets until a reload, because a failed index has no
+  tile and `askAgainForTiles` skips it. So the live style's source has `tiles`
+  and no `url`.
+- **The empty map draws every frame until the style is set**
+  (`map.repaint`, `MapCanvas.tsx`). MapLibre shows names with no wait and no
+  fade only until its first `idle`; when the empty map took that `idle`, the
+  first names came 0.3 to 0.6 s late. `useBasemapStyle` ends it on every way
+  out, after `setStyle`. A new way out, or a new user of `MapCanvas`, must end
+  it too; a 10 s limit in `MapCanvas` is only the safety net.
+- **A font that no layer of the live style uses is not asked for**
+  (`MapCanvas.tsx#refuseOldFont`). A worker can still read a tile of the last
+  style when the style changes, and MapLibre sends that tile's glyph request to
+  the new style's glyphs URL. The first pins are on the empty map in "Noto Sans
+  Bold", which the bundled folder does not have: a 404 in 27 of 184 test
+  loads.
 - **The map has an "error" listener now, so MapLibre prints no error itself.**
   `askAgainForTiles` prints each one. Keep that line, or a broken style fails
   with nothing in the console.
@@ -90,11 +109,23 @@ map drew roads and water and no name, and only the console said why.
   `Accept` header that a user's raster layer needs; a failure must carry
   `.status`, or a 404 is an error in place of an empty tile; and each request
   gets a copy of the bytes, because MapLibre empties the buffer.
+- **A street tile that sends no bytes for 15 s fails** (`SILENT_MS` in
+  `shared-tiles.ts`). A request that is never answered is no error, so
+  `askAgainForTiles` never started and the map stayed blank. It is a limit on
+  silence, not on the total time: every part of the body starts the 15 s
+  again, or a slow phone never gets a big tile. The bytes of an early tile
+  count too, from the moment the map takes it over. The bundled `pmtiles://`
+  source has no such limit.
 - **A shared map at zoom 16 or more has one tile on its way before MapLibre is
-  here** (`early-tile.ts`, called by `warmBasemap.ts` in the app's entry).
-  `shared-tiles.ts` takes it over. `early-tile.ts` must not import MapLibre, or
-  the entry downloads it. Its URL must be the one that MapLibre makes, or the
-  tile loads twice.
+  here** (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
+  `warmBasemap.ts` to an inline script in `index.html`
+  (`lib/earlyBasemapScript.ts`), so it runs before the entry script is here.
+  `shared-tiles.ts`, in the map's code, takes the tile over. The two are
+  separate copies of `early-tile.ts`, so the tile is a property of the page's
+  global object: in a module variable the map never finds it, and WebKit
+  downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
+  visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
+  makes, or the tile loads twice.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the

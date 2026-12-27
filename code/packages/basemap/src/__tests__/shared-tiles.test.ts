@@ -213,6 +213,124 @@ describe("a street tile that the page asked for early", () => {
   });
 });
 
+describe("a street tile whose host goes silent", () => {
+  const SILENT = "No bytes for 15 s";
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+
+  /** Answer a request now, and send the body part by part. */
+  const open = ({ signal, answer }: Asked) => {
+    const body = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = body.writable.getWriter();
+    signal.addEventListener("abort", () => void writer.abort(signal.reason));
+    answer(body.readable);
+    return writer;
+  };
+
+  describe.each([
+    ["the map asks for it", () => {}],
+    ["the page asked for it early", askEarly],
+  ])("when %s", (_name, before) => {
+    it("is given up after 15 s, then is asked for again", async () => {
+      const url = newTile();
+      before(url);
+      const lost = Promise.allSettled([tile(url), tile(url)]);
+      await wait(14);
+      expect(asked[0].signal.aborted).toBe(false);
+      await wait(1);
+      expect(asked[0].signal.aborted).toBe(true);
+      // The status of a lost connection: the app asks for the tile again.
+      for (const result of await lost) {
+        const { reason } = result as PromiseRejectedResult;
+        expect(reason.status).toBe(0);
+        expect(reason.message).toContain(`${SILENT} (0): ${url}`);
+      }
+
+      const again = tile(url);
+      await wait(0);
+      expect(asked).toHaveLength(2);
+      asked[1].answer(bytes(1));
+      expect(new Uint8Array(await again)).toEqual(bytes(1));
+    });
+
+    it("is given up 15 s after its last bytes", async () => {
+      const url = newTile();
+      before(url);
+      const lost = expect(tile(url)).rejects.toThrow(SILENT);
+      await wait(10);
+      const body = open(asked[0]);
+      await wait(10);
+      void body.write(bytes(1));
+      await wait(14);
+      expect(asked[0].signal.aborted).toBe(false);
+      await wait(1);
+      expect(asked[0].signal.aborted).toBe(true);
+      await lost;
+    });
+
+    it("is never given up while bytes still come", async () => {
+      const url = newTile();
+      before(url);
+      const slow = tile(url);
+      await wait(14);
+      const body = open(asked[0]);
+      for (const part of [1, 2, 3, 4, 5, 6]) {
+        await wait(14);
+        void body.write(bytes(part, part));
+      }
+      await wait(14);
+      void body.close();
+      expect(new Uint8Array(await slow)).toEqual(
+        bytes(1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6),
+      );
+      expect(asked).toHaveLength(1);
+      expect(asked[0].signal.aborted).toBe(false);
+    });
+  });
+
+  it("has 15 s of its own when the early request fails late", async () => {
+    const url = newTile();
+    askEarly(url);
+    const wanted = tile(url);
+    await wait(10);
+    asked[0].answer(null, { status: 503 });
+    await wait(10);
+    expect(asked[1].signal.aborted).toBe(false);
+    asked[1].answer(bytes(1));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1));
+  });
+
+  it("leaves no timer when the tile came, failed or was dropped", async () => {
+    const abort = new AbortController();
+    const all = Promise.allSettled([
+      tile(newTile()),
+      tile(newTile()),
+      tile(newTile(), abort),
+    ]);
+    await wait(0);
+    expect(vi.getTimerCount()).toBe(3);
+    asked[0].answer(bytes(1));
+    asked[1].answer(null, { status: 404 });
+    abort.abort();
+    await all;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+it("accepts an answer with no body as an empty tile", async () => {
+  const wanted = tile(newTile());
+  await settled();
+  asked[0].answer(null, { status: 204 });
+  expect((await wanted).byteLength).toBe(0);
+});
+
 it("keeps a few megabytes at most: the oldest tile goes first", async () => {
   const get = async (url: string) => {
     const before = asked.length;

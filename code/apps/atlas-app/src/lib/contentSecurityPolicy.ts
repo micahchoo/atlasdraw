@@ -106,8 +106,8 @@ export function contentSecurityPolicy({
   ]);
   const directives: Array<[string, string[]]> = [
     ["default-src", ["'self'"]],
-    // WebAssembly (image resize, font subsetting for export) needs
-    // 'wasm-unsafe-eval'; it does not allow eval of JavaScript.
+    // WebAssembly (font subsetting for export) needs 'wasm-unsafe-eval'; it
+    // does not allow eval of JavaScript.
     ["script-src", ["'self'", "'wasm-unsafe-eval'", ...scripts.map(hashOf)]],
     // React, Excalidraw and MapLibre set style attributes; index.html has an
     // inline <style> for the boot shell.
@@ -118,8 +118,7 @@ export function contentSecurityPolicy({
     // (packages/excalidraw/fonts/ExcalidrawFontFace.ts#createUrls).
     ["font-src", ["'self'", "data:"]],
     ["connect-src", ["'self'", "data:", "blob:", ...remote]],
-    // MapLibre starts its worker from a blob URL. So does pica, which resizes
-    // inserted photos (packages/excalidraw/data/blob.ts).
+    // MapLibre starts its worker from a blob URL.
     ["worker-src", ["'self'", "blob:"]],
     ["child-src", ["'self'", "blob:"]],
     ["object-src", ["'none'"]],

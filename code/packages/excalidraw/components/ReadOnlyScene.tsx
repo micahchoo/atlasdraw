@@ -26,6 +26,7 @@ import { getDefaultAppState } from "../appState";
 import { addNewFiles } from "../data/addNewFiles";
 import { Fonts } from "../fonts/Fonts";
 import polyfill from "../polyfill";
+import { clearLinkIconCache } from "../renderer/staticScene";
 import { Renderer } from "../scene/Renderer";
 
 import StaticCanvas from "./canvases/StaticCanvas";
@@ -141,7 +142,8 @@ export class ReadOnlyScene extends React.Component<
     this.scene.onUpdate(() => this.forceUpdate());
     this.resizeObserver = new ResizeObserver(this.updateSize);
     this.resizeObserver.observe(this.container.current!);
-    window.addEventListener("resize", this.onWindowResize);
+    window.addEventListener("resize", this.repaint);
+    this.canvas.addEventListener("contextrestored", this.repaint);
     document.fonts.addEventListener("loadingdone", this.onFontsLoaded);
     this.updateSize();
     this.props.onAPI(this.api);
@@ -158,7 +160,8 @@ export class ReadOnlyScene extends React.Component<
   componentWillUnmount() {
     this.props.onAPI(null);
     this.resizeObserver?.disconnect();
-    window.removeEventListener("resize", this.onWindowResize);
+    window.removeEventListener("resize", this.repaint);
+    this.canvas.removeEventListener("contextrestored", this.repaint);
     document.fonts.removeEventListener("loadingdone", this.onFontsLoaded);
     this.changes.clear();
     this.renderer.destroy();
@@ -175,11 +178,16 @@ export class ReadOnlyScene extends React.Component<
     this.setState({ width: clientWidth, height: clientHeight });
   };
 
-  /** The window's resize also reports a new devicePixelRatio. */
-  private onWindowResize = () => {
+  /**
+   * Paint each shape again, not from its bitmap. The window's resize also
+   * reports a new devicePixelRatio, and a browser that takes back the canvas
+   * memory empties the bitmaps too.
+   */
+  private repaint = () => {
     for (const element of this.scene.getNonDeletedElements()) {
       ShapeCache.delete(element);
     }
+    clearLinkIconCache();
     this.scene.triggerUpdate();
   };
 

@@ -246,6 +246,64 @@ export const dataURLToFile = (dataURL: DataURL, filename = "") => {
   return new File([ab], filename, { type: mimeType });
 };
 
+const freePicture = (picture: ImageBitmap | HTMLCanvasElement) => {
+  if (picture instanceof HTMLCanvasElement) {
+    // Safari keeps the memory of a canvas until its size is 0.
+    picture.width = picture.height = 0;
+  } else {
+    picture.close();
+  }
+};
+
+/**
+ * The picture, its longest side at most `longestSide`, written again in the
+ * type of the file. Rejects when the browser cannot read or write it.
+ *
+ * It needs only what the browser has, so it works offline and in a tab older
+ * than a deploy. A canvas writes pixels only: the metadata is gone, and with
+ * it the place where a photo was taken. The decoder has turned them upright.
+ * An animation keeps one frame.
+ */
+export const shrinkPicture = async (
+  file: File,
+  longestSide: number,
+  quality?: number,
+): Promise<Blob> => {
+  let picture: ImageBitmap | HTMLCanvasElement = await createImageBitmap(file);
+  const redraw = (width: number, height: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width));
+    canvas.height = Math.max(1, Math.round(height));
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    freePicture(picture);
+    picture = canvas;
+    return canvas;
+  };
+  try {
+    const { width, height } = picture;
+    const scale = Math.min(1, longestSide / Math.max(width, height));
+    // Firefox and Safari skip pixels when one draw shrinks to less than half:
+    // letters lose strokes and thin lines break. So halve until one draw is
+    // enough.
+    while (Math.max(picture.width, picture.height) > 2 * longestSide) {
+      redraw(picture.width / 2, picture.height / 2);
+    }
+    const canvas = redraw(width * scale, height * scale);
+    // Its type may differ: a browser that cannot write WebP writes PNG.
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, file.type, quality),
+    );
+    if (!blob) {
+      throw new Error("The browser did not write the picture.");
+    }
+    return blob;
+  } finally {
+    freePicture(picture);
+  }
+};
+
 export const resizeImageFile = async (
   file: File,
   opts: {
@@ -257,35 +315,15 @@ export const resizeImageFile = async (
     return file;
   }
 
-  const [createPica, imageBlobReduce] = await Promise.all([
-    import("pica").then((res) => res.default),
-    // a wrapper for pica for better API
-    import("image-blob-reduce").then((res) => res.default),
-  ]);
-
-  // "ww" resizes in blob: workers, so a large photo does not freeze the page.
-  // pica is patched (.yarn/patches) to probe with a blob: worker too: the
-  // app's CSP blocks the data: worker it ships with.
-  const pica = createPica({ features: ["js", "wasm", "ww"] });
-  const reduce = imageBlobReduce({ pica });
-
   if (!isSupportedImageFile(file)) {
     throw new Error("Error: unsupported file type", { cause: "UNSUPPORTED" });
   }
 
-  // Not reduce.toBlob: it copies the metadata of a JPEG into the result, and
-  // with it the place where the photo was taken.
-  const canvas = await reduce.toCanvas(file, {
-    max: opts.maxWidthOrHeight,
-    alpha: true,
-  });
-  const blob = await pica.toBlob(
-    canvas,
-    file.type,
+  const blob = await shrinkPicture(
+    file,
+    opts.maxWidthOrHeight,
     file.type === MIME_TYPES.jpg ? 0.8 : undefined,
   );
-  // Safari keeps the memory of a canvas until its size is 0.
-  canvas.width = canvas.height = 0;
 
   return new File([blob], file.name, { type: file.type });
 };

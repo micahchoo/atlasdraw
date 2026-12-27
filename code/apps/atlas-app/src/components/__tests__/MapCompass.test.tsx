@@ -140,6 +140,26 @@ describe("MapCompass reset-north", () => {
   });
 });
 
+describe("MapCompass reset-north speed", () => {
+  // Drawing is off until the turn ends, so a slow turn loses the next stroke.
+  it.each([
+    { press: "click", act: (dial: HTMLElement) => fireEvent.click(dial) },
+    {
+      press: "Home",
+      act: (dial: HTMLElement) => fireEvent.keyDown(dial, { key: "Home" }),
+    },
+  ])("is back at north within 300 ms of $press", ({ act }) => {
+    const { map, dial } = renderCompass(45);
+
+    act(dial);
+
+    const [options] = map.resetNorth.mock.calls[0];
+    expect(options?.duration).toBeLessThanOrEqual(300);
+    // `essential` would play the turn for a person who asked for less motion.
+    expect(options?.essential).toBeFalsy();
+  });
+});
+
 describe("MapCompass drag", () => {
   it("turns the camera by the angle the pointer swept", () => {
     // Down at the top of the dial (screen angle -90 about the centre), up at

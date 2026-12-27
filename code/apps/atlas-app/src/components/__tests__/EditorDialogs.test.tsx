@@ -10,7 +10,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { paletteCommands } from "../../commands/commands";
 import {
@@ -34,6 +34,30 @@ beforeEach(() => {
   session = testSession();
 });
 afterEach(cleanup);
+
+describe("a dialog whose code loads after the boot", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  // The code loads once for the whole file: no other test opens Export.
+  it("is there at once when it is opened after the idle load", async () => {
+    vi.stubGlobal("requestIdleCallback", (load: () => void) => {
+      load();
+      return 1;
+    });
+    vi.stubGlobal("cancelIdleCallback", () => {});
+    renderDialogs();
+    await act(() => vi.dynamicImportSettled());
+
+    act(() =>
+      session.view.getState().openDialog({ kind: "export", format: "png" }),
+    );
+
+    expect(screen.getByTestId("export-dialog")).toBeTruthy();
+  });
+});
 
 describe("the palette", () => {
   it("lists every command the palette offers now, and only those", () => {

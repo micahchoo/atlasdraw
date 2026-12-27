@@ -1,32 +1,70 @@
 // SPDX-License-Identifier: MPL-2.0
-// A street tile that the page asks for before the map code is here. The page's
-// entry imports this file by its own path, so nothing here may import MapLibre.
+// A street tile that the page asks for before the map code is here. This file
+// runs twice: in an inline script of the page, which asks, and in the map's
+// code, which takes the tile over. So the tile is on the page, not in this
+// module, and nothing here may import MapLibre.
 
-let early:
-  | { url: string; stop: AbortController; bytes: Promise<ArrayBuffer | void> }
-  | undefined;
+interface EarlyTile {
+  url: string;
+  stop: AbortController;
+  bytes: Promise<ArrayBuffer | void>;
+  /** The map's, from the moment it takes the tile over. */
+  onBytes?: () => void;
+}
+
+const page = globalThis as { __atlasdrawEarlyTile?: EarlyTile };
+
+/**
+ * The whole body of an answer. Calls `onBytes` now, for the headers, and then
+ * for each part of the body.
+ */
+export function readTile(
+  answer: Response,
+  onBytes: () => void,
+): Promise<ArrayBuffer> {
+  onBytes();
+  const parts = answer.body?.pipeThrough(
+    new TransformStream<BufferSource, BufferSource>({
+      transform(part, body) {
+        onBytes();
+        body.enqueue(part);
+      },
+    }),
+  );
+  return new Response(parts).arrayBuffer();
+}
 
 /** Start the download of the tile that the map will ask for first. */
 export function askEarly(url: string): void {
   const stop = new AbortController();
-  const bytes = fetch(url, { priority: "low", signal: stop.signal })
-    .then((answer) => (answer.ok ? answer.arrayBuffer() : undefined))
-    // The map asks again itself, and handles every failure.
-    .catch(() => {});
-  early = { url, stop, bytes };
+  const tile: EarlyTile = {
+    url,
+    stop,
+    bytes: fetch(url, { priority: "low", signal: stop.signal })
+      .then((answer) =>
+        answer.ok ? readTile(answer, () => tile.onBytes?.()) : undefined,
+      )
+      // The map asks again itself, and handles every failure.
+      .catch(() => {}),
+  };
+  page.__atlasdrawEarlyTile = tile;
 }
 
 /**
  * Hand over the bytes of a tile that was asked for early, once. Undefined when
- * it was not, or when it did not come. `signal` stops the download.
+ * it was not, or when it did not come. `signal` stops the download. `onBytes`
+ * is called for each part that comes from now on.
  */
 export async function takeEarly(
   url: string,
   signal: AbortSignal,
+  onBytes: () => void,
 ): Promise<ArrayBuffer | void> {
+  const early = page.__atlasdrawEarlyTile;
   if (early?.url === url) {
     const { stop, bytes } = early;
-    early = undefined;
+    early.onBytes = onBytes;
+    page.__atlasdrawEarlyTile = undefined;
     signal.addEventListener("abort", () => stop.abort());
     return bytes;
   }

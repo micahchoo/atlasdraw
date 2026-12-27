@@ -233,29 +233,6 @@ test.describe("content security policy", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("a dropped photo is resized in blob workers with no violation", async ({
-    page,
-  }) => {
-    await watchViolations(page);
-    await answerOtherHosts(page);
-    await page.goto("./");
-    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
-    await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
-
-    // The map's own workers start during boot; count only what the drop adds.
-    await page.waitForLoadState("networkidle");
-    const started: string[] = [];
-    page.on("worker", (worker) => started.push(worker.url()));
-
-    await dropPhoto(page, MAGENTA);
-    await expect.poll(() => isPainted(page, MAGENTA)).toBe(true);
-
-    // Two workers are pica's feature probes; any more do the resize.
-    expect(started.length).toBeGreaterThan(2);
-    expect(started.every((url) => url.startsWith("blob:"))).toBe(true);
-    expect(await violations(page)).toEqual([]);
-  });
-
   test("a dropped photo keeps its rotation but not where it was taken", async ({
     page,
   }) => {
@@ -279,50 +256,31 @@ test.describe("content security policy", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("photos are inserted at full size when the resize worker fails", async ({
-    page,
-  }) => {
-    // Make every resize worker run out of memory. Only pica's worker source
-    // names resizeAndUnsharp, so the map's workers are left alone.
-    await page.addInitScript(() => {
-      const NativeBlob = window.Blob;
-      window.Blob = class extends NativeBlob {
-        constructor(parts: BlobPart[] = [], options?: BlobPropertyBag) {
-          const isResizeWorker =
-            typeof parts[0] === "string" &&
-            parts[0].includes("resizeAndUnsharp");
-          super(
-            isResizeWorker
-              ? [
-                  `OffscreenCanvasRenderingContext2D.prototype.getImageData =
-                    () => { throw new RangeError("Out of memory"); };`,
-                  ...parts,
-                ]
-              : parts,
-            options,
-          );
-        }
-      };
-    });
-    const failures: string[] = [];
-    page.on("console", (message) => {
-      if (message.text().includes("Out of memory")) {
-        failures.push(message.text());
-      }
-    });
-    await answerOtherHosts(page);
-    await page.goto("./");
-    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
-    await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
+  // The original would go in with the place where it was taken.
+  for (const [when, cutOff] of [
+    ["the connection is lost", (page: Page) => page.context().setOffline(true)],
+    [
+      "a deploy has removed the files of the open page",
+      (page: Page) =>
+        page.route("**/assets/**", (route) => route.fulfill({ status: 404 })),
+    ],
+  ] as const) {
+    test(`a photo dropped after ${when} is still resized`, async ({ page }) => {
+      await answerOtherHosts(page);
+      await page.goto("./");
+      await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+      await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await cutOff(page);
 
-    // The second photo proves that the first one gave its place in pica's
-    // queue back: a photo has more tiles than the queue has places.
-    for (const [index, color] of [MAGENTA, CYAN].entries()) {
-      await dropPhoto(page, color);
-      await expect.poll(() => isPainted(page, color)).toBe(true);
-      expect(failures).toHaveLength(index + 1);
-    }
-  });
+      await dropPhoto(page, MAGENTA, { segment: exifSegment() });
+      await expect.poll(() => isPainted(page, MAGENTA)).toBe(true);
+
+      const [picture] = await savedPictures(page);
+      expect(picture.includes("Exif")).toBe(false);
+      expect(await shownSize(page, picture)).toBe("960x1440");
+    });
+  }
 
   test("a script injected into the page does not run", async ({ page }) => {
     await watchViolations(page);
