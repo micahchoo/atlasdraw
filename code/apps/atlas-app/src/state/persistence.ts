@@ -41,11 +41,11 @@ import {
   pendingKey,
   storedToBlob,
   summaryKey,
-  type Conflict,
   type DocumentStore,
   type HeldElsewhere,
   type Lease,
   type Locks,
+  type NotSaved,
   type SaveResult,
   type StoredBlob,
   type StoredSummary,
@@ -172,10 +172,12 @@ export interface PersistenceStore {
    * no write, when the slot holds a newer copy (DocumentStore.save): the
    * caller asks the user, then saves with `over` the stored revision to
    * replace it, or saves a copy under a new id, with `insteadOf` the old one.
+   * Deleted, and no write, when the slot this tab read is gone. `over: null`
+   * is for a copy from a file: it is saved as a map this tab did not read.
    */
   save(
     doc: AtlasdrawDocument,
-    options?: { over?: number; insteadOf?: string },
+    options?: { over?: number | null; insteadOf?: string },
   ): Promise<SaveResult>;
   /**
    * The page is being left: write `doc` down before this call returns to the
@@ -332,7 +334,7 @@ export function createPersistenceStore(
 
   const save = (
     doc: AtlasdrawDocument,
-    saveOptions: { over?: number; insteadOf?: string } = {},
+    saveOptions: { over?: number | null; insteadOf?: string } = {},
   ): Promise<SaveResult> => {
     return enqueueWrite(async () => {
       const blob = await write(doc, { cache: writeCache });
@@ -344,7 +346,7 @@ export function createPersistenceStore(
           const at = kept.get(k);
           return at !== undefined && at <= updatedAt;
         });
-      if (saveOptions.over !== undefined) {
+      if (typeof saveOptions.over === "number") {
         // The user's answer about this revision holds if the write fails, so
         // the next try does not meet the same conflict.
         bases.set(id, saveOptions.over);
@@ -352,7 +354,7 @@ export function createPersistenceStore(
       const result = await documents.save(
         id,
         blob,
-        bases.get(id) ?? null,
+        saveOptions.over === null ? null : bases.get(id) ?? null,
         {
           title: doc.manifest.title,
           updatedAt,
@@ -360,7 +362,7 @@ export function createPersistenceStore(
         },
         () => covered().map(pendingKey),
       );
-      if (result.kind === "conflict") {
+      if (result.kind !== "saved") {
         return result;
       }
       bases.set(id, result.revision);
@@ -467,7 +469,7 @@ export function createPersistenceStore(
       () => [key],
       key,
     );
-    if (result.kind === "conflict") {
+    if (result.kind !== "saved") {
       throw new Error("the map was saved or deleted meanwhile");
     }
   };
@@ -953,9 +955,9 @@ export interface AutoSaveOptions {
   onStored?: () => void;
   /** Any save failed. */
   onSaveError?: (err: unknown) => void;
-  /** The slot held a newer copy; nothing was written. */
+  /** The slot held a newer copy, or was gone; nothing was written. */
   onConflict?: (
-    conflict: Conflict,
+    refused: NotSaved,
     doc: AtlasdrawDocument,
     at: HistoryPosition,
   ) => void;

@@ -39,7 +39,7 @@ import { buildRoute, type SharedMap } from "../routes";
 import { trackSave } from "../state/lastSave";
 
 import type { EditorSession } from "../session/EditorSession";
-import type { Conflict } from "../state/documentStore";
+import type { NotSaved } from "../state/documentStore";
 import type { HistoryPosition } from "../session/history";
 
 export interface PersistenceWiringNotify {
@@ -160,8 +160,8 @@ export function usePersistenceWiring(
         clearUnsaved();
       }
     });
-    // A save that met a newer copy asks the user, once at a time; the
-    // autosave's later saves of the same map wait for the answer.
+    // A save that met a newer copy, or no copy, asks the user, once at a
+    // time; the autosave's later saves of the same map wait for the answer.
     const ownership = {
       view,
       persistence,
@@ -173,11 +173,11 @@ export function usePersistenceWiring(
     };
     let answering: Promise<void> | null = null;
     const onConflict = (
-      conflict: Conflict,
+      refused: NotSaved,
       doc: AtlasdrawDocument,
       at: HistoryPosition,
     ): Promise<void> => {
-      answering ??= answerConflict(ownership, store, conflict, doc, () =>
+      answering ??= answerConflict(ownership, store, refused, doc, () =>
         history.markSaved(at),
       )
         .then(() => {
@@ -189,9 +189,10 @@ export function usePersistenceWiring(
         .catch(async (err) => {
           console.warn("[atlasdraw] could not settle a save conflict", err);
           // The answer's own save failed. A plain save says so and retries;
-          // the store remembers the answer. A copy that is newer still asks.
+          // the store remembers the answer. A copy that is newer, or gone,
+          // still asks.
           const again = await autosave.saveNow()?.catch(() => null);
-          if (again?.result.kind === "conflict") {
+          if (again && again.result.kind !== "saved") {
             const { result, doc: newest, at: readAt } = again;
             answering = null;
             await onConflict(result, newest, readAt);
@@ -249,7 +250,7 @@ export function usePersistenceWiring(
         linkToDrop = null;
       },
       onSaveError: sayUnsaved,
-      onConflict: (conflict, doc, at) => void onConflict(conflict, doc, at),
+      onConflict: (refused, doc, at) => void onConflict(refused, doc, at),
     });
     persistence.getState().setForceSave(async () => {
       const saving = autosave.saveNow();
@@ -257,7 +258,7 @@ export function usePersistenceWiring(
         return;
       }
       const { result, doc, at } = await saving;
-      if (result.kind === "conflict") {
+      if (result.kind !== "saved") {
         await onConflict(result, doc, at);
       }
       persistence.getState().setLastSavedAt(Date.now());
@@ -402,15 +403,21 @@ export function usePersistenceWiring(
       }
     })();
 
-    // The editor goes away and the page stays: a save can finish.
-    const flush = (leaving: boolean): Promise<unknown> | null => {
+    const flush = (leaving: boolean) => {
       const save = history.dirty ? autosave.saveNow({ leaving }) : null;
       save?.catch((err) => {
         console.error("[persistence] save on leave failed", err);
       });
       return save;
     };
-    flushRef.current = () => flush(false);
+    // The editor goes away and the page stays: a save can finish. Nobody is
+    // left to ask when it is refused, so the map becomes a new one.
+    flushRef.current = () =>
+      flush(false)?.then(({ result, doc }) =>
+        result.kind === "saved"
+          ? result
+          : store.save(copyOfSharedMap(doc), { insteadOf: doc.manifest.id }),
+      ) ?? null;
     // Closing or leaving the tab: the page can end before a save does, so the
     // store keeps the map at once (PersistenceStore.keep). A close or reload
     // sends both 'pagehide' and 'visibilitychange', in an order that differs
@@ -426,7 +433,13 @@ export function usePersistenceWiring(
         const settled = () => {
           leftAt = null;
         };
-        save.then(settled, settled);
+        save.then(({ result, doc, at }) => {
+          settled();
+          // The page may live on, and this save took the autosave's place.
+          if (result.kind !== "saved") {
+            void onConflict(result, doc, at);
+          }
+        }, settled);
       }
     };
     const onVisibility = () => {

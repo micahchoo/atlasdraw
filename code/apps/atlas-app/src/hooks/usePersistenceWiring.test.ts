@@ -201,6 +201,52 @@ describe("usePersistenceWiring — closing the tab", () => {
     expect(saved).toBeLessThan(closed);
   });
 
+  describe("the map was deleted in another tab", () => {
+    function start() {
+      const save = vi
+        .fn<PersistenceStore["save"]>()
+        .mockResolvedValueOnce({ kind: "deleted" })
+        .mockResolvedValue({ kind: "saved", revision: 1 });
+      const store = makeFakeStore({ save });
+      vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+        store,
+      );
+      const hook = renderHook(() =>
+        usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
+      );
+      edit();
+      return { save, store, ...hook };
+    }
+
+    it("a page that is hidden before the autosave asks, as the autosave does", async () => {
+      start();
+
+      hide();
+
+      await waitFor(() =>
+        expect(session.view.getState().dialog).toMatchObject({
+          kind: "confirm",
+          title: "This map is not saved in this browser now",
+        }),
+      );
+    });
+
+    it("an editor that goes away cannot ask: its map is kept as a new map", async () => {
+      const { save, store, unmount } = start();
+
+      unmount();
+
+      await waitFor(() => expect(store.close).toHaveBeenCalled());
+      expect(save).toHaveBeenCalledTimes(2);
+      const [refused, kept] = save.mock.calls.map(([doc]) => doc);
+      expect(kept.manifest.id).not.toBe(refused.manifest.id);
+      expect(kept.scene).toEqual(refused.scene);
+      // What the page kept of the old map goes, or the next load makes one more
+      // map from it.
+      expect(save.mock.calls[1][1]).toEqual({ insteadOf: refused.manifest.id });
+    });
+  });
+
   it("writes nothing when nothing changed", () => {
     const store = makeFakeStore();
     vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(

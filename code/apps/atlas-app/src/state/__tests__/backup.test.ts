@@ -191,6 +191,23 @@ describe("restoreBackupFile", () => {
     expect((await store.list())[0]?.title).toBe("Harbour, edited here");
   });
 
+  it("adds a map that another tab deleted while this tab had it open", async () => {
+    const tab = freshStore();
+    await tab.save(doc(A, "Harbour"));
+    const backup = await makeBackup(tab);
+    const other = createPersistenceStore({ dbName: `backup-${n}` });
+    stores.push(other);
+    await other.remove(A);
+    expect((await tab.save(doc(A, "Harbour, edited"))).kind).toBe("deleted");
+
+    expect(await restoreBackupFile(tab, backup.blob)).toEqual({
+      added: 1,
+      kept: 0,
+      unreadable: [],
+    });
+    expect((await tab.list()).map((m) => m.title)).toEqual(["Harbour"]);
+  });
+
   it("names a map it cannot read, and adds the others", async () => {
     const before = freshStore();
     await before.save(doc(A, "Harbour"));
