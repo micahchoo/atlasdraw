@@ -130,6 +130,45 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         await expect.poll(() => pins(page)).toEqual([]);
       }
     });
+
+    // One size for a finger and one for a mouse.
+    if (name !== "phone" && name !== "laptop") {
+      return;
+    }
+
+    test("after a wrong pick, the right row is one press away", async ({
+      page,
+    }) => {
+      const asked = await answerSearch(page);
+      await openEditor(page);
+      const press = (target: ReturnType<Page["locator"]>) =>
+        touch ? target.tap() : target.click();
+      const box = page.getByTestId("geo-search-input");
+      const rows = page.getByTestId("geo-search-result");
+      const lng = async () => (await readCamera(page)).lng;
+
+      await press(box);
+      await box.pressSequentially("Baixa-Chiado");
+      await box.press("Enter");
+      await press(rows.first());
+      await expect(rows).toHaveCount(0);
+      await expect.poll(lng, { timeout: 30_000 }).toBeCloseTo(-9.14016, 5);
+
+      await press(box);
+      await press(rows.nth(1));
+      await expect.poll(lng, { timeout: 30_000 }).toBeCloseTo(-9.13977, 5);
+      expect(asked).toHaveLength(1);
+
+      // New words take the place of the old ones.
+      await press(box);
+      await page.keyboard.type("Porto");
+      await expect(box).toHaveValue("Porto");
+
+      // A press in a box in use puts the caret there, and selects nothing.
+      await press(box);
+      await page.keyboard.type("!");
+      await expect(box).toHaveValue("Porto!");
+    });
   });
 }
 

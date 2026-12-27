@@ -11,8 +11,9 @@
 //           (or to run a command the dialog names in `commands`).
 //   tool    A tool that is on: Measure, the Pin. With no dialog open,
 //           the tools hear a key from the newest down.
-//   base    The commands (useCommandKeys). They hear every key that nothing
-//           above took.
+//   base    The commands, then the drawing when nothing has the focus
+//           (useCommandKeys). They hear every key that nothing above took,
+//           from the newest down.
 //
 // A scope that takes a key returns true; the stack then stops the key, so
 // the browser and the drawing do not act on it. A scope that returns false

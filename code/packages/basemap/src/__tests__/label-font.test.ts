@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// The Bright style names a glyphs URL. A first view of the world fetched 20
-// font files from it (0.9 MB) and stayed blank until the last one came. So
-// the URL goes away when the device can draw the letters, and stays when the
-// browser gives false pixels back: there, letters drawn on the device are
-// grey blocks.
+// Each style names a glyphs URL. A map stays blank until the last font file
+// from it is here: 20 files (0.9 MB) for a first view of the world on Bright,
+// 3 to 12 files for a shared map on Light or Dark. So the URL goes away when
+// the device can draw the letters, and stays when the browser gives false
+// pixels back: there, letters drawn on the device are grey blocks.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resolveStyle } from "../resolver";
@@ -40,19 +40,24 @@ function stubCanvas(read: (alpha: number, pixel: number) => number) {
   vi.stubGlobal("OffscreenCanvas", FakeCanvas);
 }
 
-const glyphs = async () =>
-  (
-    await resolveStyle("openfreemap-bright", {
-      allowRemote: true,
-      pmtilesPath: "",
-      assetsPath: "",
-    })
-  ).glyphs;
+const styleOf = (id: string) =>
+  resolveStyle(id, {
+    allowRemote: true,
+    pmtilesPath: "",
+    assetsPath: "/basemap",
+  });
 
 const REMOTE = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
+const BUNDLED = "/basemap/fonts/{fontstack}/{range}.pbf";
 
-describe("the label font of the Bright basemap", () => {
-  afterEach(() => vi.unstubAllGlobals());
+afterEach(() => vi.unstubAllGlobals());
+
+describe.each([
+  ["openfreemap-bright", REMOTE],
+  ["protomaps-light", BUNDLED],
+  ["protomaps-dark", BUNDLED],
+])("the label font of %s", (id, url) => {
+  const glyphs = async () => (await styleOf(id)).glyphs;
 
   it("is not downloaded when the device can draw the letters", async () => {
     stubCanvas((alpha) => alpha);
@@ -70,13 +75,35 @@ describe("the label font of the Bright basemap", () => {
     ["nothing", () => 0],
   ])("is downloaded when a canvas reads back %s", async (_, read) => {
     stubCanvas(read);
-    expect(await glyphs()).toBe(REMOTE);
+    expect(await glyphs()).toBe(url);
   });
 
   it("is downloaded when there is no canvas, also after a style without it", async () => {
     stubCanvas((alpha) => alpha);
     await glyphs();
     vi.unstubAllGlobals();
-    expect(await glyphs()).toBe(REMOTE);
+    expect(await glyphs()).toBe(url);
   });
 });
+
+// `pgf:name` holds codes for the bundled Devanagari font, not text. A font of
+// the device draws them as other letters or as boxes.
+describe.each(["protomaps-light", "protomaps-dark"])(
+  "the Devanagari names of %s",
+  (id) => {
+    const layers = async () => JSON.stringify((await styleOf(id)).layers);
+
+    it("are read as text when the device draws the letters", async () => {
+      stubCanvas((alpha) => alpha);
+      const text = await layers();
+      expect(text).not.toMatch(/\["get","pgf:/);
+      // Which names show is still the archive's choice.
+      expect(text).toContain('["has","pgf:name"]');
+    });
+
+    it("are read as font codes when the bundled font draws them", async () => {
+      stubCanvas(() => 0);
+      expect(await layers()).toContain('["get","pgf:name"]');
+    });
+  },
+);

@@ -402,6 +402,8 @@ export async function loadDocument(
     map?: Pick<maplibregl.Map, "jumpTo"> | null;
     /** Told what the gate left out or repaired, when it did. */
     onDropped?: (message: string) => void;
+    /** The user did not leave the map they were in (`openDocument`). */
+    sameMap?: boolean;
   } = {},
 ): Promise<Document | null> {
   const ticket = ++loadTicket;
@@ -436,7 +438,7 @@ export async function loadDocument(
     return null;
   }
   // From here the open is one synchronous step.
-  openDocument(doc);
+  openDocument(doc, { sameMap: options.sameMap });
   restoreCamera(options.map ?? null, file.manifest.camera);
 
   const dropped = droppedMessage(admitted);

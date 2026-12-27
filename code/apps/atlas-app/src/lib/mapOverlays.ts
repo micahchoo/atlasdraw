@@ -132,8 +132,9 @@ function versionOf(payload: object): number {
   return version;
 }
 
-/** The part of a map labelFontOf reads. */
+/** The part of a map labelFontOf and pinFontOf read. */
 export interface FontSource {
+  getGlyphs(): string | null;
   getLayersOrder(): string[];
   getLayer(id: string): unknown;
   getLayoutProperty(id: string, name: string): unknown;
@@ -171,11 +172,13 @@ export function labelFontOf(
 
 /**
  * The font of the user's own words: bold, to stand out from the basemap's.
- * They must show on a basemap without labels too, and there MapLibre draws
- * the letters itself, in a font of the reader's machine.
+ * With no glyphs URL, or on a basemap without labels, MapLibre draws the
+ * letters itself, in a font of the reader's machine, and that can be bold.
  */
 export function pinFontOf(map: FontSource): string[] {
-  return labelFontOf(map, /bold|medium/i) ?? ["Noto Sans Bold"];
+  const own = labelFontOf(map, /bold|medium/i);
+  // In this order: getGlyphs throws until the style, and so a label, is there.
+  return own && map.getGlyphs() ? own : ["Noto Sans Bold"];
 }
 
 /** Add the visibility to a compiled layer, so it can be diffed like paint. */
