@@ -95,7 +95,7 @@ jobs:
     # makes a development build and serves it to its workers
     # (playwright.config.ts). Eight: the other jobs of a run take about as
     # long as one of eight, so more shards would not end a run sooner. A run
-    # takes 12 of the 20 jobs that GitHub's free plan runs at once.
+    # takes 13 of the 20 jobs that GitHub's free plan runs at once.
     # strategy.job-total is the length of the list, so every test has a shard.
     strategy:
       fail-fast: false
@@ -135,13 +135,18 @@ jobs:
           path: code/apps/atlas-app/test-results
 
   e2e-build:
-    name: Production build, browser tests and boot size
+    name: Production build, browser tests and boot size (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     # What ships: playwright.build.config.ts builds the app, serves it as
     # Pages does (/atlasdraw/ with the 404.html fallback) and drives it
     # through the UI: boot, draw, save and reload, share and embed links,
     # fonts, and no CSP violation, console error or unnamed host.
-    # The boot size is read from that same build.
+    # The boot size is read from that same build, once. Two shards, each with
+    # its own build: as one job this was the longest of the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     defaults:
       run:
         working-directory: code
@@ -158,19 +163,19 @@ jobs:
       # --with-deps for its Japanese font: a test here proves that a system font
       # shows Japanese text. With none, the browser draws boxes and it still passes.
       - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps --only-shell chromium
-      - run: yarn workspace @atlasdraw/atlas-app exec playwright test --config=playwright.build.config.ts
+      - run: yarn workspace @atlasdraw/atlas-app exec playwright test --config=playwright.build.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           CI: "true"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-build
+          name: playwright-build-${{ matrix.shard }}
           path: code/apps/atlas-app/test-results
       # Gzip size of what each route loads before its map paints
       # (src/lib/bootPayload.ts). Fails over the budgets in the script. It runs
       # after a failed test too, so one run reports both.
       - name: Boot size per route (budget)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 1 }}
         run: node --experimental-strip-types scripts/check-boot-size.ts
         working-directory: code/apps/atlas-app
 
