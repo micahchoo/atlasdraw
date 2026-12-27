@@ -62,7 +62,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: "engine",
+          // Files share a worker; sharedWorkerSetup.ts keeps them apart.
           isolate: false,
+          // The canvas mock sets itself up at load. Inlined, it loads for each
+          // file, like our own modules.
+          server: { deps: { inline: [/vitest-canvas-mock/] } },
           include: [
             "packages/excalidraw/**/*.test.{ts,tsx}",
             "packages/element/**/*.test.{ts,tsx}",

@@ -80,9 +80,9 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Files share a worker; sharedWorkerSetup.ts keeps them apart.
     isolate: false,
-    // react-aria remembers the last kind of press. Inlined, it is a new module
-    // for each file, like our own.
-    server: { deps: { inline: [/react-aria/] } },
+    // react-aria remembers the last kind of press, and the canvas mock sets
+    // itself up at load. Inlined, they load for each file, like our own modules.
+    server: { deps: { inline: [/react-aria/, /vitest-canvas-mock/] } },
     setupFiles: ["../../sharedWorkerSetup.ts", "src/test-setup.ts"],
   },
 });

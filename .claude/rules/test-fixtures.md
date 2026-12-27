@@ -25,12 +25,15 @@ the test headers that say "per test-fixtures.md" point here.
 
 Test files of the engine and of the atlas app share a worker, so jsdom and
 React load once and not once per file. `code/sharedWorkerSetup.ts` gives each
-file new modules, no stubs, empty storage and an empty page. It cannot undo a
-direct write to a browser object:
+file new modules, no stubs, empty storage, an empty page, and the original
+`document`, `navigator` and element prototypes. It cannot undo a direct write
+to `window` or `globalThis`:
 
-- **Use `vi.stubGlobal` or `vi.spyOn`**, not `navigator.x = …` or
-  `HTMLElement.prototype.x = …`. If you must write directly, put the old value
-  back in `afterAll`.
+- **Use `vi.stubGlobal`**, not `globalThis.X = …`. If you must write directly,
+  put the old value back in `afterAll`.
+- **A package that sets itself up at load does so once per worker.** If each
+  file needs that setup, name the package in `server.deps.inline` of the
+  vitest config, as the canvas mock is.
 - A test that fails in the full run and passes alone has such a leak before
   it. Run the two files together with `VITEST_MAX_WORKERS=1` to find it.
 

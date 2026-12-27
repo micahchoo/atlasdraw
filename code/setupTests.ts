@@ -57,10 +57,10 @@ if (hasDOM) {
   // canvas mock touches `window` at import time — jsdom projects only.
   await import("vitest-canvas-mock");
 
-  // Files share a worker, but these modules load once per worker. What they
-  // register at load (the global, the unmount hook, the act() flag) is gone
-  // after the first file, so each file sets it again.
-  Object.assign(globalThis, { jest: vi, IS_REACT_ACT_ENVIRONMENT: true });
+  // Files share a worker, but the testing library loads once per worker. What
+  // it registers at load (the unmount hook, the act() flag) is gone after the
+  // first file, so each file sets it again.
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   afterEach(cleanup);
 
   // Engine test polyfills (ClipboardEvent/DataTransfer/node URL) and the
@@ -69,7 +69,12 @@ if (hasDOM) {
   polyfill();
 
   // mock for pep.js not working with setPointerCapture()
-  HTMLElement.prototype.setPointerCapture = vi.fn();
+  // (defined, not assigned: pep.js leaves a read-only one on Element)
+  Object.defineProperty(HTMLElement.prototype, "setPointerCapture", {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
 
   Object.defineProperty(window, "matchMedia", {
     writable: true,

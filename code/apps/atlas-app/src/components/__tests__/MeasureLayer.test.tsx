@@ -11,7 +11,15 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { newElement, newLinearElement } from "@atlasdraw/element";
 import { toScene } from "@atlasdraw/geo";
@@ -44,6 +52,9 @@ if (typeof globalThis.PointerEvent === "undefined") {
     }
   }
   globalThis.PointerEvent = FakePointerEvent as unknown as typeof PointerEvent;
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "PointerEvent");
+  });
 }
 
 /** The shared fake, plus what MeasureLayer asks of a map beyond it. */
