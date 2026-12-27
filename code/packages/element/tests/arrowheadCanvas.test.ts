@@ -65,7 +65,10 @@ const levelArrow = (
 const draw = (arrow: ReturnType<typeof levelArrow>, zoom = 1) => {
   const elements = arrayToMap([arrow]) as unknown as RenderableElementsMap &
     NonDeletedSceneElementsMap;
+  // A phone's screen: a shape larger than the canvas it goes on has none.
   const target = document.createElement("canvas");
+  target.width = 1170;
+  target.height = 2532;
   renderElement(
     arrow,
     elements,
