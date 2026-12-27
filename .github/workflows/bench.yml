@@ -1,0 +1,72 @@
+name: Bench
+
+# Times the merge base and the head in this one job, on this one runner,
+# and writes the table to the job summary (code/bench/README.md).
+# REPORT ONLY: no --blocking. Add --blocking to the last step only after
+# 5 consecutive runs on unchanged parse code all pass; until then a slower
+# result is information, not a failed build.
+#
+# Not a part of CI: it takes a runner for almost 2 minutes, and only the code
+# below can change its result.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/bench.yml
+      - code/bench/**
+      - code/packages/data/src/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/bench.yml
+      - code/bench/**
+      - code/packages/data/src/**
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Commit or branch to compare with
+        default: origin/main
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+# As in ci.yml, whose `check` job asks the registry about the lockfile.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
+jobs:
+  bench:
+    name: Bench, merge base vs head (report only)
+    runs-on: ubuntu-24.04
+    env:
+      # A pull request's base, the commit before a push, or the input.
+      BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
+    defaults:
+      run:
+        working-directory: code
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: corepack enable
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: code/yarn.lock
+      - run: yarn install --immutable
+      - name: Check out and install the merge base
+        id: base
+        run: |
+          if ! BASE=$(git merge-base "$BASE_REF" HEAD); then
+            echo "No base commit to compare with ($BASE_REF)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          (cd "$RUNNER_TEMP/base/code" && yarn install --immutable --mode=skip-build)
+          echo "dir=$RUNNER_TEMP/base/code" >> "$GITHUB_OUTPUT"
+      - if: steps.base.outputs.dir != ''
+        run: yarn workspace @atlasdraw/bench ab --base "${{ steps.base.outputs.dir }}" --runs 5

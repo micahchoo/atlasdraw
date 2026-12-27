@@ -24,7 +24,7 @@ worker, each with every chunk it imports statically
   `sideEffects: false`, and the editor asks format questions of
   `lib/importFormat.ts`, never of `lib/importPipeline.ts`.
 - Since 2026-12-25 the worker fetches togeojson, xmldom, jszip, shpjs and
-  geotiff only when a file needs them. The `boot-size` job also holds the
+  geotiff only when a file needs them. The boot-size check also holds the
   worker to 25 KB.
 - Since 2026-12-25 the table of the CJK font (209 faces, 43 KB) loads when the
   browser is idle, or at once when the editor opens a map with CJK text. The
@@ -44,7 +44,7 @@ worker, each with every chunk it imports statically
 - Since 2026-12-26 the editor drops the fork's icons that nothing shows, and
   the text of rooms, AI chat and diagrams is deleted. The editor went from
   921 KB to 914 KB, the viewer from 579 KB to 578 KB.
-- The `boot-size` CI job fails a route over its budget
+- The boot-size check in CI fails a route over its budget
   (`scripts/check-boot-size.ts`: editor 917 KB, viewer 588 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork's element and canvas code and
