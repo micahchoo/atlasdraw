@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Let an embedded map below the fold draw before the reader scrolls to it.
+//
+// The embed's loading="lazy" loads the page early, but Chromium gives a frame
+// from another site no animation frames while it is off screen. MapLibre waits
+// for one before it loads even an empty style, so the reader arrived at a
+// blank box and only then did the map ask for its tiles. map.redraw() from a
+// timer does not help: the style's own load waits for the browser's frame.
+//
+// So a timer stands in for the browser until its first frame comes. After that,
+// or after 30 s, the map does no work off screen.
+
+import { parseRoute } from "../routes";
+
+import type { AppConfig } from "../config/app-config";
+
+const FRAME_WAIT_MS = 250;
+const LIMIT_MS = 30_000;
+
+/** Call it before the first map is made. It acts only in a framed /embed. */
+export function drawOffScreen(
+  { embedEnabled }: Pick<AppConfig, "embedEnabled">,
+  location: { pathname: string; hash: string } = window.location,
+): void {
+  if (
+    window.parent === window ||
+    !embedEnabled ||
+    parseRoute(location).kind !== "embed"
+  ) {
+    return;
+  }
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window;
+  const timers = new Map<number, ReturnType<typeof setInterval>>();
+
+  const stop = (id: number) => {
+    clearInterval(timers.get(id));
+    timers.delete(id);
+  };
+  const end = () => {
+    clearTimeout(limit);
+    // What still waits keeps the browser's frame that it asked for.
+    [...timers.keys()].forEach(stop);
+    window.requestAnimationFrame = ask;
+    window.cancelAnimationFrame = cancel;
+  };
+  const limit = setTimeout(end, LIMIT_MS);
+
+  window.requestAnimationFrame = (callback) => {
+    const id = ask((time) => {
+      end();
+      callback(time);
+    });
+    const timer = setInterval(() => {
+      // A tab in the background starts no maps.
+      if (document.visibilityState === "visible") {
+        stop(id);
+        cancel(id);
+        callback(performance.now());
+      }
+    }, FRAME_WAIT_MS);
+    timers.set(id, timer);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    stop(id);
+    cancel(id);
+  };
+}

@@ -11,6 +11,8 @@ import "./styles/excalidraw-theme.css";
 import "./styles/high-contrast.css";
 
 import { App } from "./App";
+import { getAppConfig } from "./config/app-config";
+import { drawOffScreen } from "./lib/framesOffScreen";
 import { parseRoute } from "./routes";
 
 const root = document.getElementById("root");
@@ -27,6 +29,8 @@ window.addEventListener("hashchange", () => {
     window.location.reload();
   }
 });
+
+drawOffScreen(getAppConfig());
 
 createRoot(root).render(
   <React.StrictMode>
