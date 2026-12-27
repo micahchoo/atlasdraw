@@ -3,9 +3,9 @@
  * labels. The app asks only whether the remote basemap answers, and nothing
  * else leaves this origin.
  *
- * MapLibre places a label only when the glyphs of its text have loaded, so
- * a rendered symbol feature proves the glyphs came from this origin. When
- * the glyphs were on protomaps.github.io, this page drew roads and water
+ * MapLibre places a label only when it has the letters of its text. The device
+ * draws them, so no font file is fetched: a map waited for each one. When
+ * the letters came from protomaps.github.io, this page drew roads and water
  * and no place name, and said so only in the console.
  */
 
@@ -34,10 +34,10 @@ test("a new map draws labels with no other host reachable", async ({
       return route.abort();
     },
   );
-  const glyphs: number[] = [];
-  page.on("response", (r) => {
+  const fonts: string[] = [];
+  page.on("request", (r) => {
     if (r.url().includes("/basemap/fonts/")) {
-      glyphs.push(r.status());
+      fonts.push(r.url());
     }
   });
 
@@ -59,8 +59,7 @@ test("a new map draws labels with no other host reachable", async ({
   });
 
   expect(labels).toBeGreaterThan(0);
-  expect(glyphs.length).toBeGreaterThan(0);
-  expect(glyphs.every((s) => s === 200 || s === 304)).toBe(true);
+  expect(fonts).toEqual([]);
   expect(new Set(refused)).toEqual(
     new Set(["https://tiles.openfreemap.org/planet"]),
   );
@@ -408,7 +407,9 @@ test("the empty map does not go idle, and the drawn one rests", async ({
  * A pin is on the empty map in bold, a font that the bundled basemap does not
  * have. Its tile can ask for its letters after the bundled style is on the map,
  * and that style's glyphs URL then answered 404. The test holds the request
- * back until then, because by itself it is late only now and then.
+ * back until then, because by itself it is late only now and then. The style
+ * has that URL only in a browser that gives false pixels back
+ * (canDrawLetters.ts), so the viewer is one.
  */
 test("a pin of the empty map does not ask the bundled basemap for its font", async ({
   page,
@@ -436,6 +437,8 @@ test("a pin of the empty map does not ask the bundled basemap for its font", asy
   });
   // "GG" is MapLibre's name for a worker's request for glyphs.
   await viewer.addInitScript(() => {
+    OffscreenCanvasRenderingContext2D.prototype.getImageData = (_x, _y, w, h) =>
+      new ImageData(w, h);
     const open = new Set<string>();
     const late: Array<() => void> = [];
     let hold = true;

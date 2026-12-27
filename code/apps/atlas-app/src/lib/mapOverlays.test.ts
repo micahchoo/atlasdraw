@@ -22,6 +22,7 @@ import {
   createMapOverlays,
   labelFontOf,
   overlaySpec,
+  pinFontOf,
   type OverlaySpec,
   type StyleTarget,
 } from "./mapOverlays";
@@ -568,6 +569,20 @@ describe("labels and filter (W9d)", () => {
     );
     expect(map.getLayersOrder()).not.toEqual([]);
     expect(labelFontOf(map as never)).toBeNull();
+  });
+
+  it("pinFontOf takes a font that the basemap's glyphs URL has", () => {
+    const map = basemapWithGlyphs();
+    map.addLayer({
+      id: "cities",
+      type: "symbol",
+      source: "osm",
+      layout: { "text-field": "z", "text-font": ["Noto Sans Medium"] },
+    });
+    expect(pinFontOf(map as never)).toEqual(["Noto Sans Medium"]);
+    // Without the URL the device draws the letters, in any weight.
+    map.glyphs = null;
+    expect(pinFontOf(map as never)).toEqual(["Noto Sans Bold"]);
   });
 
   it("adds a label layer when there is a font, and none without", () => {
