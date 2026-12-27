@@ -39,6 +39,30 @@ async function plateCentre(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height * 0.4 };
 }
 
+/**
+ * Two taps 100 ms apart. `touchscreen.tap` waits until the page has handled
+ * the first one, so on a slow machine the second comes too late.
+ */
+async function doubleTap(page: Page, at: { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  await Promise.all(
+    [0, 0.1].flatMap((after) => [
+      cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [at],
+        timestamp: start + after,
+      }),
+      cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+        timestamp: start + after + 0.03,
+      }),
+    ]),
+  );
+  await cdp.detach();
+}
+
 const activeTool = (page: Page) =>
   page.evaluate(
     () =>
@@ -268,8 +292,7 @@ test("a double tap on a pin opens its details, and they stay open", async ({
   await page.getByTestId("pin-details-save").tap();
   await expect(title).toHaveCount(0);
 
-  await page.touchscreen.tap(at.x, at.y);
-  await page.touchscreen.tap(at.x, at.y);
+  await doubleTap(page, at);
   await expect(title).toHaveValue("Gate 3");
   // The mouse events of the second tap would press the dialog's scrim.
   await page.waitForTimeout(400);
