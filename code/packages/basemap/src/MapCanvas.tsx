@@ -107,6 +107,23 @@ const DEFAULT_STYLE: maplibregl.StyleSpecification = {
 // does. Longer than useBasemapStyle waits for a tile index (5 s).
 const HOLD_IDLE_MS = 10_000;
 
+/**
+ * Throws for the glyphs of a font that no layer of the live style uses;
+ * MapLibre then draws those letters itself.
+ *
+ * Only a tile of the last style asks for one: a worker was still reading it
+ * when the style changed. MapLibre sends the request to the new style's glyphs
+ * URL, which can lack the font. The first pins do this often: they are on the
+ * empty map, in a font that the bundled basemaps do not have.
+ */
+function refuseOldFont(map: maplibregl.Map, url: string): void {
+  const stack = /([^/]+)\/\d+-\d+\.pbf/.exec(url)?.[1];
+  const layers = JSON.stringify(map.getStyle()?.layers ?? []);
+  if (!stack?.split(",").every((font) => layers.includes(`"${font}"`))) {
+    throw new Error(`No layer uses the font of ${url}`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -160,7 +177,12 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     const map = new maplibregl.Map({
       container,
       style: styleUrl,
-      transformRequest: shareTiles,
+      transformRequest: (url, type) => {
+        if (type === "Glyphs") {
+          refuseOldFont(map, url);
+        }
+        return shareTiles(url, type);
+      },
       ...(initialView ?? { bounds: ALL_LAND }),
       transformConstrain: worldLimit(() => size),
       // A 2D top-down view: the drawing layer follows the map with a scroll,

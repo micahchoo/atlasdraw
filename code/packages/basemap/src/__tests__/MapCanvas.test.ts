@@ -27,6 +27,10 @@ vi.mock("maplibre-gl", async (original) => ({
     once(_: "render", fn: () => void) {
       this.drawFrame = fn;
     }
+    getStyle() {
+      const layout = { "text-font": ["Noto Sans Medium"] };
+      return { layers: [{ id: "names", type: "symbol", layout }] };
+    }
     remove() {}
   },
 }));
@@ -59,6 +63,18 @@ it("gets a street tile through the shared download", async () => {
   );
   const [scheme] = vi.mocked(maplibregl.addProtocol).mock.calls[0];
   expect(request?.url).toBe(`${scheme}://${url}`);
+});
+
+// A tile of the last style can ask for its font after the style changed.
+it("asks the glyph server only for a font that the live style uses", () => {
+  render(createElement(MapCanvas)).unmount();
+  const ask = (font: string) =>
+    made.options[0].transformRequest?.(
+      `https://maps.example.org/basemap/fonts/${font}/0-255.pbf`,
+      "Glyphs" as maplibregl.ResourceType,
+    );
+  expect(() => ask("Noto Sans Bold")).toThrow("Noto Sans Bold");
+  expect(() => ask("Noto Sans Medium")).not.toThrow();
 });
 
 it("keeps an empty map from going idle, but not for ever", () => {

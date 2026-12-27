@@ -11,7 +11,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { openEditor } from "./helpers/atlas";
+import { openEditor, shareLink } from "./helpers/atlas";
 
 const REMOTE_BASEMAP = "https://tiles.openfreemap.org";
 
@@ -402,4 +402,92 @@ test("the empty map does not go idle, and the drawn one rests", async ({
       return s.frames - before;
     });
   await expect.poll(framesInHalfASecond).toBe(0);
+});
+
+/**
+ * A pin is on the empty map in bold, a font that the bundled basemap does not
+ * have. Its tile can ask for its letters after the bundled style is on the map,
+ * and that style's glyphs URL then answered 404. The test holds the request
+ * back until then, because by itself it is late only now and then.
+ */
+test("a pin of the empty map does not ask the bundled basemap for its font", async ({
+  page,
+}) => {
+  await openEditor(page);
+  await page.getByTestId("pin-tool-button").click();
+  await page.mouse.click(640, 400);
+  await page.getByTestId("pin-details-save").click();
+  const url = await shareLink(page);
+
+  const viewer = await page.context().newPage();
+  const fonts: string[] = [];
+  viewer.on("request", (r) => {
+    if (r.url().includes("/basemap/fonts/")) {
+      fonts.push(decodeURI(r.url()));
+    }
+  });
+  let failIndex = () => {};
+  const indexFailed = new Promise<void>((resolve) => {
+    failIndex = resolve;
+  });
+  await viewer.route(`${REMOTE_BASEMAP}/**`, async (route) => {
+    await indexFailed;
+    await route.abort();
+  });
+  // "GG" is MapLibre's name for a worker's request for glyphs.
+  await viewer.addInitScript(() => {
+    const open = new Set<string>();
+    const late: Array<() => void> = [];
+    let hold = true;
+    const { postMessage, addEventListener } = Worker.prototype;
+    Worker.prototype.addEventListener = function (
+      this: Worker,
+      type: string,
+      listener: (e: MessageEvent) => void,
+    ) {
+      addEventListener.call(this, type, (e) => {
+        const { data } = e as MessageEvent;
+        if (hold && data?.type === "GG") {
+          open.add(data.id);
+          late.push(() => listener(e as MessageEvent));
+        } else {
+          listener(e as MessageEvent);
+        }
+      });
+    } as typeof addEventListener;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: { type?: string; id: string },
+      options?: StructuredSerializeOptions,
+    ) {
+      if (message.type === "<response>") {
+        open.delete(message.id);
+      }
+      postMessage.call(this, message, options);
+    } as typeof postMessage;
+    const send = () => {
+      hold = false;
+      late.forEach((give) => give());
+    };
+    Object.assign(window, { __glyphs: { open, send } });
+  });
+  const openRequests = () =>
+    viewer.evaluate(
+      () =>
+        (window as unknown as { __glyphs: { open: Set<string> } }).__glyphs.open
+          .size,
+    );
+
+  await viewer.goto(url);
+  await expect.poll(openRequests).toBeGreaterThan(0);
+  const styled = viewer.waitForRequest((r) => r.url().includes("/sprites/"));
+  failIndex();
+  await styled;
+  await viewer.evaluate(() =>
+    (window as unknown as { __glyphs: { send(): void } }).__glyphs.send(),
+  );
+  await expect.poll(openRequests).toBe(0);
+  // The pin has its name in the new basemap's own font.
+  await expect.poll(() => fonts.join()).toContain("Noto Sans Medium");
+  expect(fonts.join()).not.toContain("Noto Sans Bold");
 });
