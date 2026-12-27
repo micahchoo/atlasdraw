@@ -56,6 +56,21 @@ describe.each([
     expect(at(p("m"), "", base)).toEqual({ kind: "share", map: null });
   });
 
+  it("keeps a link in a form that this version does not know, to name it", () => {
+    expect(at(p("m"), "#v4:AAAA", base)).toEqual({
+      kind: "share",
+      map: "v4:AAAA",
+    });
+    expect(at(base, "#open:v12:AAAA", base)).toEqual({
+      kind: "editor",
+      open: "v12:AAAA",
+    });
+  });
+
+  it.each(["v0:AAAA", "v01:AAAA"])("%s is not a form number", (link) => {
+    expect(at(p("m"), `#${link}`, base)).toEqual({ kind: "share", map: null });
+  });
+
   it("reads /embed links", () => {
     expect(at(p("embed"), "#v2:AAAA", base)).toEqual({
       kind: "embed",
