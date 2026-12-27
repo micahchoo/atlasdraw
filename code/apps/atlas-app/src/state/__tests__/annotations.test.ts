@@ -194,6 +194,27 @@ describe("annotation commands write the element", () => {
     expect(annotationRows(fx.all())[0].visible).toBe(true);
   });
 
+  it("hiding takes the element and its bound text out of the selection", () => {
+    const fx = makeFakeExcalidraw([
+      plain("box", "a0"),
+      { ...plain("label", "a1"), type: "text", containerId: "box" },
+      plain("other", "a2"),
+    ]);
+    fx.api.updateScene({
+      appState: {
+        selectedElementIds: { box: true, label: true, other: true },
+        selectedLinearElement: { elementId: "box" } as never,
+      },
+    });
+
+    setAnnotationVisible(fx.api, "box", false);
+    expect(fx.api.getAppState().selectedElementIds).toEqual({ other: true });
+    expect(fx.api.getAppState().selectedLinearElement).toBeNull();
+
+    setAnnotationVisible(fx.api, "box", true);
+    expect(fx.api.getAppState().selectedElementIds).toEqual({ other: true });
+  });
+
   it("delete marks the element and its bound text deleted", () => {
     const fx = makeFakeExcalidraw([
       plain("box", "a0"),

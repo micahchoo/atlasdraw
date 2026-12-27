@@ -104,4 +104,16 @@ describe("SheetNameField", () => {
 
     expect(currentDocument().snapshot().title).toBe("Ward 3");
   });
+
+  it("commits once when the page is left while the name is typed", () => {
+    render(<SheetNameField />);
+    fireEvent.click(label());
+    fireEvent.change(input(), { target: { value: "Sunday walk" } });
+    // A reload sends both.
+    fireEvent(window, new Event("pagehide"));
+    fireEvent(window, new Event("pagehide"));
+
+    expect(currentDocument().snapshot().title).toBe("Sunday walk");
+    expect(commands()).toBe(1);
+  });
 });

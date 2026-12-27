@@ -29,9 +29,12 @@
 // (found on the live site, 2026-12-25). A map with no content keeps the
 // saved view in both.
 
+import { arrayToMap } from "@atlasdraw/common";
+import { isAtlasHidden } from "@atlasdraw/element";
 import { computeSceneBounds } from "@atlasdraw/geo";
 
-import type { LngLatBox, SceneShape, WorldFrame } from "@atlasdraw/geo";
+import type { ExcalidrawElement } from "@atlasdraw/element/types";
+import type { LngLatBox, WorldFrame } from "@atlasdraw/geo";
 
 import { appBase, toEmbedUrl } from "../routes";
 
@@ -153,15 +156,19 @@ function union(a: LngLatBox | null, b: LngLatBox | null): LngLatBox | null {
 }
 
 /**
- * The lng/lat box of everything the map shows: the drawing, each visible
- * data layer's features and each visible raster's corners. Tile layers cover
- * the world and have no box. Null when there is nothing.
+ * The lng/lat box of everything the map shows: each visible shape, each
+ * visible data layer's features and each visible raster's corners. Tile
+ * layers cover the world and have no box. Null when there is nothing.
  */
 export function contentBox(
   doc: ContentSource,
-  elements: ReadonlyArray<SceneShape & { readonly isDeleted?: boolean }>,
+  elements: readonly ExcalidrawElement[],
 ): LngLatBox | null {
-  let box = computeSceneBounds(elements, doc.world);
+  const byId = arrayToMap(elements);
+  let box = computeSceneBounds(
+    elements.filter((el) => !isAtlasHidden(el, byId)),
+    doc.world,
+  );
   for (const entry of doc.overlays) {
     if (!entry.visible) {
       continue;
