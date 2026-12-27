@@ -36,7 +36,7 @@ export function appBase(): string {
 
 /** Any form number: loadShareDocument.ts says when a form is too new. */
 function sharedMap(fragment: string): SharedMap | null {
-  return /^v\d+:/.test(fragment) ? fragment : null;
+  return /^v[1-9]\d*:/.test(fragment) ? fragment : null;
 }
 
 /** What a location opens. `base` is the build's base path. */

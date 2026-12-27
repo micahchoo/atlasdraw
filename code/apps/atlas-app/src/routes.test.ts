@@ -67,6 +67,10 @@ describe.each([
     });
   });
 
+  it.each(["v0:AAAA", "v01:AAAA"])("%s is not a form number", (link) => {
+    expect(at(p("m"), `#${link}`, base)).toEqual({ kind: "share", map: null });
+  });
+
   it("reads /embed links", () => {
     expect(at(p("embed"), "#v2:AAAA", base)).toEqual({
       kind: "embed",

@@ -64,7 +64,7 @@ function useCopyField<Field extends HTMLInputElement | HTMLTextAreaElement>() {
 
 const CopyRefused: React.FC<{ what: "link" | "code" }> = ({ what }) => (
   <p role="alert" style={hint}>
-    The browser did not allow the copy. The {what} is selected: copy it by hand.
+    The browser did not allow the copy. Copy the {what} by hand.
   </p>
 );
 

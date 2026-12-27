@@ -118,12 +118,12 @@ describe("ShareDialog", () => {
     [
       "Copy link",
       "share-dialog-url",
-      "The browser did not allow the copy. The link is selected: copy it by hand.",
+      "The browser did not allow the copy. Copy the link by hand.",
     ],
     [
       "Copy embed code",
       "embed-snippet",
-      "The browser did not allow the copy. The code is selected: copy it by hand.",
+      "The browser did not allow the copy. Copy the code by hand.",
     ],
   ])(
     "%s says when the browser refuses, and selects the text",
