@@ -11,6 +11,9 @@
 // The import worker has a budget too: every import downloads it, and one
 // static import of a parser library puts that library back in it.
 //
+// It also fails when a chunk imports the page entry: see
+// chunksThatImportTheEntry.
+//
 // BUDGETS is the measured size plus a margin, not the product target. The
 // targets are from the first PRD: the editor under 800 KB gzip, the embed about
 // 120 KB. Lower a budget when a split lands; never raise one to make a red
@@ -20,7 +23,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { checkBudgets, routePayload } from "../src/lib/bootPayload.ts";
+import {
+  checkBudgets,
+  chunksThatImportTheEntry,
+  routePayload,
+} from "../src/lib/bootPayload.ts";
 
 import type { Manifest } from "../src/lib/bootPayload.ts";
 
@@ -112,5 +119,14 @@ for (const r of rows) {
 }
 if (rows.some((r) => !r.pass)) {
   console.error("\nA size is over its budget.");
+  process.exit(1);
+}
+
+const renamed = chunksThatImportTheEntry(manifest);
+if (renamed.length > 0) {
+  console.error(
+    `\n${renamed.length} chunks import the page entry, so each deploy renames ` +
+      `them (stableChunks in vite.config.ts):\n  ${renamed.join("\n  ")}`,
+  );
   process.exit(1);
 }

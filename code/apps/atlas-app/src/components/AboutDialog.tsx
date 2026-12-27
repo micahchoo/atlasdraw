@@ -18,7 +18,10 @@ export interface AboutDialogProps {
 export const AboutDialog: React.FC<AboutDialogProps> = ({ onCloseRequest }) => {
   const cfg = getAppConfig();
   const version = cfg.appVersion;
-  const gitHash = cfg.gitHash;
+  // vite.config.ts writes it in the page, so that a new commit renames no script.
+  const gitHash =
+    document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content ||
+    "unknown";
 
   return (
     <Modal

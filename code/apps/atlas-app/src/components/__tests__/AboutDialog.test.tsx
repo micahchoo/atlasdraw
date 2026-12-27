@@ -7,6 +7,7 @@ import { AboutDialog } from "../AboutDialog";
 
 afterEach(() => {
   cleanup();
+  document.head.innerHTML = "";
 });
 
 describe("AboutDialog", () => {
@@ -14,7 +15,6 @@ describe("AboutDialog", () => {
     render(<AboutDialog onCloseRequest={() => {}} />);
 
     expect(screen.getByTestId("about-dialog-version")).toBeTruthy();
-    expect(screen.getByTestId("about-dialog-git-hash")).toBeTruthy();
     expect(screen.getByText("AGPL-3.0")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Source code" }).getAttribute("href"),
@@ -22,6 +22,20 @@ describe("AboutDialog", () => {
     const text = screen.getByTestId("about-dialog-privacy").textContent;
     expect(text).toMatch(/Your maps stay in this browser/);
     expect(text).toMatch(/street search/i);
+  });
+
+  it("shows the build that the page names, or says that it is unknown", () => {
+    const { unmount } = render(<AboutDialog onCloseRequest={() => {}} />);
+    expect(screen.getByTestId("about-dialog-git-hash").textContent).toBe(
+      "unknown",
+    );
+    unmount();
+
+    document.head.innerHTML = '<meta name="build" content="abc1234">';
+    render(<AboutDialog onCloseRequest={() => {}} />);
+    expect(screen.getByTestId("about-dialog-git-hash").textContent).toBe(
+      "abc1234",
+    );
   });
 
   it("invokes onCloseRequest when the Close button is clicked", () => {

@@ -193,10 +193,10 @@ test("the editor boots under its base path, without the development hook", async
   await expectClean(page, seen);
 });
 
-for (const route of ["./", "./m"]) {
-  test(`${route} preloads its largest script, and fetches it once`, async ({
-    page,
-  }) => {
+test("the page preloads the two large scripts that both routes load, and fetches each once", async ({
+  page,
+}) => {
+  const visit = async (route: string) => {
     // The page as it was served: at run time Vite adds preload links too.
     const html = (await (await page.goto(route))?.text()) ?? "";
     await expect(page.locator("#boot-shell")).toHaveCount(0);
@@ -209,12 +209,28 @@ for (const route of ["./", "./m"]) {
         .filter((e) => e.path.endsWith(".js"))
         .sort((a, b) => b.size - a.size),
     );
-    const largest = scripts[0].path;
     const preloads = html.match(/<link rel="modulepreload"[^>]*>/g) ?? [];
-    expect(preloads.join("\n")).toContain(`href="${largest}"`);
-    expect(scripts.filter((e) => e.path === largest)).toHaveLength(1);
-  });
-}
+    return { scripts, preloads: preloads.join("\n") };
+  };
+  const editor = await visit("./");
+  const viewer = await visit("./m");
+  // Not the editor's own code: a reader of a shared map never needs it.
+  const shared = editor.scripts
+    .map(({ path }) => path)
+    .filter((path) => viewer.scripts.some((e) => e.path === path));
+  // MapLibre's code by its name (stableChunks in vite.config.ts), without the
+  // part that its worker also loads, which the page does not name.
+  const maplibre = shared.find((path) =>
+    /\/maplibre-(?!gl-shared-)[^/]+$/.test(path),
+  );
+  expect(maplibre).toBeDefined();
+  for (const large of [shared[0], maplibre]) {
+    for (const { scripts, preloads } of [editor, viewer]) {
+      expect(preloads).toContain(`href="${large}"`);
+      expect(scripts.filter((e) => e.path === large)).toHaveLength(1);
+    }
+  }
+});
 
 test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);

@@ -28,7 +28,6 @@ const EnvSchema = z.object({
   // The offline basemap archive. Default: data/ under the base path.
   VITE_PMTILES_PATH: z.optional(z.string()),
   VITE_APP_VERSION: z._default(z.string(), "unknown"),
-  VITE_GIT_HASH: z._default(z.string(), "unknown"),
   // Set by Vite: the path the build serves under.
   BASE_URL: z._default(z.string(), "/"),
 });
@@ -48,7 +47,6 @@ export type AppConfig = {
    */
   basemapAssetsPath: string;
   appVersion: string;
-  gitHash: string;
 };
 
 export type Env = Record<string, string | boolean | undefined>;
@@ -81,7 +79,6 @@ export function loadAppConfig(env: Env = import.meta.env): AppConfig {
       `${normalizeBase(e.BASE_URL)}data/world-low-zoom.pmtiles`,
     basemapAssetsPath: `${normalizeBase(e.BASE_URL)}basemap`,
     appVersion: e.VITE_APP_VERSION,
-    gitHash: e.VITE_GIT_HASH,
   };
 }
 
