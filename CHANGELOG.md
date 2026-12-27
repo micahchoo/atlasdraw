@@ -123,6 +123,8 @@ Atlasdraw is now a static app. The link is the map
 - An arrow with words on it was missing from the PNG and the PDF when it was drawn
   on a zoomed-out map; only its words were there. In Firefox, and in Safari's
   engine at some zooms, more of the drawing was lost with it.
+- On a phone, some arrowheads were cut off flat: a start head with no end head, a
+  bar head, and other heads on a very wide line. The exports were right.
 
 ## [1.0.0] — 2026-05-15
 

@@ -101,6 +101,9 @@ const isPendingImageElement = (
  * widen a stroke at another zoom, which leaves the unit as it was, and the
  * outer half of such a stroke fell outside the cache canvas. Five stroke
  * widths is upstream's 20 at its widest stroke, 4.
+ *
+ * Padding is in canvas pixels. An arrow's box holds its line and not its
+ * heads, so with a head the padding must grow with the pixel ratio.
  */
 export const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
@@ -110,8 +113,11 @@ export const getCanvasPadding = (element: ExcalidrawElement) => {
       return element.fontSize / 2;
     // Atlasdraw: in the element's pixel unit (atlasStyleUnit.ts).
     case "arrow":
-      if (element.endArrowhead || element.endArrowhead) {
-        return Math.max(40 * styleUnit(element), 5 * element.strokeWidth);
+      if (element.startArrowhead || element.endArrowhead) {
+        return (
+          Math.max(20 * styleUnit(element), 5 * element.strokeWidth) *
+          window.devicePixelRatio
+        );
       }
       return Math.max(20 * styleUnit(element), 5 * element.strokeWidth);
     default:
@@ -150,6 +156,8 @@ export interface ExcalidrawElementWithCanvas {
   canvas: HTMLCanvasElement;
   theme: AppState["theme"];
   scale: number;
+  /** As made: the pixel ratio can change while the canvas is cached. */
+  padding: number;
   angle: number;
   zoomValue: AppState["zoom"]["value"];
   canvasOffsetX: number;
@@ -323,6 +331,7 @@ const generateElementCanvas = (
     canvas,
     theme: appState.theme,
     scale,
+    padding,
     zoomValue: zoom.value,
     canvasOffsetX,
     canvasOffsetY,
@@ -703,8 +712,7 @@ const drawElementFromCanvas = (
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
   allElementsMap: NonDeletedSceneElementsMap,
 ) => {
-  const element = elementWithCanvas.element;
-  const padding = getCanvasPadding(element);
+  const { element, padding } = elementWithCanvas;
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, allElementsMap);
   const cx = ((x1 + x2) / 2 + appState.scrollX) * window.devicePixelRatio;
   const cy = ((y1 + y2) / 2 + appState.scrollY) * window.devicePixelRatio;
