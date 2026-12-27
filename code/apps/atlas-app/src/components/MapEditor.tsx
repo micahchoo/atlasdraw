@@ -206,9 +206,11 @@ export function MapEditor({ open }: MapEditorProps) {
   const saveNotify = useMemo(
     () => ({
       ...session.notify,
-      notSaved: () =>
+      notSaved: (trying: boolean) =>
         problem(
-          "This browser could not save your map. Atlasdraw keeps trying. To be safe, save the map as a file.",
+          trying
+            ? "This browser could not save your map. Atlasdraw keeps trying. To be safe, save the map as a file."
+            : "This browser could not save your map, and this tab is read-only now. To keep your work, save the map as a file.",
           {
             label: "Save as a file",
             onClick: () => void saveMap(session, session.notify),

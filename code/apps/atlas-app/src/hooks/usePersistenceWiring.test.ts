@@ -8,6 +8,7 @@
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
+import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";
 
@@ -750,6 +751,96 @@ describe("usePersistenceWiring", () => {
       await vi.advanceTimersByTimeAsync(100);
 
       expect(notify.notSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it("a newer copy that could not be replaced says so, and is replaced later without a second question", async () => {
+      // Real setImmediate: fake-indexeddb runs on it.
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const dbName = "replace-fails";
+      const doc = currentDocument();
+      const newer = documentIO.toFile(doc);
+      newer.manifest.updatedAt = "2099-01-01T00:00:00.000Z";
+      const other = persistenceModule.createPersistenceStore({ dbName });
+      await other.save(newer);
+      await other.close();
+      const real = persistenceModule.createPersistenceStore({ dbName });
+      const { notify, close } = start({ save: real.save });
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.waitFor(() =>
+        expect(session.view.getState().dialog?.kind).toBe("confirm"),
+      );
+
+      const put = vi
+        .spyOn(IDBObjectStore.prototype, "put")
+        .mockImplementation(() => {
+          throw new DOMException("no space", "QuotaExceededError");
+        });
+      const { dialog } = session.view.getState();
+      if (dialog?.kind === "confirm") {
+        dialog.answer(true);
+      }
+      await vi.waitFor(() => expect(notify.notSaved).toHaveBeenCalledTimes(1));
+      expect(closeAsks()).toBe(true);
+
+      put.mockRestore();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+      expect(session.view.getState().dialog).toBeNull();
+      expect(session.history.dirty).toBe(false);
+      await real.close();
+    });
+
+    it("a tab that became read-only does not say that it keeps trying, and still asks on close", async () => {
+      const { notify, close } = start();
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(notify.notSaved).toHaveBeenLastCalledWith(true);
+
+      session.persistence.getState().setReadOnly(true);
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(notify.notSaved).toHaveBeenCalledTimes(2);
+      expect(notify.notSaved).toHaveBeenLastCalledWith(false);
+      expect(closeAsks()).toBe(true);
+    });
+
+    it("a drawing made before a shared map opens stays, and the message sends the user to the link", async () => {
+      window.history.replaceState(null, "", "/#open:v2:AAAA");
+      let finishLoad: () => void = () => {};
+      vi.spyOn(shareModule, "loadShareDocument").mockReturnValue(
+        new Promise((resolve) => {
+          finishLoad = () =>
+            resolve({
+              kind: "ready",
+              admitted: {
+                ok: true,
+                doc: FAKE_DOC,
+                dropped: { elements: 0, layers: 0, files: 0 },
+                repaired: { styles: 0 },
+              } as unknown as Admitted,
+            });
+        }),
+      );
+      const { disk, notify } = start({}, "v2:AAAA");
+      disk.full = false;
+      const before = currentDocument().id;
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(session.history.dirty).toBe(false);
+      finishLoad();
+      await settled();
+
+      expect(currentDocument().id).toBe(before);
+      expect(notify.success).toHaveBeenCalledTimes(1);
+      expect(notify.success).toHaveBeenCalledWith(
+        expect.stringContaining("Reload the page to open it"),
+      );
+      expect(window.location.hash).toBe("#open:v2:AAAA");
     });
 
     it("a copy of a shared map keeps its link in the address until it is stored", async () => {

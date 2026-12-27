@@ -274,7 +274,8 @@ export function createPersistenceStore(
       });
       void dbPromise.then(
         (database) => (connection = database),
-        () => undefined,
+        // The next call opens it again; a failed save is tried again.
+        () => (dbPromise = null),
       );
     }
     return dbPromise;
@@ -343,10 +344,15 @@ export function createPersistenceStore(
           const at = kept.get(k);
           return at !== undefined && at <= updatedAt;
         });
+      if (saveOptions.over !== undefined) {
+        // The user's answer about this revision holds if the write fails, so
+        // the next try does not meet the same conflict.
+        bases.set(id, saveOptions.over);
+      }
       const result = await documents.save(
         id,
         blob,
-        saveOptions.over ?? bases.get(id) ?? null,
+        bases.get(id) ?? null,
         {
           title: doc.manifest.title,
           updatedAt,

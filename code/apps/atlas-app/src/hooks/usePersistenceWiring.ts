@@ -47,9 +47,10 @@ export interface PersistenceWiringNotify {
   success?: (msg: string) => void;
   /**
    * Say that this browser could not save the open map, and offer a file.
-   * The message stays until the function it returns is called.
+   * The message stays until the function it returns is called. `trying` is
+   * false in a read-only tab: it saves nothing more by itself.
    */
-  notSaved?: () => () => void;
+  notSaved?: (trying: boolean) => () => void;
 }
 
 /** What the wiring needs of the editor's session. */
@@ -122,8 +123,10 @@ export function usePersistenceWiring(
     };
     // The map whose last save failed, and how to take its message away.
     // One message for each map: a retry that fails says nothing new, and a
-    // message that the user dismissed does not come back.
-    let unsaved: { id: string; close: () => void } | null = null;
+    // message that the user dismissed does not come back, unless the tab
+    // became read-only and the retries ended.
+    let unsaved: { id: string; trying: boolean; close: () => void } | null =
+      null;
     // While the work is only in this tab, a close asks first.
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (hasUnsavedWork(currentDocument())) {
@@ -137,13 +140,20 @@ export function usePersistenceWiring(
     };
     const sayUnsaved = () => {
       const { id } = currentDocument();
-      if (unsaved?.id === id) {
+      const trying = !persistence.getState().readOnly;
+      if (unsaved?.id === id && unsaved.trying === trying) {
         return;
       }
       clearUnsaved();
-      unsaved = { id, close: documentNotify.notSaved?.() ?? (() => {}) };
+      const close = documentNotify.notSaved?.(trying) ?? (() => {});
+      unsaved = { id, trying, close };
       window.addEventListener("beforeunload", onBeforeUnload);
     };
+    const unfollowReadOnly = persistence.subscribe(({ readOnly }) => {
+      if (readOnly && unsaved) {
+        sayUnsaved();
+      }
+    });
     // Another map is open: the message was about the one before.
     const unfollowUnsaved = followDocument((doc) => {
       if (unsaved && unsaved.id !== doc.id) {
@@ -166,7 +176,7 @@ export function usePersistenceWiring(
       conflict: Conflict,
       doc: AtlasdrawDocument,
       at: HistoryPosition,
-    ) => {
+    ): Promise<void> => {
       answering ??= answerConflict(ownership, store, conflict, doc, () =>
         history.markSaved(at),
       )
@@ -176,10 +186,16 @@ export function usePersistenceWiring(
             clearUnsaved();
           }
         })
-        .catch((err) => {
+        .catch(async (err) => {
           console.warn("[atlasdraw] could not settle a save conflict", err);
-          // The answer's own save failed. A plain save says so and retries.
-          autosave.saveNow()?.catch(() => undefined);
+          // The answer's own save failed. A plain save says so and retries;
+          // the store remembers the answer. A copy that is newer still asks.
+          const again = await autosave.saveNow()?.catch(() => null);
+          if (again?.result.kind === "conflict") {
+            const { result, doc: newest, at: readAt } = again;
+            answering = null;
+            await onConflict(result, newest, readAt);
+          }
         })
         .finally(() => {
           answering = null;
@@ -308,11 +324,14 @@ export function usePersistenceWiring(
         const loaded = admitted?.doc ?? null;
         // The user drew on the blank map while the saved one was read: keep
         // that work. Opening the saved map now would replace it (audit F20);
-        // the saved map stays in My maps, and the new work saves as a map
-        // of its own.
+        // the saved map stays in My maps (a shared one in its link), and the
+        // new work saves as a map of its own.
         if (admitted && loaded && history.position !== startedAt) {
           documentNotify.success?.(
-            `You started drawing before "${loaded.manifest.title}" opened. It is in My maps.`,
+            copy
+              ? // Not stored: the link is still in the address.
+                `You started drawing before the copy of "${copiedFrom}" opened. Reload the page to open it; your drawing stays in My maps.`
+              : `You started drawing before "${loaded.manifest.title}" opened. It is in My maps.`,
           );
           return;
         }
@@ -427,6 +446,7 @@ export function usePersistenceWiring(
       unholdMaps();
       autosave.stop();
       unfollowUnsaved();
+      unfollowReadOnly();
       clearUnsaved();
       flushRef.current = null;
       persistence.getState().setPersistenceStore(null);

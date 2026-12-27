@@ -392,6 +392,20 @@ describe("saveToDisk / openFromDisk — fallback path", () => {
       ]);
     });
 
+    it("saves again after the browser's storage did not open once", async () => {
+      // A request that ends in an error event: version 1 of a version 2.
+      const newer = freshDb();
+      (await openDB(newer, 2)).close();
+      const open = indexedDB.open.bind(indexedDB);
+      const broken = vi
+        .spyOn(indexedDB, "open")
+        .mockImplementationOnce(() => open(newer, 1));
+
+      await expect(store.save(makeDoc())).rejects.toThrow();
+      expect((await store.save(makeDoc())).kind).toBe("saved");
+      broken.mockRestore();
+    });
+
     it("saves to a file when the browser refuses its storage", async () => {
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const refused = vi.spyOn(indexedDB, "open").mockImplementation(() => {
