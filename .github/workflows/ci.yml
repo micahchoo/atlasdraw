@@ -1,7 +1,8 @@
 name: CI
 
-# One workflow is the gate for everything that reaches main. Pages deploys
-# only after this workflow succeeds on main (see pages.yml).
+# One workflow is the gate for everything that reaches main. main.yml calls it
+# after a merge, unless a pull request already tested the same files. Pages
+# deploys only after main.yml succeeds (see pages.yml).
 #
 # The runner is named, not `ubuntu-latest`: when that label moved to 26.04,
 # Playwright had no browser for it and every browser test failed to start.
@@ -9,8 +10,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,6 +32,23 @@ jobs:
         working-directory: code
     steps:
       - uses: actions/checkout@v4
+      # Names the files that this run tests, for main.yml. The tree is that of
+      # the merge commit, not of the branch. It says nothing about the result:
+      # main.yml asks GitHub for that. After 7 days main is tested again.
+      - name: Record the tree under test
+        id: tree
+        if: github.event_name == 'pull_request'
+        run: |
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tree"
+          echo "id=$(cat "$RUNNER_TEMP/tree")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: tested-tree-${{ steps.tree.outputs.id }}
+          path: ${{ runner.temp }}/tree
+          retention-days: 7
+          overwrite: true
       # Must precede setup-node: its yarn cache step shells out to yarn, and
       # classic yarn rejects the packageManager: yarn@4 pin without corepack.
       - run: corepack enable

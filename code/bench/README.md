@@ -28,6 +28,6 @@ The previous gate compared one run against a baseline committed from a developer
 
 ## Decision: report only
 
-CI runs `ab` on every pull request and push, and writes the table to the job summary. The job does not block a merge.
+CI runs `ab` on every pull request, and on a push whose files no pull request tested, and writes the table to the job summary. The job does not block a merge.
 
 Make it blocking (pass `--blocking` in `.github/workflows/ci.yml`) only when 5 consecutive CI runs on unchanged parse code all pass. A GitHub runner is a shared virtual machine; the local result does not prove that the runner is quiet enough. If one of the 5 fails, keep it report only and record the spread in this file.

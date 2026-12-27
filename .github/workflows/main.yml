@@ -1,0 +1,61 @@
+name: Main
+
+# CI for main. A squash merge of an up-to-date pull request puts on main the
+# same files that the pull request's CI already tested: the same git tree. Then
+# this run is green at once and Pages deploys. If anything else is true, or the
+# lookup fails, all of ci.yml runs.
+#
+# To test a commit again in full, use "Re-run all jobs": a second attempt does
+# not look.
+
+on:
+  push:
+    branches: [main]
+
+# Cancel here too, not only in ci.yml: an older run that ends after a newer one
+# would deploy the older commit last. The group must not be the one in ci.yml.
+concurrency:
+  group: main
+  cancel-in-progress: true
+
+jobs:
+  lookup:
+    name: Did a pull request test these files?
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+    steps:
+      # Anyone can upload an artifact with this name from a fork, where they can
+      # also change ci.yml. So the name only finds a run. The run counts if
+      # GitHub says that it is a green pull request run of ci.yml from a branch
+      # of this repository. The tree holds ci.yml, so the jobs are the same too.
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$TREE&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
+          for run in $runs; do
+            green=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '
+              .head_repository.full_name == env.GITHUB_REPOSITORY and
+              .path == ".github/workflows/ci.yml" and
+              .event == "pull_request" and
+              .conclusion == "success"')
+            if [ "$green" = true ]; then
+              echo "Tested in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No green pull request run tested tree $TREE." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    name: CI
+    needs: lookup
+    if: ${{ !cancelled() && needs.lookup.outputs.tested != 'true' }}
+    uses: ./.github/workflows/ci.yml
