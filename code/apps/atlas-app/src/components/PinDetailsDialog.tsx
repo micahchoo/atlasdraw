@@ -44,6 +44,7 @@ import {
   setPinDetails,
   type PinPhoto,
 } from "../state/pinDetails";
+import { READ_ONLY_REASON } from "../state/persistenceState";
 
 import styles from "../styles/PinDetailsDialog.module.css";
 
@@ -55,6 +56,8 @@ export interface PinDetailsDialogProps {
   pinId: string;
   /** The pin was just placed: Cancel takes it away, Save keeps it. */
   dropped?: boolean;
+  /** Another tab took the map while the dialog was open: Save is refused. */
+  readOnly?: boolean;
   onClose: () => void;
 }
 
@@ -94,6 +97,7 @@ export function PinDetailsDialog({
   api,
   pinId,
   dropped = false,
+  readOnly = false,
   onClose,
 }: PinDetailsDialogProps) {
   const id = useId();
@@ -169,7 +173,7 @@ export function PinDetailsDialog({
   };
 
   useCommitOnLeave(() => {
-    if (changed || written.current) {
+    if (!readOnly && (changed || written.current)) {
       // A link that Save would refuse, or a photo that is still read, must
       // not take the words with it.
       write(link.trim() === "" ? undefined : safeLink(link) ?? initial.link);
@@ -178,7 +182,9 @@ export function PinDetailsDialog({
   });
 
   const cancel = () => {
-    if (!dropped) {
+    if (readOnly && written.current) {
+      // The words are saved, and this tab can no longer take them back.
+    } else if (!dropped) {
       if (written.current) {
         setPinDetails(api, pinId, initial);
       }
@@ -191,6 +197,12 @@ export function PinDetailsDialog({
   };
 
   const save = () => {
+    if (readOnly) {
+      // The form stays, so the words can be copied.
+      setError(`Not saved. ${READ_ONLY_REASON}`);
+      setSaveWaits(false);
+      return;
+    }
     const href = link.trim() === "" ? undefined : safeLink(link);
     if (href === null) {
       setError("The link must be a web address that starts with https://.");

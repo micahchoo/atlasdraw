@@ -229,3 +229,31 @@ describe("an import goes on when the user did not leave the map", () => {
     expect(labels()).toContain("clients.csv");
   });
 });
+
+describe("an import in a read-only tab", () => {
+  it("adds nothing, and says why", async () => {
+    session.persistence.getState().setReadOnly(true);
+    renderEditor();
+    drop(csv("clients.csv"));
+
+    await screen.findByText(
+      "clients.csv was not imported. This tab is read-only. Reload it to edit here.",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(labels()).toEqual([]);
+  });
+
+  it("adds nothing when another tab took the map while it ran", async () => {
+    renderEditor();
+    drop(csv("clients.csv"));
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    session.persistence.getState().setReadOnly(true);
+    await answerAll();
+
+    await screen.findByText(
+      "clients.csv was not imported. This tab is read-only. Reload it to edit here.",
+    );
+    expect(labels()).toEqual([]);
+  });
+});

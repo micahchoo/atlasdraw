@@ -19,8 +19,8 @@ export type PersistenceState = {
   lastSavedAt: number | null;
   /**
    * True when this tab must not write the open map: another tab holds it
-   * (session/mapOwnership.ts). The autosave saves nothing and the drawing
-   * is in view mode.
+   * (session/mapOwnership.ts). The autosave saves nothing, the drawing is
+   * in view mode, and every control that edits the map is off.
    */
   readOnly: boolean;
   /**
@@ -45,6 +45,10 @@ export type PersistenceState = {
   setReadOnly: (v: boolean) => void;
   setSettled: () => void;
 };
+
+/** Said where an edit is refused, or its controls are off. */
+export const READ_ONLY_REASON =
+  "This tab is read-only. Reload it to edit here.";
 
 export type PersistenceStateStore = StoreApi<PersistenceState>;
 

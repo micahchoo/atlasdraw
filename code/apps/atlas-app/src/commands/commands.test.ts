@@ -521,3 +521,40 @@ describe("what a command does from a right-click menu", () => {
     ).toBe(false);
   });
 });
+
+describe("in a read-only tab", () => {
+  it("the palette offers no command that edits the map", () => {
+    const { s } = session();
+    const offered = () => paletteCommands(s).map((c) => c.id);
+    const before = offered();
+    s.persistence.getState().setReadOnly(true);
+    const gone = before.filter((id) => !offered().includes(id));
+    expect(gone).toEqual([
+      "file.import",
+      "edit.undo",
+      "edit.redo",
+      "edit.clear",
+      "tools.pin",
+    ]);
+  });
+
+  it("a selected pin or shape brings no editing command", () => {
+    const { s, api } = session();
+    api.updateScene({ appState: { selectedElementIds: { a: true } } as never });
+    expect(commandById("edit.convert-to-layer")!.available(s)).toBe(true);
+    s.persistence.getState().setReadOnly(true);
+    expect(commandById("edit.convert-to-layer")!.available(s)).toBe(false);
+  });
+
+  it("clears nothing when the map was taken while the question was open", async () => {
+    const { s, api } = session();
+    run(s, "edit.clear");
+    const dialog = s.view.getState().dialog;
+    s.persistence.getState().setReadOnly(true);
+    if (dialog?.kind === "confirm") {
+      dialog.answer(true);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.getSceneElements()).toHaveLength(2);
+  });
+});

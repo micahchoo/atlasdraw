@@ -91,6 +91,9 @@ export interface Command {
 const always = () => true;
 const hasDrawing = (s: EditorSession) => s.view.getState().api !== null;
 const hasMap = (s: EditorSession) => s.view.getState().map !== null;
+/** False while another tab holds the map. A command that edits it asks this. */
+const canEdit = (s: EditorSession) => !s.persistence.getState().readOnly;
+const canDraw = (s: EditorSession) => canEdit(s) && hasDrawing(s);
 
 function openTab(s: EditorSession, tab: string): void {
   s.view.getState().api?.toggleSidebar({ name: DEFAULT_SIDEBAR.name, tab });
@@ -191,7 +194,8 @@ async function clearDrawing(s: EditorSession): Promise<void> {
     confirmLabel: "Clear the drawing",
   });
   const api = s.view.getState().api;
-  if (!yes || !api) {
+  // Another tab can take the map while the question is open.
+  if (!yes || !api || !canEdit(s)) {
     return;
   }
   api.updateScene({
@@ -236,7 +240,7 @@ export const COMMANDS: readonly Command[] = [
     group: "File",
     keywords: ["geojson", "csv", "shapefile", "kml", "gpx", "geotiff"],
     contexts: ["canvas"],
-    available: always,
+    available: canEdit,
     run: (s) => void importData(s),
   },
   {
@@ -274,7 +278,7 @@ export const COMMANDS: readonly Command[] = [
     label: "Undo",
     group: "Edit",
     keywords: ["back", "revert"],
-    available: hasDrawing,
+    available: canDraw,
     run: (s) => s.history.undo(),
   },
   {
@@ -282,7 +286,7 @@ export const COMMANDS: readonly Command[] = [
     label: "Redo",
     group: "Edit",
     keywords: ["again", "forward"],
-    available: hasDrawing,
+    available: canDraw,
     run: (s) => s.history.redo(),
   },
   {
@@ -290,7 +294,7 @@ export const COMMANDS: readonly Command[] = [
     label: "Clear the drawing…",
     group: "Edit",
     keywords: ["delete", "reset", "erase", "shapes"],
-    available: hasDrawing,
+    available: canDraw,
     run: (s) => void clearDrawing(s),
   },
   {
@@ -299,7 +303,7 @@ export const COMMANDS: readonly Command[] = [
     group: "Edit",
     keywords: ["data", "layer", "feature", "geojson", "annotation"],
     contexts: ["element"],
-    available: (s) => convertibleSelection(s) !== null,
+    available: (s) => canEdit(s) && convertibleSelection(s) !== null,
     run: (s) => convertSelection(s),
   },
   // The drawing's own settings that work over a map, measured in a browser
@@ -360,7 +364,7 @@ export const COMMANDS: readonly Command[] = [
     // A pin is one click: the menu places it where the menu opened, as the
     // armed tool places it where the next click lands.
     menuLabel: { canvas: "Pin here" },
-    available: hasMap,
+    available: (s) => canEdit(s) && hasMap(s),
     run: (s, at) => {
       const { atlasTool, setAtlasTool, map, api } = s.view.getState();
       if (at && map && api) {
@@ -396,7 +400,7 @@ export const COMMANDS: readonly Command[] = [
     contexts: ["pin"],
     available: (s) => {
       const api = s.view.getState().api;
-      return api !== null && selectedPin(api) !== null;
+      return canEdit(s) && api !== null && selectedPin(api) !== null;
     },
     run: (s) => {
       const api = s.view.getState().api;

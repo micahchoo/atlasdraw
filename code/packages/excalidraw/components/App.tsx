@@ -11165,6 +11165,10 @@ class App extends React.Component<AppProps, AppState> {
       .filter((file) => isSupportedImageFile(file));
 
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
+      // Atlasdraw: view mode takes no paste, so it takes no picture.
+      if (this.state.viewModeEnabled) {
+        return;
+      }
       return this.insertImages(imageFiles, sceneX, sceneY);
     }
     if (fileItems.length > 0) {

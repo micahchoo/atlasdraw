@@ -3,7 +3,7 @@
 // The editor's data import: a drop on the plate, and the "Import data…"
 // command, through one pipeline (useDataFileImport). Imported layers go
 // into the map the import was started in: when the user opens another map,
-// the import stops.
+// the import stops. It stops too when another tab takes the map.
 //
 // A first import opens the Layers panel, once per editor, unless the user
 // has opened or closed the panel already: after that, their choice wins.
@@ -93,6 +93,11 @@ export function useSessionImport(
     [session],
   );
 
+  const isReadOnly = useCallback(
+    () => session.persistence.getState().readOnly,
+    [session],
+  );
+
   const { importFile } = useDataFileImport(
     rootRef,
     addDataLayer,
@@ -100,6 +105,7 @@ export function useSessionImport(
     addRasterLayer,
     session.view.getState().ask,
     watchMapLeft,
+    isReadOnly,
   );
   useEffect(() => {
     session.view.setState({ importFile });

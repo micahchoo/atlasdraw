@@ -7,7 +7,8 @@
 //     double-click or Enter ends the path, Backspace removes the last point,
 //     Escape exits. A drag pans the map. The path is kept in lng/lat
 //     (`measureStep`) and drawn by projecting it, so it stays on the ground
-//     when the map pans, zooms or turns. "Keep as line" makes it a drawn line.
+//     when the map pans, zooms or turns. "Keep as line" makes it a drawn line;
+//     a read-only tab measures, but does not offer it.
 //   * the selection readout. With one element selected and no tool on, the
 //     tool-options bar shows its length, or its area and perimeter, and an
 //     ellipse's radius, or its width and height.
@@ -53,7 +54,7 @@ import {
   useKeyScopes,
   type KeyScope,
 } from "../commands/keyScopes";
-import { useSession, useView } from "../session/SessionContext";
+import { usePersistence, useSession, useView } from "../session/SessionContext";
 import styles from "../styles/MeasureLayer.module.css";
 
 import { Button } from "./Button";
@@ -246,6 +247,7 @@ function MeasureTool({
   onToggleUnits: () => void;
   onExit: () => void;
 }) {
+  const readOnly = usePersistence((s) => s.readOnly);
   const [state, dispatch] = useReducer(measureStep, IDLE_MEASURE);
   const overlayRef = useRef<HTMLDivElement>(null);
   const press = useRef<{
@@ -276,7 +278,7 @@ function MeasureTool({
   );
 
   const keepAsLine = useCallback(() => {
-    if (!excalidrawAPI || state.points.length < 2) {
+    if (!excalidrawAPI || readOnly || state.points.length < 2) {
       return;
     }
     const ctx = buildToolContext(map, excalidrawAPI);
@@ -293,7 +295,7 @@ function MeasureTool({
       captureUpdate: CaptureUpdateAction.NEVER,
     });
     onExit();
-  }, [excalidrawAPI, map, onExit, state.points]);
+  }, [excalidrawAPI, map, onExit, readOnly, state.points]);
 
   // A tool scope: a dialog open above the tool takes its own Enter and
   // Escape, and the tool never hears them.
@@ -424,7 +426,7 @@ function MeasureTool({
         <span className={styles.value} data-testid="measure-distance">
           {distance}
         </span>
-        {state.phase === "done" && (
+        {state.phase === "done" && !readOnly && (
           <Button
             variant="primary"
             size="sm"

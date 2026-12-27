@@ -4,6 +4,10 @@ paths:
   - code/apps/atlas-app/src/state/persistence.ts
   - code/apps/atlas-app/src/session/mapOwnership.ts
   - code/apps/atlas-app/src/hooks/usePersistenceWiring.ts
+  - code/apps/atlas-app/src/state/myMaps.ts
+  - code/apps/atlas-app/src/commands/commands.ts
+  - code/apps/atlas-app/src/components/LayerPanel.tsx
+  - code/apps/atlas-app/src/components/MeasureLayer.tsx
 tags: [persistence, indexeddb, data-loss]
 priority: high
 source: hand-written
@@ -70,6 +74,14 @@ open or list.
   `keep` here: settling drops a record when the slot moved on and is newer.
 - **A read-only tab never asks about a conflict or a deleted map.** Its
   version, with the last edit, becomes a new map.
+- **`readOnly` closes every control that edits the map**, because nothing
+  there is saved: `canEdit` in `commands/commands.ts`, the name field, the
+  Layers panel, the pin dialog, "Put a pin here", Measure's "Keep as line", the
+  import, the drawing's view mode. A new control that edits must ask it too.
+  `Document.dispatch` does not, and most callers ignore its answer, so a
+  refusal there would be silent.
+- `forceSave` in a read-only tab saves nothing and does not fail. A caller
+  that would drop the map asks `readOnly` first (`myMaps.ts#keepOpenMap`).
 - The two tabs do not wait for each other. When the last save lands after the
   reread, the first edit in the new tab asks about a newer copy.
 

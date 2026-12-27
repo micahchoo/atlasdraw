@@ -6,8 +6,9 @@
 //
 // The open map is kept before another one replaces it: its pending changes
 // (the history is dirty) are saved to its own slot first. The user is asked only when that save
-// fails and the map holds work that is not in a file (hasUnsavedWork), since
-// only then does the switch lose anything.
+// fails, or the tab is read-only and cannot save, and the map holds work that
+// is not in a file (hasUnsavedWork), since only then does the switch lose
+// anything.
 
 import { ulid } from "ulid";
 
@@ -64,16 +65,19 @@ async function keepOpenMap(ctx: MapActionContext): Promise<boolean> {
   if (!persistence.persistenceStore || !ctx.history.dirty) {
     return true;
   }
-  try {
-    await persistence.forceSave();
-    return true;
-  } catch (err) {
-    console.warn("[atlasdraw] could not keep the open map", err);
-    if (!hasUnsavedWork(currentDocument())) {
+  // A read-only tab saves nothing, and forceSave does not fail there.
+  if (!persistence.readOnly) {
+    try {
+      await persistence.forceSave();
       return true;
+    } catch (err) {
+      console.warn("[atlasdraw] could not keep the open map", err);
     }
-    return (await ctx.confirmLoss?.()) ?? false;
   }
+  if (!hasUnsavedWork(currentDocument())) {
+    return true;
+  }
+  return (await ctx.confirmLoss?.()) ?? false;
 }
 
 /**
