@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/apps/atlas-app/src/components/AboutDialog.tsx
   - code/apps/atlas-app/src/components/EditorDialogs.tsx
   - code/apps/atlas-app/src/components/ExportDialog.tsx
   - code/packages/excalidraw/components/ReadOnlyScene.tsx
@@ -40,7 +41,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
-budget (`scripts/check-boot-size.ts`). Sixteen things hold the numbers down or the map
+budget (`scripts/check-boot-size.ts`). Seventeen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -132,11 +133,20 @@ up. Each fails silently.
   does not use of pmtiles**, 0.9 KB gzip in both boots. It marks the library's
   name helper as free of side effects. If a pmtiles upgrade changes the
   helper, the build stops with a message.
+- **No chunk imports the page entry (`index-*.js`).** A chunk's name is a hash
+  of its content, and its content has the names of its imports. The entry has
+  the names of all the lazy chunks, so almost every deploy renames it, and then
+  every chunk that imports it. A returning visitor downloaded about 393 KB of a
+  shared map again after a deploy that changed only a test. `stableChunks` in
+  `vite.config.ts` moves what the entry shares into `vendor` and `base`, and the
+  gate fails if a chunk imports the entry. For the same reason, never put a
+  value that changes with each commit in a script: `AboutDialog` reads the
+  commit hash from `<meta name="build">` in the page.
 
-The size gate does not see when a file starts. Most of both routes is one
-shared chunk, and the browser would find it only after the entry has loaded
-and run, so `preloadSharedPlugin` in `vite.config.ts` names it in the page.
-The build fails if the routes stop sharing a chunk. The production e2e test
+The size gate does not see when a file starts. Both routes import
+two large chunks that the browser would find only after the entry has loaded
+and run, so `preloadSharedPlugin` in `vite.config.ts` names them in the
+page. The build fails if the routes stop sharing a chunk. The production e2e test
 reads the served HTML, because Vite adds its own preload links at run time.
 
 Verify with `vite build --manifest` and

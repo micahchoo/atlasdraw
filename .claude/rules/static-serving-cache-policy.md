@@ -71,6 +71,8 @@ again. Pages serves the site from two copies, unpacked some seconds apart, and
 the ETag holds that time. When the other copy answers, an unchanged file comes
 again in full (326 kB for the map's code). `public/sw.js` stops those
 questions: a hashed file that the browser has stored is used without one.
+After a deploy that holds only for a file that kept its name, so the build
+keeps names stable: see "No chunk imports the page entry" in `boot-payload.md`.
 
 - **Only GET requests under `assets/`.** Those names hold a hash. A page
   navigation must stay with the browser: `index.html` is how a visitor gets a

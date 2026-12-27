@@ -104,6 +104,18 @@ export function routePayload(manifest: Manifest, route: string): string[] {
   return files;
 }
 
+/**
+ * The files that import the page entry statically; the build must have none.
+ * The entry changes in almost every deploy. Its name is then new, so each of
+ * these files also gets new content and a new name, and a returning visitor
+ * downloads it again. `stableChunks` in vite.config.ts keeps the list empty.
+ */
+export function chunksThatImportTheEntry(manifest: Manifest): string[] {
+  return Object.values(manifest)
+    .filter((chunk) => chunk.imports?.includes(PAGE_ENTRY))
+    .map((chunk) => chunk.file);
+}
+
 export interface BudgetRow {
   route: string;
   bytes: number;

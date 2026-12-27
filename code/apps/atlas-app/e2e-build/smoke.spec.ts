@@ -193,10 +193,10 @@ test("the editor boots under its base path, without the development hook", async
   await expectClean(page, seen);
 });
 
-for (const route of ["./", "./m"]) {
-  test(`${route} preloads its largest script, and fetches it once`, async ({
-    page,
-  }) => {
+test("the page preloads the largest script that both routes load, and fetches it once", async ({
+  page,
+}) => {
+  const visit = async (route: string) => {
     // The page as it was served: at run time Vite adds preload links too.
     const html = (await (await page.goto(route))?.text()) ?? "";
     await expect(page.locator("#boot-shell")).toHaveCount(0);
@@ -209,12 +209,20 @@ for (const route of ["./", "./m"]) {
         .filter((e) => e.path.endsWith(".js"))
         .sort((a, b) => b.size - a.size),
     );
-    const largest = scripts[0].path;
     const preloads = html.match(/<link rel="modulepreload"[^>]*>/g) ?? [];
-    expect(preloads.join("\n")).toContain(`href="${largest}"`);
+    return { scripts, preloads: preloads.join("\n") };
+  };
+  const editor = await visit("./");
+  const viewer = await visit("./m");
+  // Not the editor's own code: a reader of a shared map never needs it.
+  const largest = editor.scripts.find((e) =>
+    viewer.scripts.some(({ path }) => path === e.path),
+  )!.path;
+  for (const { scripts, preloads } of [editor, viewer]) {
+    expect(preloads).toContain(`href="${largest}"`);
     expect(scripts.filter((e) => e.path === largest)).toHaveLength(1);
-  });
-}
+  }
+});
 
 test("a drawing is saved and is there after a reload", async ({ page }) => {
   const seen = await watch(page);
