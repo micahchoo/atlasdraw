@@ -23,12 +23,14 @@ open or list.
 
 - **`keep` awaits nothing.** One `await` before its `put` and the edit is
   lost again. Only the browser tests show it.
-- **The browser can drop that `put` with the page.** On an overloaded computer
-  Chromium dropped 1 in 5, and no error says so. `keep` therefore writes a
+- **The browser can drop that `put` with the page.** In a loaded test
+  Chromium dropped about 1 in 10, and no error says so. `keep` therefore writes a
   second copy to localStorage first (`leaveCopy.ts`), also when the database
   is not open yet. The next load puts back a record that is missing, then
   settles it by the rules below. Whatever deletes a record deletes its copy
-  too, or the old edit comes back. A map with photos has no copy.
+  too, or the old edit comes back; `remove` does so while its transaction is
+  open, because another tab reads the copy inside one. A map with photos has
+  no copy.
 - **A kept map never replaces newer work.** It goes to the slot only when it
   follows the slot: the slot is at the record's `base`, or the same page saved
   it last (`by`, for a save that was under way). Else it becomes a map of its

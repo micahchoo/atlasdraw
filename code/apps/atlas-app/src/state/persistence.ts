@@ -724,9 +724,10 @@ export function createPersistenceStore(
       if ((await tx.store.get(KEY_LAST_OPENED)) === id) {
         await tx.store.delete(KEY_LAST_OPENED);
       }
+      // Before the commit: another tab must not find the copy and no record.
+      copies.remove(id);
       await tx.done;
       kept.delete(id);
-      copies.remove(id);
       handles.delete(id);
       bases.delete(id);
     });

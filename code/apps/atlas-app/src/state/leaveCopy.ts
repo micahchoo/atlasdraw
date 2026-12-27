@@ -2,7 +2,7 @@
 //
 // A second copy of the map that is kept on leave (persistence.ts#keep), in
 // localStorage. An IndexedDB write that starts as the page goes away can be
-// dropped with the page: on an overloaded computer Chromium dropped 1 in 5. A
+// dropped with the page: in a loaded test Chromium dropped about 1 in 10. A
 // localStorage write is over when `setItem` returns.
 //
 // It is JSON of at most about 5 million characters, so a map with photos
