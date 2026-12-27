@@ -141,11 +141,13 @@ jobs:
       - run: yarn install --immutable
       # No --with-deps: the runner has the browser's libraries, and apt took 11
       # to 190 s to add fonts that no test here needs. If the runner loses a
-      # library, ldd says so and apt runs.
+      # library, ldd says so and apt runs. If the browser's path changes, ldd
+      # fails and so does this step.
       - name: Install the headless browser
         run: |
           yarn workspace @atlasdraw/atlas-app exec playwright install --only-shell chromium
-          if ldd ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell | grep 'not found'; then
+          libs=$(ldd ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell)
+          if grep 'not found' <<< "$libs"; then
             yarn workspace @atlasdraw/atlas-app exec playwright install-deps chromium
           fi
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }}
