@@ -1,9 +1,11 @@
 // Serve dist/ the way GitHub Pages serves the project site, for the
-// production e2e (playwright.build.config.ts).
+// production e2e (playwright.build.config.ts) and for the dev e2e on CI
+// (playwright.config.ts).
 //
-//   node e2e-build/serve-pages.mjs <dist> <port>
+//   node e2e-build/serve-pages.mjs <dist> <port> [base path]
 //
-// - Everything is under /atlasdraw/, as on https://<user>.github.io/atlasdraw/.
+// - Everything is under the base path: /atlasdraw/ unless another is given, as
+//   on https://<user>.github.io/atlasdraw/.
 // - A path without an extension gets the .html file of that name: /m is m.html.
 // - A path with no file gets 404.html WITH status 404, as on Pages.
 //   `vite preview` answers index.html with 200.
@@ -15,10 +17,10 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 
-const [distArg, portArg] = process.argv.slice(2);
+const [distArg, portArg, baseArg] = process.argv.slice(2);
 const dist = resolve(distArg ?? "dist");
 const port = Number(portArg ?? 5317);
-const BASE = "/atlasdraw/";
+const BASE = baseArg ?? "/atlasdraw/";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",

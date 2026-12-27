@@ -256,12 +256,15 @@ const earlyBasemapPlugin = (() => {
 // The page's content security policy, as a <meta> element in index.html,
 // made from the build's own configuration and the basemap styles it ships.
 // See src/lib/contentSecurityPolicy.ts. Build only: the dev server needs
-// inline scripts and eval for hot reload.
+// inline scripts and eval for hot reload. A development build stands in for
+// the dev server in the e2e on CI, so it has no policy either;
+// playwright.build.config.ts tests the policy.
 const cspPlugin = (() => {
   let env: Record<string, string | undefined> = {};
   return {
     name: "atlasdraw-csp",
-    apply: "build" as const,
+    apply: (_: unknown, env: { command: string; mode: string }) =>
+      env.command === "build" && env.mode !== "development",
     configResolved(config: { env: Record<string, string | undefined> }) {
       env = { ...config.env, ...process.env };
     },

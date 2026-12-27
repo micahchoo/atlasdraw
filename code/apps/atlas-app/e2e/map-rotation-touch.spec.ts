@@ -151,6 +151,8 @@ test.describe("map rotation — two-finger twist", () => {
   }
 
   test("the camera turns the way the fingers went", async ({ page }) => {
+    // Two twists: 40 to 60 s on a CI runner, which draws the map without a GPU.
+    test.setTimeout(120_000);
     await openEditor(page);
     await pickUpHandTool(page);
 
