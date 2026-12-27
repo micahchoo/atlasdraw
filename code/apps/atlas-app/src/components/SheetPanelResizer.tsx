@@ -149,9 +149,9 @@ export function SheetPanelResizer({
         return;
     }
     event.preventDefault();
-    // The editor listens for keydown on the document (handleKeyboardGlobally
-    // is off, but Sidebar's Escape handler and the tool shortcuts are not),
-    // and an arrow key here must not also nudge a selected element.
+    // The drawing hears keydown only inside its own root, and this handle is
+    // beside it. Stop the key all the same: an arrow key used here must not
+    // reach a listener on the document and also nudge a selected element.
     event.stopPropagation();
   };
 

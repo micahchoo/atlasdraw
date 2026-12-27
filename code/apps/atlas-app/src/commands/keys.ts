@@ -99,3 +99,8 @@ export function isPopupTarget(target: EventTarget | null): boolean {
 export function isToolKey(e: KeyboardEvent): boolean {
   return !isTypingTarget(e.target) && !isPopupTarget(e.target);
 }
+
+/** True for a key that types one character: no mod key, no Tab, no Delete. */
+export function isCharacterKey(e: KeyboardEvent): boolean {
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}

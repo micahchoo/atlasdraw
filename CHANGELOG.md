@@ -64,6 +64,8 @@ Atlasdraw is now a static app. The link is the map
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
 - A place search lists each city once, and says which result is the region.
+- After a pick, the place search keeps the words and the list. Press the box to
+  pick another result.
 - A street search or an address lookup waits at most 10 seconds for each answer.
   Then the search says that the service did not answer, and you can try again.
 - A pin is a dot of one size at every zoom, also on older maps. A drag on it
@@ -87,6 +89,10 @@ Atlasdraw is now a static app. The link is the map
 - The "Bright", "Light" and "Dark" basemaps draw their place names in a font of
   your device, so the first map shows sooner on a slow connection. Names can
   look a little different on two devices.
+- When you come back, the browser uses the app's files that it has, and does not
+  ask the server for them again. A small service worker does this
+  (`code/apps/atlas-app/public/sw.js`). It does not open the app without a
+  connection. Safari gains less, and we saw no gain in a test with Firefox.
 
 ### Fixed
 
@@ -106,6 +112,9 @@ Atlasdraw is now a static app. The link is the map
 - Words typed for a pin, and a new map name, were lost when the page closed or
   reloaded before you saved them. Now they are saved when you leave the page or
   go to another app. Cancel in the form of the pin still takes them back.
+- An import that was still running when you opened another map put its layer in
+  that other map. Now it stops, sends no more addresses, and says so. Import the
+  file again in the map you want it in.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It

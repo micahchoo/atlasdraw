@@ -32,6 +32,9 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // page.route() does not see what the asset worker (public/sw.js) asks
+    // for. Only its own spec allows it.
+    serviceWorkers: "block",
   },
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
   webServer: process.env.E2E_BUILD_URL
