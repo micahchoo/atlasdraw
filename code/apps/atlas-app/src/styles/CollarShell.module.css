@@ -69,7 +69,11 @@
   cursor: text;
 }
 
-.sheetName:hover {
+.sheetName:disabled {
+  cursor: default;
+}
+
+.sheetName:hover:not(:disabled) {
   background: var(--ad-surface-inset);
   border-color: var(--ad-rule);
 }

@@ -24,13 +24,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # "Re-run" of an old green run starts this workflow too, for the old commit,
+  # and would put it over the newer site. So only the newest commit deploys. If
+  # main has moved on, the run of the newer commit deploys. To go back to older
+  # files, push a revert.
+  newest:
+    name: Is this the newest commit of main?
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    outputs:
+      deploy: ${{ steps.compare.outputs.deploy }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$TESTED" = "$newest" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No deploy: $TESTED is not the newest commit, $newest is." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    needs: newest
+    if: needs.newest.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

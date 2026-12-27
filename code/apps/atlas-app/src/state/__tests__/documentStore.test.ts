@@ -95,6 +95,15 @@ describe("DocumentStore.save", () => {
     expect(await store.revision("m1")).toBe(2);
   });
 
+  it("does not make a map again that was deleted after this copy was read", async () => {
+    const store = createDocumentStore(freshDb(), new FakeLocks());
+
+    const result = await store.save("m1", bytes("a"), 1, meta("2026-01-02"));
+
+    expect(result).toEqual({ kind: "deleted" });
+    expect(await store.revision("m1")).toBeNull();
+  });
+
   it("refuses an opened file older than the stored copy (the file was not read from the slot)", async () => {
     const store = createDocumentStore(freshDb(), new FakeLocks());
     await store.save("m1", bytes("week of edits"), null, meta("2026-03-01"));

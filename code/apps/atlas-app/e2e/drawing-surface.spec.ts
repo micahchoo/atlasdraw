@@ -61,54 +61,49 @@ async function expectMenuInMap(page: Page): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(map.y + map.height);
 }
 
-for (const size of [
-  { width: 1366, height: 768 },
-  { width: 844, height: 390 },
-]) {
-  test(`${size.width}x${size.height}: a right-click near the corner opens a menu that fits, and the drawing stays on the map`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(size);
-    await openEditor(page);
-    const map = (await page.getByTestId("map-editor-root").boundingBox())!;
-    const right = map.x + map.width;
-    const bottom = map.y + map.height;
-    await drawRectangle(page, {
-      x0: right - 400,
-      y0: bottom - 140,
-      x1: right - 260,
-      y1: bottom - 60,
-    });
-    const before = await drawingOffset(page);
-    // Once to learn its size, then where it has 20 px too little room.
-    const press = { x: right - 330, y: bottom - 100 };
-    await page.mouse.click(press.x, press.y, { button: "right" });
-    await expect(menu(page)).toBeVisible();
-    const full = (await menu(page).boundingBox())!;
-    await page.keyboard.press("Escape");
-    const corner = {
-      x: right - full.width + 20,
-      // Below the plate with the shape's measurements, which is as wide as
-      // the fonts of the machine make it.
-      y: Math.max(map.y + 100, bottom - full.height + 20),
-    };
-    await page.evaluate(
-      ([dx, dy]) =>
-        (
-          window as unknown as {
-            __atlasdraw__: {
-              map: { panBy(by: [number, number], o: object): void };
-            };
-          }
-        ).__atlasdraw__.map.panBy([dx, dy], { duration: 0 }),
-      [press.x - corner.x, press.y - corner.y] as [number, number],
-    );
-    await page.mouse.click(corner.x, corner.y, { button: "right" });
-    await expectMenuInMap(page);
-    await expect(menu(page).getByText("Delete").first()).toBeAttached();
-    expect(await drawingOffset(page)).toEqual(before);
+test("844x390: a right-click near the corner opens a menu that fits, and the drawing stays on the map", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openEditor(page);
+  const map = (await page.getByTestId("map-editor-root").boundingBox())!;
+  const right = map.x + map.width;
+  const bottom = map.y + map.height;
+  await drawRectangle(page, {
+    x0: right - 400,
+    y0: bottom - 140,
+    x1: right - 260,
+    y1: bottom - 60,
   });
-}
+  const before = await drawingOffset(page);
+  // Once to learn its size, then where it has 20 px too little room.
+  const press = { x: right - 330, y: bottom - 100 };
+  await page.mouse.click(press.x, press.y, { button: "right" });
+  await expect(menu(page)).toBeVisible();
+  const full = (await menu(page).boundingBox())!;
+  await page.keyboard.press("Escape");
+  const corner = {
+    x: right - full.width + 20,
+    // Below the plate with the shape's measurements, which is as wide as
+    // the fonts of the machine make it.
+    y: Math.max(map.y + 100, bottom - full.height + 20),
+  };
+  await page.evaluate(
+    ([dx, dy]) =>
+      (
+        window as unknown as {
+          __atlasdraw__: {
+            map: { panBy(by: [number, number], o: object): void };
+          };
+        }
+      ).__atlasdraw__.map.panBy([dx, dy], { duration: 0 }),
+    [press.x - corner.x, press.y - corner.y] as [number, number],
+  );
+  await page.mouse.click(corner.x, corner.y, { button: "right" });
+  await expectMenuInMap(page);
+  await expect(menu(page).getByText("Delete").first()).toBeAttached();
+  expect(await drawingOffset(page)).toEqual(before);
+});
 
 test("the right-click menu is above the shape's measurements", async ({
   page,

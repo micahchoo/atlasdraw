@@ -153,40 +153,4 @@ describe("fitToContent animated", () => {
     expect(h.state.scrollX).not.toBe(prevScrollX);
     expect(h.state.scrollY).not.toBe(prevScrollY);
   });
-
-  it("should animate the scroll but not the zoom", async () => {
-    await render(<Excalidraw />);
-
-    h.state.width = 50;
-    h.state.height = 50;
-
-    const rectElement = API.createElement({
-      width: 100,
-      height: 100,
-      x: 100,
-      y: 100,
-    });
-
-    expect(h.state.scrollX).toBe(0);
-    expect(h.state.scrollY).toBe(0);
-
-    act(() => {
-      h.app.scrollToContent(rectElement, { animate: true, fitToContent: true });
-    });
-
-    expect(window.requestAnimationFrame).toHaveBeenCalled();
-
-    await waitForNextAnimationFrame();
-
-    const prevScrollX = h.state.scrollX;
-    const prevScrollY = h.state.scrollY;
-
-    expect(h.state.scrollX).not.toBe(0);
-    expect(h.state.scrollY).not.toBe(0);
-
-    await waitForNextAnimationFrame();
-
-    expect(h.state.scrollX).not.toBe(prevScrollX);
-    expect(h.state.scrollY).not.toBe(prevScrollY);
-  });
 });

@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
+  - code/apps/atlas-app/src/components/AboutDialog.tsx
   - code/apps/atlas-app/src/components/EditorDialogs.tsx
   - code/apps/atlas-app/src/components/ExportDialog.tsx
   - code/packages/excalidraw/components/ReadOnlyScene.tsx
@@ -13,6 +14,8 @@ paths:
   - code/packages/excalidraw/components/icons.tsx
   - code/packages/excalidraw/components/sharedIcons.tsx
   - code/apps/atlas-app/src/lib/icons.tsx
+  - code/apps/atlas-app/src/config/app-config.ts
+  - code/apps/atlas-app/src/state/recordChecks.ts
   - code/apps/atlas-app/src/state/documentGate.ts
   - code/apps/atlas-app/src/state/loadShareDocument.ts
   - code/packages/excalidraw/data/addNewFiles.ts
@@ -24,6 +27,7 @@ paths:
   - code/packages/data/src/atlasdraw.ts
   - code/packages/data/src/format.ts
   - code/packages/data/src/link.ts
+  - code/packages/data/src/manifest-schema.ts
   - code/packages/data/src/geoxml.ts
   - code/packages/data/src/shapefile.ts
   - code/packages/data/src/geotiff.ts
@@ -36,8 +40,8 @@ source: hand-written
 
 # What the editor and the viewer download before the map paints
 
-CI's `boot-size` job fails a route over its gzip budget
-(`scripts/check-boot-size.ts`). Fifteen things hold the numbers down or the map
+CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
+budget (`scripts/check-boot-size.ts`). Seventeen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -100,6 +104,11 @@ up. Each fails silently.
   them from an open tab. The idle load and `lazy()` must share one `import()`
   call: Vite fetches the dialog's CSS only through that call. A static import
   puts about 8 KB gzip in the editor's boot.
+- **Schemas use `zod/mini`, never `zod`**, in the app and in `packages/data`.
+  One import of `zod` puts 17 KB gzip in both boots: each of its schemas
+  carries every method, and the JSON Schema writer. `zod/mini` has no message
+  texts ("Invalid input"), so give a check its own text if a person reads it.
+  `zod` also calls `new Function`, which the page's policy forbids.
 - **MapLibre 6 needs `lib/maplibreWorker.ts`.** It looks for its worker
   beside its own module at run time; a bundle moves that module, the worker
   404s and the map paints no tiles. The only symptom is "Worker failed to
@@ -124,11 +133,20 @@ up. Each fails silently.
   does not use of pmtiles**, 0.9 KB gzip in both boots. It marks the library's
   name helper as free of side effects. If a pmtiles upgrade changes the
   helper, the build stops with a message.
+- **No chunk imports the page entry (`index-*.js`).** A chunk's name is a hash
+  of its content, and its content has the names of its imports. The entry has
+  the names of all the lazy chunks, so almost every deploy renames it, and then
+  every chunk that imports it. A returning visitor downloaded about 393 KB of a
+  shared map again after a deploy that changed only a test. `stableChunks` in
+  `vite.config.ts` moves what the entry shares into `vendor` and `base`, and the
+  gate fails if a chunk imports the entry. For the same reason, never put a
+  value that changes with each commit in a script: `AboutDialog` reads the
+  commit hash from `<meta name="build">` in the page.
 
-The size gate does not see when a file starts. Most of both routes is one
-shared chunk, and the browser would find it only after the entry has loaded
-and run, so `preloadSharedPlugin` in `vite.config.ts` names it in the page.
-The build fails if the routes stop sharing a chunk. The production e2e test
+The size gate does not see when a file starts. Both routes import
+two large chunks that the browser would find only after the entry has loaded
+and run, so `preloadSharedPlugin` in `vite.config.ts` names them in the
+page. The build fails if the routes stop sharing a chunk. The production e2e test
 reads the served HTML, because Vite adds its own preload links at run time.
 
 Verify with `vite build --manifest` and

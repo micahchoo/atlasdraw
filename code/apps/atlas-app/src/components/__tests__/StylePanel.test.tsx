@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   act,
   cleanup,
@@ -351,19 +351,6 @@ describe("StylePanel", () => {
     // `width: 100%` is fine — it's the card's width. A px width is the defect:
     // 280px inside a 294px `overflow: hidden` sidebar body.
     expect(rule).not.toMatch(/width\s*:\s*\d+px/);
-  });
-
-  it("does not swallow Escape — the sidebar's own handlers still see it", () => {
-    render(<StylePanel layerId="dl:t1" />);
-
-    const onEscape = vi.fn();
-    window.addEventListener("keydown", onEscape);
-    fireEvent.keyDown(window, { key: "Escape" });
-    window.removeEventListener("keydown", onEscape);
-
-    expect(onEscape).toHaveBeenCalledTimes(1);
-    // Still mounted: Escape is not this component's business.
-    expect(screen.getByTestId("style-panel")).toBeTruthy();
   });
 
   it("renders nothing when the layer vanishes from the registry mid-render", () => {

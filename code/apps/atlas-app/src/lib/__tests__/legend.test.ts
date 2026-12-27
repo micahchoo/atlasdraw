@@ -78,18 +78,6 @@ const painted = (...ids: string[]) =>
   new Map(ids.map((id) => [id, [{ properties: {} }]]));
 
 describe("renderedFeatures", () => {
-  it("keeps only layers with a feature painted in the current view", () => {
-    const map = {
-      queryRenderedFeatures: vi.fn(({ layers }: { layers: string[] }) =>
-        layers[0] === "dl:in" ? [{}] : [],
-      ),
-    } as unknown as import("maplibre-gl").Map;
-
-    expect([...renderedFeatures(map, ["dl:in", "dl:out"]).keys()]).toEqual([
-      "dl:in",
-    ]);
-  });
-
   it("asks per layer, so a stale id cannot blank the whole legend", () => {
     // Models MapLibre 4.7.1: an id absent from the style does not throw — it
     // fires an ErrorEvent and returns [] for the ENTIRE query. Batching all

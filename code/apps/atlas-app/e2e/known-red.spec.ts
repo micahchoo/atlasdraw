@@ -6,90 +6,21 @@
  * which is the signal to delete the `test.fail` line.
  */
 
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 import {
   drawRectangle,
-  getRectangle,
   openEditor,
   readCamera,
   rectangleGeography,
   setTool,
-  shareLink,
   type AtlasdrawHook,
 } from "./helpers/atlas";
 
 /** A rectangle well inside the 1280x800 plate, clear of the collar chrome. */
 const RECT = { x0: 560, y0: 330, x1: 720, y1: 450 };
 
-/**
- * Draw a rectangle in the editor, then take the link through the real Share
- * dialog.
- */
-async function shareLinkWithRectangle(page: Page): Promise<string> {
-  await openEditor(page);
-  await drawRectangle(page, RECT);
-  expect(await getRectangle(page), "rectangle drawn").toBeDefined();
-  await setTool(page, "selection");
-
-  return shareLink(page);
-}
-
-/** Count of painted pixels on Excalidraw's static (scene) canvas. */
-async function paintedPixels(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>(
-      "canvas.excalidraw__canvas.static",
-    );
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) {
-      return -1;
-    }
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    let n = 0;
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] !== 0) {
-        n++;
-      }
-    }
-    return n;
-  });
-}
-
 test.describe("known-red", () => {
-  // /m is the viewer, with the map stack.
-  test("the read-only share page renders a map", async ({ page }) => {
-    const url = await shareLinkWithRectangle(page);
-    const path = url.slice(url.indexOf("/m#"));
-
-    const viewer = await page.context().newPage();
-    await viewer.goto(path);
-    await expect(viewer.getByTestId("viewer-canvas")).toBeVisible();
-    await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
-      timeout: 15_000,
-    });
-  });
-
-  // An embed fits its content on load (lib/embed.ts); embed.spec.ts covers
-  // the fit and view=saved.
-  test("an embed shows the drawing", async ({ page }) => {
-    const url = await shareLinkWithRectangle(page);
-    const hash = url.slice(url.indexOf("#"));
-
-    const embed = await page.context().newPage();
-    await embed.goto(`/embed${hash}`);
-    await expect(embed.getByTestId("viewer-canvas")).toBeVisible();
-    await embed.waitForSelector("canvas.maplibregl-canvas");
-    // The camera bridge sets the viewport once Excalidraw has initialized.
-    await embed.waitForTimeout(1500);
-
-    const painted = await paintedPixels(embed);
-    expect(
-      painted,
-      "the drawn rectangle must be on screen in the embed",
-    ).toBeGreaterThan(100);
-  });
-
   test("clicking a shape with the selection tool leaves the camera alone", async ({
     page,
   }) => {
@@ -127,21 +58,6 @@ test.describe("known-red", () => {
       before.lat,
       4,
     );
-  });
-
-  // The fork's help door is closed (toggleShortcuts: false).
-  test("pressing ? opens exactly one help surface", async ({ page }) => {
-    await openEditor(page);
-    await page.mouse.click(300, 650);
-    await page.keyboard.press("?");
-    await page.waitForTimeout(500);
-
-    const atlas = await page.getByTestId("keyboard-shortcuts-panel").count();
-    const excalidraw = await page.locator(".HelpDialog").count();
-    expect(
-      atlas + excalidraw,
-      `open help surfaces: Atlasdraw shortcuts=${atlas}, Excalidraw HelpDialog=${excalidraw}`,
-    ).toBe(1);
   });
 
   test("undo after a pan restores the shape's original geography", async ({

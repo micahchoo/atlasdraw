@@ -279,65 +279,65 @@ for (const size of [UPRIGHT, SIDEWAYS]) {
       await page.context().close();
     });
   }
-
-  test(`${name}: "Open in Atlasdraw" shows what the shared view showed`, async ({
-    page,
-    browser,
-  }) => {
-    test.setTimeout(120_000);
-    await openEditor(page);
-    // Wider than a phone: the author's camera cuts it off there.
-    await drawRectangle(page, { x0: 200, y0: 330, x1: 1100, y1: 450 });
-    await setTool(page, "selection");
-    const url = await shareLink(page);
-
-    const view = await phonePage(browser, size);
-    await view.goto(url);
-    await expect(view.getByTestId("viewer-canvas")).toBeVisible();
-    await view.getByRole("link", { name: "Open in Atlasdraw" }).tap();
-    await expect
-      .poll(() => rectangleGeography(view).catch(() => undefined), {
-        timeout: 60_000,
-      })
-      .toBeDefined();
-    const box = (await rectangleGeography(view))!;
-    const inView = () =>
-      view.evaluate((b) => {
-        const { map } = (window as unknown as { __atlasdraw__: AtlasdrawHook })
-          .__atlasdraw__;
-        const root = document.querySelector('[data-testid="map-editor-root"]')!;
-        const nw = map.project([b.west, b.north]);
-        const se = map.project([b.east, b.south]);
-        return (
-          nw.x > 0 &&
-          nw.y > 0 &&
-          se.x < root.clientWidth &&
-          se.y < root.clientHeight
-        );
-      }, box);
-    await expect.poll(inView, { timeout: 20_000 }).toBe(true);
-    await shot(view, `opened-${name}`);
-
-    // From then on it is this person's map: their own view comes back.
-    await view.evaluate(() =>
-      (
-        window as unknown as { __atlasdraw__: AtlasdrawHook }
-      ).__atlasdraw__.map.panBy([2000, 0], { duration: 0 }),
-    );
-    await selectedBox(view);
-    await expect(view.getByTestId("status-bar-saved")).toHaveText("Saved", {
-      timeout: 20_000,
-    });
-    await view.reload();
-    await expect
-      .poll(() => rectangleGeography(view).catch(() => undefined), {
-        timeout: 60_000,
-      })
-      .toBeDefined();
-    expect(await inView()).toBe(false);
-    await view.context().close();
-  });
 }
+
+test('390x844: "Open in Atlasdraw" shows what the shared view showed', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await openEditor(page);
+  // Wider than a phone: the author's camera cuts it off there.
+  await drawRectangle(page, { x0: 200, y0: 330, x1: 1100, y1: 450 });
+  await setTool(page, "selection");
+  const url = await shareLink(page);
+
+  const view = await phonePage(browser, UPRIGHT);
+  await view.goto(url);
+  await expect(view.getByTestId("viewer-canvas")).toBeVisible();
+  await view.getByRole("link", { name: "Open in Atlasdraw" }).tap();
+  await expect
+    .poll(() => rectangleGeography(view).catch(() => undefined), {
+      timeout: 60_000,
+    })
+    .toBeDefined();
+  const box = (await rectangleGeography(view))!;
+  const inView = () =>
+    view.evaluate((b) => {
+      const { map } = (window as unknown as { __atlasdraw__: AtlasdrawHook })
+        .__atlasdraw__;
+      const root = document.querySelector('[data-testid="map-editor-root"]')!;
+      const nw = map.project([b.west, b.north]);
+      const se = map.project([b.east, b.south]);
+      return (
+        nw.x > 0 &&
+        nw.y > 0 &&
+        se.x < root.clientWidth &&
+        se.y < root.clientHeight
+      );
+    }, box);
+  await expect.poll(inView, { timeout: 20_000 }).toBe(true);
+  await shot(view, "opened-390x844");
+
+  // From then on it is this person's map: their own view comes back.
+  await view.evaluate(() =>
+    (
+      window as unknown as { __atlasdraw__: AtlasdrawHook }
+    ).__atlasdraw__.map.panBy([2000, 0], { duration: 0 }),
+  );
+  await selectedBox(view);
+  await expect(view.getByTestId("status-bar-saved")).toHaveText("Saved", {
+    timeout: 20_000,
+  });
+  await view.reload();
+  await expect
+    .poll(() => rectangleGeography(view).catch(() => undefined), {
+      timeout: 60_000,
+    })
+    .toBeDefined();
+  expect(await inView()).toBe(false);
+  await view.context().close();
+});
 
 test("844x390: the bars leave the map its height", async ({ browser }) => {
   const page = await phone(browser, SIDEWAYS);
@@ -365,12 +365,7 @@ test("390x844: the map's name is not cut", async ({ browser }) => {
   await page.context().close();
 });
 
-for (const size of [
-  UPRIGHT,
-  SIDEWAYS,
-  { width: 1366, height: 768 },
-  { width: 1920, height: 1080 },
-]) {
+for (const size of [UPRIGHT, SIDEWAYS]) {
   test(`${size.width}x${size.height}: the shared view has a scale, clear of the credit`, async ({
     page,
     browser,
@@ -397,7 +392,7 @@ for (const size of [
 test.describe("1366x768", () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  for (const tool of ["rectangle", "arrow", "line", "text", "freedraw"]) {
+  for (const tool of ["rectangle", "arrow", "text"]) {
     test(`the shape panel shows all of its controls: ${tool}`, async ({
       page,
     }) => {

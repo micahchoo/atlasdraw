@@ -11,6 +11,9 @@
 // The import worker has a budget too: every import downloads it, and one
 // static import of a parser library puts that library back in it.
 //
+// It also fails when a chunk imports the page entry: see
+// chunksThatImportTheEntry.
+//
 // BUDGETS is the measured size plus a margin, not the product target. The
 // targets are from the first PRD: the editor under 800 KB gzip, the embed about
 // 120 KB. Lower a budget when a split lands; never raise one to make a red
@@ -20,7 +23,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { checkBudgets, routePayload } from "../src/lib/bootPayload.ts";
+import {
+  checkBudgets,
+  chunksThatImportTheEntry,
+  routePayload,
+} from "../src/lib/bootPayload.ts";
 
 import type { Manifest } from "../src/lib/bootPayload.ts";
 
@@ -60,9 +67,12 @@ const KB = 1024;
 // a debug class and the text of features that are gone. Editor 921 KB to
 // 914 KB, viewer 579 KB to 578 KB. The editor's margin is smaller than the
 // icons, so they fail if they come back.
+// Lowered 2026-12-27: the schemas are zod/mini, not zod (17 KB in both).
+// Editor 916 KB to 899 KB, viewer 579 KB to 562 KB. The margins are about
+// 5 KB, so zod fails if it comes back.
 const BUDGETS: Record<string, number> = {
-  editor: 917 * KB,
-  viewer: 588 * KB,
+  editor: 905 * KB,
+  viewer: 567 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };
@@ -109,5 +119,14 @@ for (const r of rows) {
 }
 if (rows.some((r) => !r.pass)) {
   console.error("\nA size is over its budget.");
+  process.exit(1);
+}
+
+const renamed = chunksThatImportTheEntry(manifest);
+if (renamed.length > 0) {
+  console.error(
+    `\n${renamed.length} chunks import the page entry, so each deploy renames ` +
+      `them (stableChunks in vite.config.ts):\n  ${renamed.join("\n  ")}`,
+  );
   process.exit(1);
 }

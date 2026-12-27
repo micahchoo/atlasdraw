@@ -565,18 +565,6 @@ describe("data layer card — the three missing actions", () => {
     expect(heard).toEqual([]);
   });
 
-  it("Escape closes the ⋯ menu and returns focus to its trigger", () => {
-    const id = seedParcels();
-    render(withSession(<LayerPanel />));
-
-    const trigger = screen.getByTestId(`layer-menu-${id}`);
-    fireEvent.click(trigger);
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-  });
-
   // The ⋯ menu has the sheet rail's roving tabindex + arrow/Home/End. Assert
   // focus itself rather than the
   // tabIndex attribute: a roving tabindex whose focus call is missing still

@@ -245,6 +245,72 @@ test("the basemap comes back after a lost WebGL context with no network", async 
   await expect.poll(water).toBeGreaterThan(0);
 });
 
+/**
+ * The browser keeps the tile index between visits, and MapLibre reports a 404
+ * as a tile that came. So if the host takes a release away, the map is blank
+ * with no error, unless the app sees that the tile is empty. A safeguard: in
+ * December 2026 OpenFreeMap answered for old releases with its present tiles.
+ */
+test("a later visit draws the streets when the host took the old tiles away", async ({
+  page,
+}) => {
+  let release = "old";
+  let indexes = 0;
+  await page.route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/planet") {
+      indexes++;
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/${release}/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (pathname.startsWith(`/${release}/`)) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return pathname.endsWith(".pbf")
+      ? route.fulfill({ status: 404 })
+      : route.abort();
+  });
+  const water = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __atlasdraw__: {
+              map: {
+                queryRenderedFeatures(): Array<{ sourceLayer?: string }>;
+              };
+            };
+          }
+        ).__atlasdraw__.map
+          .queryRenderedFeatures()
+          .filter((f) => f.sourceLayer === "water").length,
+    );
+  await openEditor(page);
+  await expect.poll(water).toBeGreaterThan(0);
+
+  // The old release is still there: no new index.
+  indexes = 0;
+  await page.reload();
+  await page.waitForFunction(() => "__atlasdraw__" in window);
+  await expect.poll(water).toBeGreaterThan(0);
+  expect(indexes).toBe(0);
+
+  release = "new";
+  await page.reload();
+  await page.waitForFunction(() => "__atlasdraw__" in window);
+  await expect.poll(water).toBeGreaterThan(0);
+  expect(indexes).toBe(1);
+});
+
 /** The same square of water, and a bus stop, whose icon is in the sprite. */
 const BUS_STOP_TILE = Buffer.concat([
   WATER_TILE,
@@ -493,4 +559,52 @@ test("a pin of the empty map does not ask the bundled basemap for its font", asy
   // The pin has its name in the new basemap's own font.
   await expect.poll(() => fonts.join()).toContain("Noto Sans Medium");
   expect(fonts.join()).not.toContain("Noto Sans Bold");
+});
+
+/** Without streets, the place in a shared map cannot be recognized. */
+test("the editor, the viewer and the embed say that the streets are missing, until they are back", async ({
+  page,
+}) => {
+  let up = false;
+  await page.context().route(`${REMOTE_BASEMAP}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (up && pathname === "/planet") {
+      return route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: [`${REMOTE_BASEMAP}/test/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      });
+    }
+    if (up && pathname.startsWith("/test/")) {
+      return route.fulfill({
+        contentType: "application/x-protobuf",
+        body: WATER_TILE,
+      });
+    }
+    return route.abort();
+  });
+  const words = /The street map did not load/;
+
+  await openEditor(page);
+  await expect(page.getByText(words)).toBeVisible({ timeout: 20_000 });
+  const hash = new URL(await shareLink(page)).hash;
+
+  const viewer = await page.context().newPage();
+  await viewer.setViewportSize({ width: 390, height: 800 });
+  await viewer.goto(`/m${hash}`);
+  await expect(viewer.getByText(words)).toBeVisible({ timeout: 20_000 });
+  await viewer.screenshot({ path: test.info().outputPath("viewer.png") });
+
+  const embed = await page.context().newPage();
+  await embed.goto(`/embed${hash}`);
+  await expect(embed.getByText(words)).toBeVisible({ timeout: 20_000 });
+
+  up = true;
+  for (const each of [page, viewer, embed]) {
+    await each.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(each.getByText(words)).toHaveCount(0, { timeout: 20_000 });
+  }
 });

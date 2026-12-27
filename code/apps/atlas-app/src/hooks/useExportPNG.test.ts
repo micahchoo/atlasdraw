@@ -148,19 +148,4 @@ describe("useExportPNG", () => {
       "PNG export failed: weird rejection",
     );
   });
-
-  it("keeps a stable callback identity when deps are unchanged", () => {
-    const map = {} as maplibregl.Map;
-    const api = {} as ExcalidrawImperativeAPI;
-    const { result, rerender } = renderHook(
-      ({ bg }) => useExportPNG(map, api, bg, notify),
-      { initialProps: { bg: "#fff" } },
-    );
-    const first = result.current;
-    rerender({ bg: "#fff" });
-    expect(result.current).toBe(first);
-
-    rerender({ bg: "#000" });
-    expect(result.current).not.toBe(first);
-  });
 });

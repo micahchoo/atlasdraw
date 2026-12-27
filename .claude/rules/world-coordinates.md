@@ -46,7 +46,8 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   pixels (stroke, font, default circle) is multiplied by
   `sceneUnitsPerPixel(frame, zoom)` at creation, and the element records that
   number as `customData.atlas.unit`. The fork draws arrowheads, dashes, rough
-  jitter, the adaptive corner radius and cache padding in it
+  jitter, the adaptive corner radius, an elbow arrow's corner radius (drawn
+  and hit-tested) and cache padding in it
   (`element/src/atlasStyleUnit.ts`), and makes a pattern fill at that size
   and scales it up (`element/src/shape.ts`): roughjs scans one scene unit at
   a time, which took seconds at a low zoom. A creation path that skips the unit

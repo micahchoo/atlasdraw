@@ -142,6 +142,32 @@ describe("a page that is left before its save finishes", () => {
     expect(await record()).toBeUndefined();
   });
 
+  it("a map whose photo was already missing is saved too", async () => {
+    const a = await openPage();
+    a.store.keep({
+      ...map("no photo", day(2)),
+      scene: [
+        {
+          id: "img",
+          type: "image",
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          version: 1,
+          versionNonce: 1,
+          isDeleted: false,
+          fileId: "gone",
+        },
+      ] as unknown as AtlasdrawDocument["scene"],
+    });
+
+    const b = await openPage();
+
+    expect(b.doc?.scene).toHaveLength(1);
+    expect(await record()).toBeUndefined();
+  });
+
   it("a first visit: the map was never saved, and is there", async () => {
     const a = await openPage();
     a.store.keep(map("first map", day(2)));
@@ -222,9 +248,82 @@ describe("a page that is left before its save finishes", () => {
     expect(await record()).toBeUndefined();
   });
 
-  it("keep before the browser's storage is open does nothing and does not throw", () => {
+  it("the browser's storage is not open yet: the drawing is there on the next load", async () => {
     const store = createPersistenceStore({ dbName, locks, tabStorage: null });
-    expect(() => store.keep(map("x", day(2)))).not.toThrow();
+    store.keep(map("x", day(2)));
+
+    expect((await openPage()).doc?.manifest.title).toBe("x");
+  });
+});
+
+describe("the database write of a page that is left is dropped with it", () => {
+  /** The browser aborted the write: the record is not there. */
+  const dropWrite = () =>
+    raw((db) => db.delete("state", `pending:${ID}`)).then(() =>
+      raw((db) => db.delete("state", "lastOpened")),
+    );
+
+  it("a first map with a data layer is there on the next load, whole, and once", async () => {
+    const a = await openPage();
+    const layer = { type: "FeatureCollection" as const, features: [] };
+    const entry: AtlasdrawDocument["manifest"]["layers"][number] = {
+      kind: "data",
+      id: "dl:wells",
+      label: "Wells",
+      visible: true,
+      featureCount: 0,
+      style: {},
+      source: "data/layer-dl:wells.geojson",
+    };
+    const first = map("first map", day(2));
+    a.store.keep({
+      ...first,
+      manifest: { ...first.manifest, layers: [entry] },
+      layers: new Map([[entry.id, layer]]),
+    });
+    await dropWrite();
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("first map");
+    expect(b.doc?.layers.get(entry.id)).toEqual(layer);
+    await b.store.remove(ID);
+    expect((await openPage()).doc).toBeNull();
+  });
+
+  it("an earlier leave was written: the later one opens", async () => {
+    const a = await openPage();
+    a.store.keep(map("one edit", day(2)));
+    const earlier = await record();
+    a.store.keep(map("two edits", day(3)));
+    await raw((db) => db.put("state", earlier, `pending:${ID}`));
+
+    expect((await openPage()).doc?.manifest.title).toBe("two edits");
+  });
+
+  it("the page lived on and saved, or the map was deleted: the old edit does not come back", async () => {
+    const a = await openPage();
+    a.store.keep(map("edit", day(2)));
+    await a.store.save(map("saved", day(3)));
+    expect((await openPage()).doc?.manifest.title).toBe("saved");
+
+    a.store.keep(map("edit", day(4)));
+    await a.store.remove(ID);
+    expect((await openPage()).doc).toBeNull();
+  });
+
+  it("another tab saved since: its map stays, and the edit becomes a map of its own", async () => {
+    const a = await openPage();
+    await a.store.save(map("Plan", day(2)));
+    const b = await openPage();
+    await b.store.save(map("Plan", day(3)));
+    a.store.keep(map("Plan", day(4)));
+    await dropWrite();
+
+    const c = await openPage();
+
+    expect(await titles(c.store)).toEqual(["Plan", "Plan 2"]);
+    expect((await c.store.read(ID))?.manifest.updatedAt).toBe(day(3));
   });
 });
 

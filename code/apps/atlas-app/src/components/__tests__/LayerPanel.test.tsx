@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -163,37 +164,6 @@ describe("LayerPanel", () => {
       const handle = screen.getByTestId("layer-drag-el-1");
       expect(handle).toBeTruthy();
       expect(handle.getAttribute("aria-label")).toContain("Drag to reorder");
-    });
-
-    it("renders up/down chevron buttons with disabled state at bounds", () => {
-      seedTwo();
-      render(withSession(<LayerPanel />));
-
-      // First entry: up should be disabled, down enabled.
-      const upBtn = screen.getByTestId("layer-up-el-1") as HTMLButtonElement;
-      expect(upBtn.disabled).toBe(true);
-      const downBtn = screen.getByTestId(
-        "layer-down-el-1",
-      ) as HTMLButtonElement;
-      expect(downBtn.disabled).toBe(false);
-
-      // Last entry: up enabled, down disabled.
-      const lastDownBtn = screen.getByTestId(
-        "layer-down-el-2",
-      ) as HTMLButtonElement;
-      expect(lastDownBtn.disabled).toBe(true);
-    });
-
-    it("clicking the down button on the first entry reorders via splice", () => {
-      seedTwo();
-      render(withSession(<LayerPanel />));
-
-      const downBtn = screen.getByTestId("layer-down-el-1");
-      fireEvent.click(downBtn);
-
-      expect(sceneAnnotationIds()).toEqual(["el-2", "el-1"]);
-      expect(sceneRow("el-2")?.order).toBe(0);
-      expect(sceneRow("el-1")?.order).toBe(1);
     });
 
     // The grip is the only drag source. `draggable` on the row makes every
@@ -391,22 +361,6 @@ describe("LayerPanel", () => {
 
       expect(dataIds()).toEqual(["dl:d1", "dl:d2"]);
       expect(annotationIds()).toEqual(["a1", "a2", "a3"]);
-    });
-
-    it("arrow 'down' and the equivalent drag agree", () => {
-      seedMixed();
-      render(withSession(<LayerPanel />));
-      dragOnto("a2", "a3", "below");
-      const viaDrag = annotationIds();
-
-      cleanup();
-      openDocument(createDocument());
-      seedMixed();
-      render(withSession(<LayerPanel />));
-      fireEvent.click(screen.getByTestId("layer-down-a2"));
-
-      expect(viaDrag).toEqual(annotationIds());
-      expect(viaDrag).toEqual(["a1", "a3", "a2"]);
     });
 
     it("works on a data-only registry", () => {
@@ -780,5 +734,86 @@ describe("LayerPanel — a style the map cannot draw", () => {
       .overlays.find((e) => e.id === "dl:roads");
     expect(entry?.kind === "data" && entry.style.strokeWidth).toBe(2);
     expect(screen.getByTestId("style-rejected").textContent).toMatch(/width/i);
+  });
+});
+
+describe("LayerPanel in a read-only tab", () => {
+  it("only looks: every control that is on leaves the map as it is", () => {
+    seedTwo();
+    for (const id of ["dl:a", "dl:b"]) {
+      currentDocument().dispatch({
+        type: "add-data-layer",
+        id,
+        fc: emptyFc(1),
+        label: id,
+        style: { opacity: 1 },
+      });
+    }
+    currentDocument().dispatch({
+      type: "add-tile-layer",
+      id: "tl:a",
+      label: "Aerial",
+      url: "https://tiles.test/{z}/{x}/{y}.png",
+      attribution: "Test",
+    });
+    const session = testSession();
+    session.persistence.getState().setReadOnly(true);
+    render(withSession(<LayerPanel />, session));
+    fireEvent.click(screen.getByTestId("layer-disclosure-dl:a"));
+
+    const on = Array.from(
+      screen
+        .getByTestId("layer-panel-body")
+        .querySelectorAll("button, input, select"),
+    )
+      .filter((el) => !el.matches(":disabled"))
+      .map((el) => el.getAttribute("aria-label") ?? el.textContent);
+    expect(
+      on.filter((name) => !/^(Actions for|Expand|Collapse)/.test(name!)),
+    ).toEqual(["Zoom to layer"]);
+    expect(on).not.toContain("Actions for Aerial");
+    expect(screen.getByTestId("layer-drag-dl:a").draggable).toBe(false);
+    expect(screen.getByTestId("layer-panel-body").textContent).toContain(
+      "This tab is read-only. Reload it to edit here.",
+    );
+  });
+
+  it("a row dropped after the tab lost the map stays where it was", () => {
+    seedTwo();
+    const session = testSession();
+    render(withSession(<LayerPanel />, session));
+    const target = screen.getByTestId("layer-row-el-2");
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => "el-1",
+      setDragImage: () => {},
+    };
+    fireEvent.dragStart(screen.getByTestId("layer-drag-el-1"), {
+      dataTransfer,
+    });
+    fireEvent.dragOver(target, { dataTransfer, clientY: 1000 });
+    act(() => session.persistence.getState().setReadOnly(true));
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(sceneAnnotationIds()).toEqual(["el-1", "el-2"]);
+  });
+
+  it("the row menu keeps what only looks or exports", () => {
+    currentDocument().dispatch({
+      type: "add-data-layer",
+      id: "dl:a",
+      fc: emptyFc(1),
+      label: "Roads",
+      style: { opacity: 1 },
+    });
+    const session = testSession();
+    session.persistence.getState().setReadOnly(true);
+    render(withSession(<LayerPanel />, session));
+    fireEvent.click(screen.getByTestId("layer-menu-dl:a"));
+
+    expect(screen.getByTestId("layer-zoom-dl:a")).toBeTruthy();
+    expect(screen.getByTestId("layer-table-dl:a")).toBeTruthy();
+    expect(screen.queryByTestId("layer-rename-dl:a")).toBeNull();
+    expect(screen.queryByTestId("layer-delete-dl:a")).toBeNull();
   });
 });

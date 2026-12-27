@@ -14,6 +14,7 @@
 //                                         "Untitled map" — clearing the
 //                                         box is how you retype, not how you
 //                                         throw the name away
+//   read-only tab                       → the name is text, not a field
 //
 // A committed rename is a `rename-document` command on the open document. It
 // raises the document's revision, and that marks the document dirty.
@@ -22,15 +23,22 @@ import React, { useCallback, useState } from "react";
 
 import { useCommitOnLeave } from "../hooks/useCommitOnLeave";
 import { dispatch, useDocument } from "../state/document";
+import { READ_ONLY_REASON } from "../state/persistenceState";
 
 import styles from "../styles/CollarShell.module.css";
 
-export function SheetNameField() {
+export function SheetNameField({ readOnly = false }: { readOnly?: boolean }) {
   const title = useDocument((s) => s.title);
 
   // `null` means "not editing" — distinct from "editing an empty string",
   // which is a state the user can legitimately be in mid-edit.
   const [draft, setDraft] = useState<string | null>(null);
+
+  // Another tab took the map: the typed name must not come back on the next
+  // map this tab opens. Set in render, so no frame shows the field.
+  if (readOnly && draft !== null) {
+    setDraft(null);
+  }
 
   const commit = useCallback(() => {
     if (draft === null) {
@@ -59,7 +67,8 @@ export function SheetNameField() {
         type="button"
         className={styles.sheetName}
         data-testid="collar-sheet-name"
-        title="Rename this map"
+        disabled={readOnly}
+        title={readOnly ? READ_ONLY_REASON : "Rename this map"}
         onClick={() => setDraft(title)}
       >
         {title}

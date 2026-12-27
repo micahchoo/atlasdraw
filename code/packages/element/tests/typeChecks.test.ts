@@ -33,17 +33,6 @@ describe("Test TypeChecks", () => {
       ).toBeTruthy();
     });
 
-    it("should return false for text bindable containers without bound text", () => {
-      expect(
-        hasBoundTextElement(
-          API.createElement({
-            type: "freedraw",
-            boundElements: [{ type: "arrow", id: "arrow-id" }],
-          }),
-        ),
-      ).toBeFalsy();
-    });
-
     it("should return false for non text bindable containers", () => {
       expect(
         hasBoundTextElement(

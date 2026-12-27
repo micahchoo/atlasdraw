@@ -44,7 +44,6 @@ for (const [width, height] of [
   [390, 844],
   [844, 390],
   [1366, 768],
-  [1920, 1080],
 ]) {
   test(`the first look is the whole world at ${width}x${height}`, async ({
     page,

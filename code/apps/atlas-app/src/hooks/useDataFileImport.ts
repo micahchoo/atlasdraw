@@ -18,7 +18,7 @@
 //
 // An import belongs to the map it was started in. An address lookup can take
 // minutes, and the user can open another map meanwhile: then the import
-// stops, and no more addresses are sent.
+// stops, and no more addresses are sent. A read-only tab imports nothing.
 
 import { useCallback, useEffect } from "react";
 
@@ -35,6 +35,8 @@ import {
   SUPPORTED_FORMATS,
   type ImportFormat,
 } from "../lib/importFormat";
+
+import { READ_ONLY_REASON } from "../state/persistenceState";
 
 import { importFileOffThread, isImportCancelled } from "../lib/importClient";
 import { computeFeatureCollectionBounds } from "../lib/fitMapToContent";
@@ -144,6 +146,8 @@ export function useDataFileImport(
   ask?: (question: Question) => Promise<boolean>,
   /** Calls back when the user opens another map, until unsubscribed. */
   onMapLeft?: (listener: () => void) => () => void,
+  /** True while this tab must not change the map: another tab holds it. */
+  isReadOnly?: () => boolean,
 ): UseDataFileImportResult {
   const toast = useToast();
 
@@ -186,7 +190,10 @@ export function useDataFileImport(
     [toast],
   );
 
-  /** Import one file. False when the user left the map before it was in. */
+  /**
+   * Import one file. False when the user left the map, or another tab took
+   * it, before it was in.
+   */
   const runOne = useCallback(
     async (
       file: File,
@@ -208,12 +215,12 @@ export function useDataFileImport(
         if (!yes) {
           return true;
         }
-        if (left.aborted) {
+        if (left.aborted || isReadOnly?.()) {
           return false;
         }
         outcome = await attempt(file, format, left, lookup);
       }
-      if (left.aborted) {
+      if (left.aborted || isReadOnly?.()) {
         return false;
       }
       if (!outcome) {
@@ -240,6 +247,7 @@ export function useDataFileImport(
       }
 
       let features = 0;
+      let dropped = 0;
       let box: LngLatBox | null = null;
       for (const layer of outcome.layers) {
         box = union(box, computeFeatureCollectionBounds(layer.fc));
@@ -254,21 +262,30 @@ export function useDataFileImport(
           },
         });
         features += layer.fc.features.length;
+        dropped += layer.droppedCount;
       }
       const asLayers =
         outcome.layers.length > 1 ? ` as ${outcome.layers.length} layers` : "";
       const converted = outcome.reprojectedFrom
         ? `, converted from ${outcome.reprojectedFrom} to longitude and latitude`
         : "";
-      toast.success(
-        `${file.name}: ${features} ${
-          features === 1 ? "place" : "places"
-        } imported${asLayers}${converted}`,
-      );
+      const imported = `${file.name}: ${features} ${
+        features === 1 ? "place" : "places"
+      } imported${asLayers}${converted}`;
+      if (dropped > 0) {
+        const record = format === "csv" ? "row" : "item";
+        toast.warning(
+          `${imported}. ${dropped} ${
+            dropped === 1 ? record : `${record}s`
+          } had no place on the map.`,
+        );
+      } else {
+        toast.success(imported);
+      }
       onImported?.(box);
       return true;
     },
-    [addDataLayer, addRasterLayer, ask, attempt, onImported, toast],
+    [addDataLayer, addRasterLayer, ask, attempt, isReadOnly, onImported, toast],
   );
 
   /** Import files one after another, so two large parses never overlap. */
@@ -281,6 +298,7 @@ export function useDataFileImport(
         for (const { file, format } of files) {
           if (
             left.signal.aborted ||
+            isReadOnly?.() ||
             !(await runOne(file, format, left.signal))
           ) {
             stopped.push(file.name);
@@ -295,11 +313,15 @@ export function useDataFileImport(
             stopped.length === 1
               ? `${stopped[0]} was`
               : `${stopped.length} files were`
-          } not imported: you opened another map`,
+          } not imported${
+            isReadOnly?.()
+              ? `. ${READ_ONLY_REASON}`
+              : ": you opened another map"
+          }`,
         );
       }
     },
-    [onMapLeft, runOne, toast],
+    [isReadOnly, onMapLeft, runOne, toast],
   );
 
   const importFile = useCallback(

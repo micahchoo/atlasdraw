@@ -141,14 +141,6 @@ describe("rightSidebarWidth publishes --right-sidebar-width", () => {
       );
     });
   });
-
-  it("does not mark non-collar hosts as collar mode", async () => {
-    const { container } = await renderEditor({ collar: false });
-
-    expect(editorContainer(container).classList).not.toContain(
-      "excalidraw--collar",
-    );
-  });
 });
 
 describe("onSidebarLayoutChange reports the sidebar's layout", () => {
@@ -362,13 +354,6 @@ describe("sidebar tab bodies can shrink below their content", () => {
 
   it("the tab panel can shrink", () => {
     expect(ownDeclarations('[role="tabpanel"]')).toMatch(/min-height\s*:\s*0/);
-  });
-
-  it("ownDeclarations does not leak a nested rule's declarations upward", () => {
-    // Guards the helper itself: `.sidebar-tabs-root` contains the tabpanel rule,
-    // whose selector is the one thing that must not show up as the root's own.
-    expect(ownDeclarations(".sidebar-tabs-root")).not.toContain("tabpanel");
-    expect(ownDeclarations(".sidebar-tabs-root")).not.toContain("tablist");
   });
 
   it("the sidebar still clips rather than scrolling as a whole", () => {

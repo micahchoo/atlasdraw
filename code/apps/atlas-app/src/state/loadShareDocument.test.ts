@@ -184,4 +184,15 @@ describe("loadShareDocument", () => {
       message: expect.stringMatching(/damaged or was cut short/),
     });
   });
+
+  it.each(["v4:AAAA", "v12:AAAA"])(
+    "says that a newer version made the link: %s",
+    async (link) => {
+      expect(await loadShareDocument(link)).toEqual({
+        kind: "error",
+        message:
+          "A newer version of Atlasdraw made this link. Reload the page.",
+      });
+    },
+  );
 });

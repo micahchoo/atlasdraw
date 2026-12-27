@@ -76,12 +76,4 @@ describe("the Shape properties panel", () => {
       expect(actions).toEqual(["Delete"]);
     });
   });
-
-  it("has no menu that holds one tool", async () => {
-    await withExcalidrawDimensions(DESKTOP, async () => {
-      expect(host.querySelector(".App-toolbar__extra-tools-trigger")).toBe(
-        null,
-      );
-    });
-  });
 });

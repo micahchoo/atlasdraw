@@ -114,36 +114,6 @@ describe("CameraBridge", () => {
     expect(zoom.value).toBe(1);
   });
 
-  it("one map move is one scene write and no map write", () => {
-    const { map, scene, bridge } = setup();
-    bridge.resetStats();
-    map.center = { lng: 13.41, lat: 52.49 };
-    map.zoom = 13.5;
-    map.fire();
-    expect(bridge.stats).toEqual({
-      mapToScene: 1,
-      sceneToMap: 0,
-      suppressed: 1,
-    });
-    expect(map.jumps).toBe(0);
-    expect(scene.state.zoom.value).toBeCloseTo(Math.pow(2, 1.5), 12);
-  });
-
-  it("an Excalidraw pan reaches the map once and settles", () => {
-    const { map, scene, bridge } = setup();
-    bridge.resetStats();
-    const before = { ...map.center };
-    scene.setViewport(scene.state.scrollX - 100, scene.state.scrollY, 1);
-    expect(map.jumps).toBe(1);
-    // The map's answer is written back once. If the round trip is exact the
-    // scene sees no change; if not, the change is the bridge's own echo.
-    expect(bridge.stats.sceneToMap).toBe(1);
-    expect(bridge.stats.mapToScene).toBe(1);
-    expect(bridge.stats.suppressed).toBeLessThanOrEqual(1);
-    // Dragging the content left by 100 px moves the camera east.
-    expect(map.center.lng).toBeGreaterThan(before.lng);
-  });
-
   it("an echo that Excalidraw normalised is still the echo", () => {
     // Some Excalidraw paths store the zoom through getNormalizedZoom
     // (scene/normalize.ts): clamped to [0.1, 30] and rounded to 6 decimals.

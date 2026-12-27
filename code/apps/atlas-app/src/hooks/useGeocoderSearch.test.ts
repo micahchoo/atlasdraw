@@ -21,6 +21,15 @@ function makeMap(): maplibregl.Map {
   return {
     getCenter: () => ({ lng: 77.5946, lat: 12.9716 }),
     getZoom: () => 15.3,
+    getStyle: () => ({
+      sources: {
+        streets: {
+          type: "vector",
+          tiles: ["https://tiles.example.org/{z}/{x}/{y}.pbf"],
+          maxzoom: 14,
+        },
+      },
+    }),
   } as unknown as maplibregl.Map;
 }
 
@@ -192,5 +201,54 @@ describe("useGeocoderSearch — streets", () => {
     act(() => result.current.setQuery("mg road"));
 
     expect(result.current.searchStreets).toBeNull();
+  });
+});
+
+describe("useGeocoderSearch — the street tile of the first result", () => {
+  const near = hit({ label: "Rossio", lng: -9.1393, lat: 38.7139, zoom: 17 });
+  const far = hit({ label: "Rossio", lng: -8.6, lat: 41.1, zoom: 17 });
+  let asked: { url: string; signal: AbortSignal }[];
+
+  beforeEach(() => {
+    asked = [];
+    vi.stubGlobal("fetch", (url: string, { signal }: RequestInit) => {
+      asked.push({ url, signal: signal! });
+      return new Promise(() => {});
+    });
+    search.mockResolvedValue([near]);
+    source.streets = { search: async () => [near, far] };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "connection");
+  });
+
+  const searchStreets = async () => {
+    const map = makeMap();
+    const { result } = renderHook(() => useGeocoderSearch(map, source));
+    await act(async () => result.current.setQuery("rossio"));
+    // The words stay in the page while the user types.
+    expect(asked).toEqual([]);
+    await act(async () => result.current.searchStreets!());
+    expect(result.current.results).toEqual([near, far]);
+    return result;
+  };
+
+  it("is asked for before the pick, and stops when the box is left", async () => {
+    const result = await searchStreets();
+    expect(asked.map((a) => a.url)).toEqual([
+      "https://tiles.example.org/14/7776/6278.pbf",
+    ]);
+    act(() => result.current.reset());
+    expect(asked[0].signal.aborted).toBe(true);
+  });
+
+  it("is not asked for when the browser saves data", async () => {
+    Object.defineProperty(navigator, "connection", {
+      value: { saveData: true },
+      configurable: true,
+    });
+    await searchStreets();
+    expect(asked).toEqual([]);
   });
 });

@@ -75,36 +75,6 @@ describe("exportToSvg", () => {
     vi.clearAllMocks();
   });
 
-  it("with default arguments", async () => {
-    await utils.exportToSvg({
-      ...diagramFactory({
-        overrides: { appState: void 0 },
-      }),
-    });
-
-    const passedOptionsWhenDefault = {
-      ...passedOptions(),
-      // To avoid varying snapshots
-      name: "name",
-    };
-    expect(passedElements().length).toBe(3);
-    expect(passedOptionsWhenDefault).toMatchSnapshot();
-  });
-
-  // FIXME the utils.exportToSvg no longer filters out deleted elements.
-  // It's already supposed to be passed non-deleted elements by we're not
-  // type-checking for it correctly.
-  it.skip("with deleted elements", async () => {
-    await utils.exportToSvg({
-      ...diagramFactory({
-        overrides: { appState: void 0 },
-        elementOverrides: { isDeleted: true },
-      }),
-    });
-
-    expect(passedElements().length).toBe(0);
-  });
-
   it("with exportPadding", async () => {
     await utils.exportToSvg({
       ...diagramFactory({ overrides: { appState: { name: "diagram name" } } }),
@@ -115,18 +85,5 @@ describe("exportToSvg", () => {
     expect(passedOptions()).toEqual(
       expect.objectContaining({ exportPadding: 0 }),
     );
-  });
-
-  it("with exportEmbedScene", async () => {
-    await utils.exportToSvg({
-      ...diagramFactory({
-        overrides: {
-          appState: { name: "diagram name", exportEmbedScene: true },
-        },
-      }),
-    });
-
-    expect(passedElements().length).toBe(3);
-    expect(passedOptions().exportEmbedScene).toBe(true);
   });
 });

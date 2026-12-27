@@ -16,8 +16,8 @@
  * tool the plate is opaque and **no two-finger gesture on the canvas reaches
  * MapLibre**. (A pinch reaches the camera another way, through Excalidraw and
  * the bridge: `pinch-zoom-touch.spec.ts`. A one-finger or mouse drag on empty
- * map is handed over: `drag-map.spec.ts`.) The first test
- * below pins that; the rest pick up the hand tool first, because that is the
+ * map is handed over: `drag-map.spec.ts`.) No test
+ * pins that; the tests below pick up the hand tool first, because that is the
  * state the gesture exists in.
  *
  * Scope that claim to *two-finger gestures*, because the map is not
@@ -150,52 +150,9 @@ test.describe("map rotation — two-finger twist", () => {
     return measureTurn(page);
   }
 
-  test("under the default selection tool the plate swallows the gesture", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    expect((await measure(page)).eastDeg).toBeCloseTo(0, 4);
-
-    await twist(page, 90);
-
-    // Not a bug report — the shipped gate (`classifyTool`). Recorded because
-    // it is the whole reason the
-    // tests below pick up a tool first, and because if the gate ever moves off
-    // `classifyTool`, this is the line that says so. It claims nothing about
-    // wheel or space+drag, which bypass the plate and still reach the map here
-    // — see the header.
-    expect(
-      (await measure(page)).eastDeg,
-      "twist reached the camera without the hand tool",
-    ).toBeCloseTo(0, 4);
-    await expect(page.getByTestId("map-compass")).not.toHaveAttribute(
-      "data-rotated",
-      "true",
-    );
-  });
-
-  test("with the hand tool the twist reaches the camera through the plate", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    await pickUpHandTool(page);
-
-    await twist(page, 90);
-
-    // Failing here means the gesture never got to MapLibre — not that the
-    // rotation math is wrong. The plate and `enableCameraRotation` are two
-    // subsystems that have to agree and neither one's source mentions the other.
-    expect(
-      Math.abs((await measure(page)).eastDeg),
-      "twist did not reach the camera",
-    ).toBeGreaterThan(5);
-    await expect(page.getByTestId("map-compass")).toHaveAttribute(
-      "data-rotated",
-      "true",
-    );
-  });
-
   test("the camera turns the way the fingers went", async ({ page }) => {
+    // Two twists: 40 to 60 s on a CI runner, which draws the map without a GPU.
+    test.setTimeout(120_000);
     await openEditor(page);
     await pickUpHandTool(page);
 

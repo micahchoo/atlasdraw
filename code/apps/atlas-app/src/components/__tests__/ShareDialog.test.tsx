@@ -47,9 +47,9 @@ const linkField = () =>
   screen.findByRole<HTMLInputElement>("textbox", { name: "Link to this map" });
 
 beforeEach(() => {
-  Object.defineProperty(window, "location", {
-    value: { ...window.location, origin: "https://test.example" },
-    writable: true,
+  vi.stubGlobal("location", {
+    ...window.location,
+    origin: "https://test.example",
   });
 });
 
@@ -113,6 +113,49 @@ describe("ShareDialog", () => {
     expect(writeText).toHaveBeenCalledWith(value);
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    [
+      "Copy link",
+      "share-dialog-url",
+      "The browser did not allow the copy. Copy the link by hand.",
+    ],
+    [
+      "Copy embed code",
+      "embed-snippet",
+      "The browser did not allow the copy. Copy the code by hand.",
+    ],
+  ])(
+    "%s says when the browser refuses, and selects the text",
+    async (name, testId, message) => {
+      const writeText = vi.fn(async () => {});
+      writeText.mockRejectedValueOnce(
+        new DOMException("Write permission denied.", "NotAllowedError"),
+      );
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+      openDialog();
+      await linkField();
+      // The embed code is in a closed <details>.
+      const button = screen.getByRole("button", { name, hidden: true });
+
+      fireEvent.click(button);
+
+      const alert = await screen.findByRole("alert", { hidden: true });
+      expect(alert.textContent).toBe(message);
+      const field = screen.getByTestId<HTMLInputElement>(testId);
+      expect(document.activeElement).toBe(field);
+      expect([field.selectionStart, field.selectionEnd]).toEqual([
+        0,
+        field.value.length,
+      ]);
+
+      // The next press can work: then the message goes away.
+      fireEvent.click(button);
+      await waitFor(() => expect(button.textContent).toBe("Copied"));
+      expect(screen.queryByRole("alert", { hidden: true })).toBeNull();
+      vi.unstubAllGlobals();
+    },
+  );
 
   it("warns about a long link and offers the file", async () => {
     const { onSaveFile } = openDialog(docOf(20_000));

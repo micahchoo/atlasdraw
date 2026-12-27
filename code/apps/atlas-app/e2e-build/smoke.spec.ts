@@ -45,6 +45,13 @@ async function watch(page: Page): Promise<Seen> {
     document.addEventListener("securitypolicyviolation", (e) => {
       w.__violations.push(`${e.effectiveDirective} ${e.blockedURI}`);
     });
+    // An editor page of the same test can keep the real one, and this page
+    // would then not take the test's answer.
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("atlasdraw:tile-index:")) {
+        localStorage.removeItem(key);
+      }
+    }
   });
   page.on("console", (m) => {
     if (m.type() === "error" && !NOT_OURS.some((r) => r.test(m.text()))) {
@@ -158,7 +165,11 @@ function paintedBox(page: Page) {
 /** The drawing is painted; at the size it was drawn unless `anySize`. */
 async function expectRectangle(page: Page, anySize = false): Promise<void> {
   await expect
-    .poll(() => paintedBox(page), { message: "the rectangle is drawn" })
+    .poll(() => paintedBox(page), {
+      message: "the rectangle is drawn",
+      // A saved map was painted up to 25 s late on an overloaded computer.
+      timeout: 45_000,
+    })
     .not.toBeNull();
   if (anySize) {
     return;
@@ -189,10 +200,10 @@ test("the editor boots under its base path, without the development hook", async
   await expectClean(page, seen);
 });
 
-for (const route of ["./", "./m"]) {
-  test(`${route} preloads its largest script, and fetches it once`, async ({
-    page,
-  }) => {
+test("the page preloads the two large scripts that both routes load, and fetches each once", async ({
+  page,
+}) => {
+  const visit = async (route: string) => {
     // The page as it was served: at run time Vite adds preload links too.
     const html = (await (await page.goto(route))?.text()) ?? "";
     await expect(page.locator("#boot-shell")).toHaveCount(0);
@@ -205,27 +216,27 @@ for (const route of ["./", "./m"]) {
         .filter((e) => e.path.endsWith(".js"))
         .sort((a, b) => b.size - a.size),
     );
-    const largest = scripts[0].path;
     const preloads = html.match(/<link rel="modulepreload"[^>]*>/g) ?? [];
-    expect(preloads.join("\n")).toContain(`href="${largest}"`);
-    expect(scripts.filter((e) => e.path === largest)).toHaveLength(1);
-  });
-}
-
-test("the boot holds no Leaflet code from the pmtiles library", async ({
-  page,
-}) => {
-  const scripts: Promise<string>[] = [];
-  page.on("response", (r) => {
-    if (r.url().endsWith(".js")) {
-      scripts.push(r.text());
+    return { scripts, preloads: preloads.join("\n") };
+  };
+  const editor = await visit("./");
+  const viewer = await visit("./m");
+  // Not the editor's own code: a reader of a shared map never needs it.
+  const shared = editor.scripts
+    .map(({ path }) => path)
+    .filter((path) => viewer.scripts.some((e) => e.path === path));
+  // MapLibre's code by its name (stableChunks in vite.config.ts), without the
+  // part that its worker also loads, which the page does not name.
+  const maplibre = shared.find((path) =>
+    /\/maplibre-(?!gl-shared-)[^/]+$/.test(path),
+  );
+  expect(maplibre).toBeDefined();
+  for (const large of [shared[0], maplibre]) {
+    for (const { scripts, preloads } of [editor, viewer]) {
+      expect(preloads).toContain(`href="${large}"`);
+      expect(scripts.filter((e) => e.path === large)).toHaveLength(1);
     }
-  });
-  await openEditor(page);
-  const code = (await Promise.all(scripts)).join("\n");
-  // The library is in there: this is in the part that reads an archive.
-  expect(code.includes("Wrong magic number for PMTiles")).toBe(true);
-  expect(code.includes("leafletRasterLayer")).toBe(false);
+  }
 });
 
 test("a drawing is saved and is there after a reload", async ({ page }) => {
@@ -245,6 +256,7 @@ test("a drawing is saved and is there after a reload", async ({ page }) => {
 test("a drawing made just before a reload is there after it", async ({
   page,
 }) => {
+  test.slow();
   const seen = await watch(page);
   await openEditor(page);
   // A first visit: nothing is saved yet, and the autosave waits a second.
@@ -573,29 +585,6 @@ test("a Japanese note too small to draw downloads no font until the reader zooms
   await expectClean(viewer, seen);
 });
 
-test("a shared map with Japanese text loads its font without waiting for an idle browser", async ({
-  page,
-}) => {
-  const url = await shareJapaneseNote(page);
-
-  const viewer = await page.context().newPage();
-  const seen = await watch(viewer);
-  await viewer.addInitScript(() => {
-    window.requestIdleCallback = () => 0;
-  });
-  await viewer.goto(url);
-  await expect
-    .poll(() =>
-      viewer.evaluate(() =>
-        [...document.fonts].some(
-          (f) => f.family === "Xiaolai" && f.status === "loaded",
-        ),
-      ),
-    )
-    .toBe(true);
-  await expectClean(viewer, seen);
-});
-
 test("a rare character fetches its part of the drawing font when it is typed", async ({
   page,
 }) => {
@@ -889,6 +878,43 @@ test("a PDF export says in plain words that its code did not load", async ({
     "The PDF writer did not load. Check your connection, save the map, then reload the page.",
   );
   await expect(page.getByTestId("export-dialog-export")).toBeEnabled();
+});
+
+test("an import says that the importer did not load, and does not blame the file", async ({
+  page,
+}) => {
+  await watch(page);
+  await openEditor(page);
+  const drop = () =>
+    page.evaluate(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["name,lat,lng\nParis,48.9,2.4\n"], "s.csv"));
+      document.querySelector('[data-testid="map-editor-root"]')!.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: dt,
+        }),
+      );
+    });
+  // As after a deploy that changed the importer.
+  await page.route("**/import.worker*.js", (r) => r.fulfill({ status: 404 }));
+  await drop();
+  await expect(page.getByTestId("toast-error")).toContainText(
+    "The importer did not load. Check your connection, then reload the page.",
+  );
+
+  // An importer that loads and then crashes is not a connection fault.
+  await page.route("**/import.worker*.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: "onmessage = () => { throw new Error('crash'); };",
+    }),
+  );
+  await drop();
+  await expect(page.getByTestId("toast-error").last()).toContainText(
+    "s.csv: import failed unexpectedly",
+  );
 });
 
 /** A picture made in the page: noise of a camera's size, or a PNG with a hole. */

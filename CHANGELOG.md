@@ -60,6 +60,8 @@ Atlasdraw is now a static app. The link is the map
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
 - Autosave waits 1 second. It waited 5.
+- When the browser cannot save a map, the page says so until the map is saved,
+  offers a file, tries again every 15 seconds, and asks before it closes.
 - The scale bar, the measurements and the PDF use one choice of units.
 - A legend shows the colour of each shape and of each class of a layer.
 - Ctrl+K finds cities too. The drawing's text search is now a command only.
@@ -93,9 +95,21 @@ Atlasdraw is now a static app. The link is the map
   ask the server for them again. A small service worker does this
   (`code/apps/atlas-app/public/sw.js`). It does not open the app without a
   connection. Safari gains less, and we saw no gain in a test with Firefox.
+- After an update of the app, a browser that has the older version downloads
+  only the parts that changed. Before, it downloaded about two thirds of a
+  shared map's code again, also when no code had changed.
 
 ### Fixed
 
+- A tab that is read-only, because another tab holds its map, still took a new
+  name, an import, a dropped picture, a kept measurement and changes in the
+  Layers panel, and could not save them. Now those controls are off or gone, and
+  the Layers panel says why.
+- When the street map's host does not answer, and the bundled map without
+  streets is drawn in its place, the editor, the shared view and the embed say
+  so until the streets are back. Before, a reader saw a drawing on plain grey.
+- The shared view and the embed say when a part of the map was left out. A
+  photo or an image that did not come with the map counts too.
 - A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
   tab opens that map, and Back opens the shared map before it.
 - Enter right after you typed a city sent its name to the outside search
@@ -112,6 +126,12 @@ Atlasdraw is now a static app. The link is the map
 - Words typed for a pin, and a new map name, were lost when the page closed or
   reloaded before you saved them. Now they are saved when you leave the page or
   go to another app. Cancel in the form of the pin still takes them back.
+- An import that left out rows with no usable position said only how many places
+  it added. Now it warns, and says how many rows are not on the map. Blank rows
+  of a CSV do not count.
+- When the importer itself did not load, for example in a tab that was open
+  during an update, the message blamed the file. Now it says that the importer
+  did not load, and to reload the page.
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.
@@ -127,6 +147,12 @@ Atlasdraw is now a static app. The link is the map
   backup left that map out without a word. Now a backup or a restore goes on with
   the other maps, and says which ones it could not read.
 - A pin's photo was lost when you pressed Save right after you picked it.
+- A pin copied into another map lost its photo, with no message. The photo goes
+  with the pin now.
+- A map deleted in one tab came back when you drew on it in another. That tab
+  asks now: keep it as a new map, or not.
+- A second unnamed map had one name in the head bar and another in My maps. A
+  new map takes a free name now, and a double-click on "New map" makes one map.
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.

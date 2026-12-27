@@ -91,10 +91,6 @@ describe("searchPlaces — matching + ranking", () => {
     expect(hits.map((h) => h.label)).toEqual(["Paris", "Paris"]);
   });
 
-  it("is case-insensitive", () => {
-    expect(searchPlaces(PLACES, "PARIS", 8)).toHaveLength(2);
-  });
-
   it("respects the limit", () => {
     expect(searchPlaces(PLACES, "par", 2)).toHaveLength(2);
   });

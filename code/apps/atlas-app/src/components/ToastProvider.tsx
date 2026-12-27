@@ -2,7 +2,7 @@
  * ToastProvider + useToast — transient notification system.
  *
  * Toasts stack bottom-right, above the status bar, and auto-dismiss after
- * 4 seconds. Types: success, error, info, warning. Each toast carries a
+ * 4 seconds, except a sticky one. Types: success, error, info, warning. Each toast carries a
  * colored dot + message + dismiss button.
  *
  * For a screen reader: two live regions are always in the page, so a toast
@@ -48,6 +48,8 @@ interface ToastItem {
   message: string;
   /** True during exit animation; removed after animation completes. */
   exiting: boolean;
+  /** Stays until dismissed; the cap on the stack does not remove it. */
+  sticky?: boolean;
   /** A button beside the message, for example Cancel on a running import. */
   action?: ToastAction;
 }
@@ -58,7 +60,7 @@ export interface ToastAction {
 }
 
 export interface ToastOptions {
-  /** Stays until dismissed in code; for work that is still running. */
+  /** Stays until dismissed; for work that still runs, or a lasting problem. */
   sticky?: boolean;
   action?: ToastAction;
 }
@@ -159,7 +161,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
       setToasts((prev) => [
         ...prev,
-        { id, kind, message, exiting: false, action: options.action },
+        { id, kind, message, exiting: false, ...options },
       ]);
 
       // Auto-dismiss after 4 seconds, unless the work is still running.
@@ -201,10 +203,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Cap at 5 toasts — dismiss oldest.
+  // Cap at 5 toasts — dismiss the oldest that is not sticky.
   useEffect(() => {
     if (toasts.length > 5) {
-      const oldest = toasts[0];
+      const oldest = toasts.find((t) => !t.sticky);
       if (oldest && !oldest.exiting) {
         dismiss(oldest.id);
       }
@@ -335,6 +337,14 @@ export function useToast() {
           update: (next) => ctx.update(id, next),
           close: () => ctx.dismiss(id),
         };
+      },
+      [ctx],
+    ),
+    /** A sticky error with a way out; stays until the returned call. */
+    problem: useCallback(
+      (msg: string, action: ToastAction): (() => void) => {
+        const id = ctx.add("error", msg, { sticky: true, action });
+        return () => ctx.dismiss(id);
       },
       [ctx],
     ),

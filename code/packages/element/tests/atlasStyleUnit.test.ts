@@ -20,13 +20,18 @@ import {
 } from "../src/newElement";
 import {
   ShapeCache,
+  generateLinearCollisionShape,
   generateRoughOptions,
   toggleLinePolygonState,
 } from "../src/shape";
 import { getCornerRadius } from "../src/utils";
 import { getCanvasPadding } from "../src/renderElement";
 
-import type { ExcalidrawElement, ExcalidrawLinearElement } from "../src/types";
+import type {
+  ElementsMap,
+  ExcalidrawElement,
+  ExcalidrawLinearElement,
+} from "../src/types";
 
 const UNIT = 1024;
 
@@ -132,6 +137,46 @@ describe("details drawn in the element's pixel unit", () => {
       });
     expect(getCornerRadius(1e9, rounded())).toBe(32);
     expect(getCornerRadius(1e9, rounded(UNIT))).toBe(32 * UNIT);
+  });
+
+  it("an elbow arrow's round corners scale with the unit, drawn and hit", () => {
+    const outlines = (unit?: number) => {
+      const u = unit ?? 1;
+      const elbow = {
+        ...newArrowElement({
+          type: "arrow",
+          x: 0,
+          y: 0,
+          elbowed: true,
+          points: [
+            [0, 0],
+            [45, 0],
+            [45, 70],
+            [90, 70],
+          ].map(([x, y]) => pointFrom<LocalPoint>(x * u, y * u)),
+          endArrowhead: null,
+          roughness: 0,
+          strokeWidth: 2 * u,
+          ...withUnit(unit),
+        }),
+        seed: 1,
+        width: 90 * u,
+        height: 70 * u,
+      } as ExcalidrawLinearElement;
+      const [line] = [ShapeCache.generateElementShape(elbow, null)].flat();
+      const inPixels = (ops: { data: number[] }[]) =>
+        ops.map(({ data }) => data.map((n) => n / u));
+      return {
+        drawn: inPixels(line!.sets.flatMap(({ ops }) => ops)),
+        hit: inPixels(
+          generateLinearCollisionShape(elbow, new Map() as ElementsMap),
+        ),
+      };
+    };
+    const plain = outlines();
+    // The first corner starts 16 px before the bend at (45, 0).
+    expect(plain.hit[1].slice(-2)).toEqual([29, 0]);
+    expect(outlines(UNIT)).toEqual(plain);
   });
 });
 

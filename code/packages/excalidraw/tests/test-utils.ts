@@ -20,8 +20,6 @@ import type { AllPossibleKeys } from "@atlasdraw/common/utility-types";
 import { Pointer, UI } from "./helpers/ui";
 import * as toolQueries from "./queries/toolQueries";
 
-import type { History } from "../history";
-
 import type { RenderResult, RenderOptions } from "@testing-library/react";
 
 import type { ImportedDataState } from "../data/types";
@@ -242,16 +240,19 @@ export const toggleMenu = (container: HTMLElement) => {
 
 export const togglePopover = (label: string) => {
   // Needed for radix-ui/react-popover as tests fail due to resize observer not being present
-  (global as any).ResizeObserver = class ResizeObserver {
-    constructor(cb: any) {
-      (this as any).cb = cb;
-    }
+  vi.stubGlobal(
+    "ResizeObserver",
+    class ResizeObserver {
+      constructor(cb: any) {
+        (this as any).cb = cb;
+      }
 
-    observe() {}
+      observe() {}
 
-    unobserve() {}
-    disconnect() {}
-  };
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 
   UI.clickLabeledElement(label);
 };
@@ -275,12 +276,16 @@ expect.extend({
 /**
  * Serializer for IEE754 float pointing numbers to avoid random failures due to tiny precision differences
  */
+// A serializer cannot be removed, and test files share a worker: this one acts
+// only in the file that loaded this module.
+const { testPath } = expect.getState();
 expect.addSnapshotSerializer({
   serialize(val, config, indentation, depth, refs, printer) {
     return printer(val.toFixed(5), config, indentation, depth, refs);
   },
   test(val) {
     return (
+      expect.getState().testPath === testPath &&
       typeof val === "number" &&
       Number.isFinite(val) &&
       !Number.isNaN(val) &&
@@ -430,53 +435,6 @@ export const assertElements = <T extends AllPossibleKeys<ExcalidrawElement>>(
   );
 
   expect(h.state.selectedElementIds).toEqual(selectedElementIds);
-};
-
-const stripProps = (
-  deltas: Record<string, { deleted: any; inserted: any }>,
-  props: string[],
-) =>
-  Object.entries(deltas).reduce((acc, curr) => {
-    const { inserted, deleted, ...rest } = curr[1];
-
-    for (const prop of props) {
-      delete inserted[prop];
-      delete deleted[prop];
-    }
-
-    acc[curr[0]] = {
-      inserted,
-      deleted,
-      ...rest,
-    };
-
-    return acc;
-  }, {} as Record<string, any>);
-
-export const checkpointHistory = (history: History, name: string) => {
-  expect(
-    history.undoStack.map((x) => ({
-      ...x,
-      elements: {
-        ...x.elements,
-        added: stripProps(x.elements.added, ["seed", "versionNonce"]),
-        removed: stripProps(x.elements.removed, ["seed", "versionNonce"]),
-        updated: stripProps(x.elements.updated, ["seed", "versionNonce"]),
-      },
-    })),
-  ).toMatchSnapshot(`[${name}] undo stack`);
-
-  expect(
-    history.redoStack.map((x) => ({
-      ...x,
-      elements: {
-        ...x.elements,
-        added: stripProps(x.elements.added, ["seed", "versionNonce"]),
-        removed: stripProps(x.elements.removed, ["seed", "versionNonce"]),
-        updated: stripProps(x.elements.updated, ["seed", "versionNonce"]),
-      },
-    })),
-  ).toMatchSnapshot(`[${name}] redo stack`);
 };
 
 /**

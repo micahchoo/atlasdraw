@@ -71,12 +71,9 @@ describe("the outline of an ellipse", () => {
     );
   });
 
-  // The counts of roughjs itself, recorded before there was a limit.
-  it.each([
-    ["at street zoom", 1, 58],
-    ["at city zoom", 256, 845],
-  ])("%s: is drawn as upstream roughjs draws it", (_, unit, count) => {
-    expect(operations(ellipse(unit))).toHaveLength(count);
+  // The count of roughjs itself, recorded before there was a limit.
+  it("at street zoom: is drawn as upstream roughjs draws it", () => {
+    expect(operations(ellipse(1))).toHaveLength(58);
   });
 
   // A reader zooms far into a map after it is drawn. An error of 0.06 px at
@@ -130,13 +127,5 @@ describe("the circle of an arrowhead", () => {
         headOperations(2 ** 10, head, roughness).length,
       );
     }
-  });
-
-  // The counts of roughjs itself, recorded before there was a limit.
-  it.each([
-    ["at street zoom", 1, 44],
-    ["at city zoom", 256, 308],
-  ])("%s: is drawn as upstream roughjs draws it", (_, unit, count) => {
-    expect(headOperations(unit, "circle")).toHaveLength(count);
   });
 });

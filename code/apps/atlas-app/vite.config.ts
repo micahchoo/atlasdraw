@@ -6,7 +6,7 @@ import zlib from "zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import type { IndexHtmlTransformContext, ResolvedConfig } from "vite";
+import type { IndexHtmlTransformContext, ResolvedConfig, Rollup } from "vite";
 
 import {
   contentSecurityPolicy,
@@ -16,8 +16,9 @@ import {
 import { earlyBasemapScript } from "./src/lib/earlyBasemapScript";
 
 // AboutDialog (T14) needs version + build hash. Read from atlas-app's
-// package.json and a short git rev at config time; fall back to "unknown"
-// if either fails (CI without git history, fresh clones, etc.).
+// package.json and a short git rev at config time (buildHashPlugin puts the
+// hash in the page); fall back to "unknown" if either fails (CI without git
+// history, fresh clones, etc.).
 const APP_VERSION = ((): string => {
   try {
     const pkg = JSON.parse(
@@ -223,6 +224,20 @@ const routePagesPlugin = {
   },
 };
 
+// The commit hash that AboutDialog shows, as `<meta name="build">`. In a script
+// it would give that script, and so each chunk that imports it, a new name in
+// every deploy, and a returning visitor would download them all again.
+const buildHashPlugin = {
+  name: "atlasdraw-build-hash",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      attrs: { name: "build", content: GIT_HASH },
+      injectTo: "head" as const,
+    },
+  ],
+};
+
 // The script that asks for a shared map's streets before the entry script is
 // here, in place of the comment in index.html. The dev server has it too. It
 // comes before cspPlugin, which allows each inline script by its hash.
@@ -256,12 +271,15 @@ const earlyBasemapPlugin = (() => {
 // The page's content security policy, as a <meta> element in index.html,
 // made from the build's own configuration and the basemap styles it ships.
 // See src/lib/contentSecurityPolicy.ts. Build only: the dev server needs
-// inline scripts and eval for hot reload.
+// inline scripts and eval for hot reload. A development build stands in for
+// the dev server in the e2e on CI, so it has no policy either;
+// playwright.build.config.ts tests the policy.
 const cspPlugin = (() => {
   let env: Record<string, string | undefined> = {};
   return {
     name: "atlasdraw-csp",
-    apply: "build" as const,
+    apply: (_: unknown, env: { command: string; mode: string }) =>
+      env.command === "build" && env.mode !== "development",
     configResolved(config: { env: Record<string, string | undefined> }) {
       env = { ...config.env, ...process.env };
     },
@@ -289,11 +307,11 @@ const cspPlugin = (() => {
   };
 })();
 
-// Both route roots import one shared chunk, about 360 KB gzip, that the
+// Both route roots import the same two chunks, about 320 KB gzip, that the
 // browser would otherwise find only after the entry has loaded and run. Name
-// it in the page. The editor's own chunk, about 200 KB, is not named: a reader
-// of a shared map never needs it. Rollup picks the chunk's name, so read it
-// from the bundle.
+// them in the page. Vite itself names the chunks that the entry imports. The
+// editor's own chunk, about 200 KB, is not named: a reader of a shared map
+// never needs it. Rollup picks the chunks' names, so read them from the bundle.
 const preloadSharedPlugin = (() => {
   let base = BASE;
   return {
@@ -305,7 +323,7 @@ const preloadSharedPlugin = (() => {
     },
     transformIndexHtml: {
       order: "post" as const,
-      handler(_html: string, { bundle }: IndexHtmlTransformContext) {
+      handler(html: string, { bundle }: IndexHtmlTransformContext) {
         const chunks = Object.values(bundle ?? {}).filter(
           (c) => c.type === "chunk",
         );
@@ -323,6 +341,7 @@ const preloadSharedPlugin = (() => {
         const shared = chunks.filter(
           (c) =>
             !c.isEntry &&
+            !html.includes(c.fileName) &&
             editor.imports.includes(c.fileName) &&
             viewer.imports.includes(c.fileName),
         );
@@ -448,11 +467,49 @@ const pmtilesTreeShakePlugin = {
   },
 };
 
+// Which modules share a chunk. A chunk's name is a hash of its content, and its
+// content has the names of the chunks it imports. The entry holds the names of
+// all the lazy chunks, so it changes in almost every deploy; a chunk that
+// imports it then changes too. So the entry keeps only main.tsx and App.tsx,
+// and what they share with the rest goes to chunks that change less often.
+// The boot-size gate fails if a chunk imports the entry.
+const ENTRY_MODULES = ["src/main.tsx", "src/App.tsx"].map((f) =>
+  path.resolve(__dirname, f),
+);
+const stableChunks = (() => {
+  let base: Set<string> | undefined;
+  return (id: string, { getModuleInfo }: Rollup.ManualChunkMeta) => {
+    if (
+      /\/node_modules\/(react|react-dom|scheduler|zod)\//.test(id) ||
+      id.startsWith("\0commonjsHelpers") ||
+      id.startsWith("\0vite/preload-helper")
+    ) {
+      return "vendor";
+    }
+    if (id.endsWith("/maplibre-gl/dist/maplibre-gl.mjs")) {
+      return "maplibre";
+    }
+    // Not with the one above: MapLibre's worker imports this one alone.
+    if (id.endsWith("/maplibre-gl/dist/maplibre-gl-shared.mjs")) {
+      return "maplibre-gl-shared";
+    }
+    if (!base) {
+      base = new Set(ENTRY_MODULES);
+      // A Set also visits what is added while it is walked.
+      for (const seen of base) {
+        getModuleInfo(seen)?.importedIds.forEach((dep) => base!.add(dep));
+      }
+      ENTRY_MODULES.forEach((entry) => base!.delete(entry));
+    }
+    // The page's own style sheets stay with the entry.
+    return base.has(id) && !/\.css$/.test(id) ? "base" : undefined;
+  };
+})();
+
 export default defineConfig({
   base: BASE,
   define: {
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(APP_VERSION),
-    "import.meta.env.VITE_GIT_HASH": JSON.stringify(GIT_HASH),
   },
   plugins: [
     react(),
@@ -461,6 +518,7 @@ export default defineConfig({
     maplibreWorkerPlugin,
     pdfWriterUrlPlugin,
     copyPublicAssetsPlugin,
+    buildHashPlugin,
     earlyBasemapPlugin,
     cspPlugin,
     preloadSharedPlugin,
@@ -479,6 +537,7 @@ export default defineConfig({
     // every visitor downloads them. undefined keeps the default.
     assetsInlineLimit: (file: string) =>
       file.endsWith(".woff2") ? false : undefined,
+    rollupOptions: { output: { manualChunks: stableChunks } },
   },
   server: {
     port: 5174,

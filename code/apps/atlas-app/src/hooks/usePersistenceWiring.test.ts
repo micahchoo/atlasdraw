@@ -8,6 +8,7 @@
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own mocks.
 
+import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";
 
@@ -18,10 +19,18 @@ import type { AtlasdrawDocument } from "@atlasdraw/data";
 import { testSession } from "../session/__tests__/sessionFixture";
 
 import * as persistenceModule from "../state/persistence";
-import { createDocument } from "../state/document";
+import {
+  createDocument,
+  currentDocument,
+  openDocument,
+} from "../state/document";
 import * as documentIO from "../state/documentIO";
 import * as shareModule from "../state/loadShareDocument";
-import { savedDocument } from "../state/__tests__/fixtures/documentWorld";
+import {
+  makeFakeExcalidraw,
+  savedDocument,
+} from "../state/__tests__/fixtures/documentWorld";
+import { openMap } from "../session/fileActions";
 
 import { usePersistenceWiring } from "./usePersistenceWiring";
 
@@ -192,6 +201,52 @@ describe("usePersistenceWiring — closing the tab", () => {
     expect(saved).toBeLessThan(closed);
   });
 
+  describe("the map was deleted in another tab", () => {
+    function start() {
+      const save = vi
+        .fn<PersistenceStore["save"]>()
+        .mockResolvedValueOnce({ kind: "deleted" })
+        .mockResolvedValue({ kind: "saved", revision: 1 });
+      const store = makeFakeStore({ save });
+      vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+        store,
+      );
+      const hook = renderHook(() =>
+        usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
+      );
+      edit();
+      return { save, store, ...hook };
+    }
+
+    it("a page that is hidden before the autosave asks, as the autosave does", async () => {
+      start();
+
+      hide();
+
+      await waitFor(() =>
+        expect(session.view.getState().dialog).toMatchObject({
+          kind: "confirm",
+          title: "This map is not saved in this browser now",
+        }),
+      );
+    });
+
+    it("an editor that goes away cannot ask: its map is kept as a new map", async () => {
+      const { save, store, unmount } = start();
+
+      unmount();
+
+      await waitFor(() => expect(store.close).toHaveBeenCalled());
+      expect(save).toHaveBeenCalledTimes(2);
+      const [refused, kept] = save.mock.calls.map(([doc]) => doc);
+      expect(kept.manifest.id).not.toBe(refused.manifest.id);
+      expect(kept.scene).toEqual(refused.scene);
+      // What the page kept of the old map goes, or the next load makes one more
+      // map from it.
+      expect(save.mock.calls[1][1]).toEqual({ insteadOf: refused.manifest.id });
+    });
+  });
+
   it("writes nothing when nothing changed", () => {
     const store = makeFakeStore();
     vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
@@ -213,22 +268,6 @@ describe("usePersistenceWiring", () => {
     const createSpy = vi.spyOn(persistenceModule, "createPersistenceStore");
     renderHook(() => usePersistenceWiring(session, null, { error: vi.fn() }));
     expect(createSpy).not.toHaveBeenCalled();
-  });
-
-  it("registers the created store into the session", () => {
-    const store = makeFakeStore();
-    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
-      store,
-    );
-    vi.spyOn(persistenceModule, "startAutoSave").mockReturnValue(
-      fakeAutoSave(),
-    );
-
-    renderHook(() =>
-      usePersistenceWiring(session, fakeExcalidrawAPI, { error: vi.fn() }),
-    );
-
-    expect(session.persistence.getState().persistenceStore).toBe(store);
   });
 
   it("opens the loaded document when load() resolves one", async () => {
@@ -273,9 +312,6 @@ describe("usePersistenceWiring", () => {
       vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
         store,
       );
-      const autosave = fakeAutoSave();
-      const saveNow = autosave.saveNow;
-      vi.spyOn(persistenceModule, "startAutoSave").mockReturnValue(autosave);
       const shared = {
         ...FAKE_DOC,
         manifest: { ...FAKE_DOC.manifest, id: "shared-1", title: "Wells" },
@@ -309,9 +345,9 @@ describe("usePersistenceWiring", () => {
       expect(opened.manifest.id).not.toBe("shared-1");
       // The copy is new to this browser: saved at once, though opening it
       // was no edit.
-      await waitFor(() => expect(saveNow).toHaveBeenCalled());
+      await waitFor(() => expect(store.save).toHaveBeenCalled());
       expect(session.history.dirty).toBe(false);
-      expect(window.location.hash).toBe("");
+      await waitFor(() => expect(window.location.hash).toBe(""));
       expect(notify.success).toHaveBeenCalledWith('Opened a copy of "Wells"');
     });
 
@@ -487,6 +523,36 @@ describe("usePersistenceWiring", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it("keeps a drawing that the autosave stored before the saved map loaded", async () => {
+    let finishLoad: (doc: AtlasdrawDocument) => void = () => {};
+    const load = vi.fn(
+      () => new Promise<AtlasdrawDocument>((r) => (finishLoad = r)),
+    );
+    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+      makeFakeStore({ load }),
+    );
+    const open = vi
+      .spyOn(documentIO, "loadDocument")
+      .mockResolvedValue({} as never);
+    const notify = { error: vi.fn(), success: vi.fn() };
+    renderHook(() => usePersistenceWiring(session, fakeExcalidrawAPI, notify));
+
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    edit();
+    await waitFor(() => expect(session.history.dirty).toBe(false), {
+      timeout: 5000,
+    });
+    finishLoad(FAKE_DOC);
+
+    await waitFor(() =>
+      expect(session.persistence.getState().settled).toBe(true),
+    );
+    expect(open).not.toHaveBeenCalled();
+    expect(notify.success).toHaveBeenCalledWith(
+      expect.stringMatching(/My maps/),
+    );
+  });
+
   // The editor draws no basemap until then, so a way out of the load that
   // does not settle leaves the map blank.
   describe("settled: the editor shows the map it starts with", () => {
@@ -567,28 +633,267 @@ describe("usePersistenceWiring", () => {
     });
   });
 
-  it("calls documentNotify.error when auto-save reports a failure", () => {
-    const store = makeFakeStore();
-    vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
-      store,
-    );
-    let onSaveError: ((err: unknown) => void) | undefined;
-    vi.spyOn(persistenceModule, "startAutoSave").mockImplementation(
-      (_store, _history, _getDoc, options) => {
-        onSaveError = options?.onSaveError;
-        return fakeAutoSave();
-      },
-    );
-    const notifyError = vi.fn();
+  describe("a map that could not be stored", () => {
+    /** Storage that is full until `full` is false, and what the user sees. */
+    function start(overrides: Partial<PersistenceStore> = {}, open?: string) {
+      const disk = { full: true };
+      const store = makeFakeStore({
+        save: vi.fn(async () => {
+          if (disk.full) {
+            throw new Error("no space");
+          }
+          return { kind: "saved" as const, revision: 1 };
+        }),
+        ...overrides,
+      });
+      vi.spyOn(persistenceModule, "createPersistenceStore").mockReturnValue(
+        store,
+      );
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const close = vi.fn();
+      const notify = {
+        error: vi.fn(),
+        success: vi.fn(),
+        notSaved: vi.fn(() => close),
+      };
+      const api = makeFakeExcalidraw().api;
+      session.view.getState().setApi(api);
+      const hook = renderHook(() =>
+        usePersistenceWiring(session, api, notify, open),
+      );
+      return { disk, store, notify, close, ...hook };
+    }
+    const settled = () =>
+      vi.waitFor(() =>
+        expect(session.persistence.getState().settled).toBe(true),
+      );
+    /** True when a close of the tab would ask first. */
+    const closeAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const drawSomething = () => {
+      currentDocument().dispatch({
+        type: "add-tile-layer",
+        id: "tl:a",
+        label: "A",
+        url: "https://tiles.example/{z}/{x}/{y}.png",
+      });
+      edit();
+    };
 
-    renderHook(() =>
-      usePersistenceWiring(session, fakeExcalidrawAPI, { error: notifyError }),
-    );
+    beforeEach(() => {
+      openDocument(createDocument());
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      window.history.replaceState(null, "", "/");
+    });
 
-    onSaveError?.(new Error("boom"));
-    expect(notifyError).toHaveBeenCalledWith(
-      "Auto-save failed — recent changes may not be saved",
-    );
+    it("says so once, until a save works; only then a close asks nothing", async () => {
+      const { disk, notify, close } = start();
+      await settled();
+      expect(closeAsks()).toBe(false);
+
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(notify.notSaved).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      expect(closeAsks()).toBe(true);
+
+      disk.full = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(session.history.dirty).toBe(false);
+      expect(closeAsks()).toBe(false);
+    });
+
+    it("a close asks nothing once the work is in a file", async () => {
+      start();
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(closeAsks()).toBe(true);
+
+      documentIO.markSavedToFile(currentDocument());
+
+      expect(closeAsks()).toBe(false);
+    });
+
+    it("the message goes when another map opens, and when the editor goes", async () => {
+      const { close, notify, unmount } = start();
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      openDocument(createDocument());
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(closeAsks()).toBe(false);
+
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(notify.notSaved).toHaveBeenCalledTimes(2);
+      unmount();
+      expect(close).toHaveBeenCalledTimes(2);
+      expect(closeAsks()).toBe(false);
+    });
+
+    it("an opened file that is not stored says so, and is stored later without an edit", async () => {
+      const { disk, store, notify, close } = start({
+        openFromDisk: vi.fn(async () => FAKE_DOC),
+      });
+      await settled();
+
+      await openMap(session, notify, async () => true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(currentDocument().id).toBe(FAKE_DOC.manifest.id);
+      expect(notify.notSaved).toHaveBeenCalledTimes(1);
+
+      disk.full = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(store.save).toHaveBeenCalledTimes(2);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("a new copy from a save conflict that is not stored says so", async () => {
+      const { notify } = start({
+        save: vi
+          .fn()
+          .mockResolvedValueOnce({
+            kind: "conflict",
+            stored: { revision: 3, updatedAt: "2026-06-01T00:00:00.000Z" },
+          })
+          .mockRejectedValue(new Error("no space")),
+      });
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await settled();
+      const before = currentDocument().id;
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      // "Keep both".
+      const { dialog } = session.view.getState();
+      expect(dialog?.kind).toBe("confirm");
+      session.view.getState().closeDialog();
+      await vi.waitFor(() => expect(currentDocument().id).not.toBe(before));
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(notify.notSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it("a newer copy that could not be replaced says so, and is replaced later without a second question", async () => {
+      // Real setImmediate: fake-indexeddb runs on it.
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const dbName = "replace-fails";
+      const doc = currentDocument();
+      const newer = documentIO.toFile(doc);
+      newer.manifest.updatedAt = "2099-01-01T00:00:00.000Z";
+      const other = persistenceModule.createPersistenceStore({ dbName });
+      await other.save(newer);
+      await other.close();
+      const real = persistenceModule.createPersistenceStore({ dbName });
+      const { notify, close } = start({ save: real.save });
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.waitFor(() =>
+        expect(session.view.getState().dialog?.kind).toBe("confirm"),
+      );
+
+      const put = vi
+        .spyOn(IDBObjectStore.prototype, "put")
+        .mockImplementation(() => {
+          throw new DOMException("no space", "QuotaExceededError");
+        });
+      const { dialog } = session.view.getState();
+      if (dialog?.kind === "confirm") {
+        dialog.answer(true);
+      }
+      await vi.waitFor(() => expect(notify.notSaved).toHaveBeenCalledTimes(1));
+      expect(closeAsks()).toBe(true);
+
+      put.mockRestore();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+      expect(session.view.getState().dialog).toBeNull();
+      expect(session.history.dirty).toBe(false);
+      await real.close();
+    });
+
+    it("a tab that became read-only does not say that it keeps trying, and still asks on close", async () => {
+      const { notify, close } = start();
+      await settled();
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(notify.notSaved).toHaveBeenLastCalledWith(true);
+
+      session.persistence.getState().setReadOnly(true);
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(notify.notSaved).toHaveBeenCalledTimes(2);
+      expect(notify.notSaved).toHaveBeenLastCalledWith(false);
+      expect(closeAsks()).toBe(true);
+    });
+
+    it("a drawing made before a shared map opens stays, and the message sends the user to the link", async () => {
+      window.history.replaceState(null, "", "/#open:v2:AAAA");
+      let finishLoad: () => void = () => {};
+      vi.spyOn(shareModule, "loadShareDocument").mockReturnValue(
+        new Promise((resolve) => {
+          finishLoad = () =>
+            resolve({
+              kind: "ready",
+              admitted: {
+                ok: true,
+                doc: FAKE_DOC,
+                dropped: { elements: 0, layers: 0, files: 0 },
+                repaired: { styles: 0 },
+              } as unknown as Admitted,
+            });
+        }),
+      );
+      const { disk, notify } = start({}, "v2:AAAA");
+      disk.full = false;
+      const before = currentDocument().id;
+      drawSomething();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(session.history.dirty).toBe(false);
+      finishLoad();
+      await settled();
+
+      expect(currentDocument().id).toBe(before);
+      expect(notify.success).toHaveBeenCalledTimes(1);
+      expect(notify.success).toHaveBeenCalledWith(
+        expect.stringContaining("Reload the page to open it"),
+      );
+      expect(window.location.hash).toBe("#open:v2:AAAA");
+    });
+
+    it("a copy of a shared map keeps its link in the address until it is stored", async () => {
+      window.history.replaceState(null, "", "/#open:v2:AAAA");
+      vi.spyOn(shareModule, "loadShareDocument").mockResolvedValue({
+        kind: "ready",
+        admitted: {
+          ok: true,
+          doc: FAKE_DOC,
+          dropped: { elements: 0, layers: 0, files: 0 },
+          repaired: { styles: 0 },
+        } as unknown as Admitted,
+      });
+      const { disk, notify } = start({}, "v2:AAAA");
+      await settled();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(notify.notSaved).toHaveBeenCalledTimes(1);
+      expect(window.location.hash).toBe("#open:v2:AAAA");
+
+      disk.full = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(window.location.hash).toBe("");
+    });
   });
 
   it("calls documentNotify.error when the initial load() rejects", async () => {

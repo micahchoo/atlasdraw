@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as maplibregl from "maplibre-gl";
 
 import { askEarly } from "../early-tile";
-import { shareTiles } from "../shared-tiles";
+import { askForPlace, shareTiles } from "../shared-tiles";
 
 vi.mock("maplibre-gl", async (original) => ({
   ...(await original<typeof maplibregl>()),
@@ -210,6 +210,91 @@ describe("a street tile that the page asked for early", () => {
     await settled();
     asked[1].answer(bytes(1));
     expect(new Uint8Array(await again)).toEqual(bytes(1));
+  });
+});
+
+describe("the street tile of a place that the user may go to", () => {
+  const LISBON = { lng: -9.1393, lat: 38.7139, zoom: 16 };
+  const mapWith = (sources: maplibregl.StyleSpecification["sources"]) =>
+    ({ getStyle: () => ({ sources }) } as unknown as maplibregl.Map);
+  /** A host of its own for each test, as with newTile. */
+  const streets = () => {
+    const host = `${HOST}/${column++}`;
+    const map = mapWith({
+      relief: {
+        type: "raster",
+        tiles: ["https://example.org/{z}/{x}/{y}.png"],
+      },
+      streets: {
+        type: "vector",
+        tiles: [`${host}/{z}/{x}/{y}.pbf`],
+        maxzoom: 14,
+      },
+    });
+    return { map, url: `${host}/14/7776/6278.pbf` };
+  };
+
+  it("is the one the map then asks for, and is downloaded once", async () => {
+    const { map, url } = streets();
+    askForPlace(map, LISBON);
+    const wanted = tile(url);
+    await settled();
+    expect(asked.map((a) => a.url)).toEqual([url]);
+    asked[0].answer(bytes(1, 2));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1, 2));
+  });
+
+  it("is asked for by the map when it fails", async () => {
+    const { map, url } = streets();
+    askForPlace(map, LISBON);
+    await settled();
+    asked[0].drop();
+    await settled();
+    const again = tile(url);
+    await settled();
+    asked[1].answer(bytes(1));
+    expect(new Uint8Array(await again)).toEqual(bytes(1));
+  });
+
+  it("stops when the user goes elsewhere, but not when the map wants it", async () => {
+    const [left, joined] = [streets(), streets()];
+    const leave = askForPlace(left.map, LISBON);
+    await settled();
+    leave();
+    expect(asked[0].signal.aborted).toBe(true);
+
+    const stop = askForPlace(joined.map, LISBON);
+    void tile(joined.url);
+    await settled();
+    stop();
+    expect(asked[1].signal.aborted).toBe(false);
+  });
+
+  it("is not asked for when one deep tile does not show the place", async () => {
+    askForPlace(streets().map, { ...LISBON, zoom: 11 });
+    await settled();
+    expect(asked).toEqual([]);
+  });
+
+  it.each([
+    [
+      "the offline basemap",
+      mapWith({ world: { type: "vector", url: "pmtiles:///w" } }),
+    ],
+    [
+      "a map of pictures",
+      mapWith({
+        osm: { type: "raster", tiles: ["https://example.org/{z}/{x}/{y}.png"] },
+      }),
+    ],
+    [
+      "a map with no style yet",
+      { getStyle: () => undefined } as unknown as maplibregl.Map,
+    ],
+  ])("is not asked for on %s", async (_name, map) => {
+    askForPlace(map, LISBON);
+    await settled();
+    expect(asked).toEqual([]);
   });
 });
 

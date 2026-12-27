@@ -6,6 +6,10 @@ import {
 } from "./clipboard";
 import { API } from "./tests/helpers/api";
 
+import type { FileId } from "@atlasdraw/element/types";
+
+import type { BinaryFileData, DataURL } from "./types";
+
 describe("parseClipboard()", () => {
   it("should parse JSON as plaintext if not excalidraw-api/clipboard data", async () => {
     let text;
@@ -154,5 +158,31 @@ describe("parseClipboard()", () => {
         value: "my friend!",
       },
     ]);
+  });
+
+  // Atlasdraw addition.
+  it("carries the photo of a copied pin, and no file nothing uses", async () => {
+    const file = (id: string): BinaryFileData => ({
+      id: id as FileId,
+      mimeType: "image/jpeg",
+      dataURL: `data:image/jpeg;base64,${id}` as DataURL,
+      created: 1,
+    });
+    const photo = file("photo");
+    const pin = {
+      ...API.createElement({ type: "ellipse" }),
+      customData: { tool: "pin", pin: { title: "Gate 3", photo: "photo" } },
+    };
+
+    const json = serializeAsClipboardJSON({
+      elements: [pin],
+      files: { photo, other: file("other") },
+    });
+    const clipboardData = await parseClipboard(
+      await parseDataTransferEvent(
+        createPasteEvent({ types: { "text/plain": json } }),
+      ),
+    );
+    expect(clipboardData.files).toEqual({ photo });
   });
 });

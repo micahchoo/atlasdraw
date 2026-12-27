@@ -2,8 +2,13 @@
 paths:
   - code/apps/atlas-app/src/state/documentStore.ts
   - code/apps/atlas-app/src/state/persistence.ts
+  - code/apps/atlas-app/src/state/leaveCopy.ts
   - code/apps/atlas-app/src/session/mapOwnership.ts
   - code/apps/atlas-app/src/hooks/usePersistenceWiring.ts
+  - code/apps/atlas-app/src/state/myMaps.ts
+  - code/apps/atlas-app/src/commands/commands.ts
+  - code/apps/atlas-app/src/components/LayerPanel.tsx
+  - code/apps/atlas-app/src/components/MeasureLayer.tsx
 tags: [persistence, indexeddb, data-loss]
 priority: high
 source: hand-written
@@ -18,6 +23,14 @@ open or list.
 
 - **`keep` awaits nothing.** One `await` before its `put` and the edit is
   lost again. Only the browser tests show it.
+- **The browser can drop that `put` with the page.** In a loaded test
+  Chromium dropped about 1 in 10, and no error says so. `keep` therefore writes a
+  second copy to localStorage first (`leaveCopy.ts`), also when the database
+  is not open yet. The next load puts back a record that is missing, then
+  settles it by the rules below. Whatever deletes a record deletes its copy
+  too, or the old edit comes back; `remove` does so while its transaction is
+  open, because another tab reads the copy inside one. A map with photos has
+  no copy.
 - **A kept map never replaces newer work.** It goes to the slot only when it
   follows the slot: the slot is at the record's `base`, or the same page saved
   it last (`by`, for a save that was under way). Else it becomes a map of its
@@ -25,6 +38,9 @@ open or list.
   the slot is dropped. At the base, do not compare times: the clock may have
   been moved back. Never pass a null base when one is known: a null base is
   compared by time only, and a stale tab wins.
+- **"Replace the newer copy" moves the base before the write.** If the write
+  fails, the retry and a kept record then replace that revision without a
+  second question; a later revision still asks.
 - **Only a map that goes on screen gets a base** (`load`, `open`, a save,
   `read` with `toShow`). A plain `read` sets none, and moves nothing aside
   unless a restore asks (`setAside`): a backup reads every map, and a base
@@ -42,6 +58,14 @@ open or list.
 - **A deleted map stays deleted without a lock.** `remove` deletes the slot
   and the record in one transaction, and a settle saves only while its record
   is there (`source`). Keep both halves.
+- **A save does not bring a deleted map back.** A base and no slot gives
+  `deleted`, and the tab asks: keep the open map as a new map, or open a blank
+  one. The question does not say who deleted it: a damaged map that was moved
+  aside has no slot either. A restore from a file saves with `over: null`,
+  because the tab can still have the base of the deleted map.
+- **A save on leave asks too when it is refused.** It cancels the autosave,
+  and a hidden tab comes back. An editor that goes away cannot ask: its map
+  becomes a new map.
 - **A save deletes only what its own page kept**, and only when it is as new.
 - **A record that cannot be read stays**, and the load goes on. The record is
   the plain document, not `.atlasdraw` bytes: if a change to the document's
@@ -57,8 +81,16 @@ open or list.
 - **The tab that loses the map makes one normal save, with its own base,
   before `setReadOnly(true)`.** `getDoc` gives nothing after it. Do not use
   `keep` here: settling drops a record when the slot moved on and is newer.
-- **A read-only tab never asks about a conflict.** Its version, with the last
-  edit, becomes a new map.
+- **A read-only tab never asks about a conflict or a deleted map.** Its
+  version, with the last edit, becomes a new map.
+- **`readOnly` closes every control that edits the map**, because nothing
+  there is saved: `canEdit` in `commands/commands.ts`, the name field, the
+  Layers panel, the pin dialog, "Put a pin here", Measure's "Keep as line", the
+  import, the drawing's view mode. A new control that edits must ask it too.
+  `Document.dispatch` does not, and most callers ignore its answer, so a
+  refusal there would be silent.
+- `forceSave` in a read-only tab saves nothing and does not fail. A caller
+  that would drop the map asks `readOnly` first (`myMaps.ts#keepOpenMap`).
 - The two tabs do not wait for each other. When the last save lands after the
   reread, the first edit in the new tab asks about a newer copy.
 

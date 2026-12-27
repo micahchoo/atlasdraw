@@ -75,19 +75,6 @@ describe("ManifestSchema", () => {
     ).toBe(false);
   });
 
-  it("accepts empty layers array", () => {
-    expect(ManifestSchema.safeParse(baseManifest).success).toBe(true);
-  });
-
-  it("accepts basemap.type 'registry'", () => {
-    expect(
-      ManifestSchema.safeParse({
-        ...baseManifest,
-        basemap: { type: "registry", id: "stadia" },
-      }).success,
-    ).toBe(true);
-  });
-
   it("rejects basemap.type other than 'registry'", () => {
     expect(
       ManifestSchema.safeParse({

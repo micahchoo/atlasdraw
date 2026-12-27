@@ -175,6 +175,34 @@ describe("MyMapsDialog", () => {
     ).toBeTruthy();
   });
 
+  it("makes one map when New map is pressed again before the first is saved", async () => {
+    await seedTwoMaps();
+    const { onClose } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+    const button = screen.getByTestId("my-maps-new");
+    let firstSaved = false;
+    let pressedAgain = false;
+    persistence.getState().setForceSave(async () => {
+      const file = toFile(currentDocument());
+      if (pressedAgain) {
+        await store.save(file);
+        return;
+      }
+      pressedAgain = true;
+      fireEvent.click(button);
+      // The second press has all the time it needs to make a map.
+      await new Promise((r) => setTimeout(r, 50));
+      await store.save(file);
+      firstSaved = true;
+    });
+
+    fireEvent.click(button);
+
+    await waitFor(() => expect(firstSaved).toBe(true));
+    expect(await store.list()).toHaveLength(3);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it("opens a map and closes", async () => {
     await seedTwoMaps();
     const { onClose } = renderDialog();
@@ -184,7 +212,8 @@ describe("MyMapsDialog", () => {
     );
 
     await waitFor(() => expect(currentDocument().id).toBe(B));
-    expect(onClose).toHaveBeenCalled();
+    // The map's name is read first, then the dialog closes.
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it("shows which map is open and does not offer to open it again", async () => {

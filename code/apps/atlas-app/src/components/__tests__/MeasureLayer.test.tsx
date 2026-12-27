@@ -11,7 +11,15 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { newElement, newLinearElement } from "@atlasdraw/element";
 import { toScene } from "@atlasdraw/geo";
@@ -44,6 +52,9 @@ if (typeof globalThis.PointerEvent === "undefined") {
     }
   }
   globalThis.PointerEvent = FakePointerEvent as unknown as typeof PointerEvent;
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "PointerEvent");
+  });
 }
 
 /** The shared fake, plus what MeasureLayer asks of a map beyond it. */
@@ -270,6 +281,20 @@ describe("Measure tool", () => {
     expect(session.view.getState().measuring).toBe(false);
     // The kept line measures what the tool measured.
     expect(text("measure-length")).toBe("Length 344 km");
+  });
+
+  it("measures in a read-only tab, and does not offer to keep the line", () => {
+    const map = new MeasureMap(7, { lng: 1, lat: 50.2 });
+    renderLayer(map, fakeEditor([]).api);
+    act(() => session.view.getState().setMeasuring(true));
+    clickAt(map, LONDON);
+    clickAt(map, PARIS);
+    clickAt(map, PARIS);
+    expect(screen.getByTestId("measure-keep-line")).toBeTruthy();
+
+    act(() => session.persistence.getState().setReadOnly(true));
+    expect(text("measure-distance")).toBe("344 km");
+    expect(screen.queryByTestId("measure-keep-line")).toBeNull();
   });
 
   it("tells a finger to tap", () => {

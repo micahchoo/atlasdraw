@@ -183,7 +183,8 @@ export async function restoreBackupFile(
       result.kept += 1;
       continue;
     }
-    const saved = await store.save(doc);
+    // Not on this tab's screen: a map deleted while it was open is added too.
+    const saved = await store.save(doc, { over: null });
     // A conflict: another tab saved the map meanwhile, and it stays.
     result[saved.kind === "saved" ? "added" : "kept"] += 1;
   }

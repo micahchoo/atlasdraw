@@ -43,14 +43,39 @@ const hint: React.CSSProperties = {
   color: "var(--ad-ink-secondary, #495057)",
 };
 
+/**
+ * Copy the text of a field. When the browser refuses, the field gets the
+ * focus and its text is selected, and `refused` stays true until a copy works.
+ */
+function useCopyField<Field extends HTMLInputElement | HTMLTextAreaElement>() {
+  const field = useRef<Field>(null);
+  const [copied, copy] = useCopy();
+  const [refused, setRefused] = useState(false);
+  const copyField = async () => {
+    const ok = await copy(field.current?.value ?? "");
+    setRefused(!ok);
+    if (!ok) {
+      field.current?.focus();
+      field.current?.select();
+    }
+  };
+  return { field, copied, refused, copyField };
+}
+
+const CopyRefused: React.FC<{ what: "link" | "code" }> = ({ what }) => (
+  <p role="alert" style={hint}>
+    The browser did not allow the copy. Copy the {what} by hand.
+  </p>
+);
+
 export const ShareDialog: React.FC<ShareDialogProps> = ({
   onCloseRequest,
   getDoc,
   onSaveFile,
 }) => {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const { field, copied, refused, copyField } =
+    useCopyField<HTMLInputElement>();
   const [link, setLink] = useState<LinkState>({ kind: "making" });
-  const [copied, copy] = useCopy();
 
   // The map as it is when the dialog opens; the dialog covers it after that.
   const getDocRef = useRef(getDoc);
@@ -159,7 +184,7 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
             style={{ display: "flex", gap: "0.5rem", margin: "0 0 0.75rem 0" }}
           >
             <input
-              ref={inputRef}
+              ref={field}
               type="text"
               readOnly
               value={link.url}
@@ -181,18 +206,13 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
             <Button
               variant="primary"
               autoFocus
-              onClick={() =>
-                void copy(link.url).then((ok) => {
-                  if (!ok) {
-                    inputRef.current?.select();
-                  }
-                })
-              }
+              onClick={() => void copyField()}
               data-testid="share-dialog-copy"
             >
               {copied ? "Copied" : "Copy link"}
             </Button>
           </div>
+          {refused && <CopyRefused what="link" />}
           {link.long && (
             <p data-testid="share-dialog-long" style={hint}>
               This is a long link ({link.url.length.toLocaleString()}{" "}
@@ -266,7 +286,8 @@ function heightOf(text: string): number | null {
 }
 
 const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
-  const [copied, copy] = useCopy();
+  const { field, copied, refused, copyField } =
+    useCopyField<HTMLTextAreaElement>();
   const [legend, setLegend] = useState(false);
   const [view, setView] = useState<EmbedChoices["view"]>("fit");
   const [height, setHeight] = useState("");
@@ -335,6 +356,7 @@ const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
         </label>
       </div>
       <textarea
+        ref={field}
         id="embed-snippet"
         readOnly
         value={snippet}
@@ -365,9 +387,10 @@ const EmbedSnippet: React.FC<{ shareUrl: string }> = ({ shareUrl }) => {
         The map fills the width of the page. Readers zoom with Ctrl or ⌘ and the
         scroll wheel, and move it with two fingers on a touch screen.
       </p>
+      {refused && <CopyRefused what="code" />}
       <Button
         size="sm"
-        onClick={() => void copy(snippet)}
+        onClick={() => void copyField()}
         data-testid="embed-snippet-copy"
         style={{ marginTop: "0.375rem" }}
       >

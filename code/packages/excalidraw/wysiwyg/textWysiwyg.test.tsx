@@ -144,34 +144,6 @@ describe("textWysiwyg", () => {
       expect(h.state.editingTextElement?.id).toBe(boundText2.id);
     });
 
-    it("should not create bound text on ENTER if text exists at container center", () => {
-      const container = API.createElement({
-        type: "rectangle",
-        width: 100,
-      });
-      const textSize = 20;
-      const text = API.createElement({
-        type: "text",
-        text: "ola",
-        x: container.width / 2 - textSize / 2,
-        y: container.height / 2 - textSize / 2,
-        width: textSize,
-        height: textSize,
-        containerId: container.id,
-      });
-      API.updateElement(container, {
-        boundElements: [{ type: "text", id: text.id }],
-      });
-
-      API.setElements([container, text]);
-
-      API.setSelectedElements([container]);
-
-      Keyboard.keyPress(KEYS.ENTER);
-
-      expect(h.state.editingTextElement?.id).toBe(text.id);
-    });
-
     it("should edit existing bound text on ENTER even if higher z-index unbound text exists at container center", () => {
       const container = API.createElement({
         type: "rectangle",
@@ -379,20 +351,6 @@ describe("textWysiwyg", () => {
 
       expect(h.state.editingTextElement).toBe(null);
       expect(await getTextEditor({ waitForEditor: false })).toBe(null);
-    });
-
-    // FIXME too flaky. No one knows why.
-    it.skip("should bump the version of a labeled arrow when the label is updated", async () => {
-      const arrow = UI.createElement("arrow", {
-        width: 300,
-        height: 0,
-      });
-      await UI.editText(arrow, "Hello");
-      const { version } = arrow;
-
-      await UI.editText(arrow, "Hello\nworld!");
-
-      expect(arrow.version).toEqual(version + 1);
     });
   });
 

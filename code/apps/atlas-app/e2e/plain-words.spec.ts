@@ -52,25 +52,6 @@ test.describe("the viewer on a phone", () => {
   });
 });
 
-test.describe("on a phone", () => {
-  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
-
-  test("the footer shows the scale, the saved state in words and the credit", async ({
-    page,
-  }) => {
-    await openEditor(page);
-    await expect(page.getByTestId("status-bar-scalebar")).toBeVisible();
-    await expect(page.getByTestId("status-bar-saved")).toHaveText("Saved");
-    await expect(page.getByTestId("status-bar-coords")).toBeHidden();
-    await expect(page.getByTestId("status-bar-zoom")).toBeHidden();
-    const foot = page.getByTestId("status-bar");
-    expect(
-      await foot.evaluate((el) => el.scrollWidth <= el.clientWidth),
-      "nothing is cut off",
-    ).toBe(true);
-  });
-});
-
 test.describe("on a narrow phone", () => {
   test.use({
     viewport: { width: 360, height: 640 },

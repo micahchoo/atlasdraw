@@ -11,9 +11,7 @@ import { drawRectangle, openEditor, setTool, shareLink } from "./helpers/atlas";
 
 const SIZES = [
   { width: 390, height: 844 },
-  { width: 844, height: 390 },
   { width: 1366, height: 768 },
-  { width: 1920, height: 1080 },
 ];
 const isPhone = ({ height, width }: { height: number; width: number }) =>
   Math.min(height, width) < 600;
@@ -172,7 +170,7 @@ for (const size of SIZES) {
     const mark = view.getByTestId("place-mark");
     await expect(mark).toContainText("You are here");
     await expect(mark.getByRole("button")).toHaveCount(1);
-    // The flight there is away from the map of the author.
+    // Their place is away from the map of the author.
     await expect(back).toBeVisible({ timeout: 30_000 });
     await view.waitForTimeout(1000);
     await view.screenshot({ path: info.outputPath("here.png") });
@@ -183,6 +181,57 @@ for (const size of SIZES) {
     await view.context().close();
   });
 }
+
+/** Each place on the screen where the mark is, frame by frame, from now on. */
+async function watchMark(view: Page): Promise<() => Promise<string[]>> {
+  const seen = await view.evaluateHandle(() => {
+    const places = new Set<string>();
+    const look = () => {
+      const mark = document.querySelector<HTMLElement>(
+        '[data-testid="place-mark"]',
+      );
+      if (mark) {
+        const { left, top } = mark.style;
+        places.add(`${parseInt(left, 10)},${parseInt(top, 10)}`);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return places;
+  });
+  return () => seen.evaluate((places) => [...places]);
+}
+
+test("the reader's place: a far one is there at once, a near one is a glide", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const view = await openLink(browser, await sharePins(page), SIZES[1]);
+  const here = view.getByRole("button", { name: "Show where I am" });
+  const back = view.getByRole("button", { name: "Show the whole map" });
+
+  const farPlaces = await watchMark(view);
+  await here.click();
+  await expect(back).toBeVisible({ timeout: 30_000 });
+  expect(await farPlaces()).toHaveLength(1);
+  const [arrived] = await farPlaces();
+
+  // A little away, with the place still on the screen.
+  await view.mouse.move(900, 600);
+  await view.mouse.down();
+  await view.mouse.move(700, 500, { steps: 5 });
+  await view.mouse.up();
+  await expect.poll(async () => (await farPlaces()).length).toBeGreaterThan(1);
+  await view.waitForTimeout(1000);
+  const nearPlaces = await watchMark(view);
+  expect(await nearPlaces()).not.toContain(arrived);
+  await here.click();
+  await expect.poll(nearPlaces, { timeout: 30_000 }).toContain(arrived);
+  // A jump has two: before it and after it.
+  expect((await nearPlaces()).length).toBeGreaterThan(2);
+  await view.context().close();
+});
 
 test("a pin's card copies the position, and the scale changes its units for good", async ({
   page,

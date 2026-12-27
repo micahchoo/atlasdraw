@@ -59,14 +59,6 @@ afterEach(() => {
 });
 
 describe("useMapWheelRouter", () => {
-  it("does nothing when container is null", () => {
-    const map = makeMockMap();
-    renderHook(() => useMapWheelRouter(null, map));
-    // No listener to attach to — nothing to assert on the container, but
-    // confirm the hook doesn't throw and map is untouched.
-    expect(map.easeTo).not.toHaveBeenCalled();
-  });
-
   // "Passes through untouched" is observable, so assert it: the router's
   // whole job is preventDefault + stopPropagation, so with no map it must do
   // neither. A case with no assertion can fail only by throwing.

@@ -239,6 +239,44 @@ describe("copyOfSharedMap", () => {
 });
 
 describe("startNewMap", () => {
+  it("asks before it drops changes that a read-only tab cannot save, and a no keeps the map", async () => {
+    const before = openEditedMap();
+    // As usePersistenceWiring: a read-only tab saves nothing, without an error.
+    persistence.getState().setForceSave(async () => {});
+    persistence.getState().setReadOnly(true);
+    const confirmLoss = vi.fn(async () => false);
+
+    const opened = await startNewMap({
+      api: fx.api,
+      persistence,
+      history,
+      notify,
+      confirmLoss,
+    });
+
+    expect(confirmLoss).toHaveBeenCalledTimes(1);
+    expect(opened).toBe(false);
+    expect(currentDocument().id).toBe(before);
+  });
+
+  it("opens from a read-only tab with no changes, without a question", async () => {
+    const before = openEditedMap();
+    history.markSaved(history.position);
+    persistence.getState().setReadOnly(true);
+    const confirmLoss = vi.fn(async () => false);
+
+    await startNewMap({
+      api: fx.api,
+      persistence,
+      history,
+      notify,
+      confirmLoss,
+    });
+
+    expect(confirmLoss).not.toHaveBeenCalled();
+    expect(currentDocument().id).not.toBe(before);
+  });
+
   it("opens a blank map and saves it in My maps", async () => {
     const before = openEditedMap();
 
@@ -248,6 +286,34 @@ describe("startNewMap", () => {
     expect(doc.id).not.toBe(before);
     expect(fx.all()).toEqual([]);
     expect((await store.list()).map((m) => m.id)).toContain(doc.id);
+  });
+
+  it("gives each new map a name of its own, which it keeps when another is deleted", async () => {
+    openEditedMap();
+    const ctx = { api: fx.api, persistence, history, notify };
+    await startNewMap(ctx);
+    const first = currentDocument().id;
+    await startNewMap(ctx);
+    const second = currentDocument();
+
+    expect(second.snapshot().title).toBe("Untitled map 2");
+    await deleteSavedMap(ctx, first);
+    expect((await store.list()).find((m) => m.id === second.id)?.title).toBe(
+      "Untitled map 2",
+    );
+  });
+
+  it("still opens a new map when the saved maps cannot be listed", async () => {
+    const before = openEditedMap();
+    persistence.getState().setPersistenceStore({
+      ...store,
+      list: () => Promise.reject(new Error("no list")),
+    });
+
+    await startNewMap({ api: fx.api, persistence, history, notify });
+
+    expect(currentDocument().id).not.toBe(before);
+    expect(currentDocument().snapshot().title).toBe("Untitled map");
   });
 });
 
@@ -261,6 +327,20 @@ describe("deleteSavedMap", () => {
     expect(currentDocument().id).toBe(current);
     expect((await store.list()).map((m) => m.id)).not.toContain(A);
     expect(notify.success).toHaveBeenCalledWith('Deleted "Harbour walk"');
+  });
+
+  it("names maps with one title as My maps does, when it opens or deletes one", async () => {
+    await store.save(savedFile(A, "Untitled map", "2026-05-02T00:00:00.000Z"));
+    await store.save(savedFile(B, "Untitled map", "2026-05-03T00:00:00.000Z"));
+    openEditedMap();
+    const ctx = { api: fx.api, persistence, history, notify };
+
+    await openSavedMap(ctx, B);
+    expect(notify.success).toHaveBeenLastCalledWith('Opened "Untitled map 2"');
+
+    await openSavedMap(ctx, A);
+    await deleteSavedMap(ctx, B);
+    expect(notify.success).toHaveBeenLastCalledWith('Deleted "Untitled map 2"');
   });
 
   it("starts a new map when it deletes the open map", async () => {

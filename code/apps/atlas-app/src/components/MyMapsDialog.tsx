@@ -192,9 +192,19 @@ export function MyMapsDialog({
     }
   };
 
+  // A second press, before the first new map is saved, makes no other map.
+  const starting = useRef(false);
   const startNew = async () => {
-    if (await startNewMap(ctx)) {
-      onClose();
+    if (starting.current) {
+      return;
+    }
+    starting.current = true;
+    try {
+      if (await startNewMap(ctx)) {
+        onClose();
+      }
+    } finally {
+      starting.current = false;
     }
   };
 

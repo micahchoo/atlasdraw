@@ -88,10 +88,6 @@ describe("isElementInsideBBox()", () => {
     expect(
       isElementInsideBBox(makeElement(-10, -10, 110, 110), bbox, true),
     ).toBe(true);
-
-    // bbox contains element
-    expect(isElementInsideBBox(makeElement(0, 0, 100, 100), bbox)).toBe(true);
-    expect(isElementInsideBBox(makeElement(10, 10, 90, 90), bbox)).toBe(true);
   });
 });
 

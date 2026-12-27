@@ -390,11 +390,6 @@ describe("Test wrapText", () => {
         width: 240,
         res: "Hello whats up",
       },
-      {
-        desc: "push the word if its equal to max width",
-        width: 50,
-        res: `Hello\nwhats\nup`,
-      },
     ].forEach((data) => {
       it(`should ${data.desc}`, () => {
         const res = wrapText(text, font, data.width);

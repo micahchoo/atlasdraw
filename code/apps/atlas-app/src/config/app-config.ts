@@ -5,31 +5,31 @@
 // getAppConfig(), never import.meta.env, so a wrong value fails at boot with
 // the name of the variable.
 
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { normalizeBase } from "../routes";
 
 /** Photon, a free street search on OpenStreetMap data, run by komoot. */
 export const DEFAULT_GEOCODER = "https://photon.komoot.io";
 
-const Flag = z.enum(["true", "false"]);
+// zod/mini has no message texts of its own.
+const Flag = z.enum(["true", "false"], 'expected "true" or "false"');
 
 const EnvSchema = z.object({
   // The search of all streets and places: a Photon server, asked only when
   // the user chooses it in the search box. Empty turns it off. See the dated update in
   // docs/architecture/adr/0006-telemetry.md.
-  VITE_GEOCODER_ENDPOINT: z.string().default(DEFAULT_GEOCODER),
+  VITE_GEOCODER_ENDPOINT: z._default(z.string(), DEFAULT_GEOCODER),
   // Remote basemap tiles (OpenFreeMap, OSM). On by default; see the dated
   // update in docs/architecture/adr/0006-telemetry.md.
-  VITE_ALLOW_REMOTE_BASEMAPS: Flag.default("true"),
+  VITE_ALLOW_REMOTE_BASEMAPS: z._default(Flag, "true"),
   // The /embed route. On by default.
-  VITE_EMBED_ENABLED: Flag.default("true"),
+  VITE_EMBED_ENABLED: z._default(Flag, "true"),
   // The offline basemap archive. Default: data/ under the base path.
-  VITE_PMTILES_PATH: z.string().optional(),
-  VITE_APP_VERSION: z.string().default("unknown"),
-  VITE_GIT_HASH: z.string().default("unknown"),
+  VITE_PMTILES_PATH: z.optional(z.string()),
+  VITE_APP_VERSION: z._default(z.string(), "unknown"),
   // Set by Vite: the path the build serves under.
-  BASE_URL: z.string().default("/"),
+  BASE_URL: z._default(z.string(), "/"),
 });
 
 export type AppConfig = {
@@ -47,7 +47,6 @@ export type AppConfig = {
    */
   basemapAssetsPath: string;
   appVersion: string;
-  gitHash: string;
 };
 
 export type Env = Record<string, string | boolean | undefined>;
@@ -80,7 +79,6 @@ export function loadAppConfig(env: Env = import.meta.env): AppConfig {
       `${normalizeBase(e.BASE_URL)}data/world-low-zoom.pmtiles`,
     basemapAssetsPath: `${normalizeBase(e.BASE_URL)}basemap`,
     appVersion: e.VITE_APP_VERSION,
-    gitHash: e.VITE_GIT_HASH,
   };
 }
 

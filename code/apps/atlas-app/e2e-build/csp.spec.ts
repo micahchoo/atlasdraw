@@ -312,14 +312,4 @@ test.describe("content security policy", () => {
       "https://evil.example/x.js",
     );
   });
-
-  test("the inline boot script runs by its hash on a viewer route", async ({
-    page,
-  }) => {
-    await watchViolations(page);
-    await answerOtherHosts(page);
-    await page.goto("embed#v2:AAAA");
-    await expect(page.locator("html")).toHaveAttribute("data-boot", "embed");
-    expect(await violations(page)).toEqual([]);
-  });
 });

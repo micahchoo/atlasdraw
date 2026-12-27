@@ -37,7 +37,7 @@ npx vitest run apps/atlas-app               # unit tests
 yarn workspace @atlasdraw/atlas-app e2e     # Playwright, chromium
 ```
 
-The e2e run starts its own dev server.
+The e2e run starts its own dev server. With `CI=true` it makes a development build in `dist/` and tests that, as CI does.
 
 ## Configuration
 

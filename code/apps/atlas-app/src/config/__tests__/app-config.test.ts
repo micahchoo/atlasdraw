@@ -10,7 +10,6 @@ describe("loadAppConfig", () => {
     expect(cfg.basemapAssetsPath).toBe("/basemap");
     expect(cfg.geocoder?.endpoint).toMatch(/^https:/);
     expect(cfg.appVersion).toBe("unknown");
-    expect(cfg.gitHash).toBe("unknown");
   });
 
   it("serves the basemap glyphs and sprites under the base path", () => {
@@ -39,6 +38,8 @@ describe("loadAppConfig", () => {
       }
       expect(message).toContain(name);
       expect(message).toContain(JSON.stringify(value));
+      expect(message).toContain('"true"');
+      expect(message).toContain('"false"');
       for (const other of flags.filter((f) => f !== name)) {
         expect(message).not.toContain(other);
       }
@@ -69,14 +70,12 @@ describe("loadAppConfig", () => {
     );
   });
 
-  it("reads the pmtiles path, version and git hash", () => {
+  it("reads the pmtiles path and version", () => {
     const cfg = loadAppConfig({
       VITE_PMTILES_PATH: "/atlasdraw/data/world-low-zoom.pmtiles",
       VITE_APP_VERSION: "1.2.3",
-      VITE_GIT_HASH: "abc1234",
     });
     expect(cfg.pmtilesPath).toBe("/atlasdraw/data/world-low-zoom.pmtiles");
     expect(cfg.appVersion).toBe("1.2.3");
-    expect(cfg.gitHash).toBe("abc1234");
   });
 });

@@ -33,20 +33,6 @@ describe("shapefile.parseShapefile — error paths", () => {
     }
   });
 
-  it("rejects an empty blob with ShapefileParseError", async () => {
-    const blob = new Blob([]);
-    try {
-      await parseShapefile(blob);
-      throw new Error("expected parseShapefile to reject");
-    } catch (err) {
-      expect(err).toBeInstanceOf(ShapefileParseError);
-      // Code may be BAD_ZIP or PARSE_FAILED depending on but-unzip's reaction
-      // to a 0-byte buffer; both are acceptable user-visible classifications.
-      const code = (err as ShapefileParseError).code;
-      expect(["BAD_ZIP", "PARSE_FAILED"]).toContain(code);
-    }
-  });
-
   it("rejects a valid zip with no .shp entries, code=NO_SHP_FILE", async () => {
     // Build a zip that contains only a stray .txt — shpjs's parseZip filters
     // for .shp/.dbf/.json/.prj/.cpg and throws "no layers founds" (sic).

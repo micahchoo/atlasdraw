@@ -22,7 +22,11 @@ import { PinDetailsDialog } from "./PinDetailsDialog";
 
 afterEach(cleanup);
 
-function setup(details: Record<string, unknown> = {}, dropped = false) {
+function setup(
+  details: Record<string, unknown> = {},
+  dropped = false,
+  readOnly = false,
+) {
   const fx = makeFakeExcalidraw([
     {
       id: "p",
@@ -42,6 +46,7 @@ function setup(details: Record<string, unknown> = {}, dropped = false) {
       api={fx.api}
       pinId="p"
       dropped={dropped}
+      readOnly={readOnly}
       onClose={() => {
         closed += 1;
       }}
@@ -301,5 +306,21 @@ describe("PinDetailsDialog", () => {
       expect(photo()).toBe(gifUrl("GIF89a gate"));
       expect(files()).toBe(1);
     });
+  });
+});
+
+describe("when another tab took the map while the dialog was open", () => {
+  it("Save changes nothing, says so, and keeps the words on the screen", () => {
+    const { saved, closed } = setup({ title: "Old" }, false, true);
+    fireEvent.change(screen.getByTestId("pin-details-title"), {
+      target: { value: "New" },
+    });
+    fireEvent.click(screen.getByTestId("pin-details-save"));
+
+    expect(saved().title).toBe("Old");
+    expect(closed()).toBe(0);
+    expect(screen.getByTestId("pin-details-error").textContent).toBe(
+      "Not saved. This tab is read-only. Reload it to edit here.",
+    );
   });
 });

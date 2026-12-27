@@ -23,7 +23,6 @@ import { makeFakeExcalidraw } from "../state/__tests__/fixtures/documentWorld";
 import {
   COMMANDS,
   EDITOR_KEYS,
-  paletteKeyText,
   MAIN_MENU,
   commandById,
   paletteCommands,
@@ -152,11 +151,6 @@ describe("the registry", () => {
     for (const r of shortcutRows(true)) {
       expect(r.keys, r.label).not.toContain("Ctrl");
     }
-  });
-
-  it("the palette's key reads as the platform types it", () => {
-    expect(paletteKeyText(false)).toBe("Ctrl+K");
-    expect(paletteKeyText(true)).toBe("⌘K");
   });
 
   it("the palette offers every available command but itself", () => {
@@ -419,20 +413,6 @@ describe("what a command does from a right-click menu", () => {
     expect(map.fitBounds).toHaveBeenCalledTimes(1);
   });
 
-  it("Convert selection to data layer is offered for one shape with a place on the map", () => {
-    const { s, api } = session();
-    const convert = commandById("edit.convert-to-layer")!;
-    expect(convert.contexts).toContain("element");
-    expect(convert.available(s)).toBe(false);
-    api.updateScene({
-      elements: [
-        { id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 50 },
-      ] as never,
-      appState: { selectedElementIds: { r: true } },
-    });
-    expect(convert.available(s)).toBe(true);
-  });
-
   it("the snap and binding toggles flip the drawing's setting and read as checked", () => {
     const { s, api } = session();
     const state = () => api.getAppState() as unknown as Record<string, unknown>;
@@ -539,5 +519,42 @@ describe("what a command does from a right-click menu", () => {
     expect(
       commandById("view.zoom-selection")!.appliesAt?.(s, at("feature")),
     ).toBe(false);
+  });
+});
+
+describe("in a read-only tab", () => {
+  it("the palette offers no command that edits the map", () => {
+    const { s } = session();
+    const offered = () => paletteCommands(s).map((c) => c.id);
+    const before = offered();
+    s.persistence.getState().setReadOnly(true);
+    const gone = before.filter((id) => !offered().includes(id));
+    expect(gone).toEqual([
+      "file.import",
+      "edit.undo",
+      "edit.redo",
+      "edit.clear",
+      "tools.pin",
+    ]);
+  });
+
+  it("a selected pin or shape brings no editing command", () => {
+    const { s, api } = session();
+    api.updateScene({ appState: { selectedElementIds: { a: true } } as never });
+    expect(commandById("edit.convert-to-layer")!.available(s)).toBe(true);
+    s.persistence.getState().setReadOnly(true);
+    expect(commandById("edit.convert-to-layer")!.available(s)).toBe(false);
+  });
+
+  it("clears nothing when the map was taken while the question was open", async () => {
+    const { s, api } = session();
+    run(s, "edit.clear");
+    const dialog = s.view.getState().dialog;
+    s.persistence.getState().setReadOnly(true);
+    if (dialog?.kind === "confirm") {
+      dialog.answer(true);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.getSceneElements()).toHaveLength(2);
   });
 });

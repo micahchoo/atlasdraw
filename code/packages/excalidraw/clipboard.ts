@@ -13,6 +13,8 @@ import { deepCopyElement } from "@atlasdraw/element";
 import {
   isFrameLikeElement,
   isInitializedImageElement,
+  isPin,
+  pinPhotoId,
 } from "@atlasdraw/element";
 
 import { getContainingFrame } from "@atlasdraw/element";
@@ -168,10 +170,16 @@ export const serializeAsClipboardJSON = ({
   let foundFile = false;
 
   const _files = elements.reduce((acc, element) => {
-    if (isInitializedImageElement(element)) {
+    // Atlasdraw: a pin's photo is a file of the drawing too.
+    const fileId = isInitializedImageElement(element)
+      ? element.fileId
+      : isPin(element)
+      ? pinPhotoId(element.customData)
+      : null;
+    if (fileId) {
       foundFile = true;
-      if (files && files[element.fileId]) {
-        acc[element.fileId] = files[element.fileId];
+      if (files && files[fileId]) {
+        acc[fileId] = files[fileId];
       }
     }
     return acc;

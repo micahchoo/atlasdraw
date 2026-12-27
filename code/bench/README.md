@@ -28,6 +28,6 @@ The previous gate compared one run against a baseline committed from a developer
 
 ## Decision: report only
 
-CI runs `ab` on every pull request, and on a push whose files no pull request tested, and writes the table to the job summary. The job does not block a merge.
+`.github/workflows/bench.yml` runs `ab` on a pull request or a push that changes `bench/` or `packages/data/src/`, and writes the table to the job summary. The job does not block a merge. To run it by hand, start "Bench" in the Actions tab and name the commit to compare with. On `main` with the default base, both sides are the same code.
 
-Make it blocking (pass `--blocking` in `.github/workflows/ci.yml`) only when 5 consecutive CI runs on unchanged parse code all pass. A GitHub runner is a shared virtual machine; the local result does not prove that the runner is quiet enough. If one of the 5 fails, keep it report only and record the spread in this file.
+Make it blocking (pass `--blocking` in `.github/workflows/bench.yml`) only when 5 consecutive runs of that workflow on unchanged parse code all pass. A GitHub runner is a shared virtual machine; the local result does not prove that the runner is quiet enough. If one of the 5 fails, keep it report only and record the spread in this file.

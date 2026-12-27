@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { checkBudgets, routePayload, type Manifest } from "./bootPayload";
+import {
+  checkBudgets,
+  chunksThatImportTheEntry,
+  routePayload,
+  type Manifest,
+} from "./bootPayload";
 
 // A manifest in the shape `vite build --manifest` writes: the page entry
 // imports a shared chunk statically and each route root dynamically.
@@ -87,6 +92,23 @@ describe("routePayload", () => {
       },
     };
     expect(() => routePayload(manifest, "MapEditor")).toThrow(/worker/);
+  });
+});
+
+describe("chunksThatImportTheEntry", () => {
+  it("names each chunk that a new entry would rename", () => {
+    expect(chunksThatImportTheEntry(MANIFEST)).toEqual(["assets/MapEditor.js"]);
+  });
+
+  it("is empty when the entry is a leaf", () => {
+    const manifest: Manifest = {
+      ...MANIFEST,
+      "_MapEditor-x.js": {
+        ...MANIFEST["_MapEditor-x.js"],
+        imports: ["_fork.js", "_react.js"],
+      },
+    };
+    expect(chunksThatImportTheEntry(manifest)).toEqual([]);
   });
 });
 

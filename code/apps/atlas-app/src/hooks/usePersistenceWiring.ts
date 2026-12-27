@@ -20,8 +20,9 @@ import {
   isNewerBuildError,
   startAutoSave,
 } from "../state/persistence";
-import { currentDocument } from "../state/document";
+import { currentDocument, followDocument } from "../state/document";
 import {
+  hasUnsavedWork,
   liveCamera,
   loadDocument,
   restoreCamera,
@@ -38,12 +39,18 @@ import { buildRoute, type SharedMap } from "../routes";
 import { trackSave } from "../state/lastSave";
 
 import type { EditorSession } from "../session/EditorSession";
-import type { Conflict } from "../state/documentStore";
+import type { NotSaved } from "../state/documentStore";
 import type { HistoryPosition } from "../session/history";
 
 export interface PersistenceWiringNotify {
   error: (msg: string) => void;
   success?: (msg: string) => void;
+  /**
+   * Say that this browser could not save the open map, and offer a file.
+   * The message stays until the function it returns is called. `trying` is
+   * false in a read-only tab: it saves nothing more by itself.
+   */
+  notSaved?: (trying: boolean) => () => void;
 }
 
 /** What the wiring needs of the editor's session. */
@@ -114,8 +121,47 @@ export function usePersistenceWiring(
         ? null
         : toFile(doc, undefined, liveCamera(view.getState().map));
     };
-    // A save that met a newer copy asks the user, once at a time; the
-    // autosave's later saves of the same map wait for the answer.
+    // The map whose last save failed, and how to take its message away.
+    // One message for each map: a retry that fails says nothing new, and a
+    // message that the user dismissed does not come back, unless the tab
+    // became read-only and the retries ended.
+    let unsaved: { id: string; trying: boolean; close: () => void } | null =
+      null;
+    // While the work is only in this tab, a close asks first.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (hasUnsavedWork(currentDocument())) {
+        event.preventDefault();
+      }
+    };
+    const clearUnsaved = () => {
+      unsaved?.close();
+      unsaved = null;
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+    const sayUnsaved = () => {
+      const { id } = currentDocument();
+      const trying = !persistence.getState().readOnly;
+      if (unsaved?.id === id && unsaved.trying === trying) {
+        return;
+      }
+      clearUnsaved();
+      const close = documentNotify.notSaved?.(trying) ?? (() => {});
+      unsaved = { id, trying, close };
+      window.addEventListener("beforeunload", onBeforeUnload);
+    };
+    const unfollowReadOnly = persistence.subscribe(({ readOnly }) => {
+      if (readOnly && unsaved) {
+        sayUnsaved();
+      }
+    });
+    // Another map is open: the message was about the one before.
+    const unfollowUnsaved = followDocument((doc) => {
+      if (unsaved && unsaved.id !== doc.id) {
+        clearUnsaved();
+      }
+    });
+    // A save that met a newer copy, or no copy, asks the user, once at a
+    // time; the autosave's later saves of the same map wait for the answer.
     const ownership = {
       view,
       persistence,
@@ -127,15 +173,30 @@ export function usePersistenceWiring(
     };
     let answering: Promise<void> | null = null;
     const onConflict = (
-      conflict: Conflict,
+      refused: NotSaved,
       doc: AtlasdrawDocument,
       at: HistoryPosition,
-    ) => {
-      answering ??= answerConflict(ownership, store, conflict, doc, () =>
+    ): Promise<void> => {
+      answering ??= answerConflict(ownership, store, refused, doc, () =>
         history.markSaved(at),
       )
-        .catch((err) => {
+        .then(() => {
+          // The answer saved the map, past the autosave.
+          if (!history.dirty) {
+            clearUnsaved();
+          }
+        })
+        .catch(async (err) => {
           console.warn("[atlasdraw] could not settle a save conflict", err);
+          // The answer's own save failed. A plain save says so and retries;
+          // the store remembers the answer. A copy that is newer, or gone,
+          // still asks.
+          const again = await autosave.saveNow()?.catch(() => null);
+          if (again && again.result.kind !== "saved") {
+            const { result, doc: newest, at: readAt } = again;
+            answering = null;
+            await onConflict(result, newest, readAt);
+          }
         })
         .finally(() => {
           answering = null;
@@ -169,19 +230,27 @@ export function usePersistenceWiring(
         }
       })();
     };
+    // The link of a shared map that opened as a copy. It stays in the address
+    // until the copy is stored, so a reload before that opens the map again.
+    let linkToDrop: string | null = null;
     const autosave = startAutoSave(store, history, getDoc, {
       onSaved: () => {
         askToKeepStorage();
         persistence.getState().setLastSavedAt(Date.now());
       },
-      onSaveError: () => {
-        // The store already logged the error; the user just needs to know
-        // the "Saved" indicator is stale.
-        documentNotify.error(
-          "Auto-save failed — recent changes may not be saved",
-        );
+      onStored: () => {
+        clearUnsaved();
+        if (linkToDrop === window.location.href) {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            buildRoute({ kind: "editor", open: null }),
+          );
+        }
+        linkToDrop = null;
       },
-      onConflict: (conflict, doc, at) => void onConflict(conflict, doc, at),
+      onSaveError: sayUnsaved,
+      onConflict: (refused, doc, at) => void onConflict(refused, doc, at),
     });
     persistence.getState().setForceSave(async () => {
       const saving = autosave.saveNow();
@@ -189,7 +258,7 @@ export function usePersistenceWiring(
         return;
       }
       const { result, doc, at } = await saving;
-      if (result.kind === "conflict") {
+      if (result.kind !== "saved") {
         await onConflict(result, doc, at);
       }
       persistence.getState().setLastSavedAt(Date.now());
@@ -201,10 +270,13 @@ export function usePersistenceWiring(
         .getState()
         .forceSave()
         .catch((err) => {
+          // The user hears it from onSaveError.
           console.error("[persistence] saving a new map failed", err);
-          documentNotify.error("Couldn't save the new map in this browser");
         });
 
+    // Before the load: a drawing made while it runs moves the history, and
+    // stays a move after the autosave has stored it.
+    const startedAt = history.position;
     let cancelled = false;
     const abort = new AbortController();
     let unsubCamera: () => void = () => {};
@@ -253,11 +325,14 @@ export function usePersistenceWiring(
         const loaded = admitted?.doc ?? null;
         // The user drew on the blank map while the saved one was read: keep
         // that work. Opening the saved map now would replace it (audit F20);
-        // the saved map stays in My maps, and the new work saves as a map
-        // of its own.
-        if (admitted && loaded && history.dirty) {
+        // the saved map stays in My maps (a shared one in its link), and the
+        // new work saves as a map of its own.
+        if (admitted && loaded && history.position !== startedAt) {
           documentNotify.success?.(
-            `You started drawing before "${loaded.manifest.title}" opened. It is in My maps.`,
+            copy
+              ? // Not stored: the link is still in the address.
+                `You started drawing before the copy of "${copiedFrom}" opened. Reload the page to open it; your drawing stays in My maps.`
+              : `You started drawing before "${loaded.manifest.title}" opened. It is in My maps.`,
           );
           return;
         }
@@ -287,14 +362,10 @@ export function usePersistenceWiring(
             saveNewMap();
           };
           if (copy) {
-            // The copy is a new map: save it, and drop the link so a reload
-            // opens the copy, not another one.
+            // The copy is a new map: save it, and then drop the link, so a
+            // reload opens the copy, not another one.
+            linkToDrop = window.location.href;
             frameAndSave();
-            window.history.replaceState(
-              window.history.state,
-              "",
-              buildRoute({ kind: "editor", open: null }),
-            );
             documentNotify.success?.(`Opened a copy of "${copiedFrom}"`);
           }
           // loadDocument moved the map if there was one. The autosave can load
@@ -332,15 +403,21 @@ export function usePersistenceWiring(
       }
     })();
 
-    // The editor goes away and the page stays: a save can finish.
-    const flush = (leaving: boolean): Promise<unknown> | null => {
+    const flush = (leaving: boolean) => {
       const save = history.dirty ? autosave.saveNow({ leaving }) : null;
       save?.catch((err) => {
         console.error("[persistence] save on leave failed", err);
       });
       return save;
     };
-    flushRef.current = () => flush(false);
+    // The editor goes away and the page stays: a save can finish. Nobody is
+    // left to ask when it is refused, so the map becomes a new one.
+    flushRef.current = () =>
+      flush(false)?.then(({ result, doc }) =>
+        result.kind === "saved"
+          ? result
+          : store.save(copyOfSharedMap(doc), { insteadOf: doc.manifest.id }),
+      ) ?? null;
     // Closing or leaving the tab: the page can end before a save does, so the
     // store keeps the map at once (PersistenceStore.keep). A close or reload
     // sends both 'pagehide' and 'visibilitychange', in an order that differs
@@ -356,7 +433,13 @@ export function usePersistenceWiring(
         const settled = () => {
           leftAt = null;
         };
-        save.then(settled, settled);
+        save.then(({ result, doc, at }) => {
+          settled();
+          // The page may live on, and this save took the autosave's place.
+          if (result.kind !== "saved") {
+            void onConflict(result, doc, at);
+          }
+        }, settled);
       }
     };
     const onVisibility = () => {
@@ -375,6 +458,9 @@ export function usePersistenceWiring(
       unsubCamera();
       unholdMaps();
       autosave.stop();
+      unfollowUnsaved();
+      unfollowReadOnly();
+      clearUnsaved();
       flushRef.current = null;
       persistence.getState().setPersistenceStore(null);
       // The unmount's save (above) still writes through this connection.

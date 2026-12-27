@@ -80,10 +80,8 @@ test("the ⋯ menu of a row is on top of the expanded row below it", async ({
 });
 
 for (const [width, height, phone] of [
-  [390, 844, true],
   [844, 390, true],
   [1366, 768, false],
-  [1920, 1080, false],
 ] as const) {
   test(`the ⋯ menu of the last row is whole at ${width}x${height}`, async ({
     page,

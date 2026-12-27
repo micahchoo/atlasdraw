@@ -34,6 +34,7 @@ type Hook = AtlasdrawHook & {
     persistence: {
       getState: () => { forceSave: () => Promise<void> };
     };
+    history: { subscribe: (listener: () => void) => () => void };
   };
   excalidrawAPI: AtlasdrawHook["excalidrawAPI"] & {
     toggleSidebar: (opts: { name: string; tab: string }) => void;
@@ -61,6 +62,30 @@ const isDirty = (page: Page): Promise<boolean> =>
   page.evaluate(() =>
     (window as unknown as { __atlasdraw__: Hook }).__atlasdraw__.isDirty(),
   );
+
+/**
+ * Do `step`; true when the map was dirty at any moment of it. The autosave
+ * runs a second after an edit, so on a slow machine a look afterwards can find
+ * the map saved again.
+ */
+async function dirtyDuring(
+  page: Page,
+  step: () => Promise<void>,
+): Promise<boolean> {
+  const watch = await page.evaluateHandle(() => {
+    const h = (window as unknown as { __atlasdraw__: Hook }).__atlasdraw__;
+    const seen = { dirty: false, stop: () => {} };
+    seen.stop = h.session.history.subscribe(() => {
+      seen.dirty ||= h.isDirty();
+    });
+    return seen;
+  });
+  await step();
+  return watch.evaluate((seen) => {
+    seen.stop();
+    return seen.dirty;
+  });
+}
 
 const shapes = (page: Page): Promise<number> =>
   page.evaluate(
@@ -180,10 +205,12 @@ test("open a map: clean; edit: dirty; save: clean; undo past the save: dirty", a
   expect(await isDirty(page)).toBe(false);
 
   // An edit.
-  await drawRectangle(page, { x0: 560, y0: 450, x1: 700, y1: 530 });
-  await setTool(page, "selection");
-  expect(await shapes(page)).toBe(2);
-  expect(await isDirty(page)).toBe(true);
+  const edited = await dirtyDuring(page, async () => {
+    await drawRectangle(page, { x0: 560, y0: 450, x1: 700, y1: 530 });
+    await setTool(page, "selection");
+    expect(await shapes(page)).toBe(2);
+  });
+  expect(edited).toBe(true);
 
   // A save.
   await (
@@ -192,14 +219,16 @@ test("open a map: clean; edit: dirty; save: clean; undo past the save: dirty", a
   expect(await isDirty(page)).toBe(false);
 
   // Undo past the save, through the drawing's own key.
-  await press(page, "Control+z");
-  await expect.poll(() => shapes(page)).toBe(1);
-  expect(await isDirty(page)).toBe(true);
+  const undone = await dirtyDuring(page, async () => {
+    await press(page, "Control+z");
+    await expect.poll(() => shapes(page)).toBe(1);
+  });
+  expect(undone).toBe(true);
 
   // And redo back to it.
   await press(page, "Control+Shift+z");
   await expect.poll(() => shapes(page)).toBe(2);
-  expect(await isDirty(page)).toBe(false);
+  await expect.poll(() => isDirty(page)).toBe(false);
 });
 
 test("a move made with the arrow keys is saved, and is there after a reload", async ({
@@ -211,12 +240,14 @@ test("a move made with the arrow keys is saved, and is there after a reload", as
   await expect.poll(() => isDirty(page), { timeout: 15_000 }).toBe(false);
   const before = (await getRectangle(page))!.x;
 
-  for (let i = 0; i < 10; i += 1) {
-    await press(page, "ArrowRight");
-  }
+  const edited = await dirtyDuring(page, async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await press(page, "ArrowRight");
+    }
+  });
+  expect(edited).toBe(true);
   const moved = (await getRectangle(page))!.x;
   expect(moved).toBeGreaterThan(before);
-  await expect.poll(() => isDirty(page)).toBe(true);
   await expect.poll(() => isDirty(page), { timeout: 15_000 }).toBe(false);
 
   await page.reload();

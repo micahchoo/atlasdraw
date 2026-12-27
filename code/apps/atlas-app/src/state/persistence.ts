@@ -41,15 +41,16 @@ import {
   pendingKey,
   storedToBlob,
   summaryKey,
-  type Conflict,
   type DocumentStore,
   type HeldElsewhere,
   type Lease,
   type Locks,
+  type NotSaved,
   type SaveResult,
   type StoredBlob,
   type StoredSummary,
 } from "./documentStore";
+import { leaveCopies, type KeptMap } from "./leaveCopy";
 
 import type { History, HistoryPosition } from "../session/history";
 
@@ -145,15 +146,7 @@ function isSummary(v: unknown): v is DocumentSummary {
   );
 }
 
-/** A `pending:<id>` record: the map as the page was left. */
-interface KeptMap {
-  readonly doc: AtlasdrawDocument;
-  /** The slot revision the map was read or last saved at; null for none. */
-  readonly base: number | null;
-  /** The store that wrote it (DocumentStore.session). */
-  readonly by: string;
-}
-
+/** True for a `pending:<id>` record that this build can read. */
 function isKeptMap(v: unknown): v is KeptMap {
   const k = v as Partial<KeptMap> | undefined;
   return (
@@ -172,10 +165,12 @@ export interface PersistenceStore {
    * no write, when the slot holds a newer copy (DocumentStore.save): the
    * caller asks the user, then saves with `over` the stored revision to
    * replace it, or saves a copy under a new id, with `insteadOf` the old one.
+   * Deleted, and no write, when the slot this tab read is gone. `over: null`
+   * is for a copy from a file: it is saved as a map this tab did not read.
    */
   save(
     doc: AtlasdrawDocument,
-    options?: { over?: number; insteadOf?: string },
+    options?: { over?: number | null; insteadOf?: string },
   ): Promise<SaveResult>;
   /**
    * The page is being left: write `doc` down before this call returns to the
@@ -274,7 +269,8 @@ export function createPersistenceStore(
       });
       void dbPromise.then(
         (database) => (connection = database),
-        () => undefined,
+        // The next call opens it again; a failed save is tried again.
+        () => (dbPromise = null),
       );
     }
     return dbPromise;
@@ -308,6 +304,7 @@ export function createPersistenceStore(
   const bases = new Map<string, number>();
   /** The updatedAt of each map this store wrote with `keep`, until saved. */
   const kept = new Map<string, string>();
+  const copies = leaveCopies(dbName);
 
   // Incremental-write cache: text entries whose serialized JSON is unchanged
   // since the previous write are carried over from that archive without
@@ -331,7 +328,7 @@ export function createPersistenceStore(
 
   const save = (
     doc: AtlasdrawDocument,
-    saveOptions: { over?: number; insteadOf?: string } = {},
+    saveOptions: { over?: number | null; insteadOf?: string } = {},
   ): Promise<SaveResult> => {
     return enqueueWrite(async () => {
       const blob = await write(doc, { cache: writeCache });
@@ -343,10 +340,15 @@ export function createPersistenceStore(
           const at = kept.get(k);
           return at !== undefined && at <= updatedAt;
         });
+      if (typeof saveOptions.over === "number") {
+        // The user's answer about this revision holds if the write fails, so
+        // the next try does not meet the same conflict.
+        bases.set(id, saveOptions.over);
+      }
       const result = await documents.save(
         id,
         blob,
-        saveOptions.over ?? bases.get(id) ?? null,
+        saveOptions.over === null ? null : bases.get(id) ?? null,
         {
           title: doc.manifest.title,
           updatedAt,
@@ -354,11 +356,14 @@ export function createPersistenceStore(
         },
         () => covered().map(pendingKey),
       );
-      if (result.kind === "conflict") {
+      if (result.kind !== "saved") {
         return result;
       }
       bases.set(id, result.revision);
-      covered().forEach((k) => kept.delete(k));
+      covered().forEach((k) => {
+        kept.delete(k);
+        copies.remove(k);
+      });
       const database = await db();
       await rememberOpen(database, id);
       // The older single slot held this document or an earlier one; either
@@ -370,25 +375,27 @@ export function createPersistenceStore(
 
   const keep = (doc: AtlasdrawDocument): void => {
     const { id, updatedAt } = doc.manifest;
+    const record: KeptMap = {
+      doc,
+      base: bases.get(id) ?? null,
+      by: documents.session,
+    };
+    // First, and also before the database is open.
+    copies.put(id, record);
+    kept.set(id, updatedAt);
+    rememberInTab(id);
     if (!connection) {
       return;
     }
     const failed = (err: unknown) =>
       console.warn("[persistence] could not keep the map on leave", err);
     try {
-      const record: KeptMap = {
-        doc,
-        base: bases.get(id) ?? null,
-        by: documents.session,
-      };
       const tx = connection.transaction(STORE, "readwrite");
       tx.done.catch(failed);
       tx.store.put(record, pendingKey(id)).catch(() => undefined);
       tx.store.put(id, KEY_LAST_OPENED).catch(() => undefined);
-      kept.set(id, updatedAt);
       // Do not wait for the requests' events: the page may not get them.
       tx.commit();
-      rememberInTab(id);
     } catch (err) {
       failed(err);
     }
@@ -461,13 +468,49 @@ export function createPersistenceStore(
       () => [key],
       key,
     );
-    if (result.kind === "conflict") {
+    if (result.kind !== "saved") {
       throw new Error("the map was saved or deleted meanwhile");
+    }
+  };
+
+  /**
+   * Put back each record that was dropped with its page. A record that is
+   * there stays, unless the copy is of a later leave.
+   */
+  const restoreDropped = async (database: IDBPDatabase): Promise<void> => {
+    for (const id of copies.ids()) {
+      try {
+        const tx = database.transaction(STORE, "readwrite");
+        const record: unknown = await tx.store.get(pendingKey(id));
+        // Read here: another tab may have settled it since `ids`.
+        const copy = copies.get(id);
+        // A record from a newer build is not this build's to replace.
+        const usable =
+          isKeptMap(copy) &&
+          (record === undefined ||
+            (isKeptMap(record) &&
+              record.doc.manifest.version <= CURRENT_MANIFEST_VERSION));
+        if (
+          usable &&
+          (!record ||
+            record.doc.manifest.updatedAt < copy.doc.manifest.updatedAt)
+        ) {
+          await tx.store.put(copy, pendingKey(id));
+          await tx.store.put(id, KEY_LAST_OPENED);
+        }
+        await tx.done;
+        if (usable) {
+          copies.remove(id);
+        }
+      } catch (err) {
+        console.warn(`[persistence] could not put back ${id}`, err);
+      }
     }
   };
 
   const keptKeys = async (): Promise<string[]> => {
     const database = await db();
+    await restoreDropped(database);
     const keys = await database.getAllKeys(
       STORE,
       IDBKeyRange.bound(PENDING_PREFIX, `${PENDING_PREFIX}\uffff`),
@@ -681,6 +724,8 @@ export function createPersistenceStore(
       if ((await tx.store.get(KEY_LAST_OPENED)) === id) {
         await tx.store.delete(KEY_LAST_OPENED);
       }
+      // Before the commit: another tab must not find the copy and no record.
+      copies.remove(id);
       await tx.done;
       kept.delete(id);
       handles.delete(id);
@@ -710,10 +755,17 @@ export function createPersistenceStore(
     if (held) {
       return held;
     }
-    const database = await db();
-    return (await database.get(STORE, handleKey(documentId))) as
-      | FSAFileHandle
-      | undefined;
+    // Best-effort, as below: a browser that refuses its storage must still
+    // let the user save to a file.
+    try {
+      const database = await db();
+      return (await database.get(STORE, handleKey(documentId))) as
+        | FSAFileHandle
+        | undefined;
+    } catch (err) {
+      console.warn("[persistence] could not read the file handle", err);
+      return undefined;
+    }
   };
 
   const setStoredFileHandle = async (
@@ -916,7 +968,8 @@ export interface AutoSave {
    * Save the document now, dirty or not, past the delay. On success the
    * history is saved at the position read before the document was. Null
    * when there is nothing to save here (`getDoc` gave null). `leaving`: the
-   * page may end before the save does, so keep the document first.
+   * page may end before the save does, so keep the document first. A save
+   * that fails is tried again (`retryMs`), and `onSaveError` hears it.
    */
   saveNow(options?: { leaving?: boolean }): Promise<AutoSaved> | null;
   /** Clear the timers and stop following the history. */
@@ -931,11 +984,17 @@ export interface AutoSaveOptions {
   intervalMs?: number;
   /** The longest an edit waits while edits keep coming. */
   maxFlushMs?: number;
+  /** The wait before a failed save is tried again. */
+  retryMs?: number;
+  /** An autosave wrote the document. */
   onSaved?: () => void;
+  /** Any save wrote the document, one that `saveNow` asked for too. */
+  onStored?: () => void;
+  /** Any save failed. */
   onSaveError?: (err: unknown) => void;
-  /** The slot held a newer copy; nothing was written. */
+  /** The slot held a newer copy, or was gone; nothing was written. */
   onConflict?: (
-    conflict: Conflict,
+    refused: NotSaved,
     doc: AtlasdrawDocument,
     at: HistoryPosition,
   ) => void;
@@ -951,6 +1010,9 @@ export interface AutoSaveOptions {
  *     for longer than `maxFlushMs`.
  *   - A move back to the saved position (undo to it) cancels both: there is
  *     nothing to save.
+ *   - A failed save, one that was asked for too, is tried again every
+ *     `retryMs` until a save works or another document is open. The history
+ *     can be clean then: a file that was opened and not stored is no edit.
  *
  * The history position is read before the document, and a save marks the
  * history saved at that position, so an edit made while a save is written
@@ -967,13 +1029,24 @@ export function startAutoSave(
   const {
     intervalMs = 1000,
     maxFlushMs = 5000,
+    retryMs = 15_000,
     onSaved,
+    onStored,
     onSaveError,
     onConflict,
   } = options;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let ceilingTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
   let lastPosition = history.position;
+
+  const clearRetry = (): void => {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
 
   const clearTimers = (): void => {
     if (debounceTimer !== null) {
@@ -986,11 +1059,15 @@ export function startAutoSave(
     }
   };
 
-  const saveNow = ({ leaving = false } = {}): Promise<AutoSaved> | null => {
+  /** `only`: save nothing when another document is open. */
+  const save = ({
+    leaving = false,
+    only,
+  }: { leaving?: boolean; only?: string } = {}): Promise<AutoSaved> | null => {
     clearTimers();
     const at = history.position;
     const doc = getDoc();
-    if (!doc) {
+    if (!doc || (only !== undefined && doc.manifest.id !== only)) {
       return null;
     }
     if (leaving) {
@@ -998,12 +1075,34 @@ export function startAutoSave(
     }
     // The store's write chain serializes writes. The history is marked only
     // after the IDB write commits: "saved" before durability is dishonest.
-    return store.save(doc).then((result) => {
-      if (result.kind === "saved") {
-        history.markSaved(at);
-      }
-      return { result, doc, at };
-    });
+    return store.save(doc).then(
+      (result) => {
+        clearRetry();
+        if (result.kind === "saved") {
+          history.markSaved(at);
+          onStored?.();
+        }
+        return { result, doc, at };
+      },
+      (err) => {
+        clearRetry();
+        if (!stopped) {
+          retryTimer = setTimeout(() => autoSave(doc.manifest.id), retryMs);
+          onSaveError?.(err);
+        }
+        throw err;
+      },
+    );
+  };
+
+  const autoSave = (only?: string): void => {
+    void save({ only })
+      ?.then(({ result, doc, at }) =>
+        result.kind === "saved" ? onSaved?.() : onConflict?.(result, doc, at),
+      )
+      .catch((err) => {
+        console.error("[persistence] auto-save failed", err);
+      });
   };
 
   const flush = (): void => {
@@ -1011,14 +1110,7 @@ export function startAutoSave(
       clearTimers();
       return;
     }
-    void saveNow()
-      ?.then(({ result, doc, at }) =>
-        result.kind === "saved" ? onSaved?.() : onConflict?.(result, doc, at),
-      )
-      .catch((err) => {
-        console.error("[persistence] auto-save failed", err);
-        onSaveError?.(err);
-      });
+    autoSave();
   };
 
   const unsubscribe = history.subscribe(() => {
@@ -1042,9 +1134,11 @@ export function startAutoSave(
   });
 
   return {
-    saveNow,
+    saveNow: (saveOptions) => save({ leaving: saveOptions?.leaving }),
     stop: () => {
+      stopped = true;
       clearTimers();
+      clearRetry();
       unsubscribe();
     },
   };

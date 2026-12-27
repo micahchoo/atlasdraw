@@ -61,7 +61,7 @@ import { pressMap } from "../lib/pressMap";
 import { createSession } from "../session/EditorSession";
 import { historyHost } from "../session/history";
 import { SessionProvider } from "../session/SessionContext";
-import { openSceneFile } from "../session/fileActions";
+import { openSceneFile, saveMap } from "../session/fileActions";
 import { askPinDetails } from "../session/view";
 import { useDocument, useDocumentStore } from "../state/document";
 import { editorScene, useSceneBinding } from "../state/scene";
@@ -76,6 +76,7 @@ import { FeaturePopup } from "./FeaturePopup";
 import { GeoSearchControl } from "./GeoSearchControl";
 import { LayerPanel } from "./LayerPanel";
 import { MapCompass } from "./MapCompass";
+import { MapNotes, NO_STREETS } from "./MapNotes";
 import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
 import { PinToolButton } from "./PinToolButton";
@@ -201,12 +202,30 @@ export function MapEditor({ open }: MapEditorProps) {
     () => historyHost(session.history),
     [session],
   );
-  usePersistenceWiring(session, api, session.notify, open);
+  // Stable: the wiring starts again when it changes.
+  const { problem } = toast;
+  const saveNotify = useMemo(
+    () => ({
+      ...session.notify,
+      notSaved: (trying: boolean) =>
+        problem(
+          trying
+            ? "This browser could not save your map. Atlasdraw keeps trying. To be safe, save the map as a file."
+            : "This browser could not save your map, and this tab is read-only now. To keep your work, save the map as a file.",
+          {
+            label: "Save as a file",
+            onClick: () => void saveMap(session, session.notify),
+          },
+        ),
+    }),
+    [session, problem],
+  );
+  usePersistenceWiring(session, api, saveNotify, open);
   // Not before the saved map is open: the blank document that holds its place
   // is on a remote basemap (state/persistenceState.ts#settled).
   const settled = useStore(session.persistence, (s) => s.settled);
   const basemap = useDocument((s) => s.basemap);
-  useBasemapStyle(
+  const streetsMissing = useBasemapStyle(
     settled ? map : null,
     basemap,
     getAppConfig().allowRemoteBasemaps,
@@ -242,6 +261,12 @@ export function MapEditor({ open }: MapEditorProps) {
   );
   // Another tab holds the open map (session/mapOwnership.ts).
   const readOnly = useStore(session.persistence, (s) => s.readOnly);
+  // An armed Pin would still place one.
+  useEffect(() => {
+    if (readOnly) {
+      view.getState().setAtlasTool(null);
+    }
+  }, [readOnly, view]);
   const announce = useAnnounce();
   const onDrawingChange = useExcalidrawChangeHandler({
     excalidrawAPI: api,
@@ -275,7 +300,7 @@ export function MapEditor({ open }: MapEditorProps) {
     <SessionProvider session={session}>
       <CollarShell
         map={map}
-        sheetName={<SheetNameField />}
+        sheetName={<SheetNameField readOnly={readOnly} />}
         headExtras={
           <>
             <GeoSearchControl />
@@ -420,6 +445,7 @@ export function MapEditor({ open }: MapEditorProps) {
             {/* Always mounted: it is the one mouse gesture that turns the map. */}
             <MapCompass map={map} rotation={rotation} />
             {sheetIsClear && <WhereIAmButton />}
+            <MapNotes notes={[streetsMissing ? NO_STREETS : null]} />
             {/* After the compass, which would paint over its words. */}
             <FeaturePopup
               popup={popup.popup}

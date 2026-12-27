@@ -6,6 +6,8 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/warmBasemap.ts
+  - code/apps/atlas-app/src/lib/keptTileIndex.ts
+  - code/apps/atlas-app/src/hooks/useGeocoderSearch.ts
   - code/apps/atlas-app/src/lib/earlyBasemapScript.ts
   - code/apps/atlas-app/src/lib/contentSecurityPolicy.ts
   - code/apps/atlas-app/src/lib/tileLayers.ts
@@ -69,12 +71,37 @@ map drew roads and water and no name, and only the console said why.
   A self-hosted tile host must answer HEAD, also across origins (CORS): only
   2xx or 404 counts, so a host that allows only GET never gets its failed
   tiles loaded again.
+- **The bundled map in place of the chosen one is said on the map**
+  (`MapNotes.tsx`), in the editor, the viewer and the embed. It shows after a
+  second try fails, so every e2e test without the network has it on the
+  screen. It must let each press through to the map. The credit still names
+  the chosen basemap. **Open:** only a tile index that does not come counts.
+  When the host or the browser's HTTP cache (for an hour) gives the index and
+  no tile comes, or the style names no index (OSM), the map stays blank and
+  says nothing.
 - **MapLibre gets the tile index, not its URL**
   (`useBasemapStyle.ts#withTileIndexes`). After a lost WebGL context MapLibre
   loads its saved style again. With a `url` in it, a phone that woke before
   its network lost the streets until a reload, because a failed index has no
   tile and `askAgainForTiles` skips it. So the live style's source has `tiles`
   and no `url`.
+- **The browser keeps the tile index for 14 days** (`lib/keptTileIndex.ts`).
+  OpenFreeMap renames all its tiles about once a week, so with a new index a
+  reader who came back downloaded the same place again. `warmBasemap.ts` and
+  `useBasemapStyle.ts` must both read it there, or the early tile has another
+  URL than the map's and loads twice.
+  Measured on 2026-12-27: OpenFreeMap answers the path of any old release with
+  the present tile, and lets the browser keep it for a day, not ten years. No
+  one promises this, so the hook asks the host for the index again when a tile
+  fails and no street has come, or when a tile is a 404. MapLibre reports a 404
+  as a tile that came, with no `latestFeatureIndex`. A failed tile next to
+  streets must not start this: a new index replaces the style, and the reader
+  loses the streets on the screen. `askAgainForTiles` gets that tile. So a
+  host that refuses old tiles with an answer that the page cannot read leaves
+  part of the map blank until the kept index is 14 days old. To take a failed
+  retry as "gone" was tried: a short network loss then wiped good streets. Only
+  sources with a kept index count, not a layer of the user. Tests that count
+  index requests must clear localStorage.
 - **The empty map draws every frame until the style is set**
   (`map.repaint`, `MapCanvas.tsx`). MapLibre shows names with no wait and no
   fade only until its first `idle`; when the empty map took that `idle`, the
@@ -130,6 +157,12 @@ map drew roads and water and no name, and only the console said why.
   downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
   visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
   makes, or the tile loads twice.
+- **A street search asks for the tile of its first result before the pick**
+  (`shared-tiles.ts#askForPlace`, called by `useGeocoderSearch.ts`). Only for
+  the outside search: a tile request for a city in the list would tell the tile
+  host about words that stay in the page. It must be the same download that the
+  map later joins. The stop runs when the results leave the box, not at the
+  pick: a stop at the pick comes before the map asks, and ends the download.
 - **Never commit or bundle an extract.** A self-hoster's streets come from
   `make -f infra/Makefile basemap-region` into `infra/data/` (git-ignored),
   mounted over the bundled file (`docs/self-host/README.md`). The 43 MB world file is the

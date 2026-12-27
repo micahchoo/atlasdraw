@@ -96,6 +96,27 @@ describe("how long a toast stays", () => {
     expect(shown()).toBe(0);
   });
 
+  it("a problem stays, also under newer messages, until it is closed", () => {
+    const problems = () => screen.queryAllByTestId("toast-error").length;
+    const onClick = vi.fn();
+    let close: () => void = () => {};
+    renderToasts();
+    act(() => {
+      close = toast.problem("Not saved", { label: "Save as a file", onClick });
+    });
+    for (let i = 0; i < 7; i++) {
+      act(() => void toast.success(`Message ${i}`));
+    }
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(problems()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Save as a file" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    act(() => close());
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(problems()).toBe(0);
+  });
+
   it("stays while focus is on it (its Dismiss button)", () => {
     renderToasts();
     act(() => void toast.success("Saved"));

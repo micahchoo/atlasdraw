@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The read-only viewer: what it shows for each link, in each chrome.
 // The drawing and the map canvas are stubbed. `map` stays null unless a test
-// puts a ReaderMap in `ready`; the e2e known-red.spec.ts checks the real map
-// and the drawing on it.
+// puts a ReaderMap in `ready`; the e2e viewer.spec.ts and embed.spec.ts
+// check the real map and the drawing on it.
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
@@ -118,12 +118,6 @@ describe("EmbedView", () => {
     expect(await screen.findByTestId("viewer-error")).toBeTruthy();
   });
 
-  it("mounts the map stack for a hash link", async () => {
-    render(<EmbedView chrome="minimal" map={hashMap(mapDoc)} />);
-    expect(await screen.findByTestId("viewer-canvas")).toBeTruthy();
-    expect(screen.getByTestId("map-canvas-stub")).toBeTruthy();
-  });
-
   it("prints the basemap's credit and each visible tile layer's credit, as the editor does", async () => {
     // ODbL: the OpenStreetMap credit must be on every map that shows its
     // data, an embed on another site included (audit2-05 H5).
@@ -161,6 +155,32 @@ describe("EmbedView", () => {
       );
       cleanup();
     }
+  });
+
+  it("tells the reader what was left out, in both chromes", async () => {
+    const image = {
+      id: "img",
+      type: "image",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      version: 1,
+      versionNonce: 1,
+      isDeleted: false,
+      fileId: "gone",
+    };
+    const holed = { ...mapDoc, scene: [{ id: "a", type: "hologram" }, image] };
+    for (const chrome of ["minimal", "share"] as const) {
+      render(<EmbedView chrome={chrome} map={hashMap(holed)} />);
+      const notes = await screen.findByRole("status");
+      expect(notes.textContent).toBe(
+        "Some parts of this map could not be read and were left out: 1 drawing element, 1 image.",
+      );
+      cleanup();
+    }
+    render(<EmbedView chrome="share" map={hashMap(mapDoc)} />);
+    expect((await screen.findByRole("status")).textContent).toBe("");
   });
 
   it("minimal chrome shows the map alone", async () => {

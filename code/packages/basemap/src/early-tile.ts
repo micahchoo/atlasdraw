@@ -34,6 +34,21 @@ export function readTile(
   return new Response(parts).arrayBuffer();
 }
 
+/** The address of the tile that shows a place, as MapLibre works it out. */
+export function tileAt(
+  template: string,
+  z: number,
+  lng: number,
+  lat: number,
+): string {
+  const y = Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI;
+  const at = (part: number) => `${Math.floor(part * 2 ** z)}`;
+  return template
+    .replace("{z}", `${z}`)
+    .replace("{x}", at((lng + 180) / 360))
+    .replace("{y}", at((1 - y) / 2));
+}
+
 /** Start the download of the tile that the map will ask for first. */
 export function askEarly(url: string): void {
   const stop = new AbortController();
