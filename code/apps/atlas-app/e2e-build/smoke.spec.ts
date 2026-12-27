@@ -216,12 +216,16 @@ test("the boot holds no Leaflet code from the pmtiles library", async ({
   page,
 }) => {
   const scripts: Promise<string>[] = [];
-  page.on("response", (r) => {
+  const keep = (r: Response) => {
     if (r.url().endsWith(".js")) {
       scripts.push(r.text());
     }
-  });
+  };
+  page.on("response", keep);
   await openEditor(page);
+  // A script that answers later is not the boot, and the test may end before
+  // its text is read, which fails the test.
+  page.off("response", keep);
   const code = (await Promise.all(scripts)).join("\n");
   // The library is in there: this is in the part that reads an archive.
   expect(code.includes("Wrong magic number for PMTiles")).toBe(true);
