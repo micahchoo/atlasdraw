@@ -212,7 +212,8 @@ describe("MyMapsDialog", () => {
     );
 
     await waitFor(() => expect(currentDocument().id).toBe(B));
-    expect(onClose).toHaveBeenCalled();
+    // The map's name is read first, then the dialog closes.
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it("shows which map is open and does not offer to open it again", async () => {
