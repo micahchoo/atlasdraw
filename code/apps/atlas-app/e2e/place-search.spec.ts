@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   openEditor,
   readCamera,
+  setTool,
   shareLink,
   type AtlasdrawHook,
 } from "./helpers/atlas";
@@ -66,6 +67,21 @@ const pins = (page: Page) =>
       .filter((e) => e.customData?.tool === "pin")
       .map((e) => (e.customData?.pin as { title?: string })?.title),
   );
+
+/** Search for `name`, take the first row, and put the pin; no mouse. */
+async function putPinByKeyboard(page: Page, name: string): Promise<void> {
+  await page.getByTestId("geo-search-input").focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(name);
+  await expect(page.getByTestId("geo-search-result").first()).toContainText(
+    name,
+  );
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Put a pin here" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+}
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -195,24 +211,11 @@ test("each pin put by keyboard is selected: a reader hears it, and Enter opens i
 }) => {
   await answerSearch(page);
   await openEditor(page);
-  const putPin = async (name: string) => {
-    await page.getByTestId("geo-search-input").focus();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type(name);
-    await expect(page.getByTestId("geo-search-result").first()).toContainText(
-      name,
-    );
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("button", { name: "Put a pin here" }),
-    ).toBeFocused();
-    await page.keyboard.press("Enter");
-  };
-  await putPin("Innsbruck");
+  await putPinByKeyboard(page, "Innsbruck");
   await expect(page.getByTestId("aria-announcer")).toContainText(
     "Selected: Innsbruck",
   );
-  await putPin("Salzburg");
+  await putPinByKeyboard(page, "Salzburg");
   await expect.poll(() => pins(page)).toEqual(["Innsbruck", "Salzburg"]);
 
   await page.keyboard.press("Enter");
@@ -224,6 +227,71 @@ test("each pin put by keyboard is selected: a reader hears it, and Enter opens i
   // The selection is no step of its own: one undo takes the pin back.
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
+});
+
+test("a pin put while the points of a line are edited ends that edit", async ({
+  page,
+}) => {
+  await answerSearch(page);
+  await openEditor(page);
+  await setTool(page, "line");
+  await page.mouse.move(500, 400);
+  await page.mouse.down();
+  await page.mouse.move(700, 500, { steps: 5 });
+  await page.mouse.up();
+  const line = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __atlasdraw__: {
+              excalidrawAPI: {
+                getAppState: () => {
+                  selectedLinearElement: { isEditing: boolean } | null;
+                };
+              };
+            };
+          }
+        ).__atlasdraw__.excalidrawAPI.getAppState().selectedLinearElement,
+    );
+  await expect.poll(line).toMatchObject({ isEditing: false });
+  await page.keyboard.press("Enter");
+  await expect.poll(line).toMatchObject({ isEditing: true });
+
+  await putPinByKeyboard(page, "Innsbruck");
+  await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
+  expect(await line()).toBeNull();
+
+  // An edit that never ends takes the keys from the search box.
+  const box = page.getByTestId("geo-search-input");
+  await box.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Salzburg", { delay: 30 });
+  await expect(box).toHaveValue("Salzburg");
+});
+
+test("Enter held down on the mark puts the pin and opens nothing", async ({
+  page,
+}) => {
+  await answerSearch(page);
+  await openEditor(page);
+  await page.getByTestId("geo-search-input").focus();
+  await page.keyboard.type("Innsbruck");
+  await expect(page.getByTestId("geo-search-result").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Put a pin here" }),
+  ).toBeFocused();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(40);
+  }
+  await page.keyboard.up("Enter");
+  await expect.poll(() => pins(page)).toEqual(["Innsbruck"]);
+  await expect(page.getByTestId("pin-details-title")).toHaveCount(0);
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pin-details-title")).toHaveValue("Innsbruck");
 });
 
 test("a mark is not in the map: Escape removes it, and no link holds it", async ({

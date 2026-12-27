@@ -4409,7 +4409,8 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.triggerUpdate();
 
         event.preventDefault();
-      } else if (event.key === KEYS.ENTER) {
+      } else if (event.key === KEYS.ENTER && !event.repeat) {
+        // Atlasdraw: a held Enter that just made a pin does not open it too.
         const selectedElements = this.scene.getSelectedElements(this.state);
         if (selectedElements.length === 1) {
           const selectedElement = selectedElements[0];
