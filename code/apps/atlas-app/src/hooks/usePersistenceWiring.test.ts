@@ -44,6 +44,7 @@ function makeFakeStore(overrides: Partial<PersistenceStore> = {}) {
   const store: PersistenceStore = {
     save: vi.fn(async () => ({ kind: "saved" as const, revision: 1 })),
     keep: vi.fn(),
+    movedOn: vi.fn(async () => false),
     claim: vi.fn(async (id: string) => ({
       kind: "lease" as const,
       id,

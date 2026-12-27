@@ -46,6 +46,7 @@ function fakeStore(
   return {
     save: vi.fn(async () => ({ kind: "saved" as const, revision: 5 })),
     claim: vi.fn(claim),
+    movedOn: vi.fn(async () => false),
   } as unknown as PersistenceStore & {
     save: ReturnType<typeof vi.fn>;
     claim: ReturnType<typeof vi.fn>;
