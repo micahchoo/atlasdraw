@@ -8,6 +8,7 @@
 // Interaction contract:
 //   click / Enter / Space on the label  → edit, with the text pre-selected
 //   Enter or blur                       → commit
+//   the page is hidden or left          → commit
 //   Escape                              → cancel, restore the previous name
 //   blank input                         → treated as a cancel, not a reset to
 //                                         "Untitled map" — clearing the
@@ -19,6 +20,7 @@
 
 import React, { useCallback, useState } from "react";
 
+import { useCommitOnLeave } from "../hooks/useCommitOnLeave";
 import { dispatch, useDocument } from "../state/document";
 
 import styles from "../styles/CollarShell.module.css";
@@ -42,6 +44,7 @@ export function SheetNameField() {
       dispatch({ type: "rename-document", title: next });
     }
   }, [draft, title]);
+  useCommitOnLeave(commit);
 
   // select() focuses the element too, but the explicit focus() keeps the
   // behaviour independent of that browser detail.

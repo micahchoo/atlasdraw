@@ -376,7 +376,7 @@ describe("setPinDetails", () => {
       api,
       "p",
       { title: "Well" },
-      { mimeType: "image/png", dataURL: PNG },
+      { id: "pin-photo-1", mimeType: "image/png", dataURL: PNG },
     );
 
     const photo = readPinDetails(

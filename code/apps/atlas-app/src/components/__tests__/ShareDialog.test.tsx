@@ -10,7 +10,11 @@ import {
 
 import type { AtlasdrawDocument } from "@atlasdraw/data";
 
-import { savedDocument } from "../../state/__tests__/fixtures/documentWorld";
+import {
+  geoRect,
+  savedDocument,
+  savedManifest,
+} from "../../state/__tests__/fixtures/documentWorld";
 import { ShareDialog } from "../ShareDialog";
 
 /** A document with `bytes` of image data that does not compress. */
@@ -62,6 +66,39 @@ describe("ShareDialog", () => {
       /^https:\/\/test\.example\/m#v3:[\w-]+$/,
     );
     expect(screen.queryByTestId("share-dialog-long")).toBeNull();
+    expect(screen.queryByTestId("share-dialog-hidden")).toBeNull();
+  });
+
+  it("says how many hidden shapes and layers are in the link", async () => {
+    const hiddenBox = {
+      ...geoRect("box"),
+      customData: { atlas: { hidden: true } },
+    };
+    const label = { ...geoRect("label"), type: "text", containerId: "box" };
+    openDialog(
+      savedDocument({
+        scene: [geoRect("shown"), hiddenBox, label] as never,
+        manifest: savedManifest({
+          layers: [
+            {
+              kind: "data",
+              id: "dl:a",
+              label: "Wells",
+              visible: false,
+              featureCount: 0,
+              geometryKind: "circle",
+              style: {},
+              source: "data/layer-dl:a.geojson",
+            },
+          ],
+        }),
+      }),
+    );
+    await linkField();
+
+    expect(screen.getByTestId("share-dialog-hidden").textContent).toBe(
+      "2 hidden items are also in this link. Delete them if the reader must not find them.",
+    );
   });
 
   it("Copy link puts the link on the clipboard and says so", async () => {
