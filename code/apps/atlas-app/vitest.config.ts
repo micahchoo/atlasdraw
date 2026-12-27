@@ -78,6 +78,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: false,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    setupFiles: ["src/test-setup.ts"],
+    // Files share a worker; sharedWorkerSetup.ts keeps them apart.
+    isolate: false,
+    // react-aria remembers the last kind of press, and the canvas mock sets
+    // itself up at load. Inlined, they load for each file, like our own modules.
+    server: { deps: { inline: [/react-aria/, /vitest-canvas-mock/] } },
+    setupFiles: ["../../sharedWorkerSetup.ts", "src/test-setup.ts"],
   },
 });

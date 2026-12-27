@@ -80,6 +80,7 @@ beforeAll(() => {
   }
   if (!document.fonts) {
     Object.defineProperty(document, "fonts", {
+      configurable: true,
       value: {
         load: () => Promise.resolve([]),
         check: () => true,
