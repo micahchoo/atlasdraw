@@ -2,7 +2,8 @@ import fs from "fs";
 
 // vitest.setup.ts
 import "@testing-library/jest-dom";
-import { vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
 
 import polyfill from "./packages/excalidraw/polyfill";
 import { mockThrottleRAF } from "./packages/excalidraw/tests/helpers/mocks";
@@ -56,6 +57,12 @@ if (hasDOM) {
   // canvas mock touches `window` at import time — jsdom projects only.
   await import("vitest-canvas-mock");
 
+  // Files share a worker, but these modules load once per worker. What they
+  // register at load (the global, the unmount hook, the act() flag) is gone
+  // after the first file, so each file sets it again.
+  Object.assign(globalThis, { jest: vi, IS_REACT_ACT_ENVIRONMENT: true });
+  afterEach(cleanup);
+
   // Engine test polyfills (ClipboardEvent/DataTransfer/node URL) and the
   // Element.prototype polyfills both assume a DOM.
   Object.assign(globalThis, testPolyfills);
@@ -79,6 +86,7 @@ if (hasDOM) {
   });
 
   Object.defineProperty(window, "FontFace", {
+    configurable: true,
     enumerable: true,
     value: class {
       private family: string;
@@ -102,6 +110,7 @@ if (hasDOM) {
   });
 
   Object.defineProperty(document, "fonts", {
+    configurable: true,
     value: {
       load: vi.fn().mockResolvedValue([]),
       check: vi.fn().mockResolvedValue(true),
@@ -111,6 +120,7 @@ if (hasDOM) {
   });
 
   Object.defineProperty(window, "EXCALIDRAW_ASSET_PATH", {
+    configurable: true,
     value: `file://${__dirname}/`,
   });
 

@@ -23,5 +23,16 @@ the test headers that say "per test-fixtures.md" point here.
 - A test file that owns its mocks says so in its header. Keep them local;
   do not move them into a shared fixture for one more test.
 
-Verify with `cd code && npx vitest run` over every file that imports the
-fixture.
+Test files of the engine and of the atlas app share a worker, so jsdom and
+React load once and not once per file. `code/sharedWorkerSetup.ts` gives each
+file new modules, no stubs, empty storage and an empty page. It cannot undo a
+direct write to a browser object:
+
+- **Use `vi.stubGlobal` or `vi.spyOn`**, not `navigator.x = …` or
+  `HTMLElement.prototype.x = …`. If you must write directly, put the old value
+  back in `afterAll`.
+- A test that fails in the full run and passes alone has such a leak before
+  it. Run the two files together with `VITEST_MAX_WORKERS=1` to find it.
+
+Verify a fixture change with `cd code && npx vitest run` over every file that
+imports the fixture.

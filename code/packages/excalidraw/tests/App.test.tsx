@@ -9,12 +9,19 @@ import { render, queryByTestId, unmountComponent } from "../tests/test-utils";
 
 const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
 
+const { getContext } = HTMLCanvasElement.prototype;
+
 describe("Test <App/>", () => {
   beforeEach(async () => {
     unmountComponent();
     localStorage.clear();
     renderStaticScene.mockClear();
     reseed(7);
+  });
+
+  afterEach(() => {
+    HTMLCanvasElement.prototype.getContext = getContext;
+    Reflect.deleteProperty(navigator, "brave");
   });
 
   it("should show error modal when using brave and measureText API is not working", async () => {

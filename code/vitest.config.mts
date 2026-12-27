@@ -62,6 +62,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "engine",
+          isolate: false,
           include: [
             "packages/excalidraw/**/*.test.{ts,tsx}",
             "packages/element/**/*.test.{ts,tsx}",
@@ -82,7 +83,7 @@ export default defineConfig({
     sequence: {
       hooks: "parallel",
     },
-    setupFiles: ["./setupTests.ts"],
+    setupFiles: ["./sharedWorkerSetup.ts", "./setupTests.ts"],
     globals: true,
     environment: "jsdom",
     // Playwright suites — driven by `playwright test`, never by vitest.

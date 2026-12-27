@@ -242,16 +242,19 @@ export const toggleMenu = (container: HTMLElement) => {
 
 export const togglePopover = (label: string) => {
   // Needed for radix-ui/react-popover as tests fail due to resize observer not being present
-  (global as any).ResizeObserver = class ResizeObserver {
-    constructor(cb: any) {
-      (this as any).cb = cb;
-    }
+  vi.stubGlobal(
+    "ResizeObserver",
+    class ResizeObserver {
+      constructor(cb: any) {
+        (this as any).cb = cb;
+      }
 
-    observe() {}
+      observe() {}
 
-    unobserve() {}
-    disconnect() {}
-  };
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 
   UI.clickLabeledElement(label);
 };
@@ -275,12 +278,16 @@ expect.extend({
 /**
  * Serializer for IEE754 float pointing numbers to avoid random failures due to tiny precision differences
  */
+// A serializer cannot be removed, and test files share a worker: this one acts
+// only in the file that loaded this module.
+const { testPath } = expect.getState();
 expect.addSnapshotSerializer({
   serialize(val, config, indentation, depth, refs, printer) {
     return printer(val.toFixed(5), config, indentation, depth, refs);
   },
   test(val) {
     return (
+      expect.getState().testPath === testPath &&
       typeof val === "number" &&
       Number.isFinite(val) &&
       !Number.isNaN(val) &&

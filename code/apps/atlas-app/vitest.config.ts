@@ -78,6 +78,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: false,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    setupFiles: ["src/test-setup.ts"],
+    // Files share a worker; sharedWorkerSetup.ts keeps them apart.
+    isolate: false,
+    // react-aria remembers the last kind of press. Inlined, it is a new module
+    // for each file, like our own.
+    server: { deps: { inline: [/react-aria/] } },
+    setupFiles: ["../../sharedWorkerSetup.ts", "src/test-setup.ts"],
   },
 });

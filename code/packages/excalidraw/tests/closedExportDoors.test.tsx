@@ -49,6 +49,11 @@ const renderEditor = (uiOptions?: UIOptions) =>
     />,
   );
 
+// The other files in this worker have no clipboard.
+afterAll(() => {
+  Reflect.deleteProperty(navigator, "clipboard");
+});
+
 describe("closed export doors", () => {
   afterEach(() => {
     vi.restoreAllMocks();

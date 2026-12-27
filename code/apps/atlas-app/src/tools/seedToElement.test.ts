@@ -7,7 +7,7 @@
 // screen-pixel sizes are scene units at the seed's zoom, and tool data
 // survives under `_data`.
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { documentFrame, sceneUnitsPerPixel, toScene } from "@atlasdraw/geo";
 
@@ -18,6 +18,11 @@ import { PIN_SIZE } from "@atlasdraw/element";
 import { readPinDetails } from "../state/pinDetails";
 
 import { seedToElement } from "./seedToElement.js";
+
+const { getContext } = HTMLCanvasElement.prototype;
+afterAll(() => {
+  HTMLCanvasElement.prototype.getContext = getContext;
+});
 
 // jsdom does not implement canvas. Excalidraw's `newTextElement` calls
 // measureText via canvas getContext("2d"). Stub a minimal 2d context so the
