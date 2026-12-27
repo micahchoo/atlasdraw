@@ -17,6 +17,7 @@ import {
 
 import { DEFAULT_DOCUMENT_TITLE } from "./document";
 import { admit } from "./documentGate";
+import { distinctTitles } from "./myMaps";
 import { isNewerBuildError } from "./persistence";
 
 import type { PersistenceStore } from "./persistence";
@@ -55,8 +56,9 @@ function bytesOf(blob: Blob): Promise<Uint8Array> {
 }
 
 /**
- * Every saved map, as one file to download. `unreadable` has the titles of
- * the maps that are not in it: damaged, or saved by a newer Atlasdraw.
+ * Every saved map, as one file to download. `unreadable` has the titles, as
+ * My maps shows them, of the maps that are not in it: damaged, or saved by a
+ * newer Atlasdraw.
  */
 export async function makeBackup(
   store: PersistenceStore,
@@ -69,7 +71,9 @@ export async function makeBackup(
 }> {
   const maps: BackupBody["maps"] = [];
   const unreadable: string[] = [];
-  for (const summary of await store.list()) {
+  const summaries = await store.list();
+  const titles = distinctTitles(summaries);
+  for (const summary of summaries) {
     try {
       const doc = await store.read(summary.id);
       if (doc) {
@@ -81,7 +85,7 @@ export async function makeBackup(
       }
     } catch (err) {
       console.warn("[atlasdraw] a map is not in the backup", err);
-      unreadable.push(summary.title);
+      unreadable.push(titles.get(summary.id) ?? summary.title);
     }
   }
   const body: BackupBody = {
@@ -170,11 +174,11 @@ export async function restoreBackupFile(
       result.unreadable.push(String(map.title || DEFAULT_DOCUMENT_TITLE));
       continue;
     }
-    // open() moves a damaged copy aside, then throws. If it can read the map
+    // This moves a damaged copy aside, then throws. If the map can be read
     // after all (a page that closed saved it again), that copy stays.
     if (
       held === "damaged" &&
-      (await store.open(map.id).catch(() => null)) !== null
+      (await store.read(map.id, { setAside: true }).catch(() => null)) !== null
     ) {
       result.kept += 1;
       continue;

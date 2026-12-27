@@ -141,6 +141,19 @@ describe("makeBackup", () => {
     expect(await records()).toEqual(before);
   });
 
+  it("names two damaged maps with one title as My maps does", async () => {
+    const store = freshStore();
+    await store.save(doc(A, "Untitled map"));
+    await store.save(doc(B, "Untitled map"));
+    await damage(A);
+    await damage(B);
+
+    expect((await makeBackup(store)).unreadable.sort()).toEqual([
+      "Untitled map",
+      "Untitled map 2",
+    ]);
+  });
+
   it("names a map that a newer Atlasdraw saved", async () => {
     const store = freshStore();
     const newer = doc(A, "Harbour");
@@ -256,6 +269,26 @@ describe("restoreBackupFile", () => {
     await restoreBackupFile(tab, backup.blob);
 
     expect((await tab.save(doc(A, "Harbour"))).kind).toBe("conflict");
+  });
+
+  it("a map that a closed page repairs meanwhile is kept, and still newer than the one on screen", async () => {
+    const tab = freshStore();
+    await tab.save(doc(A, "Harbour"));
+    const backup = await makeBackup(tab);
+    const other = createPersistenceStore({ dbName: `backup-${n}` });
+    stores.push(other);
+    await other.load();
+    await other.save(doc(A, "Harbour, newer"));
+    other.keep(doc(A, "Harbour, last edit"));
+    await damage(A);
+
+    expect(await restoreBackupFile(tab, backup.blob)).toEqual({
+      added: 0,
+      kept: 1,
+      unreadable: [],
+    });
+    expect((await tab.save(doc(A, "Harbour"))).kind).toBe("conflict");
+    expect((await tab.list())[0]?.title).toBe("Harbour, last edit");
   });
 
   it("reads a backup from before 2026-12, which also has a list of servers", async () => {

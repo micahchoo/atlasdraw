@@ -204,9 +204,13 @@ export interface PersistenceStore {
    * Read one saved document that does not go on screen; null when there is
    * none. It changes nothing: not which map a reload opens, not what the next
    * save is compared with, and an unreadable copy stays where it is. A backup
-   * reads every map this way.
+   * reads every map this way. With `setAside`, for a restore that replaces an
+   * unreadable copy, that copy is moved aside, as open() does.
    */
-  read(id: string): Promise<AtlasdrawDocument | null>;
+  read(
+    id: string,
+    options?: { setAside?: boolean },
+  ): Promise<AtlasdrawDocument | null>;
   /** Delete a saved document, after any save of it that is in progress. */
   remove(id: string): Promise<void>;
   /** Open a save dialog (FSA) or trigger a download anchor. */
@@ -632,7 +636,15 @@ export function createPersistenceStore(
   // Not readMap: the base is the revision on this tab's screen, and a read
   // shows nothing. With a base set here, the next save of an old map on
   // screen would replace a newer one without a question.
-  const readById = async (id: string): Promise<AtlasdrawDocument | null> => {
+  const readById = async (
+    id: string,
+    { setAside = false }: { setAside?: boolean } = {},
+  ): Promise<AtlasdrawDocument | null> => {
+    if (setAside) {
+      // A map kept on leave can repair the slot.
+      await settleKept();
+      return readSlot(await db(), docKey(id));
+    }
     const stored = (await (await db()).get(STORE, docKey(id))) as
       | StoredBlob
       | undefined;
