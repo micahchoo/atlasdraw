@@ -135,6 +135,14 @@ map drew roads and water and no name, and only the console said why.
   the buffer that it gets. `e2e-build/offline-export.spec.ts` exports with no
   connection; it must not use `page.route()`, which turns the browser's cache
   off.
+- **Requests for one part of an archive share one download**
+  (`pmtiles-protocol.ts`). Past the deepest zoom of the bundled archive (6),
+  several screen tiles are cut from one archive tile, and each browser
+  downloaded it once for each of them: measured 4 times on a phone, 6 on a
+  laptop. A download stops only when every request for it was dropped. A failed
+  one must be stopped too: a server without ranges sends the whole archive, and
+  only that stop ends it. WebKit, Firefox, and Chrome on Windows still download
+  the parts once more on each visit.
 - **A remote street tile (`.pbf`) goes through `shared://`**
   (`shared-tiles.ts`), one download for all the screen tiles that need it.
   Past zoom 14, WebKit downloaded the same file once for each of them, 4 to 9
