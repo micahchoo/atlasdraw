@@ -73,6 +73,8 @@ describe("the drawing style kept in this browser", () => {
 
   it.each([
     ["currentItemStrokeColor", "no colour"],
+    ["currentItemStrokeColor", "transparent"],
+    ["currentItemStrokeColor", "#e0313110"],
     ["currentItemBackgroundColor", 7],
     ["currentItemFillStyle", "tartan"],
     ["currentItemStrokeWidth", "4"],

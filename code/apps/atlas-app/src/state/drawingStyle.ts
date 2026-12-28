@@ -4,13 +4,14 @@
 // preference, kept in this browser, so a new visit draws as the last one did.
 // It is not part of a map. A throwing Storage only loses the memory.
 //
-// Opacity is left out: a forgotten 10% makes the next drawing almost
-// invisible.
+// Opacity is left out, and a see-through stroke colour is not restored: a
+// forgotten 10% makes the next drawing almost invisible.
 
 import {
   FONT_SIZES,
   ROUGHNESS,
   STROKE_WIDTH,
+  colorToHex,
   normalizeInputColor,
 } from "@atlasdraw/common";
 
@@ -29,9 +30,15 @@ const colour = (value: unknown): string | undefined =>
     ? value
     : undefined;
 
+/** colorToHex gives "#rrggbb", and two more digits if the colour has alpha. */
+const opaqueColour = (value: unknown): string | undefined => {
+  const kept = colour(value);
+  return kept && colorToHex(kept)?.length === 7 ? kept : undefined;
+};
+
 /** Each kept field, and what it reads from a stored value; undefined if bad. */
 const FIELDS = {
-  currentItemStrokeColor: colour,
+  currentItemStrokeColor: opaqueColour,
   currentItemBackgroundColor: colour,
   currentItemFillStyle: oneOf<AppState["currentItemFillStyle"]>(
     "hachure",
