@@ -185,6 +185,9 @@ Atlasdraw is now a static app. The link is the map
   looked up by the street only, so many pins were in the wrong town. Now those
   columns are sent too, and the question before the lookup says so. An address
   that is not found is left out and counted.
+- A shapefile with no .cpg file lost each letter with an accent, for example in
+  "Vélmora". Now the import uses the code page that the file names, or Windows
+  Western if it names none. A file in an old DOS code page still loses them.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.

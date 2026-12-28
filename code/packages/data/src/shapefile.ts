@@ -14,6 +14,7 @@
 // in the zip) or an array of FeatureCollections (multiple .shp siblings).
 
 import type { Feature, FeatureCollection } from "geojson";
+import type JSZip from "jszip";
 
 /** Machine-readable failure modes for `parseShapefile`. */
 export type ShapefileParseErrorCode =
@@ -58,6 +59,19 @@ export async function parseShapefile(blob: Blob): Promise<FeatureCollection> {
     throw classifyShpError(err);
   }
 
+  const layers: ShpLayer[] = [result].flat();
+  const misread = new Set(layers.filter(isMisread).map((l) => l.fileName));
+  if (misread.size > 0) {
+    const { default: JSZip } = await import("jszip");
+    try {
+      const zip = await JSZip.loadAsync(buffer);
+      result = await shp(await nameCodePages(zip, misread));
+    } catch {
+      // jszip can refuse an archive that shpjs read. The places are right, so
+      // keep them, with the letters that are lost.
+    }
+  }
+
   if (Array.isArray(result)) {
     if (result.length === 0) {
       throw new ShapefileParseError(
@@ -93,6 +107,82 @@ export async function parseShapefile(blob: Blob): Promise<FeatureCollection> {
     );
   }
   return result;
+}
+
+/** What shpjs returns for a layer: `fileName` is its path without `.shp`. */
+type ShpLayer = FeatureCollection & { fileName?: string };
+
+/**
+ * Whether the .dbf of a layer was read as UTF-8 and is not. Names in UTF-8 can
+ * hold U+FFFD too, where the width of the field cuts a letter, but then most
+ * of the other letters are good.
+ */
+function isMisread(layer: ShpLayer): boolean {
+  if (!isFeatureCollection(layer)) {
+    return false;
+  }
+  let lost = 0;
+  let good = 0;
+  const count = (text: string) => {
+    for (const letter of text.match(/\P{ASCII}/gu) ?? []) {
+      letter === "\ufffd" ? lost++ : good++;
+    }
+  };
+  Object.keys(layer.features[0]?.properties ?? {}).forEach(count);
+  for (const { properties } of layer.features) {
+    for (const value of Object.values(properties ?? {})) {
+      if (typeof value === "string") {
+        count(value);
+      }
+    }
+  }
+  return lost > good;
+}
+
+/**
+ * Byte 29 of a .dbf, for the code pages that TextDecoder has. 0 is "not said",
+ * and Windows wrote most of those files. The DOS pages 437 and 850 are not
+ * here: another page would give wrong letters.
+ */
+const CODE_PAGES: Record<number, string> = {
+  0x00: "windows-1252",
+  0x03: "windows-1252",
+  0x57: "windows-1252",
+  0xc8: "windows-1250",
+  0xc9: "windows-1251",
+  0xca: "windows-1254",
+  0xcb: "windows-1253",
+  0x26: "ibm866",
+  0x65: "ibm866",
+};
+
+/**
+ * Give each of these layers that has no .cpg file one with the code page that
+ * its .dbf names, because shpjs reads only the .cpg.
+ */
+async function nameCodePages(
+  zip: JSZip,
+  layers: Set<string | undefined>,
+): Promise<ArrayBuffer> {
+  const paths = Object.keys(zip.files);
+  for (const path of paths) {
+    const stem = path.slice(0, -4);
+    if (
+      !/\.dbf$/i.test(path) ||
+      !layers.has(stem) ||
+      paths.some((p) => p.toLowerCase() === `${stem}.cpg`.toLowerCase())
+    ) {
+      continue;
+    }
+    const dbf = await zip.files[path].async("binarystring");
+    const page = CODE_PAGES[dbf.charCodeAt(29)];
+    // U+FFFD in UTF-8: the letters were lost before this file was written.
+    if (page && !dbf.includes("\xef\xbf\xbd")) {
+      zip.file(`${stem}.cpg`, page);
+    }
+  }
+  // DEFLATE copies the packed entries as they are.
+  return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
 function isFeatureCollection(v: unknown): v is FeatureCollection {

@@ -9,6 +9,8 @@
 //
 // Happy-path coverage: a real 2-point shapefile bundle at __fixtures__/point.zip, produced once via Python's
 // `pyshp` (no GDAL/ogr2ogr required — this environment doesn't have it).
+//
+// Code-page coverage: the same bundle, with other bytes in its .dbf.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -70,5 +72,125 @@ describe("shapefile.parseShapefile — happy path", () => {
       "New York",
       "San Francisco",
     ]);
+  });
+});
+
+describe("shapefile.parseShapefile — code page of the names", () => {
+  const NAME_WIDTH = 50;
+
+  /** A string with one character for each byte. */
+  const utf8 = (text: string) => Buffer.from(text, "utf8").toString("latin1");
+
+  /**
+   * The point.zip layer with other names, one string character per byte.
+   * `mark` is byte 29 of the .dbf, the code page.
+   */
+  interface Layer {
+    names: [string, string];
+    mark?: number;
+    cpg?: string;
+  }
+
+  async function importNames(layers: Layer[]) {
+    const source = await JSZip.loadAsync(
+      Uint8Array.from(
+        fs.readFileSync(
+          path.join(__dirname, "..", "__fixtures__", "point.zip"),
+        ),
+      ),
+    );
+    const zip = new JSZip();
+    for (const [i, { names, mark = 0, cpg }] of layers.entries()) {
+      for (const ext of ["shp", "shx", "prj"]) {
+        zip.file(
+          `layer${i}.${ext}`,
+          await source.file(`point.${ext}`)!.async("uint8array"),
+        );
+      }
+      const dbf = await source.file("point.dbf")!.async("uint8array");
+      dbf[29] = mark;
+      const firstRecord = dbf[8] + dbf[9] * 256;
+      names.forEach((name, row) => {
+        // The byte before each record is its "deleted" flag.
+        const at = firstRecord + row * (NAME_WIDTH + 1) + 1;
+        const field = name.padEnd(NAME_WIDTH);
+        expect(field).toHaveLength(NAME_WIDTH);
+        dbf.set(Buffer.from(field, "latin1"), at);
+      });
+      zip.file(`layer${i}.dbf`, dbf);
+      if (cpg !== undefined) {
+        zip.file(`layer${i}.cpg`, cpg);
+      }
+    }
+    const fc = await parseShapefile(
+      new Blob([await zip.generateAsync({ type: "arraybuffer" })]),
+    );
+    expect(fc.features.map((f) => f.geometry.type)).toEqual(
+      layers.flatMap(() => ["Point", "Point"]),
+    );
+    return fc.features.map((f) => f.properties?.name);
+  }
+
+  it.each([
+    ["no code page", 0x00],
+    ["Windows ANSI", 0x03],
+    ["ANSI", 0x57],
+  ])("keeps accents when the .dbf says %s", async (_, mark) => {
+    expect(
+      await importNames([{ names: ["V\xe9lmora", "Port \xd1and\xfa"], mark }]),
+    ).toEqual(["Vélmora", "Port Ñandú"]);
+  });
+
+  it("reads Cyrillic names when the .dbf says windows-1251", async () => {
+    // The first two bytes, "Пё", are also one letter in UTF-8.
+    expect(
+      await importNames([
+        { names: ["\xcf\xb8\xf2\xf0\xee\xe2", "\xc2\xe5\xeb\xec"], mark: 0xc9 },
+      ]),
+    ).toEqual(["Пётров", "Велм"]);
+  });
+
+  it("reads each layer of a zip with its own code page", async () => {
+    expect(
+      await importNames([
+        { names: ["V\xe9lmora", "Ostra"] },
+        { names: [utf8("Zürnau"), utf8("Žilt")], cpg: "UTF-8" },
+        { names: [utf8("Çelmi"), utf8("Łorn")] },
+      ]),
+    ).toEqual(["Vélmora", "Ostra", "Zürnau", "Žilt", "Çelmi", "Łorn"]);
+  });
+
+  it("keeps UTF-8 names that have no .cpg", async () => {
+    expect(
+      await importNames([{ names: [utf8("Vélmora"), utf8("Žilt")] }]),
+    ).toEqual(["Vélmora", "Žilt"]);
+  });
+
+  it("keeps the other letters of a UTF-8 name that the field cuts in the middle of a letter", async () => {
+    const cut = utf8("Vélmora").padEnd(NAME_WIDTH - 1, "x") + utf8("é")[0];
+    const [first, second] = await importNames([{ names: [cut, "Ostra"] }]);
+    expect(first).toMatch(/^Vélmorax+\ufffd$/);
+    expect(second).toBe("Ostra");
+  });
+
+  it("does not make new letters from a U+FFFD that is in the file", async () => {
+    expect(
+      await importNames([{ names: [utf8("V\ufffdlmora"), "Ostra"] }]),
+    ).toEqual(["V\ufffdlmora", "Ostra"]);
+  });
+
+  it("never replaces a .cpg", async () => {
+    expect(
+      await importNames([
+        { names: ["V\xe9lmora", "Ostra"], mark: 0xc9, cpg: "ISO-8859-1" },
+        { names: ["V\xe9lmora", "Ostra"], cpg: "UTF-8" },
+      ]),
+    ).toEqual(["Vélmora", "Ostra", "V\ufffdlmora", "Ostra"]);
+  });
+
+  it("does not guess when the .dbf names a DOS code page that a browser cannot read", async () => {
+    expect(
+      await importNames([{ names: ["V\x82lmora", "Ostra"], mark: 0x02 }]),
+    ).toEqual(["V\ufffdlmora", "Ostra"]);
   });
 });
