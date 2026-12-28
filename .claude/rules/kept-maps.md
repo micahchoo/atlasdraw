@@ -24,14 +24,30 @@ open or list.
 
 - **`keep` awaits nothing.** One `await` before its `put` and the edit is
   lost again. Only the browser tests show it.
-- **The browser can drop that `put` with the page.** In a loaded test
-  Chromium dropped about 1 in 10, and no error says so. `keep` therefore writes a
-  second copy to localStorage first (`leaveCopy.ts`), also when the database
-  is not open yet. The next load puts back a record that is missing, then
-  settles it by the rules below. Whatever deletes a record deletes its copy
+- **The browser can drop that `put` with the page.** WebKit drops it on nearly
+  each reload, navigation and close. Chromium drops it sometimes: about 1 in
+  10 under load, and for a map with a photo between 0 in 10 and 11 in 15
+  reloads, by test setup. No error says so.
+  `keep` therefore writes a second copy to localStorage first
+  (`leaveCopy.ts`), also when the database is not open yet. The next load puts
+  back a record that is missing, then settles it by the rules below. Whatever deletes a record deletes its copy
   too, or the old edit comes back; `remove` does so while its transaction is
-  open, because another tab reads the copy inside one. A map with photos has
-  no copy.
+  open, because another tab reads the copy inside one.
+- **The copy names what it has no room for, and the slot gives it back**
+  (`settleOne`). A photo is named by its id. A data layer is named only when
+  the copy with the layer in it does not fit. A layer is known by identity
+  (`SlotParts`), so never change a `FeatureCollection` of the document in
+  place, and never give a photo id other bytes. `bases` holds the parts with
+  the revision they are of: a new revision without its parts must drop the old
+  ones. A layer comes only from the revision `base`; a photo also from a later
+  save of the same page (`slotCanFill`). Else the copy is dropped and the saved
+  map stays, and so does a whole record of an earlier leave: such a copy must
+  not replace it. A
+  photo or a very large layer that no save has yet gives no copy at all.
+- **A copy that names parts has `partial`, not `doc`.** A tab of an older build
+  reads `doc`, and it would save the map without the photos. It goes into the
+  record with only the names, because WebKit stores no Blob in the database of
+  a private window.
 - **A kept map never replaces newer work.** It goes to the slot only when it
   follows the slot: the slot is at the record's `base`, or the same page saved
   it last (`by`, for a save that was under way). Else it becomes a map of its
