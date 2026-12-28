@@ -31,6 +31,8 @@ interface Answer {
   type?: string;
   maxAge?: number;
   body: string;
+  /** The server takes the request and sends nothing. */
+  never?: boolean;
 }
 
 let server: Server;
@@ -51,6 +53,9 @@ test.beforeEach(async () => {
     }
     for (const [path, answer] of replaced) {
       if (path.test(pathname)) {
+        if (answer.never) {
+          return;
+        }
         res.writeHead(answer.status ?? 200, {
           "Content-Type": answer.type ?? "text/javascript",
           "Cache-Control": `max-age=${answer.maxAge ?? 0}`,
@@ -115,6 +120,40 @@ test("a second visit asks for no hashed file again", async ({ context }) => {
   const page = await visit(context);
   await expect(theMap(page)).toBeVisible();
   expect(asked.filter((path) => stored.includes(path))).toEqual([]);
+});
+
+// In WebKit, a file that the worker leaves to the browser is downloaded again
+// on each visit. CI has no WebKit, so this checks who gives the answer.
+test("the worker answers for a street tile, and stops when the page does", async ({
+  context,
+}) => {
+  await firstVisit(context);
+  const page = await visit(context);
+  replaced.set(/\/here\.pbf$/, { body: "streets" });
+  const here = page.waitForResponse(/\/here\.pbf$/);
+  await page.evaluate((url) => fetch(url), `${base}here.pbf`);
+  expect((await here).fromServiceWorker()).toBe(true);
+
+  // A tile that the server does not begin to send.
+  let connection: "none" | "open" | "closed" = "none";
+  server.prependListener("request", (req, res) => {
+    if (req.url?.endsWith("/slow.pbf")) {
+      connection = "open";
+      res.on("close", () => (connection = "closed"));
+    }
+  });
+  replaced.set(/\/slow\.pbf$/, { body: "", never: true });
+  await page.evaluate((url) => {
+    fetch(url).catch(() => {});
+  }, `${base}slow.pbf`);
+  await expect.poll(() => connection).toBe("open");
+  // The message that shared-tiles.ts sends for a tile that nobody wants.
+  await page.evaluate(
+    (stop) =>
+      navigator.serviceWorker.controller?.postMessage({ stop, at: Date.now() }),
+    `${base}slow.pbf`,
+  );
+  await expect.poll(() => connection).toBe("closed");
 });
 
 test("a visitor with the worker gets a new deploy on the next visit", async ({

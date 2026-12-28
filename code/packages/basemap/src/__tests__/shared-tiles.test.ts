@@ -114,6 +114,24 @@ describe("a street tile that several screen tiles need", () => {
     expect(new Uint8Array(await joined)).toEqual(bytes(1));
   });
 
+  // No browser tells the worker, which would download the tile to the end.
+  it("tells the page's service worker when it stops", async () => {
+    const postMessage = vi.fn();
+    vi.stubGlobal("navigator", {
+      serviceWorker: { controller: { postMessage } },
+    });
+    const url = newTile();
+    const abort = new AbortController();
+    const dropped = Promise.allSettled([tile(url, abort)]);
+    await settled();
+    expect(postMessage).not.toHaveBeenCalled();
+    abort.abort();
+    await dropped;
+    expect(postMessage.mock.calls).toEqual([
+      [{ stop: url, at: expect.any(Number) }],
+    ]);
+  });
+
   // MapLibre does this at each zoom level past 14.
   it("goes on when it is dropped and asked for again at once", async () => {
     const url = newTile();
