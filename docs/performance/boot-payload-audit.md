@@ -47,8 +47,11 @@ worker, each with every chunk it imports statically
 - Since 2026-12-27 the schemas use `zod/mini`, which makes the same checks
   without a method for each on every schema. The editor went from 916 KB to
   899 KB, the viewer from 579 KB to 562 KB.
+- Since 2026-12-27 the viewer has no arrow editor, history or selection code,
+  and MapLibre's style validator ships once, not twice. The editor went from
+  903 KB to 874 KB, the viewer from 567 KB to 506 KB.
 - The boot-size check in CI fails a route over its budget
-  (`scripts/check-boot-size.ts`: editor 905 KB, viewer 567 KB).
+  (`scripts/check-boot-size.ts`: editor 879 KB, viewer 512 KB).
 - The PRD budget (editor 800 KB, embed about 120 KB) is not met. What is
   left is what both routes render with: the fork's element and canvas code and
   MapLibre 6 (296 KB gzip). jszip (with pako) stays: the viewer opens a
