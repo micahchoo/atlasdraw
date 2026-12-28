@@ -135,6 +135,9 @@ up. Each fails silently.
   build says that it is not exported. If a MapLibre upgrade renames a function,
   the build stops and says what to do. The dev server and the unit tests use
   the npm package; `maplibreStyleSpec.test.ts` compares the two copies.
+  Nothing fails if the second copy comes back while the budgets are 905 KB and
+  567 KB: after a change to the plugin, compare the sizes that the gate prints.
+  When the budgets are lowered, delete this warning.
 - **The PDF writer (pdf-lib, 211 KB gzip) starts to download when the PDF
   pane opens**, as a `fetch` that only fills the HTTP cache; the `import()`
   stays at the press. Do not import it early: Chromium keeps a failed import
