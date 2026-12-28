@@ -9,8 +9,8 @@
 // The rules, in order:
 //   1. A declared CRS (the legacy GeoJSON `crs` member) of Web Mercator
 //      (EPSG:3857 and its aliases) is converted to EPSG:4326. Any other
-//      declared projected CRS is refused, and the message names it and the
-//      fix. CRS84 and EPSG:4326 pass.
+//      declared CRS is refused, and the message names it and the fix. CRS84,
+//      EPSG:4326 and three datums close to it (LNG_LAT) pass unchanged.
 //   2. A feature with no geometry, a geometry with no valid positions, or a
 //      position off the globe (|lat| > 90, |lng| > 360) is dropped and
 //      counted. If every feature with positions is off the globe, the file is
@@ -43,6 +43,13 @@ export interface PreparedLayers {
 
 const FIX =
   "Atlasdraw reads longitude and latitude (EPSG:4326). Reproject the file, for example with: ogr2ogr -t_srs EPSG:4326 out.geojson in.geojson";
+
+/**
+ * CRSs whose numbers are used as they are: WGS 84, and ETRS89, NAD83 and GDA94,
+ * which are within about two metres of it. A shapefile in these passes
+ * unchanged too. NAD27 (4267) stays out: it is off by tens of metres or more.
+ */
+const LNG_LAT = new Set(["4326", "4258", "4269", "4283"]);
 
 /** Web Mercator's EPSG codes, the current one and its aliases. */
 const WEB_MERCATOR = new Set(["3857", "900913", "3785", "102100", "102113"]);
@@ -178,7 +185,7 @@ export function prepareForMap(fc: FeatureCollection): PreparedLayers {
   const crs = declaredCrs(fc);
   let reprojectedFrom: string | null = null;
   let source = fc.features;
-  if (crs !== null && crs !== "4326") {
+  if (crs !== null && !LNG_LAT.has(crs)) {
     if (!WEB_MERCATOR.has(crs)) {
       throw new CoordinateError(
         "UNKNOWN_CRS",

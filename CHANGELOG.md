@@ -183,6 +183,9 @@ Atlasdraw is now a static app. The link is the map
 - A CSV with an ID column, and headers such as "Lat (WGS84)" or "GPS Latitude",
   put every place in the wrong part of the world and said that it worked. Now
   the places are where the file says.
+- GeoJSON with a single feature, a bare geometry or a feature without properties
+  was refused, and so was a file in ETRS89, NAD83 or GDA94, the usual systems of
+  government data in Europe, North America and Australia. Now they open.
 - A CSV with the city, state, postcode or country in columns of their own was
   looked up by the street only, so many pins were in the wrong town. Now those
   columns are sent too, and the question before the lookup says so. An address

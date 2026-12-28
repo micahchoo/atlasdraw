@@ -47,19 +47,66 @@ describe("geojson.parse", () => {
     await expect(parse(blob)).rejects.toThrow(/JSON/);
   });
 
-  it("rejects bare Feature with message mentioning FeatureCollection", async () => {
-    const bareFeature = {
+  const trail = {
+    type: "LineString",
+    coordinates: [
+      [10, 50],
+      [11, 51],
+    ],
+  };
+  const spot = { type: "Point", coordinates: [10, 50] };
+
+  it("reads a single Feature as a collection of one", async () => {
+    const feature = {
       type: "Feature",
-      geometry: { type: "Point", coordinates: [0, 0] },
-      properties: {},
+      geometry: trail,
+      properties: { name: "Trail A" },
     };
-    try {
-      await parse(blobFromJSON(bareFeature));
-      throw new Error("expected parse to reject");
-    } catch (err) {
-      expect(err).toBeInstanceOf(GeoJSONParseError);
-      expect((err as Error).message).toMatch(/FeatureCollection/);
-    }
+    expect(await parse(blobFromJSON(feature))).toEqual({
+      type: "FeatureCollection",
+      features: [feature],
+    });
+  });
+
+  it.each([
+    ["Point", spot],
+    ["LineString", trail],
+    [
+      "GeometryCollection",
+      { type: "GeometryCollection", geometries: [spot, trail] },
+    ],
+  ])("reads a bare %s as a collection of one", async (_type, geometry) => {
+    expect(await parse(blobFromJSON(geometry))).toEqual({
+      type: "FeatureCollection",
+      features: [{ type: "Feature", properties: null, geometry }],
+    });
+  });
+
+  it("moves the crs of a single Feature or a geometry to the collection", async () => {
+    const crs = { type: "name", properties: { name: "EPSG:3857" } };
+    const feature = { type: "Feature", properties: null, geometry: spot };
+    const expected = { type: "FeatureCollection", crs, features: [feature] };
+    expect(await parse(blobFromJSON({ ...feature, crs }))).toEqual(expected);
+    expect(await parse(blobFromJSON({ ...spot, crs }))).toEqual(expected);
+  });
+
+  it("reads a feature with no properties as one with null properties", async () => {
+    const fc = await parse(
+      blobFromJSON({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: spot }],
+      }),
+    );
+    expect(fc.features[0]!.properties).toBeNull();
+  });
+
+  it("rejects JSON that is not GeoJSON, and names its type", async () => {
+    const topology = blobFromJSON({ type: "Topology", objects: {}, arcs: [] });
+    await expect(parse(topology)).rejects.toThrowError(GeoJSONParseError);
+    await expect(parse(topology)).rejects.toThrow(/Topology/);
+    await expect(parse(blobFromJSON({ a: 1 }))).rejects.toThrowError(
+      GeoJSONParseError,
+    );
   });
 
   it("rejects feature missing geometry with field=geometry", async () => {
