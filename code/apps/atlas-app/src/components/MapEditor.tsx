@@ -126,10 +126,11 @@ const EXCALIDRAW_UI_OPTIONS = {
     toggleTheme: false,
   },
   // The panel gets its own column when the drawing is wider than this. The
-  // fork's default, 1229, is for a drawing as wide as the window. Here the
-  // ruler and the rail take 88 px, and with the default a press on the map
-  // closed the panel in a window 1280 px wide.
-  dockedSidebarBreakpoint: 1138,
+  // ruler and the rail take 88 px, so that is a window from 989 px wide. A
+  // tablet on its side (1024 px) must have the column: without it, each press
+  // on the map closes the panel. The largest iPhone on its side (956 px) is
+  // too small for it.
+  dockedSidebarBreakpoint: 900,
 } as const;
 
 type SheetPanelLayout = { open: boolean; shrunk: boolean; collar: boolean };

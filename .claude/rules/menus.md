@@ -69,7 +69,7 @@ ContextMenu key open the same menu. A text field keeps the browser's menu.
 The menu handles Escape on its items and stops it. The drawing's undocked
 sidebar closes on any Escape that reaches the document (`Sidebar.tsx`), and
 before 2026-10-01 the menu's Escape closed the whole Layers panel. jsdom
-cannot show this; `e2e/context-menus.spec.ts` does, in a window under 1227 px.
+cannot show this; `e2e/context-menus.spec.ts` does, in a window under 989 px.
 A wider one docks the panel (`MapEditor.tsx`, `dockedSidebarBreakpoint`).
 
 ## Where a fork item is shown

@@ -57,6 +57,22 @@ async function dragMap(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
+/** One finger, by the DevTools protocol: `page.touchscreen` can only tap. */
+async function swipeMap(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, touchPoints: { x: number; y: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart",
+      touchPoints,
+    });
+  await touch("touchStart", [{ x: 500, y: 500 }]);
+  for (let step = 1; step <= 8; step++) {
+    await touch("touchMove", [{ x: 500 - step * 10, y: 500 - step * 5 }]);
+  }
+  await touch("touchEnd", []);
+  await cdp.detach();
+}
+
 test.describe("1280x800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -92,8 +108,35 @@ test.describe("1366x768", () => {
   });
 });
 
-test.describe("1100x800", () => {
-  test.use({ viewport: { width: 1100, height: 800 } });
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1180, height: 820 },
+]) {
+  test.describe(`a tablet, ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test("the panel hides no imported place, and the open layer stays open while a finger moves the map", async ({
+      page,
+    }) => {
+      await openEditor(page);
+      const id = await importPlaces(page);
+      await expect.poll(() => placesOnMap(page, id)).toBe(3);
+      const row = page.getByTestId(`layer-disclosure-${id}`);
+      await row.tap();
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+
+      const before = await readCamera(page);
+      await swipeMap(page);
+      await expect
+        .poll(async () => (await readCamera(page)).lng)
+        .not.toBeCloseTo(before.lng, 3);
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+    });
+  });
+}
+
+test.describe("960x800", () => {
+  test.use({ viewport: { width: 960, height: 800 } });
 
   test("with no room for a column, a press on the map closes the panel, and a view that the user chose stays", async ({
     page,

@@ -222,7 +222,7 @@ test("a layer row: a right-click and Shift+F10 open its ⋯ menu", async ({
 }) => {
   // Too narrow for the panel's own column: there an Escape that the menu
   // does not stop closes the panel.
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize({ width: 960, height: 800 });
   await openEditor(page);
   // An import opens the Layers panel.
   await addParcel(page);
