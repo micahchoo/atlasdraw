@@ -31,12 +31,56 @@ beforeEach(() => {
   );
 });
 
+/** The workers that the page made and did not end. */
+const workers = new Set<Worker>();
+
+/**
+ * jsdom has no Worker. This one runs the source that the page gives it. The
+ * timers of the page itself never fire: a background tab has them once a second.
+ */
+function withWorkers() {
+  let source = "";
+  vi.stubGlobal(
+    "Blob",
+    class {
+      constructor(parts: string[]) {
+        source = parts.join("");
+      }
+    },
+  );
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:beat");
+  vi.spyOn(URL, "revokeObjectURL").mockReturnValue();
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      scope = {
+        postMessage: (data: unknown) => this.onmessage?.({ data }),
+        onmessage: (_event: { data: unknown }) => {},
+      };
+      constructor() {
+        new Function("self", source)(this.scope);
+        workers.add(this as unknown as Worker);
+      }
+      postMessage(data: unknown) {
+        this.scope.onmessage({ data });
+      }
+      terminate() {
+        workers.delete(this as unknown as Worker);
+      }
+    },
+  );
+  vi.stubGlobal("setInterval", () => 0);
+}
+
 afterEach(() => {
   // Ends the time limit, which puts the stubs back before they go.
   vi.runOnlyPendingTimers();
+  // Before the real timers: a stub was put over a fake one, and gives that back.
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  workers.clear();
 });
 
 describe("drawOffScreen", () => {
@@ -163,5 +207,66 @@ describe("drawOffScreen", () => {
     expect(draw).not.toHaveBeenCalled();
     show();
     expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a shared map in a background tab without the page's timers", () => {
+    withWorkers();
+    vi.stubGlobal("parent", window);
+    visibility = "hidden";
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    const draw = vi.fn();
+    const cancelled = vi.fn();
+    const next = vi.fn(() => {
+      cancelAnimationFrame(later);
+      requestAnimationFrame(draw);
+    });
+    requestAnimationFrame(next);
+    const later = requestAnimationFrame(cancelled);
+
+    vi.advanceTimersByTime(150);
+    expect(next).toHaveBeenCalledTimes(1);
+    // A callback that asks again waits: the map asks for a frame in each frame.
+    expect(draw).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    show();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
+  it("ends its worker at the browser's first frame, or after 30 s", () => {
+    withWorkers();
+    vi.stubGlobal("parent", window);
+    visibility = "hidden";
+    const draw = vi.fn();
+
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    expect(workers.size).toBe(1);
+    requestAnimationFrame(draw);
+    show();
+    expect(workers.size).toBe(0);
+    vi.advanceTimersByTime(1000);
+    expect(draw).toHaveBeenCalledTimes(1);
+
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    expect(workers.size).toBe(1);
+    vi.advanceTimersByTime(29_950);
+    requestAnimationFrame(draw);
+    vi.advanceTimersByTime(5000);
+    expect(workers.size).toBe(0);
+    expect(draw).toHaveBeenCalledTimes(1);
+    show();
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes no worker for an embed, the editor or a map in view", () => {
+    withWorkers();
+    const made = vi.spyOn(workers, "add");
+    drawOffScreen({ embedEnabled: true }, EMBED);
+    vi.stubGlobal("parent", window);
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    visibility = "hidden";
+    drawOffScreen({ embedEnabled: true }, { pathname: "/", hash: "" });
+    expect(made).not.toHaveBeenCalled();
   });
 });
