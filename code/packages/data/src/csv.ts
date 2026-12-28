@@ -16,9 +16,14 @@
 //      is authoritative: a column named "lat" is the lat column even if
 //      half its values are blank or out-of-range. This is the single most
 //      common shape in user CSVs and we don't second-guess it.
-//   2. Value-range fallback — if no header name matched, scan each column
+//   2. Header pair — two headers with the words lat/latitude and lng/lon/
+//      long/longitude that are the same apart from that word, such as
+//      "Lat (WGS84)" and "Long (WGS84)". One word alone proves nothing:
+//      "Long side (m)" is a length. See `pairByHeaderWord`.
+//   3. Value-range fallback — if no header name matched, scan each column
 //      and pick the one whose values are finite and in lat-/lng-range for
-//      at least THRESHOLD of rows.
+//      at least THRESHOLD of rows. An ID column is in range too, so it gives
+//      way to a column with fractions; see `looksLikeId`.
 //
 // THRESHOLD: 0.8 (≥10 rows) / 1.0 (<10 rows). Small datasets get the strict
 // 100% bar because the law of small numbers makes 0.8-of-5 unstable.
@@ -103,6 +108,8 @@ export const CSV_HEURISTIC_THRESHOLD_SMALL_DATASET = 1.0;
 
 const LAT_NAME_RE = /^(lat|latitude|y)$/i;
 const LNG_NAME_RE = /^(lng|lon|long|longitude|x)$/i;
+const LAT_WORD_RE = /(^|[^a-z])(lat|latitude)(?![a-z])/i;
+const LNG_WORD_RE = /(^|[^a-z])(lng|lon|long|longitude)(?![a-z])/i;
 const ADDRESS_NAME_RE = /^(address|location|street|addr)$/i;
 const WKT_NAME_RE = /^(wkt|geometry|the_geom)$/i;
 
@@ -175,10 +182,10 @@ export async function parseCSV(
   const latNamed = headers.find((h) => LAT_NAME_RE.test(h)) ?? null;
   const lngNamed = headers.find((h) => LNG_NAME_RE.test(h)) ?? null;
 
-  const latCol =
-    latNamed ?? pickColumnByValue(headers, rows, -90, 90, [lngNamed]);
-  const lngCol =
-    lngNamed ?? pickColumnByValue(headers, rows, -180, 180, [latCol]);
+  const [latCol, lngCol] =
+    (latNamed === null || lngNamed === null
+      ? pairByHeaderWord(headers, rows, latNamed, lngNamed)
+      : null) ?? pairByValue(headers, rows, latNamed, lngNamed);
 
   const addressCol = headers.find((h) => ADDRESS_NAME_RE.test(h));
   const hasCoordCols = latCol !== null && lngCol !== null && latCol !== lngCol;
@@ -448,6 +455,111 @@ function numericColumns(headers: string[], rows: Row[]): Set<string> {
   return out;
 }
 
+/**
+ * The first lat and lng headers that differ only in the word for the axis,
+ * its letter or its direction, as in "Latitude (N)" and "Longitude (E)". Each
+ * column must hold a value in range. A column named exactly keeps its axis.
+ */
+function pairByHeaderWord(
+  headers: string[],
+  rows: Row[],
+  latNamed: string | null,
+  lngNamed: string | null,
+): [string, string] | null {
+  // "siteLat" is two words.
+  const split = (header: string) =>
+    header.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2");
+  const rest = (header: string, word: RegExp) =>
+    split(header)
+      .replace(word, " ")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((part) => !/^[nsewxy]?$/.test(part))
+      .join(" ");
+  const candidates = (named: string | null, word: RegExp, max: number) =>
+    (named === null ? headers : [named]).filter(
+      (h) => word.test(split(h)) && shareInRange(rows, h, -max, max) > 0,
+    );
+
+  const lngs = candidates(lngNamed, LNG_WORD_RE, 180);
+  for (const lat of candidates(latNamed, LAT_WORD_RE, 90)) {
+    const lng = lngs.find(
+      (h) => h !== lat && rest(h, LNG_WORD_RE) === rest(lat, LAT_WORD_RE),
+    );
+    if (lng !== undefined) {
+      return [lat, lng];
+    }
+  }
+  return null;
+}
+
+/** The axes that have no named column, found by the range of the values. */
+function pairByValue(
+  headers: string[],
+  rows: Row[],
+  latNamed: string | null,
+  lngNamed: string | null,
+): [string | null, string | null] {
+  const pick = (from: string[]): [string | null, string | null] => {
+    const lat = latNamed ?? pickColumnByValue(from, rows, -90, 90, [lngNamed]);
+    const lng = lngNamed ?? pickColumnByValue(from, rows, -180, 180, [lat]);
+    return [lat, lng];
+  };
+
+  const [lat, lng] = pick(headers);
+  if (lat === null || lng === null) {
+    return [lat, lng];
+  }
+  // Only an ID to the left of a coordinate with fractions gives way, and only
+  // to another column with fractions. Whole-degree coordinates beside a rating
+  // or a price keep their place.
+  const [left, right] =
+    headers.indexOf(lat) < headers.indexOf(lng) ? [lat, lng] : [lng, lat];
+  if (looksLikeId(rows, left) && hasFractions(rows, right)) {
+    const [lat2, lng2] = pick(headers.filter((h) => hasFractions(rows, h)));
+    if (lat2 !== null && lng2 !== null) {
+      return [lat2, lng2];
+    }
+  }
+  return [lat, lng];
+}
+
+function hasFractions(rows: Row[], col: string): boolean {
+  return rows.some((row) => {
+    const n = toFiniteNumber(row[col]);
+    return n !== null && !Number.isInteger(n);
+  });
+}
+
+/** Whole numbers that count up by one. One row alone cannot show that. */
+function looksLikeId(rows: Row[], col: string): boolean {
+  const first = toFiniteNumber(rows[0]?.[col]);
+  return (
+    rows.length > 1 &&
+    first !== null &&
+    first >= 0 &&
+    Number.isInteger(first) &&
+    rows.every((row, i) => toFiniteNumber(row[col]) === first + i)
+  );
+}
+
+/** The share of the rows whose `col` is a number from `min` to `max`. */
+function shareInRange(
+  rows: Row[],
+  col: string,
+  min: number,
+  max: number,
+): number {
+  let inRange = 0;
+  for (const row of rows) {
+    const n = toFiniteNumber(row[col]);
+    if (n !== null && n >= min && n <= max) {
+      inRange++;
+    }
+  }
+  return inRange / rows.length;
+}
+
 function pickColumnByValue(
   headers: string[],
   rows: Row[],
@@ -466,17 +578,7 @@ function pickColumnByValue(
     if (exclude.has(col)) {
       continue;
     }
-    let inRange = 0;
-    for (const row of rows) {
-      const n = toFiniteNumber(row[col]);
-      if (n === null) {
-        continue;
-      }
-      if (n >= min && n <= max) {
-        inRange++;
-      }
-    }
-    const score = inRange / rows.length;
+    const score = shareInRange(rows, col, min, max);
     if (score >= threshold && (best === null || score > best.score)) {
       best = { col, score };
     }
