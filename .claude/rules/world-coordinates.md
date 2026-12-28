@@ -88,6 +88,7 @@ scrollX / scrollY / zoom from each map `move`. Keep these true:
   sets `shouldCacheIgnoreZoom` on a zoom step and clears it 300 ms after the
   last one. `renderElement.ts` makes a bitmap again when it is more than 2x
   off; without that bound, a flight to a place lost arrows and borders. A
+  bitmap at its size limit stays, because a closer zoom gives the same one. A
   shape whose bitmap would be larger than the screen's canvas has none and is
   drawn for each frame (`drawsWithoutBitmap` lists the kinds that keep it). A test
   that compares the drawing's pixels after a zoom waits for the flag to clear.

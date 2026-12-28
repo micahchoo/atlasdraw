@@ -658,7 +658,10 @@ const generateElementWithCanvas = (
     (!appState?.shouldCacheIgnoreZoom ||
       // Atlasdraw: one map zoom can cross many levels (a flight to a place).
       // A bitmap stretched past 2x loses thin shapes and borders.
-      Math.abs(Math.log2(prevElementWithCanvas.zoomValue / zoom.value)) > 1);
+      Math.abs(Math.log2(prevElementWithCanvas.zoomValue / zoom.value)) > 1) &&
+    // At the size limit, each closer zoom gives the same bitmap again.
+    prevElementWithCanvas.scale !==
+      cappedElementCanvasSize(element, elementsMap, zoom).scale;
   const boundTextElement = getBoundTextElement(element, elementsMap);
   const boundTextElementVersion = boundTextElement?.version || null;
   const imageCrop = isImageElement(element) ? element.crop : null;
