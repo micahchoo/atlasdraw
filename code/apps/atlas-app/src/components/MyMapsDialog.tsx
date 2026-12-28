@@ -136,12 +136,16 @@ export function MyMapsDialog({
   };
 
   const restoreInput = useRef<HTMLInputElement>(null);
+  // Many maps with photos take seconds. The button at work says so and is only
+  // aria-disabled, because `disabled` would drop the focus that is on it.
+  const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
 
   const backUp = async () => {
     const store = persistence.getState().persistenceStore;
     if (!store) {
       return;
     }
+    setBusy("backup");
     try {
       const backup = await makeBackup(store);
       const missing = leftOut(backup.unreadable);
@@ -160,6 +164,8 @@ export function MyMapsDialog({
     } catch (err) {
       console.warn("[atlasdraw] backup failed", err);
       notify?.error("Could not make the backup. Your maps did not change.");
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -168,6 +174,7 @@ export function MyMapsDialog({
     if (!store) {
       return;
     }
+    setBusy("restore");
     try {
       const result = await restoreBackupFile(store, file);
       const missing = leftOut(result.unreadable);
@@ -182,6 +189,8 @@ export function MyMapsDialog({
       notify?.error(
         err instanceof Error ? err.message : "Could not read the backup.",
       );
+    } finally {
+      setBusy(null);
     }
     await refresh();
   };
@@ -313,14 +322,29 @@ export function MyMapsDialog({
       </div>
 
       <div className={styles.footer}>
-        <Button onClick={() => void backUp()} data-testid="my-maps-backup">
-          Back up my maps
+        <Button
+          onClick={() => {
+            if (!busy) {
+              void backUp();
+            }
+          }}
+          disabled={busy === "restore"}
+          aria-disabled={busy !== null}
+          data-testid="my-maps-backup"
+        >
+          {busy === "backup" ? "Backing up…" : "Back up my maps"}
         </Button>
         <Button
-          onClick={() => restoreInput.current?.click()}
+          onClick={() => {
+            if (!busy) {
+              restoreInput.current?.click();
+            }
+          }}
+          disabled={busy === "backup"}
+          aria-disabled={busy !== null}
           data-testid="my-maps-restore"
         >
-          Restore a backup
+          {busy === "restore" ? "Restoring…" : "Restore a backup"}
         </Button>
         <input
           ref={restoreInput}

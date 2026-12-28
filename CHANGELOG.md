@@ -193,6 +193,9 @@ Atlasdraw is now a static app. The link is the map
   and not ask. Now it asks. One damaged map also stopped the backup, and the next
   backup left that map out without a word. Now a backup or a restore goes on with
   the other maps, and says which ones it could not read.
+- "Back up my maps" gave no sign while it worked, and a second press downloaded
+  a second file. Now the button says "Backing up…" until the file is there,
+  and "Restore a backup" says "Restoring…".
 - A layer exported as CSV showed "CafÃ©" for "Café" when you opened the file in
   Excel. Now the file says that it is UTF-8, so Excel shows the accents.
 - A CSV with an ID column, and headers such as "Lat (WGS84)" or "GPS Latitude",
