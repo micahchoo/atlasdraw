@@ -55,6 +55,6 @@ describe("earlyBasemapScript", () => {
   it("stays small", async () => {
     const script = await earlyBasemapScript({ env: {}, base: "/" });
 
-    expect(script!.length).toBeLessThan(3_300);
+    expect(script!.length).toBeLessThan(4_900);
   });
 });

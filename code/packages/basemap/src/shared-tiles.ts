@@ -8,7 +8,7 @@
 
 import * as maplibregl from "maplibre-gl";
 
-import { readTile, takeEarly, tileAt } from "./early-tile";
+import { readTile, takeEarly, tileAt, worldAt } from "./early-tile";
 import { dropOldest } from "./pmtiles-protocol";
 
 interface SharedTile {
@@ -143,9 +143,10 @@ export function askForPlace(
       const { tiles: templates, maxzoom = 22 } = source;
       if (zoom >= maxzoom) {
         // The map asks again itself, and handles every failure.
-        share(tileAt(templates[0], maxzoom, lng, lat), stop.signal).catch(
-          () => {},
-        );
+        share(
+          tileAt(templates[0], maxzoom, worldAt(lng, lat)),
+          stop.signal,
+        ).catch(() => {});
       }
       break;
     }

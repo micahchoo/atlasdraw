@@ -6,6 +6,8 @@
 //
 // Runs in Node, at build time.
 
+import path from "node:path";
+
 import { build } from "esbuild";
 
 export interface InlineScriptOptions {
@@ -24,6 +26,13 @@ export async function inlineScript(
     stdin: { contents, resolveDir: __dirname },
     // For appBase() in routes.ts.
     define: { "import.meta.env.BASE_URL": JSON.stringify(base) },
+    // For one file of it by its path, as in vite.config.ts.
+    alias: {
+      "@atlasdraw/element": path.resolve(
+        __dirname,
+        "../../../../packages/element/src",
+      ),
+    },
     bundle: true,
     format: "iife",
     minify: true,

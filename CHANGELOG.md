@@ -87,8 +87,14 @@ Atlasdraw is now a static app. The link is the map
 - Every pin shows its title. Where pins are close, the title takes a free side.
 - A note too small to read shows as a label of a readable size, in the editor,
   the shared view and the exports.
+- A map on "Light" or "Dark", close in, is complete sooner on a slow connection.
+  The page downloads each part of the bundled map once. It downloaded the same
+  part up to 6 times.
 - A new map opens on the whole world.
 - A shared map fills the width of a phone.
+- A shared map of more than a few streets shows its streets sooner on a first
+  visit with a slow connection. The page asks for the first street tile before
+  the map starts, at almost every zoom, not only close to the ground.
 - A shared map downloads 46 KB less before it starts.
 - On a first visit, the editor and a shared map start sooner when the server is
   slow to send each file: the page asks at once for the code it needs to start.
