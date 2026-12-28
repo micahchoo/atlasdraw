@@ -167,6 +167,9 @@ Atlasdraw is now a static app. The link is the map
 - When the importer itself did not load, for example in a tab that was open
   during an update, the message blamed the file. Now it says that the importer
   did not load, and to reload the page.
+- The message at the end of an import or an export was gone when you came back
+  from another tab. Now it waits until you see the page. When many messages come
+  at once, an error stays and the good news goes first.
 - An import that was still running when you opened another map put its layer in
   that other map. Now it stops, sends no more addresses, and says so. Import the
   file again in the map you want it in.

@@ -3,7 +3,7 @@
 // The toasts as a screen reader meets them: two live regions that exist
 // before the first toast (a region added with its text is often not read),
 // errors in the assertive one, and a toast that stays while the pointer or
-// the focus is on it.
+// the focus is on it, or while the tab is hidden.
 
 import {
   act,
@@ -35,6 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -126,5 +127,79 @@ describe("how long a toast stays", () => {
     fireEvent.blur(screen.getByRole("button", { name: "Dismiss" }));
     act(() => void vi.advanceTimersByTime(4200));
     expect(shown()).toBe(0);
+  });
+
+  const setHidden = (hidden: boolean) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(
+      hidden ? "hidden" : "visible",
+    );
+    fireEvent(document, new Event("visibilitychange"));
+  };
+
+  it("one that comes in a hidden tab gets its 4 seconds on return", () => {
+    renderToasts();
+    setHidden(true);
+    act(() => void toast.success("Saved"));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(shown()).toBe(1);
+
+    setHidden(false);
+    act(() => void vi.advanceTimersByTime(3500));
+    expect(shown()).toBe(1);
+    act(() => void vi.advanceTimersByTime(700));
+    expect(shown()).toBe(0);
+  });
+
+  it("one that was on screen keeps the time it had left", () => {
+    renderToasts();
+    act(() => void toast.success("Saved"));
+    act(() => void vi.advanceTimersByTime(3000));
+    setHidden(true);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(shown()).toBe(1);
+
+    setHidden(false);
+    act(() => void vi.advanceTimersByTime(500));
+    expect(shown()).toBe(1);
+    act(() => void vi.advanceTimersByTime(700));
+    expect(shown()).toBe(0);
+  });
+
+  it("waits in a tab that was hidden from the start", () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    renderToasts();
+    act(() => void toast.success("Saved"));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(shown()).toBe(1);
+  });
+});
+
+describe("more than five toasts", () => {
+  const text = (region: "alert" | "status") =>
+    screen.getByTestId(`toast-${region}`).textContent;
+
+  it("good news does not push out an error", () => {
+    renderToasts();
+    act(() => void toast.error("broken.csv failed"));
+    for (let i = 0; i < 6; i++) {
+      act(() => void toast.success(`File ${i} imported`));
+    }
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(text("alert")).toContain("broken.csv failed");
+    expect(text("status")).not.toContain("File 1 ");
+    expect(text("status")).toContain("File 2 ");
+    expect(text("status")).toContain("File 5 ");
+  });
+
+  it("the newest shows, also under five errors", () => {
+    renderToasts();
+    for (let i = 0; i < 5; i++) {
+      act(() => void toast.error(`File ${i} failed`));
+    }
+    act(() => void toast.success("The last file imported"));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(text("status")).toContain("The last file imported");
+    expect(text("alert")).not.toContain("File 0 ");
+    expect(text("alert")).toContain("File 1 ");
   });
 });
