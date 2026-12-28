@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { FONT_FAMILY } from "@atlasdraw/common";
 import { getDefaultAppState } from "@atlasdraw/excalidraw/appState";
 
 import type { AppState } from "@atlasdraw/excalidraw/types";
@@ -20,6 +21,12 @@ const CHOSEN = {
   currentItemStrokeStyle: "dashed",
   currentItemRoughness: 0,
   currentItemFontSize: 28,
+  currentItemRoundness: "sharp",
+  currentItemArrowType: "elbow",
+  currentItemStartArrowhead: "circle",
+  currentItemEndArrowhead: null,
+  currentItemFontFamily: FONT_FAMILY.Nunito,
+  currentItemTextAlign: "center",
 } as const;
 
 const writes = () => vi.spyOn(Storage.prototype, "setItem");
@@ -81,6 +88,12 @@ describe("the drawing style kept in this browser", () => {
     ["currentItemStrokeStyle", null],
     ["currentItemRoughness", 9],
     ["currentItemFontSize", 9000],
+    ["currentItemRoundness", "blunt"],
+    ["currentItemArrowType", null],
+    ["currentItemStartArrowhead", "dot"],
+    ["currentItemEndArrowhead", 1],
+    ["currentItemFontFamily", 999],
+    ["currentItemTextAlign", "justify"],
   ])("loses only %s when that value is %s", (field, bad) => {
     localStorage.setItem(
       DRAWING_STYLE_KEY,

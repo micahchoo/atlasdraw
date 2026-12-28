@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The style of the next shape (colours, line, fill, text size): a per-user
-// preference, kept in this browser, so a new visit draws as the last one did.
-// It is not part of a map. A throwing Storage only loses the memory.
+// The style of the next shape (colours, line, fill, edges, arrows, text): a
+// per-user preference, kept in this browser, so a new visit draws as the last
+// one did. It is not part of a map. A throwing Storage only loses the memory.
 //
 // Opacity is left out, and a see-through stroke colour is not restored: a
 // forgotten 10% makes the next drawing almost invisible.
 
 import {
+  FONT_FAMILY,
   FONT_SIZES,
   ROUGHNESS,
   STROKE_WIDTH,
@@ -36,6 +37,25 @@ const opaqueColour = (value: unknown): string | undefined => {
   return kept && colorToHex(kept)?.length === 7 ? kept : undefined;
 };
 
+/** The picker's heads. null is its "None": a choice, not a missing value. */
+const arrowhead = oneOf<AppState["currentItemEndArrowhead"]>(
+  null,
+  "arrow",
+  "triangle",
+  "triangle_outline",
+  "circle",
+  "circle_outline",
+  "diamond",
+  "diamond_outline",
+  "bar",
+  "cardinality_one",
+  "cardinality_many",
+  "cardinality_one_or_many",
+  "cardinality_exactly_one",
+  "cardinality_zero_or_one",
+  "cardinality_zero_or_many",
+);
+
 /** Each kept field, and what it reads from a stored value; undefined if bad. */
 const FIELDS = {
   currentItemStrokeColor: opaqueColour,
@@ -53,6 +73,29 @@ const FIELDS = {
     "dotted",
   ),
   currentItemRoughness: oneOf<number>(...Object.values(ROUGHNESS)),
+  currentItemRoundness: oneOf<AppState["currentItemRoundness"]>(
+    "sharp",
+    "round",
+  ),
+  currentItemArrowType: oneOf<AppState["currentItemArrowType"]>(
+    "sharp",
+    "round",
+    "elbow",
+  ),
+  currentItemStartArrowhead: arrowhead,
+  currentItemEndArrowhead: arrowhead,
+  // The picker's families. An old text can still have another one.
+  currentItemFontFamily: oneOf<AppState["currentItemFontFamily"]>(
+    FONT_FAMILY.Excalifont,
+    FONT_FAMILY.Nunito,
+    FONT_FAMILY["Lilita One"],
+    FONT_FAMILY["Comic Shanns"],
+  ),
+  currentItemTextAlign: oneOf<AppState["currentItemTextAlign"]>(
+    "left",
+    "center",
+    "right",
+  ),
   // Only the picker's sizes: "larger" and "smaller" on a text drawn at another
   // zoom leave any number here. The picker's own can be off by a rounding
   // error, because the editor multiplies and divides it by the zoom.
