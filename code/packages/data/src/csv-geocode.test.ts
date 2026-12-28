@@ -234,6 +234,7 @@ describe("parseCSV — what it asks the address service", () => {
     ["CITY", "State", "postcode"],
     ["Town", "Province", "postal_code"],
     ["city", "state", "ZIP"],
+    ["City", "State", "Post Code"],
   ])("knows the headers %s, %s and %s", async (city, state, postcode) => {
     const { queries } = await lookUp(
       `address,${city},${state},${postcode}\n1 Main St,Springfield,IL,62701`,

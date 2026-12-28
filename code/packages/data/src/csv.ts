@@ -119,7 +119,7 @@ const ADDRESS_NAME_RE = /^(address|location|street|addr)$/i;
 const PLACE_NAME_RES = [
   /^(city|town)$/i,
   /^(state|province)$/i,
-  /^(postcode|postal[ _]code|zip|zip[ _]code)$/i,
+  /^(post[ _]?code|postal[ _]code|zip|zip[ _]code)$/i,
 ];
 const COUNTRY_NAME_RE = /^country$/i;
 const WKT_NAME_RE = /^(wkt|geometry|the_geom)$/i;
@@ -365,10 +365,10 @@ export async function parseCSV(
 /**
  * What to ask for one address: with the places and the country beside it,
  * then without the country, because Photon can find nothing for a short form
- * such as "UK". That second try never cuts the query down to a street alone:
- * the street exists in other towns too, and a wrong pin looks right. A part
- * the address already has is not repeated; an address with nothing to add is
- * sent as it is.
+ * such as "UK". There is no second try when it would be only a street: the
+ * street exists in other towns too, and a wrong pin looks right. A part the
+ * address already has is not repeated; an address with nothing to add is sent
+ * as it is.
  */
 function addressQueries(
   address: string,
@@ -392,8 +392,9 @@ function addressQueries(
     return [withPlaces ?? address];
   }
   const full = [...own, ...beside, land].join(", ");
-  // An address with a comma is taken to name its town. One without, and with no
-  // place beside it, would be only the street.
+  // An address with a comma is taken to name its town, which "Flat 2, 12 High
+  // Street" does not. One without, and with no place beside it, is taken to be
+  // only the street.
   return own.length > 1 || withPlaces !== null
     ? [full, withPlaces ?? address]
     : [full];
