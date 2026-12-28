@@ -50,7 +50,15 @@ import {
   type StoredBlob,
   type StoredSummary,
 } from "./documentStore";
-import { leaveCopies, type KeptMap } from "./leaveCopy";
+import {
+  fillFrom,
+  leaveCopies,
+  slotCanFill,
+  slotParts,
+  type KeptMap,
+  type PartialMap,
+  type SlotParts,
+} from "./leaveCopy";
 
 import type { History, HistoryPosition } from "../session/history";
 
@@ -147,16 +155,20 @@ function isSummary(v: unknown): v is DocumentSummary {
 }
 
 /** True for a `pending:<id>` record that this build can read. */
-function isKeptMap(v: unknown): v is KeptMap {
-  const k = v as Partial<KeptMap> | undefined;
+function isKeptMap(v: unknown): v is KeptMap | PartialMap {
+  const k = v as Partial<KeptMap & PartialMap> | undefined;
+  const manifest = (k?.doc ?? k?.partial)?.manifest;
   return (
     typeof k?.by === "string" &&
     (k.base === null || typeof k.base === "number") &&
-    typeof k.doc?.manifest?.id === "string" &&
-    typeof k.doc.manifest.updatedAt === "string" &&
-    typeof k.doc.manifest.version === "number"
+    typeof manifest?.id === "string" &&
+    typeof manifest.updatedAt === "string" &&
+    typeof manifest.version === "number"
   );
 }
+
+const manifestOf = (kept: KeptMap | PartialMap) =>
+  ("doc" in kept ? kept.doc : kept.partial).manifest;
 
 export interface PersistenceStore {
   /**
@@ -312,9 +324,10 @@ export function createPersistenceStore(
   /**
    * The slot revision each map was read or last saved at, in this tab. A map
    * not here (opened from a file, a link, new) has no base: its save is
-   * compared by updatedAt.
+   * compared by updatedAt. `parts` is what the slot holds at that revision,
+   * when this tab has read or written it.
    */
-  const bases = new Map<string, number>();
+  const bases = new Map<string, { revision: number; parts?: SlotParts }>();
   /** The updatedAt of each map this store wrote with `keep`, until saved. */
   const kept = new Map<string, string>();
   const copies = leaveCopies(dbName);
@@ -356,12 +369,12 @@ export function createPersistenceStore(
       if (typeof saveOptions.over === "number") {
         // The user's answer about this revision holds if the write fails, so
         // the next try does not meet the same conflict.
-        bases.set(id, saveOptions.over);
+        bases.set(id, { revision: saveOptions.over });
       }
       const result = await documents.save(
         id,
         blob,
-        saveOptions.over === null ? null : bases.get(id) ?? null,
+        saveOptions.over === null ? null : bases.get(id)?.revision ?? null,
         {
           title: doc.manifest.title,
           updatedAt,
@@ -372,7 +385,7 @@ export function createPersistenceStore(
       if (result.kind !== "saved") {
         return result;
       }
-      bases.set(id, result.revision);
+      bases.set(id, { revision: result.revision, parts: slotParts(doc) });
       covered().forEach((k) => {
         kept.delete(k);
         copies.remove(k);
@@ -388,13 +401,14 @@ export function createPersistenceStore(
 
   const keep = (doc: AtlasdrawDocument): void => {
     const { id, updatedAt } = doc.manifest;
+    const base = bases.get(id);
     const record: KeptMap = {
       doc,
-      base: bases.get(id) ?? null,
+      base: base?.revision ?? null,
       by: documents.session,
     };
     // First, and also before the database is open.
-    copies.put(id, record);
+    copies.put(id, record, base?.parts);
     kept.set(id, updatedAt);
     rememberInTab(id);
     if (!connection) {
@@ -414,6 +428,16 @@ export function createPersistenceStore(
     }
   };
 
+  /** The map of `kept` with the parts of its slot; null when it lacks one. */
+  const filled = async (
+    database: IDBPDatabase,
+    kept: PartialMap,
+  ): Promise<AtlasdrawDocument | null> => {
+    const key = docKey(manifestOf(kept).id);
+    const stored = (await database.get(STORE, key)) as StoredBlob | undefined;
+    return stored ? fillFrom(await read(storedToBlob(stored)), kept) : null;
+  };
+
   /**
    * Save one kept map to its slot. If the slot has moved on under another
    * page, the slot stays as it is and the kept map becomes a map of its own.
@@ -429,8 +453,8 @@ export function createPersistenceStore(
     if (!isKeptMap(record)) {
       throw new Error("not a map this build can read");
     }
-    const { doc, base, by } = record;
-    const { id, updatedAt, version } = doc.manifest;
+    const { base, by } = record;
+    const { id, updatedAt, version } = manifestOf(record);
     if (version > CURRENT_MANIFEST_VERSION) {
       throw new Error("written by a newer build");
     }
@@ -448,6 +472,17 @@ export function createPersistenceStore(
         ? base !== null && !summary // The map was deleted.
         : revision !== base && (summary?.updatedAt ?? "") >= updatedAt
     ) {
+      await database.delete(STORE, key);
+      return;
+    }
+    const doc =
+      "doc" in record
+        ? record.doc
+        : slotCanFill(record, { revision, by: summary?.by })
+        ? await filled(database, record)
+        : null;
+    if (!doc) {
+      // The slot does not have a part, and never will again.
       await database.delete(STORE, key);
       return;
     }
@@ -488,7 +523,8 @@ export function createPersistenceStore(
 
   /**
    * Put back each record that was dropped with its page. A record that is
-   * there stays, unless the copy is of a later leave.
+   * there stays, unless the copy is of a later leave. A whole record also
+   * stays when the slot cannot fill the copy: it is then the last whole edit.
    */
   const restoreDropped = async (database: IDBPDatabase): Promise<void> => {
     for (const id of copies.ids()) {
@@ -497,16 +533,25 @@ export function createPersistenceStore(
         const record: unknown = await tx.store.get(pendingKey(id));
         // Read here: another tab may have settled it since `ids`.
         const copy = copies.get(id);
+        const slot = (await tx.store.get(summaryKey(id))) as
+          | StoredSummary
+          | undefined;
         // A record from a newer build is not this build's to replace.
         const usable =
           isKeptMap(copy) &&
           (record === undefined ||
             (isKeptMap(record) &&
-              record.doc.manifest.version <= CURRENT_MANIFEST_VERSION));
+              manifestOf(record).version <= CURRENT_MANIFEST_VERSION));
         if (
           usable &&
           (!record ||
-            record.doc.manifest.updatedAt < copy.doc.manifest.updatedAt)
+            (manifestOf(record).updatedAt < manifestOf(copy).updatedAt &&
+              ("doc" in copy ||
+                "partial" in record ||
+                slotCanFill(copy, {
+                  revision: slot?.revision ?? 0,
+                  by: slot?.by,
+                }))))
         ) {
           await tx.store.put(copy, pendingKey(id));
           await tx.store.put(id, KEY_LAST_OPENED);
@@ -606,7 +651,7 @@ export function createPersistenceStore(
     const revision = await documents.revision(id);
     const doc = await readSlot(database, docKey(id));
     if (doc && revision !== null) {
-      bases.set(id, revision);
+      bases.set(id, { revision, parts: slotParts(doc) });
     }
     return doc;
   };
@@ -720,7 +765,7 @@ export function createPersistenceStore(
   };
 
   const movedOn = async (id: string): Promise<boolean> => {
-    const base = bases.get(id);
+    const base = bases.get(id)?.revision;
     return (
       base !== undefined && ((await documents.revision(id)) ?? base) > base
     );

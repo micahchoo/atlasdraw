@@ -7,6 +7,9 @@
 //
 // Per .claude/rules/test-fixtures.md: this file owns its own fakes.
 
+import { Blob as NodeBlob } from "node:buffer";
+import { createRequire } from "node:module";
+
 import "fake-indexeddb/auto";
 import { openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +19,9 @@ import type { AtlasdrawDocument } from "@atlasdraw/data";
 import { createPersistenceStore, type PersistenceStore } from "../persistence";
 
 import type { Locks } from "../documentStore";
+
+const testDatabaseClone: { default: (value: unknown) => unknown } =
+  createRequire(import.meta.url)("fake-indexeddb/build/lib/structuredClone");
 
 /**
  * Runs once, when the next save is about to make its bytes: the time in which
@@ -335,6 +341,365 @@ describe("the database write of a page that is left is dropped with it", () => {
 
     expect(await titles(c.store)).toEqual(["Plan", "Plan 2"]);
     expect((await c.store.read(ID))?.manifest.updatedAt).toBe(day(3));
+  });
+});
+
+describe("the dropped write was of a map with a photo or a very large layer", () => {
+  const LAYER = "dl:areas";
+  type Layer = NonNullable<ReturnType<AtlasdrawDocument["layers"]["get"]>>;
+
+  /** A layer named `name`; over the limit of localStorage unless `small`. */
+  const layer = (name: string, small = false): Layer => ({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [0, 0] },
+        properties: { name, note: "x".repeat(small ? 10 : 5_300_000) },
+      },
+    ],
+  });
+  const withLayer = (doc: AtlasdrawDocument, fc: Layer): AtlasdrawDocument => ({
+    ...doc,
+    manifest: {
+      ...doc.manifest,
+      layers: [
+        {
+          kind: "data",
+          id: LAYER,
+          label: "Areas",
+          visible: true,
+          featureCount: 1,
+          style: {},
+          source: `data/layer-${LAYER}.geojson`,
+        },
+      ],
+    },
+    layers: new Map([[LAYER, fc]]),
+  });
+  /** A map whose photos are GIF bytes that end in their own id. */
+  const withPhotos = (doc: AtlasdrawDocument, ...ids: string[]) => ({
+    ...doc,
+    scene: ids.map((fileId) => ({
+      id: `img-${fileId}`,
+      type: "image",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      version: 1,
+      versionNonce: 1,
+      isDeleted: false,
+      fileId,
+    })) as unknown as AtlasdrawDocument["scene"],
+    files: new Map(ids.map((id) => [id, new Blob(["GIF89a", id])])),
+  });
+  /** Leave with `doc`, and lose the database write. */
+  const leave = async (store: PersistenceStore, doc: AtlasdrawDocument) => {
+    store.keep(doc);
+    await raw((db) => db.delete("state", `pending:${ID}`));
+  };
+  /** What the next visit finds: the map in its slot, and the list. */
+  const nextVisit = async () => {
+    const { store } = await openPage();
+    const doc = await store.read(ID);
+    return {
+      title: doc?.manifest.title,
+      layer: doc?.layers.get(LAYER)?.features[0].properties?.name,
+      photos: [...(doc?.files.keys() ?? [])],
+      doc,
+      maps: await titles(store),
+    };
+  };
+  const copiesLeft = () =>
+    Object.keys(localStorage).filter((key) => key.startsWith(dbName));
+
+  // The test database cannot hold the Blob of jsdom. With Node's own clone it
+  // can hold Node's Blob, whose bytes the zip library takes only as an
+  // ArrayBuffer of jsdom.
+  beforeEach(() => {
+    vi.stubGlobal("Blob", NodeBlob);
+    const bytes = NodeBlob.prototype.arrayBuffer;
+    vi.spyOn(NodeBlob.prototype, "arrayBuffer").mockImplementation(
+      async function (this: NodeBlob) {
+        return Uint8Array.from(new Uint8Array(await bytes.call(this))).buffer;
+      },
+    );
+    vi.spyOn(testDatabaseClone, "default").mockImplementation((value) =>
+      structuredClone(value),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("a photo: the last edit is there, with the photo", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    await leave(a.store, withPhotos(map("last edit", day(3)), "p1"));
+
+    const next = await nextVisit();
+
+    expect(next).toMatchObject({ title: "last edit", maps: ["last edit"] });
+    expect(await next.doc?.files.get("p1")?.text()).toBe("GIF89ap1");
+    expect(copiesLeft()).toEqual([]);
+  });
+
+  it("a very large layer, in a map that was only opened: both are there", async () => {
+    const a = await openPage();
+    await a.store.save(withLayer(map("saved", day(2)), layer("first")));
+    const b = await openPage();
+    await leave(b.store, {
+      ...b.doc!,
+      manifest: { ...b.doc!.manifest, title: "last edit", updatedAt: day(3) },
+    });
+
+    expect(await nextVisit()).toMatchObject({
+      title: "last edit",
+      layer: "first",
+      maps: ["last edit"],
+    });
+    expect(copiesLeft()).toEqual([]);
+  });
+
+  it("a save of a photo map under way when the page was left lands too: still one map", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    const underWay = a.store.save(withPhotos(map("one", day(3)), "p1"));
+    await leave(a.store, withPhotos(map("two", day(4)), "p1"));
+    await underWay;
+
+    expect(await nextVisit()).toMatchObject({
+      title: "two",
+      photos: ["p1"],
+      maps: ["two"],
+    });
+  });
+
+  it("a layer replaced by a save under way does not come back as it was", async () => {
+    const a = await openPage();
+    const first = layer("first");
+    await a.store.save(withLayer(map("saved", day(2)), first));
+    const underWay = a.store.save(withLayer(map("one", day(3)), layer("new")));
+    // An undo put the first layer back, and the page was left.
+    await leave(a.store, withLayer(map("two", day(4)), first));
+    await underWay;
+
+    expect(await nextVisit()).toMatchObject({ title: "one", layer: "new" });
+    expect(copiesLeft()).toEqual([]);
+  });
+
+  it.each([
+    ["a photo", (d: AtlasdrawDocument, _: Layer) => withPhotos(d, "p1")],
+    ["a very large layer", withLayer],
+  ])(
+    "%s, and another page saved since: its map stays as it is",
+    async (_what, withPart) => {
+      const a = await openPage();
+      const first = layer("first");
+      await a.store.save(withPart(map("saved", day(2)), first));
+      const b = await openPage();
+      await b.store.save(withLayer(map("newer", day(3)), layer("new", true)));
+      const newer = await slot();
+      await leave(a.store, withPart(map("stale", day(4)), first));
+
+      expect(await nextVisit()).toMatchObject({
+        title: "newer",
+        layer: "new",
+        photos: [],
+        maps: ["newer"],
+      });
+      expect(await slot()).toEqual(newer);
+      expect(copiesLeft()).toEqual([]);
+    },
+  );
+
+  it("a small layer, and another page saved since: the edit becomes a map of its own, whole", async () => {
+    const a = await openPage();
+    const first = layer("first", true);
+    await a.store.save(withLayer(map("Plan", day(2)), first));
+    const b = await openPage();
+    await b.store.save(map("Plan", day(3)));
+    await leave(a.store, withLayer(map("Plan", day(4)), first));
+
+    const { store } = await openPage();
+    const copy = (await store.list()).find((m) => m.title === "Plan 2");
+    expect((await store.read(copy!.id))?.layers.get(LAYER)).toEqual(first);
+  });
+
+  it("the newer copy is replaced and that save fails: its layer is not taken for this page's", async () => {
+    const a = await openPage();
+    const first = layer("first");
+    await a.store.save(withLayer(map("saved", day(2)), first));
+    const b = await openPage();
+    await b.store.save(withLayer(map("newer", day(3)), layer("new")));
+    const edit = withLayer(map("edit", day(4)), first);
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new Error("no room");
+    });
+    await expect(a.store.save(edit, { over: 2 })).rejects.toThrow("no room");
+    await leave(a.store, edit);
+
+    expect(await nextVisit()).toMatchObject({ title: "newer", layer: "new" });
+  });
+
+  it("a photo that no save has yet: there is no copy, and the saved map opens", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    await leave(a.store, withPhotos(map("edit", day(3)), "p1", "p2"));
+
+    expect(await nextVisit()).toMatchObject({ title: "saved", photos: ["p1"] });
+  });
+
+  it("a very large layer replaced since the last save: no copy, and never the layer from before", async () => {
+    const a = await openPage();
+    await a.store.save(withLayer(map("saved", day(2)), layer("first")));
+    await leave(a.store, withLayer(map("edit", day(3)), layer("new")));
+
+    expect(await nextVisit()).toMatchObject({ title: "saved", layer: "first" });
+  });
+
+  it("a layer and a photo removed since the last save do not come back", async () => {
+    const a = await openPage();
+    const saved = withLayer(map("saved", day(2)), layer("first"));
+    await a.store.save(withPhotos(saved, "p1", "p2"));
+    await leave(a.store, withPhotos(map("edit", day(3)), "p2"));
+
+    const next = await nextVisit();
+
+    expect(next).toMatchObject({ title: "edit", photos: ["p2"] });
+    expect(next.doc?.layers.size).toBe(0);
+  });
+
+  it("the map was deleted by another tab before this one was left: it stays deleted", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    await (await openPage()).store.remove(ID);
+    await leave(a.store, withPhotos(map("edit", day(3)), "p1"));
+
+    expect((await nextVisit()).maps).toEqual([]);
+    expect(copiesLeft()).toEqual([]);
+  });
+
+  it.each([
+    ["a photo map", true],
+    ["a map that never had a slot", false],
+  ])(
+    "%s, deleted at any moment while another tab puts it back",
+    async (_what, hadSlot) => {
+      locks = null as unknown as Locks;
+      // Below zero, the delete starts first.
+      for (let ticks = -20; ticks < 30; ticks++) {
+        dbName = `atlasdraw-copy-${++n}-${Date.now()}`;
+        const a = await openPage();
+        const b = await openPage();
+        const other = await openPage();
+        if (hadSlot) {
+          await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+          await leave(a.store, withPhotos(map("edit", day(3)), "p1"));
+        } else {
+          await leave(a.store, map("edit", day(3)));
+        }
+
+        const steps = [() => b.store.list(), () => other.store.remove(ID)];
+        const [first, second] = ticks < 0 ? steps.reverse() : steps;
+        const started = first();
+        for (let i = 0; i < Math.abs(ticks); i++) {
+          await new Promise((r) => setImmediate(r));
+        }
+        await second();
+        await started;
+
+        expect([ticks, await titles(b.store)]).toEqual([ticks, []]);
+      }
+    },
+  );
+
+  it("an earlier leave was written whole, and the slot moved on: that edit still becomes a map of its own", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    const b = await openPage();
+    await b.store.save(map("newer", day(3)));
+    a.store.keep(withPhotos(map("kept whole", day(4)), "p1"));
+    const earlier = await record();
+    a.store.keep(withPhotos(map("edit", day(5)), "p1"));
+    await raw((db) => db.put("state", earlier, `pending:${ID}`));
+
+    const next = await nextVisit();
+
+    expect(next).toMatchObject({
+      title: "newer",
+      maps: ["kept whole", "newer"],
+    });
+    expect(copiesLeft()).toEqual([]);
+  });
+
+  it("an earlier leave was written whole, and the slot is as it was: the later one opens", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    a.store.keep(withPhotos(map("one", day(3)), "p1"));
+    const earlier = await record();
+    a.store.keep(withPhotos(map("two", day(4)), "p1"));
+    await raw((db) => db.put("state", earlier, `pending:${ID}`));
+
+    expect(await nextVisit()).toMatchObject({
+      title: "two",
+      photos: ["p1"],
+      maps: ["two"],
+    });
+  });
+
+  it("a very large layer that no save has yet is tried once, not twice", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    await leave(a.store, withLayer(map("edit", day(3)), layer("new")));
+
+    const copies = setItem.mock.calls.filter(([k]) => k.startsWith(dbName));
+    expect(copies).toHaveLength(1);
+  });
+
+  it("no room at all: the leave does not fail, and the saved map opens", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    for (let size = 4_000_000; size >= 1; size = Math.floor(size / 2)) {
+      try {
+        localStorage.setItem(`other-${size}`, "x".repeat(size));
+      } catch {
+        // This size does not fit; a smaller one can.
+      }
+    }
+    await leave(a.store, withPhotos(map("edit", day(3)), "p1"));
+
+    expect(await nextVisit()).toMatchObject({ title: "saved", photos: ["p1"] });
+  });
+
+  it("a copy that an earlier build left is read", async () => {
+    const a = await openPage();
+    await a.store.save(map("saved", day(2)));
+    const fc = layer("kept", true);
+    const edit = withLayer(map("edit", day(3)), fc);
+    localStorage.setItem(
+      `${dbName}:pending:${ID}`,
+      JSON.stringify({
+        doc: { ...edit, layers: [[LAYER, fc]], files: [] },
+        base: 1,
+        by: "a page of that build",
+      }),
+    );
+
+    expect(await nextVisit()).toMatchObject({ title: "edit", layer: "kept" });
+  });
+
+  it("an earlier build that is still open cannot take a copy without its photo for the map", async () => {
+    const a = await openPage();
+    await a.store.save(withPhotos(map("saved", day(2)), "p1"));
+    await leave(a.store, withPhotos(map("edit", day(3)), "p1"));
+
+    // That build reads the map from `doc`, and saves it with no photos.
+    const [key] = copiesLeft();
+    expect(JSON.parse(localStorage.getItem(key)!)).not.toHaveProperty("doc");
   });
 });
 

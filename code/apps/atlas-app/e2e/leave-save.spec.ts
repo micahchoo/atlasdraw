@@ -15,6 +15,7 @@ interface Doc {
     type: string;
     customData?: { pin?: { title?: string; description?: string } };
   }[];
+  files: ReadonlyMap<string, unknown>;
 }
 interface Store {
   list(): Promise<{ id: string; title: string }[]>;
@@ -143,6 +144,45 @@ test("the browser drops the database write of the page that goes away: the drawi
   await expectShapes(next, 1);
   expect(await myMaps(next)).toEqual(["Untitled map: 1"]);
   expect(await keptKeys(next)).toEqual([]);
+});
+
+test("the same, for a map with a photo: the drawing and the photo are there", async ({
+  page,
+  context,
+}) => {
+  await openEditor(page);
+  await dropPin(page);
+  await page.getByTestId("pin-details-photo-input").setInputFiles({
+    name: "gate.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(page.getByTestId("pin-details-photo")).toBeVisible();
+  await page.getByTestId("pin-details-save").click();
+  await saved(page);
+  await page.evaluate(() => {
+    IDBTransaction.prototype.commit = function () {
+      this.abort();
+    };
+  });
+  await drawRectangle(page, BOXES[0]);
+  await page.reload();
+
+  await openEditor(page);
+  await expectShapes(page, 2);
+  expect(await myMaps(page)).toEqual(["Untitled map: 2"]);
+  const photos = await page.evaluate(async () => {
+    const store = (
+      window as unknown as HookWindow
+    ).__atlasdraw__.session.persistence.getState().persistenceStore;
+    const [{ id }] = await store.list();
+    return (await store.read(id))?.files.size;
+  });
+  expect(photos).toBe(1);
+  expect(await keptKeys(page)).toEqual([]);
 });
 
 test("two tabs: a stale tab's last edit becomes a copy, and the newer work stays", async ({
