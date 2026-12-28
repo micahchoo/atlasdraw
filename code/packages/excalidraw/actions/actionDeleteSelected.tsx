@@ -9,6 +9,7 @@ import { fixBindingsAfterDeletion } from "@atlasdraw/element";
 import { LinearElementEditor } from "@atlasdraw/element";
 import { newElementWith } from "@atlasdraw/element";
 import { getContainerElement } from "@atlasdraw/element";
+import { isAtlasHidden } from "@atlasdraw/element";
 import {
   isBoundToContainer,
   isElbowArrow,
@@ -26,7 +27,7 @@ import { CaptureUpdateAction } from "@atlasdraw/element";
 import type { ExcalidrawElement } from "@atlasdraw/element/types";
 
 import { t } from "../i18n";
-import { getSelectedElements, isSomeElementSelected } from "../scene";
+import { isSomeElementSelected } from "../scene";
 import { TrashIcon } from "../components/icons";
 import { ToolButton } from "../components/ToolButton";
 
@@ -41,16 +42,25 @@ const deleteSelectedElements = (
   appState: AppState,
   app: AppClassProperties,
 ) => {
+  const elementsMap = app.scene.getNonDeletedElementsMap();
+
+  // Atlasdraw: a click on a group selects its hidden members too. They stay,
+  // unless only hidden elements are selected (atlasHidden.ts).
+  const selected = getNonDeletedElements(elements).filter(
+    (el) => appState.selectedElementIds[el.id],
+  );
+  const shown = selected.filter((el) => !isAtlasHidden(el, elementsMap));
+  const idsToDelete = new Set<ExcalidrawElement["id"]>(
+    (shown.length ? shown : selected).map((el) => el.id),
+  );
+
   const framesToBeDeleted = new Set(
-    getSelectedElements(
-      elements.filter((el) => isFrameLikeElement(el)),
-      appState,
-    ).map((el) => el.id),
+    elements
+      .filter((el) => isFrameLikeElement(el) && idsToDelete.has(el.id))
+      .map((el) => el.id),
   );
 
   const selectedElementIds: Record<ExcalidrawElement["id"], true> = {};
-
-  const elementsMap = app.scene.getNonDeletedElementsMap();
 
   const processedElements = new Set<ExcalidrawElement["id"]>();
 
@@ -76,7 +86,7 @@ const deleteSelectedElements = (
   let shouldSelectEditingGroup = true;
 
   const nextElements = elements.map((el) => {
-    if (appState.selectedElementIds[el.id]) {
+    if (idsToDelete.has(el.id)) {
       const boundElement = isBoundToContainer(el)
         ? getContainerElement(el, elementsMap)
         : null;
@@ -121,7 +131,7 @@ const deleteSelectedElements = (
       return newElementWith(el, { frameId: null });
     }
 
-    if (isBoundToContainer(el) && appState.selectedElementIds[el.containerId]) {
+    if (isBoundToContainer(el) && idsToDelete.has(el.containerId)) {
       return newElementWith(el, { isDeleted: true });
     }
     return el;
