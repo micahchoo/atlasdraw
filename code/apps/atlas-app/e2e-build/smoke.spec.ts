@@ -295,8 +295,15 @@ test("the next visit draws in the style that was chosen last", async ({
   let seen = await watch(page);
   const wide = () => page.getByTestId("strokeWidth-extraBold");
   const dashed = () => page.getByTitle("Dashed").locator("input");
+  const elbow = () => page.getByTestId("elbow-arrow");
+  const endHead = () => page.getByRole("button", { name: "arrowhead_end" });
+  const noHead = () => page.getByRole("button", { name: "None", exact: true });
 
   await openEditor(page);
+  await tool(page, "arrow");
+  await elbow().locator("..").click();
+  await endHead().click();
+  await noHead().click();
   await tool(page, "rectangle");
   await page.getByTestId("color-top-pick-#e03131").click();
   await wide().locator("..").click();
@@ -308,6 +315,11 @@ test("the next visit draws in the style that was chosen last", async ({
   await tool(page, "rectangle");
   await expect(wide()).toBeChecked();
   await expect(dashed()).toBeChecked();
+  await tool(page, "arrow");
+  await expect(elbow()).toBeChecked();
+  // The list opens with the focus on the head in use.
+  await endHead().click();
+  await expect(noHead()).toBeFocused();
   await expectClean(page, seen);
   await page.close();
 

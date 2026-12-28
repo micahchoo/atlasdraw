@@ -24,8 +24,9 @@ Atlasdraw is now a static app. The link is the map
 
 ### Added
 
-- A new visit draws in the style you chose last: colors, fill, line and text
-  size. Opacity starts at 100% again.
+- A new visit draws in the style you chose last: colors, fill, line, edges,
+  arrow type, arrowheads, font, text size and text alignment. Opacity starts at
+  100% again.
 - In a shared map: a key of the colors and dot sizes, "Show where I am",
   "Show the whole map", and a choice of units on the scale bar.
 - "Copy position" on a pin's card.
