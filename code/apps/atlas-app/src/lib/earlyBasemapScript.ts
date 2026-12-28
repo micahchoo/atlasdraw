@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // warmBasemap.ts as the text of an inline script. vite.config.ts puts it in
-// index.html, so a shared map asks for its streets as soon as the page is
-// here, not after the entry script.
+// index.html, so a shared map asks for its streets, and shows its title in the
+// boot shell, as soon as the page is here, not after the entry script. A build
+// with remote basemaps off has no script, and so no early title.
 //
 // Runs in Node, at build time.
 

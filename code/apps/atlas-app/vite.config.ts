@@ -240,11 +240,12 @@ const buildHashPlugin = {
   ],
 };
 
-// The script that asks for a shared map's streets before the entry script is
-// here, in place of the comment in index.html. The dev server has it too. It
-// comes before cspPlugin, which allows each inline script by its hash. In a
-// build the script waits for the chunk that arrives last, MapLibre's shared
-// module: the page does not name it, so the browser finds it last.
+// The script that asks for a shared map's streets and shows its title before
+// the entry script is here, in place of the comment in index.html. The dev
+// server has it too. It comes before cspPlugin, which allows each inline script
+// by its hash. In a build the tile request waits for the chunk that arrives
+// last, MapLibre's shared module: the page does not name it, so the browser
+// finds it last.
 const MAPLIBRE_SHARED = "maplibre-gl-shared";
 const EARLY_BASEMAP_MARK = /<!-- early-basemap:[\s\S]*?-->/;
 const earlyBasemapPlugin = (() => {
