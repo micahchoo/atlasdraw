@@ -47,7 +47,9 @@ export function tileAt(
   z: number,
   [x, y]: [x: number, y: number],
 ): string {
-  const at = (part: number) => `${Math.floor(part * 2 ** z)}`;
+  // A view across the date line can have its middle outside 0 to 1. The world
+  // repeats there, and so do its tiles.
+  const at = (part: number) => `${Math.floor(part * 2 ** z) & (2 ** z - 1)}`;
   return template
     .replace("{z}", `${z}`)
     .replace("{x}", at(x))
