@@ -102,6 +102,9 @@ Atlasdraw is now a static app. The link is the map
 
 ### Fixed
 
+- An older file of the open map, opened right after an edit, replaced the edit
+  with no question. Now the question about the newer copy comes, as it did when
+  you waited a second.
 - A tab that is read-only, because another tab holds its map, still took a new
   name, an import, a dropped picture, a kept measurement and changes in the
   Layers panel, and could not save them. Now those controls are off or gone, and

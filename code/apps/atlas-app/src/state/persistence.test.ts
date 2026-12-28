@@ -505,7 +505,7 @@ describe("createPersistenceStore — the stored copy is never replaced by an old
     await other.close();
   });
 
-  it("Open from disk forgets what the slot was read at", async () => {
+  it("a file opened from disk forgets what the slot was read at", async () => {
     const store = createPersistenceStore({ dbName: freshDb() });
     await store.save(makeDoc(NEWER));
     const input = vi.spyOn(document, "createElement");
@@ -527,7 +527,19 @@ describe("createPersistenceStore — the stored copy is never replaced by an old
     input.mockRestore();
 
     expect(opened?.manifest.updatedAt).toBe(OLDER);
+    store.openedFromFile(opened!.manifest.id);
     expect((await store.save(opened!)).kind).toBe("conflict");
+    await store.close();
+  });
+
+  it("an opened file forgets it also when a save of the same map is under way", async () => {
+    const store = createPersistenceStore({ dbName: freshDb() });
+    const underWay = store.save(makeDoc(NEWER));
+
+    store.openedFromFile(makeDoc().manifest.id);
+
+    expect((await store.save(makeDoc(OLDER))).kind).toBe("conflict");
+    expect((await underWay).kind).toBe("saved");
     await store.close();
   });
 
