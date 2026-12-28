@@ -126,6 +126,93 @@ describe("parseCSV — value-range detection", () => {
   });
 });
 
+describe("parseCSV — coordinate columns beside other numbers", () => {
+  const BERLIN = [13.405, 52.52];
+  const ROME = [12.496, 41.903];
+  const places = async (text: string) =>
+    (await parseCSV(csvBlob(text))).features.map(
+      (f) => f.geometry.type === "Point" && f.geometry.coordinates,
+    );
+
+  it.each([
+    ["a unit", "ID,Site,Lat (WGS84),Long (WGS84)"],
+    ["a space after the comma", "ID, Name, Lat, Lng"],
+    ["a word before", "ID,Name,GPS Latitude,GPS Longitude"],
+    ["a direction", "ID,Name,Latitude (°N),Longitude (°E)"],
+    ["an axis letter", "ID,Name,Y (Lat),X (Long)"],
+    ["an underscore", "ID,Name,site_lat,site_lng"],
+    ["two words in one", "ID,Name,siteLat,siteLng"],
+    ["one plain header", "ID,Name,Latitude,Longitude (E)"],
+    ["another language", "Nr,Name,Breitengrad,Längengrad"],
+  ])("finds the coordinates after an ID: %s", async (_, header) => {
+    expect(
+      await places(`${header}\n1,Berlin,52.52,13.405\n2,Rome,41.903,12.496\n`),
+    ).toEqual([BERLIN, ROME]);
+  });
+
+  it("finds named coordinates in the order longitude, latitude", async () => {
+    expect(
+      await places(
+        "ID,Long (deg),Lat (deg)\n1,13.405,52.52\n2,12.496,41.903\n",
+      ),
+    ).toEqual([BERLIN, ROME]);
+  });
+
+  it("finds named coordinates after an ID with fractions or a price", async () => {
+    expect(
+      await places(
+        "ID,Price,Lat (deg),Lon (deg)\n1.1,9.99,52.52,13.405\n1.2,4.5,41.903,12.496\n",
+      ),
+    ).toEqual([BERLIN, ROME]);
+  });
+
+  it("finds named coordinates when a row has none", async () => {
+    expect(
+      await places(
+        "ID,Lat (WGS84),Long (WGS84)\n1,52.52,13.405\n2,,\n3,41.903,12.496\n",
+      ),
+    ).toEqual([BERLIN, ROME]);
+  });
+
+  it("finds an ID above 90 that only a longitude could be", async () => {
+    expect(
+      await places(
+        "Nr,Breitengrad,Längengrad\n101,52.52,13.405\n102,41.903,12.496\n",
+      ),
+    ).toEqual([BERLIN, ROME]);
+  });
+
+  // These files import correctly without the header words and the ID rule.
+  it.each([
+    ["a text column", "Name,Long description,North,East", "A,big,52,13"],
+    ["a length", "Name,North,East,Long side (m)", "A,52,13,7.5"],
+    ["a length beside lat", "lat,East,Long side (m)", "52,13,7.5"],
+    ["empty GPS columns", "North,East,GPS Lat,GPS Long", "52,13,,"],
+    ["whole degrees and a rating", "North,East,Rating", "52,13,4.5"],
+    ["whole degrees and a price", "North,East,Price,Share", "52,13,9.99,0.4"],
+  ])("is not misled by %s", async (_, header, row) => {
+    const next = row.replace("52,13", "53,14");
+    expect(await places(`${header}\n${row}\n${next}\n`)).toEqual([
+      [13, 52],
+      [14, 53],
+    ]);
+  });
+
+  it("keeps whole latitudes that go up beside a longitude with fractions", async () => {
+    expect(
+      await places("North,East,Rating\n47,8.5,4.5\n52,13.4,3.9\n"),
+    ).toEqual([
+      [8.5, 47],
+      [13.4, 52],
+    ]);
+  });
+
+  it("keeps the spaces of a header in the property names", async () => {
+    const fc = await parseCSV(csvBlob("Name, Lat, Lng, Kind\nA,52,13,park"));
+    expect(fc.features[0]!.properties).toEqual({ Name: "A", " Kind": "park" });
+  });
+});
+
 describe("parseCSV — coordinate edge cases", () => {
   it("accepts Antarctica edge (lat=-89.99)", async () => {
     const fc = await parseCSV(csvBlob("lat,lng\n-89.99,0"));
