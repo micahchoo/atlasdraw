@@ -231,6 +231,11 @@ export function ExportDialog({
         layers: getLegendEntries().filter((e) => !noted.has(e.id)),
         units,
       });
+      if (!openRef.current) {
+        // Cancelled: no file, and another dialog may be open now, so do not
+        // close that one.
+        return;
+      }
       const safeName = `${safeFileName(title.trim() || documentTitle)}.pdf`;
       const url = URL.createObjectURL(blob);
       try {

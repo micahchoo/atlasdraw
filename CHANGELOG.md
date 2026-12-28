@@ -228,6 +228,10 @@ Atlasdraw is now a static app. The link is the map
 - In a KML or GPX export, places had no name when the column was called Name,
   NAME or Title. Now that column names them in Google Earth and on a GPS.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
+- An export failed when you looked at another tab for more than 30 seconds while
+  it was made. Now it goes on when you come back.
+- Cancel while a PDF was made still gave you the file, and then closed the next
+  dialog that you opened. Now there is no file, and that dialog stays open.
 - A GeoJSON export of the drawing had no words, and a closed line was not an
   area. Now a pin has its name, description and link, and a note or a labelled
   shape has its text as the name. "Convert to data layer" keeps the words of a

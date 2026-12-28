@@ -63,7 +63,11 @@ export type CompositeImageOpts = ExportOpts & {
   quality?: number;
 };
 
-/** Longest the offscreen map may take to load tiles, glyphs and sprites. */
+/**
+ * Longest the offscreen map may take to load tiles, glyphs and sprites, in a
+ * tab that is seen. A hidden tab gets no animation frames, so no map can finish
+ * there: that time does not count, and the limit starts again on return.
+ */
 const OFFSCREEN_TIMEOUT_MS = 30_000;
 
 /**
@@ -132,19 +136,31 @@ export async function renderMapOffscreen(
 
   try {
     await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(
-        () =>
+      let timer: number | undefined;
+      const startLimit = () => {
+        window.clearTimeout(timer);
+        if (document.hidden) {
+          return;
+        }
+        timer = window.setTimeout(() => {
+          stopLimit();
           reject(
             new Error(
               `The map did not finish loading in ${
                 OFFSCREEN_TIMEOUT_MS / 1000
               } s.`,
             ),
-          ),
-        OFFSCREEN_TIMEOUT_MS,
-      );
-      offscreen.once("idle", () => {
+          );
+        }, OFFSCREEN_TIMEOUT_MS);
+      };
+      const stopLimit = () => {
         window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", startLimit);
+      };
+      document.addEventListener("visibilitychange", startLimit);
+      startLimit();
+      offscreen.once("idle", () => {
+        stopLimit();
         resolve();
       });
     });

@@ -402,6 +402,32 @@ describe("ExportDialog — closing", () => {
     expect(props.onCloseRequest).toHaveBeenCalledTimes(1);
   });
 
+  it("Cancel while the PDF is made gives no file, and closes nothing else", async () => {
+    const downloads = captureDownloads();
+    let finishDrawing = () => {};
+    const drawing = new Promise<void>((resolve) => (finishDrawing = resolve));
+    const renderImage = vi.fn(async (view: MapView, ratio: number) => {
+      await drawing;
+      return compositeAt(view, ratio);
+    });
+    const cancelled = renderDialog({ initialFormat: "pdf", renderImage });
+    fireEvent.click(screen.getByTestId("export-dialog-export"));
+    await waitFor(() => expect(renderImage).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId("export-dialog-cancel"));
+    cleanup();
+    finishDrawing();
+
+    // A second PDF, started later: when it is here, the first one is made.
+    const next = renderDialog({ initialFormat: "pdf" });
+    fireEvent.change(screen.getByTestId("export-pdf-title-input"), {
+      target: { value: "Second" },
+    });
+    fireEvent.click(screen.getByTestId("export-dialog-export"));
+    await waitFor(() => expect(next.onCloseRequest).toHaveBeenCalled());
+    expect(downloads.names).toEqual(["Second.pdf"]);
+    expect(cancelled.onCloseRequest).toHaveBeenCalledTimes(1);
+  });
+
   it("Cancel button closes the dialog", () => {
     const props = renderDialog();
     fireEvent.click(screen.getByTestId("export-dialog-cancel"));
