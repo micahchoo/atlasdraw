@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { parseGPX, parseKML } from "@atlasdraw/data";
+import { parseCSV, parseGPX, parseKML } from "@atlasdraw/data";
 
 import { createDocument, type DataLayerEntry } from "../state/document";
 
@@ -99,6 +99,42 @@ describe("dataLayerFile", () => {
       'geometry,ref,layer\r\n"LINESTRING (0 0, 1 1)",A1,from the file\r\n',
     );
   });
+
+  it.each<[string, FeatureCollection["features"][number]["geometry"]]>([
+    ["point", { type: "Point", coordinates: [2.5, 48.5] }],
+    [
+      "line",
+      {
+        type: "LineString",
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+    ],
+  ])(
+    "marks a %s layer's CSV as UTF-8 when it has an accent, and the importer reads it back",
+    async (_kind, geometry) => {
+      const fc: FeatureCollection = {
+        type: "FeatureCollection",
+        features: [
+          { type: "Feature", geometry, properties: { name: "Café Zoë" } },
+        ],
+      };
+      const doc = createDocument();
+      doc.dispatch({
+        type: "add-data-layer",
+        id: "dl:accents",
+        fc,
+        label: "Accents",
+        style: {},
+      });
+
+      const { text } = dataLayerFile(doc.snapshot(), "dl:accents", "csv")!;
+      expect(text.startsWith("\ufeff")).toBe(true);
+      expect((await parseCSV(asBlob(text))).features).toEqual(fc.features);
+    },
+  );
 
   it("writes KML and GPX that the importers read back", async () => {
     const kml = dataLayerFile(docWithLayers(), "dl:cafes", "kml")!;

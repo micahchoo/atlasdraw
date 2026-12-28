@@ -63,6 +63,16 @@ export function exportChoices(
 }
 
 /**
+ * `csv` with a byte order mark first when it holds a character above ASCII.
+ * Excel reads a CSV without the mark in the computer's old code page, so "é"
+ * shows as "Ã©". Plain ASCII is the same in both, and gets no mark: some
+ * scripts take the mark for a part of the first column's name.
+ */
+function csvForSpreadsheets(csv: string): string {
+  return /[\u0080-\uffff]/.test(csv) ? `\ufeff${csv}` : csv;
+}
+
+/**
  * The file for one data layer, named after its label. Null when `id` is not
  * a data layer of `state`, or the layer cannot be written as `format`.
  */
@@ -89,7 +99,11 @@ export function dataLayerFile(
         text: toGeoJSONText(fc, { name: entry.label }),
       };
     case "csv":
-      return { fileName: `${stem}.csv`, type: "text/csv", text: toCSV(fc) };
+      return {
+        fileName: `${stem}.csv`,
+        type: "text/csv",
+        text: csvForSpreadsheets(toCSV(fc)),
+      };
     case "kml":
       return {
         fileName: `${stem}.kml`,
