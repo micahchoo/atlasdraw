@@ -158,6 +158,10 @@ export const getFormFactor = (
   return "desktop";
 };
 
+/**
+ * The shape properties. A tablet gets the full panel: the compact one is as
+ * wide in the collar, and hides each choice behind one more press.
+ */
 export const deriveStylesPanelMode = (
   editorInterface: EditorInterface,
 ): StylesPanelMode => {
@@ -165,11 +169,21 @@ export const deriveStylesPanelMode = (
     return "mobile";
   }
 
+  return editorInterface.desktopUIMode;
+};
+
+/**
+ * The tool strip. It is compact on a tablet: no key badges, and one button
+ * for selection and lasso.
+ */
+export const deriveToolbarMode = (
+  editorInterface: EditorInterface,
+): StylesPanelMode => {
   if (editorInterface.formFactor === "tablet") {
     return "compact";
   }
 
-  return editorInterface.desktopUIMode;
+  return deriveStylesPanelMode(editorInterface);
 };
 
 export const createUserAgentDescriptor = (

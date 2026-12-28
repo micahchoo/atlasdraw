@@ -204,6 +204,7 @@ function SelectionReadout({
   return (
     <ToolOptionsBar
       label={TYPE_NAMES[el.type] ?? "Shape"}
+      clearOfPanel
       testId="measure-readout"
     >
       {m.kind === "length" ? (
