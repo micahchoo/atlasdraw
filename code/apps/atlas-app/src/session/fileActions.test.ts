@@ -3,10 +3,14 @@
 // Save and Open: the .atlasdraw file is the one way in and out of the
 // editor. Real document IO; the file picker is the one thing faked.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import "fake-indexeddb/auto";
+import { deleteDB } from "idb";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { read, write, type AtlasdrawDocument } from "@atlasdraw/data";
 
+import { usePersistenceWiring } from "../hooks/usePersistenceWiring";
 import {
   createDocument,
   currentDocument,
@@ -15,9 +19,11 @@ import {
 } from "../state/document";
 import { hasUnsavedWork, markSavedToFile } from "../state/documentIO";
 import { admittedOf } from "../state/__tests__/fixtures/admitted";
+import { createPersistenceStore } from "../state/persistence";
 import { editorScene } from "../state/scene";
 import {
   FakeCameraMap,
+  geoRect,
   makeFakeExcalidraw,
   savedDocument,
 } from "../state/__tests__/fixtures/documentWorld";
@@ -50,6 +56,7 @@ function fakeDisk(session: EditorSession) {
       }
       return disk.next;
     },
+    openedFromFile: () => {},
   } as unknown as PersistenceStore;
   session.persistence.setState({ persistenceStore: store });
   return disk;
@@ -194,6 +201,69 @@ describe("openMap", () => {
     await openMap(session, n, async () => true);
 
     expect(n.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an older file of the open map, opened before the autosave of an edit", () => {
+  const shapesOf = (doc: AtlasdrawDocument | null) =>
+    doc?.scene.map((e) => (e as { id: string }).id);
+  const mapOf = (...shapes: string[]) =>
+    savedDocument({
+      scene: shapes.map((s) =>
+        geoRect(s),
+      ) as unknown as AtlasdrawDocument["scene"],
+    });
+
+  let disk: PersistenceStore;
+
+  afterEach(async () => {
+    cleanup();
+    await disk.close();
+    // Waits until the editor's store has closed too.
+    await deleteDB("atlasdraw-autosave");
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("asks, and Keep both leaves two maps, each with its own content", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const older = await write(mapOf("one"));
+    // The picker: `getFile` gives the older file.
+    vi.stubGlobal("showSaveFilePicker", vi.fn());
+    vi.stubGlobal("showOpenFilePicker", async () => [
+      { getFile: async () => Object.assign(older, { name: "a.atlasdraw" }) },
+    ]);
+    disk = createPersistenceStore({ tabStorage: null });
+    await disk.save(mapOf("one"));
+
+    // The editor, with the real store and the real autosave.
+    const { session } = editorSession();
+    const drawing = makeFakeExcalidraw();
+    session.view.getState().setApi(drawing.api);
+    const n = notify();
+    renderHook(() => usePersistenceWiring(session, drawing.api, n));
+    await waitFor(() =>
+      expect(session.persistence.getState().settled).toBe(true),
+    );
+    const { id } = currentDocument();
+    currentDocument().dispatch({ type: "rename-document", title: "Newer" });
+    drawing.setElements([...drawing.all(), geoRect("two")]);
+    session.history.record({ undo: () => {}, redo: () => {} });
+
+    await openMap(session, n, async () => true);
+
+    await waitFor(() =>
+      expect(session.view.getState().dialog).toMatchObject({
+        kind: "confirm",
+        title: "A newer copy of this map is in this browser",
+      }),
+    );
+    // Keep both.
+    session.view.getState().closeDialog();
+    await waitFor(async () => expect(await disk.list()).toHaveLength(2));
+    const copy = (await disk.list()).find((m) => m.id !== id)!;
+    expect(shapesOf(await disk.read(id))).toEqual(["one", "two"]);
+    expect(shapesOf(await disk.read(copy.id))).toEqual(["one"]);
   });
 });
 

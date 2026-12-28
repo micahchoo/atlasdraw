@@ -4,6 +4,7 @@ paths:
   - code/apps/atlas-app/src/state/persistence.ts
   - code/apps/atlas-app/src/state/leaveCopy.ts
   - code/apps/atlas-app/src/session/mapOwnership.ts
+  - code/apps/atlas-app/src/session/fileActions.ts
   - code/apps/atlas-app/src/hooks/usePersistenceWiring.ts
   - code/apps/atlas-app/src/state/myMaps.ts
   - code/apps/atlas-app/src/commands/commands.ts
@@ -45,6 +46,10 @@ open or list.
   `read` with `toShow`). A plain `read` sets none, and moves nothing aside
   unless a restore asks (`setAside`): a backup reads every map, and a base
   from it let a stale tab replace newer work without a question.
+- **A file has no base, and it loses the base last.** Open saves the open map
+  first, and that save sets its base. The file can be an older copy of the
+  same map, so `openedFromFile` runs after that save and before the file's own.
+  When it ran earlier, the file replaced the edit just saved, with no question.
 - **Tabs settle one at a time, and a load waits for it**
   (`DocumentStore.settle`). Settling holds each map's own lock for a moment,
   so a claim that finds its map held waits too, then looks again. Without the

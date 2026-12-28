@@ -65,9 +65,8 @@ const saved = async (page: Page) =>
     )
     .toBe(false);
 
-test("an older file of the open map does not overwrite the newer copy", async ({
-  page,
-}) => {
+/** `atOnce`: the file is opened before the autosave of the later edit. */
+async function openOlderFile(page: Page, { atOnce = false } = {}) {
   await openEditor(page);
   // No File System Access: Save downloads and Open uses a file input, both
   // of which Playwright can drive.
@@ -86,11 +85,17 @@ test("an older file of the open map does not overwrite the newer copy", async ({
   const file = await (await download).path();
   const oldBytes = readFileSync(file!);
 
-  // A later edit, saved in the browser: the browser copy is now newer.
+  // A later edit: the browser copy is newer, at the latest when Open saves it.
   await page.waitForTimeout(1100);
+  if (atOnce) {
+    await saved(page);
+    await holdAutosave(page);
+  }
   await drawRectangle(page, { x0: 400, y0: 200, x1: 480, y1: 260 });
   await setTool(page, "selection");
-  await saved(page);
+  if (!atOnce) {
+    await saved(page);
+  }
   expect(await elementCount(page)).toBe(2);
 
   // Open the older file.
@@ -123,7 +128,15 @@ test("an older file of the open map does not overwrite the newer copy", async ({
   await dialog.locator('[data-testid="my-maps-open"]:not([disabled])').click();
   await expect.poll(() => docId(page)).toBe(id);
   expect(await elementCount(page)).toBe(2);
-});
+}
+
+test("an older file of the open map does not overwrite the newer copy", ({
+  page,
+}) => openOlderFile(page));
+
+test("an older file that is opened right after an edit does not overwrite it", ({
+  page,
+}) => openOlderFile(page, { atOnce: true }));
 
 test("a second tab on the same map is asked; taking over makes the first tab read-only", async ({
   page,

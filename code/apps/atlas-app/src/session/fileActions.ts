@@ -146,7 +146,8 @@ async function openInPlace(
   produce: (camera: Camera | null) => Promise<AtlasdrawDocument | null>,
 ): Promise<void> {
   const { api, map } = s.view.getState();
-  if (!api || !s.persistence.getState().persistenceStore) {
+  const store = s.persistence.getState().persistenceStore;
+  if (!api || !store) {
     return;
   }
   try {
@@ -176,6 +177,7 @@ async function openInPlace(
     if (!opened) {
       return;
     }
+    store.openedFromFile(opened.id);
     markSavedToFile(opened);
     const n = loaded.manifest.layers.length;
     notify?.success(

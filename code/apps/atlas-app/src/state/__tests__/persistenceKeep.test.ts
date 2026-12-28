@@ -142,6 +142,17 @@ describe("a page that is left before its save finishes", () => {
     expect(await record()).toBeUndefined();
   });
 
+  it("an older file of the map, left before its first save, does not replace the newer copy", async () => {
+    const a = await openPage();
+    await a.store.save(map("newer", day(3)));
+    a.store.openedFromFile(ID);
+    a.store.keep(map("older file", day(2)));
+
+    const b = await openPage();
+
+    expect(b.doc?.manifest.title).toBe("newer");
+  });
+
   it("a map whose photo was already missing is saved too", async () => {
     const a = await openPage();
     a.store.keep({

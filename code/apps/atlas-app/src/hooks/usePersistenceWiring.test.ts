@@ -67,6 +67,7 @@ function makeFakeStore(overrides: Partial<PersistenceStore> = {}) {
     remove: vi.fn(async () => {}),
     saveToDisk: vi.fn(async () => {}),
     openFromDisk: vi.fn(async () => null),
+    openedFromFile: vi.fn(),
     close: vi.fn(async () => {}),
     ...overrides,
   };

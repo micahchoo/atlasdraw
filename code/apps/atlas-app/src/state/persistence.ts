@@ -221,6 +221,14 @@ export interface PersistenceStore {
    * `.excalidraw` drawing comes in at `camera`, where the user is looking.
    */
   openFromDisk(camera?: Camera | null): Promise<AtlasdrawDocument | null>;
+  /**
+   * The map on screen now came from a file, not from its slot: its next save
+   * is compared by updatedAt, so an older file of a map cannot replace the
+   * newer copy without a question. Call it when the file is on screen, after
+   * the last save of the map before it: that can be the same map, and its
+   * save sets the revision again.
+   */
+  openedFromFile(id: string): void;
   /** Internal: dispose IDB connection + clear listeners (test helper). */
   close(): Promise<void>;
 }
@@ -918,13 +926,17 @@ export function createPersistenceStore(
       return documentFromExcalidrawJson(await blob.text(), camera);
     }
     const doc = await read(blob);
-    // A file is not the slot: its first save is compared by updatedAt, so an
-    // older file of the same map cannot replace the newer browser copy.
-    bases.delete(doc.manifest.id);
     if (openedHandle) {
       await setStoredFileHandle(doc.manifest.id, openedHandle);
     }
     return doc;
+  };
+
+  const openedFromFile = (id: string): void => {
+    // Now, for a `keep`; and again after a save that is under way, which
+    // sets the base when it lands.
+    bases.delete(id);
+    void enqueueWrite(async () => bases.delete(id));
   };
 
   const close = async (): Promise<void> => {
@@ -948,6 +960,7 @@ export function createPersistenceStore(
     remove,
     saveToDisk,
     openFromDisk,
+    openedFromFile,
     close,
   };
 }
