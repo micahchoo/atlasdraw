@@ -76,9 +76,10 @@ function withWorkers() {
 afterEach(() => {
   // Ends the time limit, which puts the stubs back before they go.
   vi.runOnlyPendingTimers();
+  // Before the real timers: a stub was put over a fake one, and gives that back.
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   workers.clear();
 });
 
