@@ -227,6 +227,16 @@ describe("annotationToFeatureCollection", () => {
     });
   });
 
+  it("leaves out a pin's link that is not http or https", () => {
+    // A pasted pin has not been through the document gate.
+    const pin = { title: "Gate B", link: "javascript:alert(1)" };
+    const fc = annotationToFeatureCollection(
+      box("ellipse", -1, 1, 1, -1, { customData: { tool: "pin", pin } }),
+      frame,
+    );
+    expect(fc.features[0].properties).toEqual({ name: "Gate B" });
+  });
+
   it("refuses text", () => {
     expect(() =>
       annotationToFeatureCollection(box("text", -1, 1, 1, -1), frame),

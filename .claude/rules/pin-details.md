@@ -35,8 +35,9 @@ not write.
   or https. The gate (`recordChecks.ts#checkElement`) repairs a pin with
   the same function. Show the fields as text nodes; a link gets
   `target="_blank" rel="noopener noreferrer"`. One exception:
-  `packages/tools/src/convert.ts` cannot import the app, so it copies the
-  title, description and link of a pin that the gate has checked.
+  `packages/tools/src/convert.ts` cannot import the app, so it reads the
+  title, description and link itself, and drops a link that is not http or
+  https: a pasted pin has not been through the gate.
 - **A photo is a file of the drawing, named by id.** Two paths keep a
   drawing's files: the file gate (`documentGate.ts`) and the save
   (`documentIO.ts`). Each asks

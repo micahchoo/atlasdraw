@@ -17,7 +17,8 @@
 //
 // The words go along as properties: a pin's `name` (its title), `description`
 // and `link`, and the text of a note or of a shape's label as `name`. A pin's
-// photo does not.
+// photo does not. Only the export writes a label: convert-to-data-layer sees
+// the shape alone.
 //
 // Convert-to-data-layer refuses text: a label is not a feature.
 
@@ -161,8 +162,8 @@ function textOf(el: ConvertibleElement): string | undefined {
 }
 
 /**
- * The words of an element as feature properties. The document gate and the
- * pin dialog have checked a pin's fields (the app's `readPinDetails`).
+ * The words of an element as feature properties. A pasted pin has not been
+ * through the document gate, so a link is checked here too.
  */
 function wordsOf(
   el: ConvertibleElement,
@@ -170,7 +171,11 @@ function wordsOf(
 ): Record<string, string> {
   const pin = (el.customData?.pin ?? {}) as Record<string, unknown>;
   const words = isPin(el)
-    ? { name: pin.title, description: pin.description, link: pin.link }
+    ? {
+        name: pin.title,
+        description: pin.description,
+        link: /^https?:/i.test(String(pin.link)) ? pin.link : undefined,
+      }
     : { name: textOf(el) ?? label };
   return Object.fromEntries(
     Object.entries(words).filter((e): e is [string, string] => hasWords(e[1])),
