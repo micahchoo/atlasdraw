@@ -347,7 +347,7 @@ describe("openSceneFile: a scene file dropped on the canvas", () => {
     const before = currentDocument();
     const n = notify();
 
-    await openSceneFile(session, excalidrawFile(), n, async () => true);
+    await openSceneFile(session, excalidrawFile(), null, n, async () => true);
 
     const opened = currentDocument();
     expect(opened).not.toBe(before);
@@ -372,7 +372,13 @@ describe("openSceneFile: a scene file dropped on the canvas", () => {
     });
     const before = currentDocument();
 
-    await openSceneFile(session, excalidrawFile(), notify(), async () => true);
+    await openSceneFile(
+      session,
+      excalidrawFile(),
+      null,
+      notify(),
+      async () => true,
+    );
 
     // First the open map; then the new map, saved at once.
     expect(kept[0]).toBe(before.id);
@@ -391,7 +397,7 @@ describe("openSceneFile: a scene file dropped on the canvas", () => {
     });
     const confirm = vi.fn(async () => false);
 
-    await openSceneFile(session, excalidrawFile(), notify(), confirm);
+    await openSceneFile(session, excalidrawFile(), null, notify(), confirm);
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(currentDocument()).toBe(before);
@@ -406,11 +412,168 @@ describe("openSceneFile: a scene file dropped on the canvas", () => {
     await openSceneFile(
       session,
       new File(["{not json"], "bad.excalidraw"),
+      null,
       n,
       async () => true,
     );
 
     expect(n.error).toHaveBeenCalledTimes(1);
     expect(currentDocument()).toBe(before);
+  });
+});
+
+describe("openSceneFile: a map file (.atlasdraw) dropped on the canvas", () => {
+  /** A file on the user's disk: Save writes to it, or a drop brings it. */
+  function onDisk(name: string) {
+    const writes: Blob[] = [];
+    const handle = {
+      name,
+      createWritable: async () => ({
+        write: async (blob: Blob) => void writes.push(blob),
+        close: async () => {},
+      }),
+      getFile: async () => new File([], name),
+    };
+    return { writes, handle };
+  }
+
+  const mapFile = async (name = "field.atlasdraw") =>
+    new File([await write(savedDocument())], name);
+
+  let store: PersistenceStore;
+
+  /** An editor with the real store; `pick` is what the save dialog gives. */
+  function withRealStore(pick: () => unknown) {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const picker = vi.fn(async () => pick());
+    vi.stubGlobal("showSaveFilePicker", picker);
+    const { session } = editorSession();
+    store = createPersistenceStore({
+      dbName: "dropped-map",
+      tabStorage: null,
+    });
+    session.persistence.setState({ persistenceStore: store });
+    return { session, picker };
+  }
+
+  afterEach(async () => {
+    await store?.close();
+    await deleteDB("dropped-map");
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("opens the map it holds, as Open does, with no file handle either", async () => {
+    const { session } = editorSession();
+    fakeDisk(session);
+    const n = notify();
+    const confirm = vi.fn(async () => true);
+
+    await openSceneFile(
+      session,
+      await mapFile("A.ATLASDRAW"),
+      null,
+      n,
+      confirm,
+    );
+
+    const { manifest } = savedDocument();
+    expect(currentDocument().id).toBe(manifest.id);
+    expect(currentDocument().snapshot().title).toBe(manifest.title);
+    expect(n.success).toHaveBeenCalledTimes(1);
+    expect(n.error).not.toHaveBeenCalled();
+  });
+
+  it("asks before it replaces unsaved work, and opens nothing on No", async () => {
+    const { session } = editorSession();
+    fakeDisk(session);
+    const before = currentDocument();
+    before.dispatch({
+      type: "add-tile-layer",
+      id: "tl:a",
+      label: "A",
+      url: "https://tiles.example/{z}/{x}/{y}.png",
+    });
+    const confirm = vi.fn(async () => false);
+
+    await openSceneFile(session, await mapFile(), null, notify(), confirm);
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(currentDocument()).toBe(before);
+  });
+
+  it("a damaged file says so and changes nothing", async () => {
+    const { session } = editorSession();
+    fakeDisk(session);
+    const before = currentDocument();
+    const n = notify();
+
+    await openSceneFile(
+      session,
+      new File(["not a zip"], "bad.atlasdraw"),
+      null,
+      n,
+      async () => true,
+    );
+
+    expect(n.error).toHaveBeenCalledWith(
+      expect.stringContaining("Couldn't open the file"),
+    );
+    expect(currentDocument()).toBe(before);
+  });
+
+  it("Save then writes to the dropped file, never to the file the map had before", async () => {
+    const mine = onDisk("mine.atlasdraw");
+    const theirs = onDisk("theirs.atlasdraw");
+    const { session, picker } = withRealStore(() => mine.handle);
+    const yes = async () => true;
+    await openSceneFile(session, await mapFile(), null, notify(), yes);
+    await saveMap(session, notify());
+    expect(mine.writes).toHaveLength(1);
+
+    // An edited copy of the same map comes back, from another file.
+    await openSceneFile(session, await mapFile(), theirs.handle, notify(), yes);
+    await saveMap(session, notify());
+
+    expect(mine.writes).toHaveLength(1);
+    expect(theirs.writes).toHaveLength(1);
+    expect(picker).toHaveBeenCalledTimes(1);
+  });
+
+  it("Save asks where to write when the drop gave no handle", async () => {
+    const mine = onDisk("mine.atlasdraw");
+    const chosen = onDisk("chosen.atlasdraw");
+    const picks = [mine.handle, chosen.handle];
+    const { session } = withRealStore(() => picks.shift());
+    const yes = async () => true;
+    await openSceneFile(session, await mapFile(), null, notify(), yes);
+    await saveMap(session, notify());
+
+    await openSceneFile(session, await mapFile(), null, notify(), yes);
+    await saveMap(session, notify());
+
+    expect(mine.writes).toHaveLength(1);
+    expect(chosen.writes).toHaveLength(1);
+  });
+
+  it("Save after a dropped .excalidraw asks, and never writes over the drawing", async () => {
+    const drawing = onDisk("drawing.excalidraw");
+    const chosen = onDisk("chosen.atlasdraw");
+    const { session } = withRealStore(() => chosen.handle);
+
+    await openSceneFile(
+      session,
+      new File(
+        [JSON.stringify({ type: "excalidraw", elements: [] })],
+        "drawing.excalidraw",
+      ),
+      drawing.handle,
+      notify(),
+      async () => true,
+    );
+    await saveMap(session, notify());
+
+    expect(drawing.writes).toHaveLength(0);
+    expect(chosen.writes).toHaveLength(1);
   });
 });

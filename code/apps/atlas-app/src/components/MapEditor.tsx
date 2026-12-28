@@ -158,7 +158,8 @@ export function MapEditor({ open }: MapEditorProps) {
     createDrawingStyleKeeper(() => !session.persistence.getState().readOnly),
   );
   const onSceneFileDrop = useCallback(
-    (file: File) => void openSceneFile(session, file),
+    (file: File, handle: FileSystemFileHandle | null = null) =>
+      void openSceneFile(session, file, handle),
     [session],
   );
   const { map, onMapReady } = useMapRef();
@@ -405,7 +406,7 @@ export function MapEditor({ open }: MapEditorProps) {
               onZoomAction={onZoomAction}
               onEmptyCanvasPress={onEmptyCanvasPress}
               onOpen={popup.openPin}
-              // A dropped .excalidraw file (or an image that carries one)
+              // A dropped map or .excalidraw file (or an image with a scene)
               // opens as Open does, never into the open map.
               onSceneFileDrop={onSceneFileDrop}
               screenSizedStyles

@@ -902,16 +902,21 @@ export interface ExcalidrawProps {
   children?: React.ReactNode;
   /**
    * Atlasdraw addition. A scene file dropped on the editor: an
-   * `.excalidraw` file, or a PNG or SVG that carries a scene. The editor
+   * `.excalidraw` file, a PNG or SVG that carries a scene, or a map file
+   * (`.atlasdraw`), which the editor does not read or check. The editor
    * never loads one into the open drawing; it hands the file here, and the
-   * host opens it on its own terms (the atlas app: as a new map in world
+   * host opens it on its own terms (the atlas app: a scene as a new map in world
    * coordinates, after asking about unsaved work). Without it, nothing
-   * happens.
+   * happens. `fileHandle` is the file on the user's disk, where the browser
+   * gives one.
    *
    * Upstream's `validateEmbeddable` and `renderEmbeddable` are gone: the
    * editor renders no `iframe` or `embeddable` element as live HTML.
    */
-  onSceneFileDrop?: (file: File) => void;
+  onSceneFileDrop?: (
+    file: File,
+    fileHandle?: FileSystemFileHandle | null,
+  ) => void;
   showDeprecatedFonts?: boolean;
   renderScrollbars?: boolean;
   /**

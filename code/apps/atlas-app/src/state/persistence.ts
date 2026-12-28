@@ -78,7 +78,7 @@ const KEY_QUARANTINE_PREFIX = "quarantine:";
 // File System Access API types are not in TS lib.dom for every TS target the
 // monorepo touches; declare the *minimum* surface we use rather than depend on
 // `@types/wicg-file-system-access` (not in package.json).
-interface FSAFileHandle {
+export interface FSAFileHandle {
   createWritable(): Promise<{
     write(blob: Blob): Promise<void>;
     close(): Promise<void>;
@@ -227,8 +227,13 @@ export interface PersistenceStore {
    * newer copy without a question. Call it when the file is on screen, after
    * the last save of the map before it: that can be the same map, and its
    * save sets the revision again.
+   *
+   * `handle` is the file it came from, for the next saveToDisk; null when the
+   * browser gave none, and then saveToDisk asks. Either way the file this map
+   * had before is forgotten, so Save cannot write over it. Leave it out after
+   * openFromDisk, which keeps the picked file itself.
    */
-  openedFromFile(id: string): void;
+  openedFromFile(id: string, handle?: FSAFileHandle | null): void;
   /** Internal: dispose IDB connection + clear listeners (test helper). */
   close(): Promise<void>;
 }
@@ -753,14 +758,15 @@ export function createPersistenceStore(
   // A document's file handle, by manifest id. A handle belongs to one
   // document: a document opened from .excalidraw, or any other document,
   // never reuses another's file, so Save cannot write over it unasked.
-  // Held in memory and, where the browser can store it, in IDB.
-  const handles = new Map<string, FSAFileHandle>();
+  // Held in memory and, where the browser can store it, in IDB. Null: the
+  // document has no file, whatever IDB still says.
+  const handles = new Map<string, FSAFileHandle | null>();
 
   const getStoredFileHandle = async (
     documentId: string,
-  ): Promise<FSAFileHandle | undefined> => {
+  ): Promise<FSAFileHandle | null | undefined> => {
     const held = handles.get(documentId);
-    if (held) {
+    if (held !== undefined) {
       return held;
     }
     // Best-effort, as below: a browser that refuses its storage must still
@@ -778,14 +784,19 @@ export function createPersistenceStore(
 
   const setStoredFileHandle = async (
     documentId: string,
-    handle: FSAFileHandle,
+    handle: FSAFileHandle | null,
   ): Promise<void> => {
     handles.set(documentId, handle);
     // Best-effort: keeping the handle only skips the next picker. If IDB
     // rejects it (private mode, quota), the save must still run.
     try {
       const database = await db();
-      await database.put(STORE, handle, handleKey(documentId));
+      // The earlier file goes first: if the new one cannot be kept, a Save
+      // after a reload asks, and does not write to the earlier file.
+      await database.delete(STORE, handleKey(documentId));
+      if (handle) {
+        await database.put(STORE, handle, handleKey(documentId));
+      }
     } catch (err) {
       console.warn("[persistence] could not retain file handle", err);
     }
@@ -932,7 +943,10 @@ export function createPersistenceStore(
     return doc;
   };
 
-  const openedFromFile = (id: string): void => {
+  const openedFromFile = (id: string, handle?: FSAFileHandle | null): void => {
+    if (handle !== undefined) {
+      void setStoredFileHandle(id, handle);
+    }
     // Now, for a `keep`; and again after a save that is under way, which
     // sets the base when it lands.
     bases.delete(id);

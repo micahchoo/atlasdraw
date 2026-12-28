@@ -11200,14 +11200,19 @@ class App extends React.Component<AppProps, AppState> {
 
   /**
    * Atlasdraw: a file dropped on, or launched into, the editor.
-   * A scene (.excalidraw) goes to the host's `onSceneFileDrop`, and nothing
-   * changes when there is none: upstream replaced the open drawing and its
-   * camera here, outside the host's own open path.
+   * A scene (.excalidraw) or a map (.atlasdraw, which only the host can
+   * read) goes to the host's `onSceneFileDrop`, and nothing changes when
+   * there is none: upstream replaced the open drawing and its camera here,
+   * outside the host's own open path.
    */
   openDroppedFile = async (
     file: File,
     fileHandle: FileSystemFileHandle | null,
   ) => {
+    if (file.name.toLowerCase().endsWith(".atlasdraw")) {
+      this.props.onSceneFileDrop?.(file, fileHandle);
+      return;
+    }
     file = await normalizeFile(file);
     try {
       try {
@@ -11238,7 +11243,7 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      this.props.onSceneFileDrop?.(file);
+      this.props.onSceneFileDrop?.(file, fileHandle);
     } catch (error: any) {
       this.setState({ isLoading: false, errorMessage: error.message });
     }
