@@ -155,7 +155,7 @@ const CODE_PAGES: Record<number, string> = {
 /**
  * Read the .dbf of these layers again, with the code page that it names,
  * because shpjs reads only the .cpg. A layer that has a .cpg stays as it is.
- * Only the properties change, so a layer or a place cannot get lost here.
+ * Only the properties change, and only to the same table in other letters.
  */
 async function rereadNames(
   buffer: ArrayBuffer,
@@ -170,18 +170,32 @@ async function rereadNames(
   });
   const paths = Object.keys(files);
   for (const layer of layers) {
-    const find = (ext: string) =>
+    // Another layer's path can differ only in case, so only the ending is free.
+    const find = (ending: string) =>
       paths.find(
-        (p) => p.toLowerCase() === `${layer.fileName}.${ext}`.toLowerCase(),
+        (p) =>
+          p.slice(0, -4) === layer.fileName &&
+          p.slice(-4).toLowerCase() === ending,
       );
-    const path = find("dbf");
-    if (!path || find("cpg")) {
+    const path = find(".dbf");
+    if (!path || find(".cpg")) {
       continue;
     }
     const dbf = await files[path].async("uint8array");
     const page = CODE_PAGES[dbf[29]];
     // U+FFFD in UTF-8: the letters were lost before this file was written.
     if (!page || new TextDecoder("latin1").decode(dbf).includes("ï¿½")) {
+      continue;
+    }
+    // Two files can have one path here: old letters all become U+FFFD, and a
+    // .json layer has the path of the .dbf beside it. Take the table only when
+    // shpjs read this layer from it.
+    const asRead = parseDbf(dbf);
+    const isItsTable = layer.features.every(
+      ({ properties }, i) =>
+        JSON.stringify(properties) === JSON.stringify(asRead[i] ?? {}),
+    );
+    if (!isItsTable) {
       continue;
     }
     const rows = parseDbf(dbf, page);

@@ -182,6 +182,38 @@ describe("shapefile.parseShapefile — code page of the names", () => {
     }
   });
 
+  it("does not mix up two layers whose file names differ only in case", async () => {
+    expect(
+      await importNames([
+        { names: ["V\xe9lmora", "Ostra"], file: "places" },
+        { names: ["For\xeat", "Bois"], file: "Places" },
+      ]),
+    ).toEqual(["Vélmora", "Ostra", "Forêt", "Bois"]);
+  });
+
+  it("does not give the table of a shapefile to a .json layer of the same name", async () => {
+    const zip = await JSZip.loadAsync(
+      Uint8Array.from(
+        fs.readFileSync(
+          path.join(__dirname, "..", "__fixtures__", "point.zip"),
+        ),
+      ),
+    );
+    const properties = { title: "V\ufffdlmora" };
+    const geometry = { type: "Point", coordinates: [1, 2] };
+    zip.file(
+      "point.json",
+      JSON.stringify({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", properties, geometry }],
+      }),
+    );
+    const { features } = await parseShapefile(
+      new Blob([await zip.generateAsync({ type: "arraybuffer" })]),
+    );
+    expect(features.map((f) => f.properties)).toContainEqual(properties);
+  });
+
   it("reads each layer of a zip with its own code page", async () => {
     expect(
       await importNames([
