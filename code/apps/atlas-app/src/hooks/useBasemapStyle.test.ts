@@ -211,7 +211,6 @@ describe("useBasemapStyle", () => {
   });
 });
 
-// A map left with repaint on draws on every screen refresh.
 describe("useBasemapStyle — a style file that does not come", () => {
   beforeEach(() => {
     resolveStyleMock.mockImplementation(async (id: string) => {
@@ -245,6 +244,7 @@ describe("useBasemapStyle — a style file that does not come", () => {
   });
 });
 
+// A map left with repaint on draws on every screen refresh.
 describe("useBasemapStyle — lets the map go idle", () => {
   it("once the style is on the map, and not before", async () => {
     const map = makeMockMap();
@@ -665,6 +665,31 @@ describe("useBasemapStyle — after the network was away", () => {
       expect(result.current).toBe(NO_MAP);
 
       act(() => map.fire("sourcedata", tileEnd("roads", {})));
+      expect(result.current).toBeNull();
+    });
+
+    it("says nothing when streets come while the bundled basemap fails to load", async () => {
+      online = false;
+      let failBundled = (_: Error) => {};
+      resolveStyleMock.mockImplementation((id: string) =>
+        id === "openfreemap-bright"
+          ? Promise.resolve(BRIGHT)
+          : new Promise((_, reject) => {
+              failBundled = reject;
+            }),
+      );
+      const { map, result } = await drawBright();
+      map.fire("error", failed("roads"));
+      await passTime(0);
+      act(() => map.fire("sourcedata", tileEnd("roads", {})));
+      await act(async () => {
+        failBundled(new TypeError("Failed to fetch"));
+        await passTime(0);
+      });
+      expect(console.error).toHaveBeenCalledWith(
+        expect.stringContaining("Failed to apply"),
+        expect.any(Error),
+      );
       expect(result.current).toBeNull();
     });
 
