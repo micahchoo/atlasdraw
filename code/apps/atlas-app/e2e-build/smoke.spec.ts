@@ -268,6 +268,61 @@ test("a drawing made just before a reload is there after it", async ({
   await expectClean(page, seen);
 });
 
+/** The colour most painted pixels of the drawing have, as "r,g,b". */
+function inkColour(page: Page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      "canvas.excalidraw__canvas.static",
+    )!;
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    const count = new Map<string, number>();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 255) {
+        const ink = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+        count.set(ink, (count.get(ink) ?? 0) + 1);
+      }
+    }
+    return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  });
+}
+
+test("the next visit draws in the style that was chosen last", async ({
+  context,
+}) => {
+  let page = await context.newPage();
+  let seen = await watch(page);
+  const wide = () => page.getByTestId("strokeWidth-extraBold");
+  const dashed = () => page.getByTitle("Dashed").locator("input");
+
+  await openEditor(page);
+  await tool(page, "rectangle");
+  await page.getByTestId("color-top-pick-#e03131").click();
+  await wide().locator("..").click();
+  await dashed().locator("..").click();
+  await expect(dashed()).toBeChecked();
+  // At once: a visit can end right after the last press.
+  await page.reload();
+  await expect(page.locator("#boot-shell")).toHaveCount(0);
+  await tool(page, "rectangle");
+  await expect(wide()).toBeChecked();
+  await expect(dashed()).toBeChecked();
+  await expectClean(page, seen);
+  await page.close();
+
+  page = await context.newPage();
+  seen = await watch(page);
+  await openEditor(page);
+  await tool(page, "rectangle");
+  await expect(wide()).toBeChecked();
+  await expect(dashed()).toBeChecked();
+  await drawRectangle(page);
+  await expectRectangle(page);
+  expect(await inkColour(page)).toBe("224,49,49");
+  await expectClean(page, seen);
+});
+
 test("a share link opens the drawing in the viewer, under the base path", async ({
   page,
 }) => {

@@ -64,6 +64,10 @@ import { SessionProvider } from "../session/SessionContext";
 import { openSceneFile, saveMap } from "../session/fileActions";
 import { askPinDetails } from "../session/view";
 import { useDocument, useDocumentStore } from "../state/document";
+import {
+  createDrawingStyleKeeper,
+  loadDrawingStyle,
+} from "../state/drawingStyle";
 import { editorScene, useSceneBinding } from "../state/scene";
 import styles from "../styles/MapEditor.module.css";
 
@@ -92,10 +96,9 @@ import { WhereIAmButton } from "./WhereIAmButton";
 
 import type { SharedMap } from "../routes";
 
-// Module-scoped so the Excalidraw mount sees a stable identity: it reads
-// initialData once.
-const EXCALIDRAW_INITIAL_DATA = {
+const excalidrawInitialData = () => ({
   appState: {
+    ...loadDrawingStyle(),
     viewBackgroundColor: "transparent",
     // The sheet panel is the plate's right margin, not a floating overlay:
     // docked is the only state in which the editor reserves a column for it,
@@ -103,7 +106,7 @@ const EXCALIDRAW_INITIAL_DATA = {
     // who undocks keeps that choice.
     defaultSidebarDockedPreference: true,
   },
-} as const;
+});
 
 // The .atlasdraw file is the one way to save and open (session/
 // fileActions.ts). These close Excalidraw's own load, save, export and help,
@@ -141,6 +144,12 @@ export function MapEditor({ open }: MapEditorProps) {
     }),
   );
   const { view } = session;
+  // Once per editor: Excalidraw reads it at its mount, and is memoized on a
+  // shallow prop compare.
+  const [initialData] = useState(excalidrawInitialData);
+  const [keepStyle] = useState(() =>
+    createDrawingStyleKeeper(() => !session.persistence.getState().readOnly),
+  );
   const onSceneFileDrop = useCallback(
     (file: File) => void openSceneFile(session, file),
     [session],
@@ -275,6 +284,7 @@ export function MapEditor({ open }: MapEditorProps) {
       (color: string) => view.setState({ mapBackground: color }),
       [view],
     ),
+    keepStyle,
     view,
   });
   const measuring = useStore(view, (s) => s.measuring);
@@ -373,7 +383,7 @@ export function MapEditor({ open }: MapEditorProps) {
               .join(" ")}
           >
             <Excalidraw
-              initialData={EXCALIDRAW_INITIAL_DATA}
+              initialData={initialData}
               gridModeEnabled={false}
               viewModeEnabled={readOnly}
               // Zen mode hides the drawing's panels into the map and has no

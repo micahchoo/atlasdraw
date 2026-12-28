@@ -43,6 +43,7 @@ function makeParams(
     excalidrawAPI,
     announceMapEditor: vi.fn(),
     setMapBg: vi.fn(),
+    keepStyle: vi.fn(),
     view: createViewStore(),
     ...overrides,
   };
@@ -221,5 +222,22 @@ describe("useExcalidrawChangeHandler — 3. the canvas selection reaches the pan
     );
 
     expect(params.view.getState().selection).toBe(before);
+  });
+});
+
+describe("useExcalidrawChangeHandler — 4. the style of the next shape", () => {
+  it("is not taken from the mount-time default, which comes before initialData", () => {
+    const params = makeParams();
+    const { result } = renderHook(() => useExcalidrawChangeHandler(params));
+    result.current(
+      fakeElements([]),
+      makeAppState({ viewBackgroundColor: "#ffffff" }),
+      NO_FILES,
+    );
+    expect(params.keepStyle).not.toHaveBeenCalled();
+
+    const ready = makeAppState();
+    result.current(fakeElements([]), ready, NO_FILES);
+    expect(params.keepStyle).toHaveBeenCalledWith(ready);
   });
 });

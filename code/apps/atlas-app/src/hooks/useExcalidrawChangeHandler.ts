@@ -4,8 +4,9 @@
 //
 //   1. Keep Excalidraw transparent so the map shows through, and store a
 //      chosen canvas color in mapBg for CSS and export.
-//   2. Announce selection changes, and mirror the canvas selection into the
-//      layer panel's selection.
+//   2. Announce selection changes.
+//   3. Mirror the canvas selection into the layer panel's selection.
+//   4. Keep the style of the next shape for the next visit.
 //
 // Whether the drawing changed is not decided here: an edit is a step in the
 // editor's history (session/history.ts), which is what makes a map dirty.
@@ -21,12 +22,15 @@ import { isPin, pinName } from "../state/pinDetails";
 import { isOverlayId } from "../state/selectedLayer";
 
 import type { ViewStore } from "../session/view";
+import type { createDrawingStyleKeeper } from "../state/drawingStyle";
 
 export interface ExcalidrawChangeHandlerParams {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
   announceMapEditor: (msg: string) => void;
   /** Receives the canvas colour the user chose in the drawing's menu. */
   setMapBg: (color: string) => void;
+  /** Hears the style of the next shape (state/drawingStyle.ts). */
+  keepStyle: ReturnType<typeof createDrawingStyleKeeper>;
   /** The session view whose layer selection follows the canvas. */
   view: ViewStore;
 }
@@ -35,6 +39,7 @@ export function useExcalidrawChangeHandler({
   excalidrawAPI,
   announceMapEditor,
   setMapBg,
+  keepStyle,
   view,
 }: ExcalidrawChangeHandlerParams): NonNullable<
   React.ComponentProps<typeof Excalidraw>["onChange"]
@@ -134,7 +139,13 @@ export function useExcalidrawChangeHandler({
       if (currentKeys !== mergedKeys) {
         viewState.setSelection(merged);
       }
+
+      // --- 4. The style of the next shape. Not before initialData is in: the
+      // mount-time emit has the default style, not the kept one.
+      if (transparentAppliedRef.current) {
+        keepStyle(appState);
+      }
     },
-    [excalidrawAPI, announceMapEditor, setMapBg, view],
+    [excalidrawAPI, announceMapEditor, setMapBg, keepStyle, view],
   );
 }
