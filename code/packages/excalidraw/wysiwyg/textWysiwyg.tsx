@@ -836,6 +836,24 @@ export const textWysiwyg = ({
     });
   };
 
+  const handleBlur = () => {
+    // Still the page's focused element: the window lost the focus, not the
+    // note. Keep the note open for the person who comes back. `App.onBlur`
+    // puts its words in the history.
+    if (document.activeElement !== editable) {
+      handleSubmit();
+    }
+  };
+
+  // A dropped file can open another map, and a drop from another window sends
+  // no blur or pointerdown that finishes the note first. An editor that was
+  // unmounted took its box out of the page and has no note to finish.
+  const handleDrop = (event: DragEvent) => {
+    if (editable.isConnected && event.dataTransfer?.files.length) {
+      handleSubmit();
+    }
+  };
+
   const cleanup = () => {
     // remove events to ensure they don't late-fire
     editable.onblur = null;
@@ -851,6 +869,7 @@ export const textWysiwyg = ({
     window.removeEventListener("pointerdown", onPointerDown);
     window.removeEventListener("pointerup", bindBlurEvent);
     window.removeEventListener("blur", handleSubmit);
+    window.removeEventListener("drop", handleDrop);
     window.removeEventListener("beforeunload", handleSubmit);
     unbindUpdate();
     unsubOnChange();
@@ -861,6 +880,7 @@ export const textWysiwyg = ({
 
   const bindBlurEvent = (event?: MouseEvent) => {
     window.removeEventListener("pointerup", bindBlurEvent);
+    window.removeEventListener("blur", handleSubmit);
     // Deferred so that the pointerdown that initiates the wysiwyg doesn't
     // trigger the blur on ensuing pointerup.
     // Also to handle cases such as picking a color which would trigger a blur
@@ -886,7 +906,7 @@ export const textWysiwyg = ({
       }
 
       // Otherwise, re-enable submit on blur and refocus the editor.
-      editable.onblur = handleSubmit;
+      editable.onblur = handleBlur;
       editable.focus();
       if (pendingInitialSelection) {
         editable.setSelectionRange(
@@ -961,6 +981,12 @@ export const textWysiwyg = ({
 
   // FIXME after we start emitting updates from Store for appState.theme
   const unsubOnChange = app.onChangeEmitter.on((elements) => {
+    if (app.state.viewModeEnabled) {
+      // The drawing became read-only while the note was open. Deferred,
+      // because this runs inside React's commit and the submit renders.
+      queueMicrotask(handleSubmit);
+      return;
+    }
     if (app.state.theme !== LAST_THEME) {
       updateWysiwygStyle();
     }
@@ -1012,6 +1038,7 @@ export const textWysiwyg = ({
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
   });
   window.addEventListener("beforeunload", handleSubmit);
+  window.addEventListener("drop", handleDrop);
   excalidrawContainer
     ?.querySelector(".excalidraw-textEditorContainer")!
     .appendChild(editable);

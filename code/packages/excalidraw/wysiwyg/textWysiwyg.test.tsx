@@ -7,6 +7,7 @@ import {
 } from "@atlasdraw/element";
 
 import {
+  CLASSES,
   CODES,
   colorToHex,
   KEYS,
@@ -32,6 +33,7 @@ import {
   render,
   screen,
   unmountComponent,
+  waitFor,
 } from "../tests/test-utils";
 import {
   fireEvent,
@@ -1804,6 +1806,111 @@ describe("textWysiwyg", () => {
       Keyboard.exitTextEditor(editor);
 
       expect(h.elements[1].angle).toBe(30);
+    });
+  });
+
+  describe("Test leaving the window while typing", () => {
+    const { h } = window;
+
+    const openNote = async (words: string) => {
+      UI.clickTool("text");
+      mouse.clickAt(100, 100);
+      const editor = await getTextEditor();
+      // The box takes the focus in a timeout.
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      if (words) {
+        updateTextEditor(editor, words);
+      }
+      return editor;
+    };
+
+    /** What a browser sends: the text box stays the page's focused element. */
+    const leaveWindow = (editor: HTMLTextAreaElement) => {
+      fireEvent.blur(editor);
+      fireEvent.blur(window);
+    };
+
+    beforeEach(async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setElements([]);
+    });
+
+    it("should keep an empty note open", async () => {
+      const editor = await openNote("");
+      const steps = API.getUndoStack().length;
+      leaveWindow(editor);
+
+      expect(editor.isConnected).toBe(true);
+      expect(API.getUndoStack().length).toBe(steps);
+      updateTextEditor(editor, "Rua 1");
+      Keyboard.exitTextEditor(editor);
+      expect(h.elements).toEqual([
+        expect.objectContaining({ text: "Rua 1", isDeleted: false }),
+      ]);
+    });
+
+    it("should keep a half-typed note open, with its words in the history", async () => {
+      const editor = await openNote("Meet at");
+      const steps = API.getUndoStack().length;
+      leaveWindow(editor);
+
+      expect(editor.isConnected).toBe(true);
+      await waitFor(() => expect(API.getUndoStack().length).toBe(steps + 1));
+      updateTextEditor(editor, "Meet at gate r");
+      Keyboard.exitTextEditor(editor);
+      expect(h.elements).toEqual([
+        expect.objectContaining({ text: "Meet at gate r", isDeleted: false }),
+      ]);
+    });
+
+    it("should keep the note open after a click on a property", async () => {
+      const editor = await openNote("Meet at");
+      // The box hears presses from the next frame on.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const property = document.querySelector(
+        `.${CLASSES.SHAPE_ACTIONS_MENU} button`,
+      )!;
+      fireEvent.pointerDown(property);
+      fireEvent.pointerUp(property);
+      const steps = API.getUndoStack().length;
+      leaveWindow(editor);
+
+      expect(editor.isConnected).toBe(true);
+      await waitFor(() => expect(API.getUndoStack().length).toBe(steps + 1));
+    });
+
+    it("should finish the note when another element takes the focus", async () => {
+      const editor = await openNote("Meet at");
+      act(() => editor.blur());
+
+      expect(editor.isConnected).toBe(false);
+      expect(h.state.editingTextElement).toBe(null);
+      expect(h.elements).toEqual([
+        expect.objectContaining({ text: "Meet at", isDeleted: false }),
+      ]);
+    });
+
+    it("should finish the note when a file is dropped", async () => {
+      const editor = await openNote("Meet at");
+      leaveWindow(editor);
+      await API.drop([
+        { kind: "file", file: new File(["{}"], "a.excalidraw") },
+      ]);
+
+      expect(editor.isConnected).toBe(false);
+      expect(h.state.editingTextElement).toBe(null);
+    });
+
+    it("should finish the note when the drawing becomes read-only", async () => {
+      const editor = await openNote("Meet at");
+      leaveWindow(editor);
+      API.setAppState({ viewModeEnabled: true });
+
+      await waitFor(() => expect(editor.isConnected).toBe(false));
+      expect(h.state.editingTextElement).toBe(null);
+      expect(h.elements).toEqual([
+        expect.objectContaining({ text: "Meet at", isDeleted: false }),
+      ]);
     });
   });
 

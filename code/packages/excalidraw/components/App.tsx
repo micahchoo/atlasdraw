@@ -2074,6 +2074,15 @@ class App extends React.Component<AppProps, AppState> {
     isHoldingSpace = false;
     // The keyup of a held arrow key goes to the window that took the focus.
     this.captureNudge();
+    // An open note stays open while the person is away, and the page may be
+    // closed before they finish it. The host saves when the history moves, so
+    // the words become an undo step now.
+    const note =
+      this.state.editingTextElement &&
+      this.scene.getNonDeletedElement(this.state.editingTextElement.id);
+    if (note && isTextElement(note) && note.originalText.trim()) {
+      this.store.scheduleCapture();
+    }
     this.setState({
       isBindingEnabled: this.state.bindingPreference === "enabled",
     });
