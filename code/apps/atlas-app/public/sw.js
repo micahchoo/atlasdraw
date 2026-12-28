@@ -9,27 +9,36 @@ const ASSETS = new URL("assets/", self.registration.scope).href;
 
 // The street tiles and the map's icons, on another host. WebKit does not look
 // in its cache for a file that a worker leaves to it, so these came again on
-// each visit. Not for a raster tile: MapLibre stops those itself, see below.
-const STREETS = /\.pbf$|\/sprites\//;
+// each visit. In WebKit also the parts of the bundled map: Chromium finds them
+// in its cache, and stops a part sooner without the worker. Not for a raster
+// tile: MapLibre stops those itself, see below.
+const MAP_FILES = /AppleWebKit(?!.*Chrome)/.test(self.navigator.userAgent)
+  ? /\.(pbf|pmtiles)$|\/sprites\//
+  : /\.pbf$|\/sprites\//;
 
-/** Street files that have no answer yet. */
+/** Map files that have no answer yet. */
 const waiting = new Set();
 
 // Before the answer starts, no browser tells a worker that the page dropped a
-// request, and the worker would download the whole tile for nobody. So the
-// page says it (packages/basemap/src/shared-tiles.ts).
+// request, and the worker would download the whole file for nobody. So the
+// page says it (tellWorker in packages/basemap/src/pmtiles-protocol.ts).
 self.addEventListener("message", ({ data, source }) => {
   for (const one of waiting) {
-    // `at`: the page may already have asked for the same tile again.
-    if (one.url === data.stop && one.client === source.id && one.at < data.at) {
+    // `at`: the page may already have asked for the same file again.
+    if (
+      one.name === data.stop &&
+      one.client === source.id &&
+      one.at < data.at
+    ) {
       one.abort.abort();
     }
   }
 });
 
-async function streets({ request, clientId }) {
+async function mapFile({ request, clientId }) {
   const one = {
-    url: request.url,
+    // The parts of one archive have one URL. Only their range differs.
+    name: request.url + (request.headers.get("range") ?? ""),
     client: clientId,
     at: Date.now(),
     abort: new AbortController(),
@@ -48,8 +57,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (!request.url.startsWith(ASSETS)) {
-    if (STREETS.test(request.url)) {
-      event.respondWith(streets(event));
+    if (MAP_FILES.test(request.url)) {
+      event.respondWith(mapFile(event));
     }
     return;
   }

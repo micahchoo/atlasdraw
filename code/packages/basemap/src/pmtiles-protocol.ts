@@ -10,6 +10,24 @@ import type { RangeResponse } from "pmtiles";
 
 let registered = false;
 
+/**
+ * Tell the page's service worker that a download was stopped. `range` is the
+ * Range header of a part of an archive. The browser does not tell the worker
+ * before the answer starts, and the worker would download the file to the end.
+ * The other half is code/apps/atlas-app/public/sw.js.
+ */
+export function tellWorker(url: string, range = ""): void {
+  try {
+    navigator.serviceWorker?.controller?.postMessage({
+      // The worker sees a whole URL; an archive's may be only a path.
+      stop: new URL(url, globalThis.location?.href).href + range,
+      at: Date.now(),
+    });
+  } catch {
+    // A sandboxed embed throws when the worker is named. It has none.
+  }
+}
+
 const MAX_KEPT_BYTES = 4 * 2 ** 20;
 
 interface Part {
@@ -53,6 +71,9 @@ class KeptPartsSource extends FetchSource {
     let part = this.parts.get(key);
     if (!part || part.stop.signal.aborted || (etag && part.etag !== etag)) {
       part = { waiting: 0, stop: new AbortController(), etag };
+      part.stop.signal.addEventListener("abort", () =>
+        tellWorker(this.getKey(), `bytes=${offset}-${offset + length - 1}`),
+      );
       part.arrival = this.download(part, offset, length);
       this.parts.set(key, part);
     }

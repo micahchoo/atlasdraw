@@ -9,7 +9,7 @@
 import * as maplibregl from "maplibre-gl";
 
 import { readTile, takeEarly, tileAt, worldAt } from "./early-tile";
-import { dropOldest } from "./pmtiles-protocol";
+import { dropOldest, tellWorker } from "./pmtiles-protocol";
 
 interface SharedTile {
   /** The requests that still want it. */
@@ -80,22 +80,6 @@ async function download(url: string, tile: SharedTile): Promise<void> {
   } finally {
     clearTimeout(timer);
     clearTimeout(tile.grace);
-  }
-}
-
-/**
- * Tell the page's service worker that a tile was stopped. The browser does not
- * tell it before the answer starts, and the worker would download the tile to
- * the end. The other half is code/apps/atlas-app/public/sw.js.
- */
-function tellWorker(url: string): void {
-  try {
-    navigator.serviceWorker?.controller?.postMessage({
-      stop: url,
-      at: Date.now(),
-    });
-  } catch {
-    // A sandboxed embed throws when the worker is named. It has none.
   }
 }
 

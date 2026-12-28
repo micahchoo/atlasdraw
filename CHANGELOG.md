@@ -264,6 +264,8 @@ Atlasdraw is now a static app. The link is the map
 - When the street map's host took a request and never answered it, the map
   stayed blank. Now the app gives up after 15 seconds with no data and asks
   again. A slow download that still moves is not stopped.
+- In Safari's engine, a map on "Light" or "Dark" downloaded its parts of the
+  bundled map again on each visit. Now the browser uses the parts that it has.
 - An arrow with words on it was missing from the PNG and the PDF when it was drawn
   on a zoomed-out map; only its words were there. In Firefox, and in Safari's
   engine at some zooms, more of the drawing was lost with it.

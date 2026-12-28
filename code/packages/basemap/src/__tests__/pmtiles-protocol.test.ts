@@ -189,6 +189,32 @@ describe("the pmtiles protocol", () => {
     await Promise.all(rejected);
   });
 
+  // No browser tells the worker, which would download the part to the end.
+  it("tells the page's service worker which part nobody wants", async () => {
+    const postMessage = vi.fn();
+    vi.stubGlobal("navigator", {
+      serviceWorker: { controller: { postMessage } },
+    });
+    vi.stubGlobal("location", { href: "https://maps.example/atlasdraw/m#v3" });
+    served = { bytes: archive(1), etag: '"one"' };
+    await tile(1, 1);
+    const asked = ranges.length;
+    let send = () => {};
+    sent = new Promise((resolve) => (send = resolve));
+    const abort = new AbortController();
+    const dropped = expect(tile(0, 0, abort)).rejects.toThrow();
+    await vi.waitFor(() => expect(ranges).toHaveLength(asked + 1));
+    expect(postMessage).not.toHaveBeenCalled();
+
+    abort.abort();
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({
+      stop: `https://maps.example${URL_IN_STYLE}${ranges.at(-1)}`,
+      at: expect.any(Number),
+    });
+    send();
+    await dropped;
+  });
+
   it("starts no download for a request that was aborted before its turn", async () => {
     served = { bytes: archive(1), etag: '"one"' };
     await tile(1, 1);
