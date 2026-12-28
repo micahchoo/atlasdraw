@@ -68,7 +68,9 @@ export async function askEarly(
       return;
     }
   }
-  tile.bytes = fetch(url, { priority: "low", signal: stop.signal })
+  // Not at low priority: the tile host sends by priority, so the tile that was
+  // asked for first came last. The later tiles and the icon sheet are low.
+  tile.bytes = fetch(url, { signal: stop.signal })
     .then((answer) =>
       answer.ok ? readTile(answer, () => tile.onBytes?.()) : undefined,
     )

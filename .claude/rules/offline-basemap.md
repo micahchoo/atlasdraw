@@ -165,6 +165,10 @@ map drew roads and water and no name, and only the console said why.
   downloads it twice. What `warmBasemap.ts` imports is in the HTML of every
   visitor: no MapLibre, no zod. The tile's URL must be the one that MapLibre
   makes, or the tile loads twice.
+  It has the default priority; the later tiles (`shared-tiles.ts`) and the icon
+  sheet (`addSpriteLater`) have low. OpenFreeMap sends by priority: when the
+  early tile was the low one, it came last, and the streets came about 2 s later
+  at 1.6 Mbit/s. A lab server that ignores priority does not show this.
 - **On a first visit that tile waits until the viewer's code is here**
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
