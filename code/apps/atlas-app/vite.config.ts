@@ -15,6 +15,7 @@ import {
   withPolicyMeta,
 } from "./src/lib/contentSecurityPolicy";
 import { earlyBasemapScript } from "./src/lib/earlyBasemapScript";
+import { styleSpecModule } from "./src/lib/maplibreStyleSpec";
 
 // AboutDialog (T14) needs version + build hash. Read from atlas-app's
 // package.json and a short git rev at config time (buildHashPlugin puts the
@@ -412,6 +413,48 @@ const maplibreWorkerPlugin = {
   },
 };
 
+// layerStyle.ts needs MapLibre's style validator. The npm package that has it
+// is also inside MapLibre's shared module, so it shipped twice: 29 KB gzip in
+// the boot of both routes. This gives layerStyle.ts the copy in MapLibre.
+//
+// The build takes MapLibre from its -dev files for that. They have the same
+// source as the others and no debug code; the difference is that they are not
+// minified, which our own build does, and that their exports can be found by
+// name. The page, the shared module and the worker must all be -dev files, or
+// the shared module ships twice.
+//
+// Build only: the dev server and the unit tests use the npm package.
+// maplibreStyleSpec.test.ts compares the two copies. Without this plugin in the
+// list below, the build works and ships the two copies again.
+const MAPLIBRE_STYLE_SPEC = "\0atlasdraw:maplibre-style-spec";
+const MAPLIBRE_DEV_FILES: Record<string, string> = {
+  "maplibre-gl": "maplibre-gl/dist/maplibre-gl-dev.mjs",
+  [MAPLIBRE_WORKER]: "maplibre-gl/dist/maplibre-gl-worker-dev.mjs",
+};
+const maplibreStyleSpecPlugin = {
+  name: "atlasdraw-maplibre-style-spec",
+  apply: "build" as const,
+  enforce: "pre" as const,
+  // Before Rollup resolves a -dev file, so a missing one gets our message.
+  buildStart() {
+    styleSpecModule();
+  },
+  resolveId(
+    this: { resolve: (id: string, importer?: string) => Promise<unknown> },
+    source: string,
+    importer?: string,
+  ) {
+    if (source === "@maplibre/maplibre-gl-style-spec") {
+      return MAPLIBRE_STYLE_SPEC;
+    }
+    const devFile = MAPLIBRE_DEV_FILES[source];
+    return devFile ? this.resolve(devFile, importer) : null;
+  },
+  load(id: string) {
+    return id === MAPLIBRE_STYLE_SPEC ? styleSpecModule() : null;
+  },
+};
+
 // ExportDialog fetches the PDF writer's chunk before it imports it, so it needs
 // the chunk's URL. Not emitFile, as for the worker above: that makes the writer
 // an entry, and Rollup then splits the boot chunks, 2 KB gzip more for every
@@ -521,11 +564,14 @@ const stableChunks = (() => {
     ) {
       return "vendor";
     }
-    if (id.endsWith("/maplibre-gl/dist/maplibre-gl.mjs")) {
+    if (/\/maplibre-gl\/dist\/maplibre-gl(-dev)?\.mjs$/.test(id)) {
       return "maplibre";
     }
     // Not with the one above: MapLibre's worker imports this one alone.
-    if (id.endsWith("/maplibre-gl/dist/maplibre-gl-shared.mjs")) {
+    if (
+      /\/maplibre-gl\/dist\/maplibre-gl-shared(-dev)?\.mjs$/.test(id) ||
+      id === MAPLIBRE_STYLE_SPEC
+    ) {
       return MAPLIBRE_SHARED;
     }
     base ??= importsOf(ENTRY_MODULES);
@@ -572,6 +618,7 @@ export default defineConfig({
     pmtilesNotFoundPlugin,
     pmtilesTreeShakePlugin,
     maplibreWorkerPlugin,
+    maplibreStyleSpecPlugin,
     pdfWriterUrlPlugin,
     copyPublicAssetsPlugin,
     buildHashPlugin,
