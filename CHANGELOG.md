@@ -26,6 +26,7 @@ Atlasdraw is now a static app. The link is the map
 
 - A new visit draws in the style you chose last: colors, fill, line and text
   size. Opacity starts at 100% again.
+- A PDF starts with the page size and the orientation of the last one you made.
 - In a shared map: a key of the colors and dot sizes, "Show where I am",
   "Show the whole map", and a choice of units on the scale bar.
 - "Copy position" on a pin's card.

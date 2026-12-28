@@ -37,6 +37,8 @@ beforeEach(() => {});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // A PDF export keeps its paper in this browser.
+  localStorage.clear();
 });
 
 /**
@@ -311,6 +313,85 @@ describe("ExportDialog — PDF", () => {
     expect(
       (screen.getByTestId("export-pdf-title-input") as HTMLInputElement).value,
     ).toBe("Bidar ward survey");
+  });
+});
+
+describe("ExportDialog — the paper of the last PDF", () => {
+  const list = (id: string) => screen.getByTestId(id) as HTMLSelectElement;
+  const paper = () => [
+    list("export-pdf-page-size").value,
+    list("export-pdf-orientation").value,
+  ];
+  const choose = (pageSize: string, orientation: string) => {
+    fireEvent.change(list("export-pdf-page-size"), {
+      target: { value: pageSize },
+    });
+    fireEvent.change(list("export-pdf-orientation"), {
+      target: { value: orientation },
+    });
+  };
+  const pressExport = () =>
+    fireEvent.click(screen.getByTestId("export-dialog-export"));
+  /** Close the dialog and open it again, as the next print does. */
+  const reopen = () => {
+    cleanup();
+    renderDialog({ initialFormat: "pdf" });
+  };
+
+  it("is there at the next opening; the title is the map's own", async () => {
+    currentDocument().dispatch({ type: "rename-document", title: "Old name" });
+    captureDownloads();
+    const props = renderDialog({ initialFormat: "pdf" });
+    choose("a4", "portrait");
+    pressExport();
+    await waitFor(() => expect(props.onCloseRequest).toHaveBeenCalled());
+
+    currentDocument().dispatch({ type: "rename-document", title: "New name" });
+    reopen();
+    expect(paper()).toEqual(["a4", "portrait"]);
+    expect(
+      (screen.getByTestId("export-pdf-title-input") as HTMLInputElement).value,
+    ).toBe("New name");
+  });
+
+  it("is not a paper that was chosen and cancelled, or whose PDF failed", async () => {
+    captureDownloads();
+    const first = renderDialog({ initialFormat: "pdf" });
+    choose("tabloid", "portrait");
+    pressExport();
+    await waitFor(() => expect(first.onCloseRequest).toHaveBeenCalled());
+
+    reopen();
+    choose("a4", "landscape");
+    reopen();
+    expect(paper()).toEqual(["tabloid", "portrait"]);
+
+    cleanup();
+    renderDialog({ initialFormat: "pdf", captureView: () => null });
+    choose("a4", "landscape");
+    pressExport();
+    await screen.findByTestId("export-pdf-error");
+    reopen();
+    expect(paper()).toEqual(["tabloid", "portrait"]);
+  });
+
+  it("still makes the PDF when the browser refuses to store", async () => {
+    const downloads = captureDownloads();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    const props = renderDialog({ initialFormat: "pdf" });
+    expect(paper()).toEqual(["letter", "landscape"]);
+    pressExport();
+    await waitFor(() => expect(props.onCloseRequest).toHaveBeenCalled());
+    expect(downloads.names).toHaveLength(1);
+    expect(setItem).toHaveBeenCalled();
+    expect(screen.queryByTestId("export-pdf-error")).toBeNull();
   });
 });
 
