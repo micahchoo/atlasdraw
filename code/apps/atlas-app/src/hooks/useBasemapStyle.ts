@@ -11,8 +11,10 @@ import {
   registerPmtilesProtocol,
   resolveStyle,
   BasemapRemoteGatedError,
+  getBasemap,
 } from "@atlasdraw/basemap";
 
+import { NO_MAP, NO_STREETS } from "../components/MapNotes";
 import { getAppConfig } from "../config/app-config";
 import { askAgain, askAgainForTiles } from "../lib/askAgain";
 import { tileIndex } from "../lib/keptTileIndex";
@@ -153,8 +155,12 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
  * `onDrawn` is called when the map has first drawn the basemap, or has none to
  * draw. It is not called while tiles do not answer. Pass a stable function.
  *
- * Returns true while the bundled map stands in for the chosen one, because the
- * chosen one's tile index does not come. It waits for a second try to fail, so
+ * Returns the note for MapNotes, or null when there is nothing to say.
+ *
+ * NO_MAP: the style's own file did not come, so nothing new is drawn.
+ *
+ * NO_STREETS: the bundled map stands in for the chosen one, because the chosen
+ * one's tile index does not come. It waits for a second try to fail, so
  * a slow line shows no message that goes away at once. Tiles that fail after
  * the index came do not count. When the index is a kept one and no tile of it
  * came, the host is asked for the index, and that answer counts.
@@ -164,8 +170,8 @@ export function useBasemapStyle(
   activeBasemapId: string,
   allowRemote: boolean,
   onDrawn?: () => void,
-): boolean {
-  const [isFallback, setIsFallback] = useState(false);
+): string | null {
+  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     if (!map) {
       return;
@@ -256,6 +262,10 @@ export function useBasemapStyle(
           `[basemap] Failed to apply style '${activeBasemapId}':`,
           err,
         );
+        // A reload does not help a basemap that this build does not know.
+        if (!cancelled && !hasStreets && getBasemap(activeBasemapId)) {
+          setNote(NO_MAP);
+        }
         return;
       }
       if (cancelled) {
@@ -271,6 +281,8 @@ export function useBasemapStyle(
         const stopKept = onTileEnd(map, kept, (end) => {
           if (end === "came") {
             hasStreets = true;
+            // The bundled map did not come either, and then the network did.
+            setNote(null);
             return;
           }
           isGone ||= end === "gone";
@@ -294,12 +306,12 @@ export function useBasemapStyle(
             // Not on the map's "idle": a data layer whose host hangs too
             // would hold the message back.
             if (!filled && !cancelled) {
-              setIsFallback(true);
+              setNote(NO_STREETS);
             }
             return !!filled;
           },
           () => {
-            setIsFallback(false);
+            setNote(null);
             draw(filled!);
           },
         );
@@ -325,12 +337,12 @@ export function useBasemapStyle(
     return () => {
       cancelled = true;
       stopAsking();
-      setIsFallback(false);
+      setNote(null);
       if (onDrawn) {
         map.off("idle", onDrawn);
       }
     };
   }, [map, activeBasemapId, allowRemote, onDrawn]);
 
-  return isFallback;
+  return note;
 }

@@ -80,7 +80,7 @@ import { FeaturePopup } from "./FeaturePopup";
 import { GeoSearchControl } from "./GeoSearchControl";
 import { LayerPanel } from "./LayerPanel";
 import { MapCompass } from "./MapCompass";
-import { MapNotes, NO_STREETS } from "./MapNotes";
+import { MapNotes } from "./MapNotes";
 import { MeasureLayer } from "./MeasureLayer";
 import { MeasureToolButton } from "./MeasureToolButton";
 import { PinToolButton } from "./PinToolButton";
@@ -242,7 +242,7 @@ export function MapEditor({ open }: MapEditorProps) {
   // is on a remote basemap (state/persistenceState.ts#settled).
   const settled = useStore(session.persistence, (s) => s.settled);
   const basemap = useDocument((s) => s.basemap);
-  const streetsMissing = useBasemapStyle(
+  const mapNote = useBasemapStyle(
     settled ? map : null,
     basemap,
     getAppConfig().allowRemoteBasemaps,
@@ -463,7 +463,7 @@ export function MapEditor({ open }: MapEditorProps) {
             {/* Always mounted: it is the one mouse gesture that turns the map. */}
             <MapCompass map={map} rotation={rotation} />
             {sheetIsClear && <WhereIAmButton />}
-            <MapNotes notes={[streetsMissing ? NO_STREETS : null]} />
+            <MapNotes notes={[mapNote]} />
             {/* After the compass, which would paint over its words. */}
             <FeaturePopup
               popup={popup.popup}

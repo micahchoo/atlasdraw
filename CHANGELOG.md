@@ -137,6 +137,9 @@ Atlasdraw is now a static app. The link is the map
 - When the street map's host does not answer, and the bundled map without
   streets is drawn in its place, the editor, the shared view and the embed say
   so until the streets are back. Before, a reader saw a drawing on plain grey.
+- When the file of a basemap itself did not load, the map stayed empty with no
+  word about it. Now the editor, the shared view and the embed say so, and to
+  reload the page.
 - The shared view and the embed say when a part of the map was left out. A
   photo or an image that did not come with the map counts too.
 - A map link pasted into a tab that already shows Atlasdraw did nothing. Now the
