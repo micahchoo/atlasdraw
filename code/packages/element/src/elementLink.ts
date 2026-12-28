@@ -79,18 +79,6 @@ export const canCreateLinkFromElements = (
   return false;
 };
 
-export const isElementLink = (url: string) => {
-  try {
-    const _url = new URL(url);
-    return (
-      _url.searchParams.has(ELEMENT_LINK_KEY) &&
-      _url.host === window.location.host
-    );
-  } catch (error) {
-    return false;
-  }
-};
-
 export const parseElementLinkFromURL = (url: string) => {
   try {
     const { searchParams } = new URL(url);

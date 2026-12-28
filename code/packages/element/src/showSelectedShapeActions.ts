@@ -1,6 +1,6 @@
 import type { UIAppState } from "@atlasdraw/excalidraw/types";
 
-import { getSelectedElements } from "./selection";
+import { getSelectedElements } from "./selectedElements";
 
 import type { NonDeletedExcalidrawElement } from "./types";
 

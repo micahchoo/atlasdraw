@@ -4,9 +4,9 @@ import type { AppState } from "@atlasdraw/excalidraw/types";
 import type { GlobalPoint } from "@atlasdraw/math";
 
 import { isFrameLikeElement, isTextElement } from "./typeChecks";
-import { getElementsInGroup } from "./groups";
+import { getElementsInGroup } from "./groupMembers";
 import { syncMovedIndices } from "./fractionalIndex";
-import { getSelectedElements } from "./selection";
+import { getSelectedElements } from "./selectedElements";
 import { getBoundTextElement, getContainerElement } from "./textElement";
 import { getHoveredElementForBinding } from "./collision";
 

@@ -70,9 +70,13 @@ const KB = 1024;
 // Lowered 2026-12-27: the schemas are zod/mini, not zod (17 KB in both).
 // Editor 916 KB to 899 KB, viewer 579 KB to 562 KB. The margins are about
 // 5 KB, so zod fails if it comes back.
+// Lowered 2026-12-27: the viewer has no arrow editor, history or selection code
+// (31 KB), and both routes have one copy of MapLibre's style validator (29 KB).
+// Editor 903 KB to 874 KB, viewer 567 KB to 506 KB. One import of the editing
+// code costs about 20 KB, so either part fails if it comes back.
 const BUDGETS: Record<string, number> = {
-  editor: 905 * KB,
-  viewer: 567 * KB,
+  editor: 879 * KB,
+  viewer: 512 * KB,
   // Measured 2026-12-25: 17 KB. With every parser inside it was 132 KB.
   "import worker": 25 * KB,
 };
