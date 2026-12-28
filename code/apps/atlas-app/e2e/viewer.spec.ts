@@ -91,6 +91,29 @@ test("a share link shows the map, the drawing and the map's title", async ({
   expect(box!.height).toBeLessThan(RECT.y1 - RECT.y0 + 8);
 });
 
+test("a share link opens after a chat changed its colon or its end", async ({
+  page,
+}) => {
+  const url = await shareRectangle(page);
+  const link = url.slice(url.indexOf("/m#"));
+  // A browser refuses the added characters; Node's decoder skips them.
+  for (const changed of [
+    `${link}.`,
+    `${link}&fbclid=IwAR0x`,
+    link.replace("#v3:", "#v3%3A"),
+  ]) {
+    const viewer = await page.context().newPage();
+    await viewer.goto(changed);
+    await expect(viewer.getByTestId("viewer-head")).toContainText(
+      "Untitled map",
+    );
+    await expect(
+      viewer.locator("canvas.excalidraw__canvas.static"),
+    ).toHaveCount(1, { timeout: 15_000 });
+    await viewer.close();
+  }
+});
+
 /** Put a frame with a name, an image in its corner, and Chinese text on the map. */
 async function drawFrameImageAndText(page: Page): Promise<void> {
   await page.evaluate(() => {

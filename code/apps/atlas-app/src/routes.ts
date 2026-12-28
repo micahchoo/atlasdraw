@@ -34,9 +34,15 @@ export function appBase(): string {
   return normalizeBase(import.meta.env.BASE_URL ?? "/");
 }
 
-/** Any form number: loadShareDocument.ts says when a form is too new. */
+/**
+ * The map at the start of a fragment. A chat can write the colon as `%3A`, or
+ * take the text after a link into it, so the map ends at the first character
+ * that no form holds. Any form number: loadShareDocument.ts says when a form
+ * is too new.
+ */
 function sharedMap(fragment: string): SharedMap | null {
-  return /^v[1-9]\d*:/.test(fragment) ? fragment : null;
+  const link = /^(v[1-9]\d*)(?::|%3[Aa])([\w+/=-]*)/.exec(fragment);
+  return link && `${link[1]}:${link[2]}`;
 }
 
 /** What a location opens. `base` is the build's base path. */

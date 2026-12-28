@@ -210,6 +210,9 @@ Atlasdraw is now a static app. The link is the map
 - A second unnamed map had one name in the head bar and another in My maps. A
   new map takes a free name now, and a double-click on "New map" makes one map.
 - An arrow with words on it disappeared when you zoomed in on it.
+- A shared link that a chat app changed, with `%3A` for its colon or with a full
+  stop, a bracket or a tracking tag at its end, was called damaged. Now the map
+  opens.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.
 - A shapefile with no .cpg file lost each letter with an accent, for example in
