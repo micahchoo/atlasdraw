@@ -6,6 +6,10 @@ paths:
   - code/apps/atlas-app/src/hooks/useBasemapStyle.ts
   - code/apps/atlas-app/src/lib/askAgain.ts
   - code/apps/atlas-app/src/lib/warmBasemap.ts
+  - code/apps/atlas-app/src/lib/firstView.ts
+  - code/apps/atlas-app/src/lib/fitMapToContent.ts
+  - code/apps/atlas-app/src/lib/fitRoom.ts
+  - code/apps/atlas-app/src/lib/titleReach.ts
   - code/apps/atlas-app/src/lib/keptTileIndex.ts
   - code/apps/atlas-app/src/hooks/useGeocoderSearch.ts
   - code/apps/atlas-app/src/lib/earlyBasemapScript.ts
@@ -155,8 +159,8 @@ map drew roads and water and no name, and only the console said why.
   again, or a slow phone never gets a big tile. The bytes of an early tile
   count too, from the moment the map takes it over. The bundled `pmtiles://`
   source has no such limit.
-- **A shared map at zoom 16 or more has one tile on its way before MapLibre
-  runs** (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
+- **A shared map has one tile on its way before MapLibre runs**
+  (`early-tile.ts`, called by `warmBasemap.ts`). The build compiles
   `warmBasemap.ts` to an inline script in `index.html`
   (`lib/earlyBasemapScript.ts`), so it runs before the entry script is here.
   `shared-tiles.ts`, in the map's code, takes the tile over. The two are
@@ -171,15 +175,19 @@ map drew roads and water and no name, and only the console said why.
   at 1.6 Mbit/s. A lab server that ignores priority does not show this.
 - **A wrong early tile is not free.** The tiles that the map needs come after it:
   at 1.6 Mbit/s the streets were up to 2.6 s late, on a phone that must zoom out
-  to show pins far apart. So `warmBasemap.ts#showsDeepTile` reads the elements in
-  the start of the link and asks for no tile when this screen needs a view below
-  zoom 14.5. It repeats the field names of `packLink` and the margins of
-  `fitMapToContent.ts`, because the inline script must stay small: change them
-  together. Not for `view=saved`, which never fits. Known limits: it does not see
-  data layers, or elements past the start of the link, and it counts hidden ones.
-  A view between zoom 14 and 14.5 still uses zoom-14 tiles but gets no early one:
-  its streets came about 1.4 s later at 1.6 Mbit/s. That half level is room for
-  the titles of pins, and a wrong guess costs more.
+  to show pins far apart. So `firstView.ts` works out the view that the map opens
+  on, and `warmBasemap.ts#viewToAsk` asks for nothing when the start of the link
+  does not say enough: a link cut in its shapes or its data layers, a turned
+  shape, a map with its own `world`. A map saved at zoom 16 or closer is the
+  exception: it gets the tile of its saved view, but not when the part that
+  was read already needs a view below zoom 14.
+  `firstView.ts` is a second, short copy of the rules in `fitMapToContent.ts`,
+  `useEmbedCamera.ts`, `embed.ts#contentBox` and `pinPlaces.ts`, and it reads
+  the field names of `packLink`. To put that code itself in the page costs twice
+  as much as the copy. A change of the fit must change the copy too:
+  `firstView.test.ts` runs both on the same links and compares the tiles. The
+  margins (`fitRoom.ts`) and the width of a title (`titleReach.ts`) are shared.
+  Known limit: it leaves no room for the words of a small note at the edge.
 - **On a first visit that tile waits until the viewer's code is here**
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
