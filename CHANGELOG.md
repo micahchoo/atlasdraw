@@ -87,6 +87,8 @@ Atlasdraw is now a static app. The link is the map
 - A new map opens on the whole world.
 - A shared map fills the width of a phone.
 - A shared map downloads 46 KB less before it starts.
+- On a first visit, the editor and a shared map start sooner when the server is
+  slow to send each file: the page asks at once for the code it needs to start.
 - "Reset north" turns the map back in 0.3 seconds. It took 1 second, and drawing
   is off until the turn ends.
 - The map on the screen has its true colors. A tint made it differ from the

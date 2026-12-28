@@ -16,6 +16,7 @@ import {
 } from "./src/lib/contentSecurityPolicy";
 import { earlyBasemapScript } from "./src/lib/earlyBasemapScript";
 import { styleSpecModule } from "./src/lib/maplibreStyleSpec";
+import { preloadRouteCodeScript } from "./src/lib/preloadRouteCodeScript";
 
 // AboutDialog (T14) needs version + build hash. Read from atlas-app's
 // package.json and a short git rev at config time (buildHashPlugin puts the
@@ -243,9 +244,9 @@ const buildHashPlugin = {
 // The script that asks for a shared map's streets and shows its title before
 // the entry script is here, in place of the comment in index.html. The dev
 // server has it too. It comes before cspPlugin, which allows each inline script
-// by its hash. In a build the tile request waits for the chunk that arrives
-// last, MapLibre's shared module: the page does not name it, so the browser
-// finds it last.
+// by its hash. In a build the tile request waits for the last big chunk of the
+// viewer, MapLibre's shared module: preloadRoutesPlugin asks for it after the
+// other big ones.
 const MAPLIBRE_SHARED = "maplibre-gl-shared";
 const EARLY_BASEMAP_MARK = /<!-- early-basemap:[\s\S]*?-->/;
 const earlyBasemapPlugin = (() => {
@@ -322,23 +323,30 @@ const cspPlugin = (() => {
   };
 })();
 
-// Both route roots import the same three chunks, about 310 KB gzip, that the
-// browser would otherwise find only after the entry has loaded and run. Name
-// them in the page. Vite itself names the chunks that the entry imports. The
-// editor's own chunk, about 200 KB, is not named: a reader of a shared map
-// never needs it. Rollup picks the chunks' names, so read them from the bundle.
-const preloadSharedPlugin = (() => {
-  let base = BASE;
+// The browser would find the code of a route only after the entry has loaded and
+// run, about 780 KB gzip for the editor. Name it in the page. Vite itself names
+// the chunks that the entry imports.
+//
+// - The three chunks that both route roots import, about 240 KB gzip, are tags.
+// - An inline script names the rest for the route that the URL opens: a reader
+//   of a shared map never needs the editor. It comes before cspPlugin, which
+//   allows each inline script by its hash.
+//
+// Not MapLibre's worker or the default map style, which the map asks for later:
+// with them in the page, WebKit showed the streets up to 1.6 s later on a slow
+// line. Rollup picks the chunks' names, so read them from the bundle.
+const preloadRoutesPlugin = (() => {
+  let config: ResolvedConfig;
   return {
-    name: "atlasdraw-preload-shared",
+    name: "atlasdraw-preload-routes",
     apply: "build" as const,
-    // Vite adds the slash that BASE_PATH=/maps lacks.
-    configResolved(config: { base: string }) {
-      base = config.base;
+    // Not BASE: Vite adds the slash that BASE_PATH=/maps lacks.
+    configResolved(resolved: ResolvedConfig) {
+      config = resolved;
     },
     transformIndexHtml: {
       order: "post" as const,
-      handler(html: string, { bundle }: IndexHtmlTransformContext) {
+      async handler(html: string, { bundle }: IndexHtmlTransformContext) {
         const chunks = Object.values(bundle ?? {}).filter(
           (c) => c.type === "chunk",
         );
@@ -353,27 +361,59 @@ const preloadSharedPlugin = (() => {
           }
           return roots[0];
         });
-        const shared = chunks.filter(
-          (c) =>
-            !c.isEntry &&
-            !html.includes(c.fileName) &&
-            editor.imports.includes(c.fileName) &&
-            viewer.imports.includes(c.fileName),
+        const filesOf = (of: Rollup.OutputChunk[]) =>
+          of
+            .flatMap((c) => [
+              ...(c.viteMetadata?.importedCss ?? []),
+              c.fileName,
+            ])
+            .filter((file) => !html.includes(file));
+        const shared = filesOf(
+          chunks.filter(
+            (c) =>
+              !c.isEntry &&
+              editor.imports.includes(c.fileName) &&
+              viewer.imports.includes(c.fileName),
+          ),
         );
         if (shared.length === 0) {
           throw new Error("The route roots share no chunk to preload");
         }
-        const tag = (attrs: Record<string, string | boolean>) => ({
-          tag: "link",
-          attrs: { ...attrs, crossorigin: true },
-          injectTo: "head" as const,
+        // The root and what it imports statically, without what has a tag.
+        const ownCode = (root: Rollup.OutputChunk) => {
+          const all = new Set([root]);
+          // A Set also visits what is added while it is walked.
+          for (const chunk of all) {
+            chunks
+              .filter((c) => chunk.imports.includes(c.fileName))
+              .forEach((c) => all.add(c));
+          }
+          return filesOf([...all])
+            .filter((file) => !shared.includes(file))
+            .map((file) => config.base + file);
+        };
+        const script = await preloadRouteCodeScript({
+          env: config.env,
+          base: config.base,
+          target: config.build.target || undefined,
+          code: { editor: ownCode(editor), viewer: ownCode(viewer) },
         });
-        return shared.flatMap((c) => [
-          ...[...(c.viteMetadata?.importedCss ?? [])].map((css) =>
-            tag({ rel: "preload", as: "style", href: base + css }),
-          ),
-          tag({ rel: "modulepreload", href: base + c.fileName }),
-        ]);
+        return [
+          ...shared.map((file) => ({
+            tag: "link",
+            attrs: {
+              ...(file.endsWith(".css")
+                ? { rel: "preload", as: "style" }
+                : { rel: "modulepreload" }),
+              href: config.base + file,
+              crossorigin: true,
+            },
+            injectTo: "head" as const,
+          })),
+          // Last: it waits for the style sheets before it, and the browser
+          // then finds the tags after it late.
+          { tag: "script", children: script, injectTo: "head" as const },
+        ];
       },
     },
   };
@@ -624,8 +664,8 @@ export default defineConfig({
     copyPublicAssetsPlugin,
     buildHashPlugin,
     earlyBasemapPlugin,
+    preloadRoutesPlugin,
     cspPlugin,
-    preloadSharedPlugin,
     stableEnginePlugin,
     routePagesPlugin,
     precompressPlugin,
