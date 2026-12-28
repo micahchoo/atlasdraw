@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.18.0",
   "type": "module",
+  "sideEffects": false,
   "types": "./dist/types/element/src/index.d.ts",
   "main": "./dist/prod/index.js",
   "module": "./dist/prod/index.js",

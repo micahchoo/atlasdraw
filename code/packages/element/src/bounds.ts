@@ -37,7 +37,11 @@ import type { Mutable } from "@atlasdraw/common/utility-types";
 import { styleUnit } from "./atlasStyleUnit";
 import { generateRoughOptions } from "./shape";
 import { ShapeCache } from "./shape";
-import { LinearElementEditor } from "./linearElementEditor";
+import {
+  linearBoundTextPosition,
+  getMinMaxXYWithBoundText,
+  linearElementAbsoluteCoords,
+} from "./linearElementGeometry";
 import { getBoundTextElement, getContainerElement } from "./textElement";
 import {
   isArrowElement,
@@ -256,17 +260,13 @@ export const getElementAbsoluteCoords = (
   if (isFreeDrawElement(element)) {
     return getFreeDrawElementAbsoluteCoords(element);
   } else if (isLinearElement(element)) {
-    return LinearElementEditor.getElementAbsoluteCoords(
-      element,
-      elementsMap,
-      includeBoundText,
-    );
+    return linearElementAbsoluteCoords(element, elementsMap, includeBoundText);
   } else if (isTextElement(element)) {
     const container = elementsMap
       ? getContainerElement(element, elementsMap)
       : null;
     if (isArrowElement(container)) {
-      const { x, y } = LinearElementEditor.getBoundTextElementPosition(
+      const { x, y } = linearBoundTextPosition(
         container,
         element as ExcalidrawTextElementWithContainer,
         elementsMap,
@@ -954,7 +954,7 @@ const getLinearElementRotatedBounds = (
 
     let coords: Bounds = [x, y, x, y];
     if (boundTextElement) {
-      const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
+      const coordsWithBoundText = getMinMaxXYWithBoundText(
         element,
         elementsMap,
         [x, y, x, y],
@@ -983,7 +983,7 @@ const getLinearElementRotatedBounds = (
   const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
   let coords: Bounds = [res[0], res[1], res[2], res[3]];
   if (boundTextElement) {
-    const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
+    const coordsWithBoundText = getMinMaxXYWithBoundText(
       element,
       elementsMap,
       coords,

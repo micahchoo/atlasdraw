@@ -33,7 +33,7 @@ import {
 import { newTextElement } from "@atlasdraw/element";
 import { isTextElement, isFrameLikeElement } from "@atlasdraw/element";
 
-import { getDefaultFrameName } from "@atlasdraw/element/frame";
+import { getDefaultFrameName } from "@atlasdraw/element/frameClip";
 
 import type {
   ExcalidrawFrameLikeElement,

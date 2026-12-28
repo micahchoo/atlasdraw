@@ -10,7 +10,7 @@ import type { Mutable } from "@atlasdraw/common/utility-types";
 
 import { ShapeCache } from "./shape";
 
-import { updateElbowArrowPoints } from "./elbowArrow";
+import type { updateElbowArrowPoints } from "./elbowArrow";
 
 import { isElbowArrow } from "./typeChecks";
 
@@ -20,6 +20,18 @@ import type {
   ExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "./types";
+
+let routeElbowArrow: typeof updateElbowArrowPoints = () => {
+  throw new Error("No elbow arrow router: call setElbowArrowRouter first");
+};
+
+/**
+ * The editor (`App.tsx`) sets the router. The viewer only draws elbow arrows and
+ * never moves one, so it does not download the router.
+ */
+export const setElbowArrowRouter = (route: typeof updateElbowArrowPoints) => {
+  routeElbowArrow = route;
+};
 
 export type ElementUpdate<TElement extends ExcalidrawElement> = Omit<
   Partial<TElement>,
@@ -59,7 +71,7 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     updates = {
       ...updates,
       angle: 0 as Radians,
-      ...updateElbowArrowPoints(
+      ...routeElbowArrow(
         {
           ...element,
           x: updates.x || element.x,
