@@ -177,6 +177,9 @@ map drew roads and water and no name, and only the console said why.
   `fitMapToContent.ts`, because the inline script must stay small: change them
   together. Not for `view=saved`, which never fits. Known limits: it does not see
   data layers, or elements past the start of the link, and it counts hidden ones.
+  A view between zoom 14 and 14.5 still uses zoom-14 tiles but gets no early one:
+  its streets came about 1.4 s later at 1.6 Mbit/s. That half level is room for
+  the titles of pins, and a wrong guess costs more.
 - **On a first visit that tile waits until the viewer's code is here**
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
