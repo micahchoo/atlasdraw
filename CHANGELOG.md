@@ -120,7 +120,7 @@ Atlasdraw is now a static app. The link is the map
   draw first, and the icons follow.
 - A map that lost the network stayed blank until you moved it far away or loaded
   the page again. Now it asks again by itself, and draws when the network is
-  back.
+  back. It asks at once when you come back to the page.
 - A shape moved with the arrow keys was not saved, and it was back in its old
   place after a reload. Now each press, or each held key, is saved and is one
   step to undo.

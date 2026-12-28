@@ -68,6 +68,9 @@ map drew roads and water and no name, and only the console said why.
   that the reader still sees: `refreshTiles` against a host that hangs turned
   a readable map blank. Name the tiles in `refreshTiles`; without names a
   failed tile stays blank.
+  The pause between two tries grows to 60 s. "online" and a return to the page
+  (`visibilitychange`) end it early, with the same one HEAD request. Keep both:
+  a weak network often sends no "online".
   A self-hosted tile host must answer HEAD, also across origins (CORS): only
   2xx or 404 counts, so a host that allows only GET never gets its failed
   tiles loaded again.
