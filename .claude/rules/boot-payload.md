@@ -4,6 +4,8 @@ paths:
   - code/apps/atlas-app/src/lib/importPipeline.ts
   - code/apps/atlas-app/src/lib/importClient.ts
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
+  - code/apps/atlas-app/src/lib/maplibreStyleSpec.ts
+  - code/apps/atlas-app/src/lib/layerStyle.ts
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/apps/atlas-app/src/components/AboutDialog.tsx
@@ -41,7 +43,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
-budget (`scripts/check-boot-size.ts`). Eighteen things hold the numbers down or the map
+budget (`scripts/check-boot-size.ts`). Nineteen things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -123,6 +125,16 @@ up. Each fails silently.
   check. The dev server still uses Vite's `?worker&url`, so only the
   production e2e runs the worker that ships. A chunk the worker imports runs
   without a `document`: put no page code in `maplibre-gl-shared`.
+- **The build takes MapLibre from its `-dev` files, and the style validator
+  from inside MapLibre** (`maplibreStyleSpecPlugin` in `vite.config.ts`,
+  `lib/maplibreStyleSpec.ts`). The npm package
+  `@maplibre/maplibre-gl-style-spec` is also in MapLibre's shared module, so it
+  shipped twice: 29 KB gzip in both boots. The `-dev` files have the same
+  source, not minified, and their export names can be read. To use one more
+  function of the npm package in the app, add it to `FUNCTIONS`; until then the
+  build says that it is not exported. If a MapLibre upgrade renames a function,
+  the build stops and says what to do. The dev server and the unit tests use
+  the npm package; `maplibreStyleSpec.test.ts` compares the two copies.
 - **The PDF writer (pdf-lib, 211 KB gzip) starts to download when the PDF
   pane opens**, as a `fetch` that only fills the HTTP cache; the `import()`
   stays at the press. Do not import it early: Chromium keeps a failed import
