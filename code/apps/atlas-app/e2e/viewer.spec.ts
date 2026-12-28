@@ -366,56 +366,69 @@ test("Open in Atlasdraw opens a copy of the shared map in the editor", async ({
   await visitor.close();
 });
 
-test("a share link at street zoom, opened again, asks for its street tile before its scripts arrive, and once", async ({
-  page,
-}) => {
-  await openEditor(page);
-  await page.evaluate(() =>
-    (
-      window as unknown as {
-        __atlasdraw__: { map: { jumpTo: (o: object) => void } };
-      }
-    ).__atlasdraw__.map.jumpTo({ center: [-9.1468, 38.7062], zoom: 17 }),
-  );
-  await drawRectangle(page, RECT);
-  const url = await shareLink(page);
+for (const { place, zoom, tile, shown } of [
+  { place: "a street", zoom: 17, tile: "/planet/14/7775/6278.pbf", shown: 1 },
+  // The rectangle is a dot at this zoom, so the map opens on the saved view.
+  { place: "a town", zoom: 12.6, tile: "/planet/12/1943/1569.pbf", shown: 4 },
+]) {
+  test(`a share link to ${place}, opened again, asks for the tile in its middle before its scripts arrive, and once`, async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const jumpTo = (to: number) =>
+      page.evaluate(
+        (z) =>
+          (
+            window as unknown as {
+              __atlasdraw__: { map: { jumpTo: (o: object) => void } };
+            }
+          ).__atlasdraw__.map.jumpTo({ center: [-9.1468, 38.7062], zoom: z }),
+        to,
+      );
+    await jumpTo(17);
+    await drawRectangle(page, RECT);
+    await jumpTo(zoom);
+    const url = await shareLink(page);
 
-  const viewer = await page.context().newPage();
-  const tiles: string[] = [];
-  await viewer.route("https://tiles.openfreemap.org/planet", (route) =>
-    route.fulfill({
-      json: {
-        tilejson: "3.0.0",
-        tiles: ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"],
-        maxzoom: 14,
-      },
-    }),
-  );
-  await viewer.route(/\/planet\/.*\.pbf$/, (route) => {
-    tiles.push(new URL(route.request().url()).pathname);
-    return route.fulfill({ status: 200, body: "" });
-  });
-  const link = url.slice(url.indexOf("/m#"));
-  // The first visit keeps the tile index, and its tile waits for the code.
-  await viewer.goto(link);
-  await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
-  await viewer.goto("about:blank");
-  tiles.length = 0;
+    const viewer = await page.context().newPage();
+    const tiles: string[] = [];
+    await viewer.route("https://tiles.openfreemap.org/planet", (route) =>
+      route.fulfill({
+        json: {
+          tilejson: "3.0.0",
+          tiles: ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"],
+          maxzoom: 14,
+        },
+      }),
+    );
+    await viewer.route(/\/planet\/.*\.pbf$/, (route) => {
+      tiles.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ status: 200, body: "" });
+    });
+    const link = url.slice(url.indexOf("/m#"));
+    // The first visit keeps the tile index, and its tile waits for the code.
+    await viewer.goto(link);
+    await expect.poll(() => tiles).toContain(tile);
+    await viewer.goto("about:blank");
+    tiles.length = 0;
 
-  // The entry script waits, so only the page itself can ask.
-  let sendCode!: () => void;
-  const held = new Promise<void>((resolve) => (sendCode = resolve));
-  await viewer.route(ENTRY_SCRIPT, async (route) => {
-    await held;
-    await route.continue();
-  });
-  await viewer.goto(link, { waitUntil: "commit" });
-  await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
+    // The entry script waits, so only the page itself can ask.
+    let sendCode!: () => void;
+    const held = new Promise<void>((resolve) => (sendCode = resolve));
+    await viewer.route(ENTRY_SCRIPT, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await viewer.goto(link, { waitUntil: "commit" });
+    await expect.poll(() => tiles).toEqual([tile]);
 
-  sendCode();
-  await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
-    timeout: 15_000,
+    sendCode();
+    await expect(viewer.locator("canvas.maplibregl-canvas")).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    await viewer.waitForTimeout(1500);
+    // Each tile that this screen shows once, and no other one.
+    expect(tiles).toHaveLength(shown);
+    expect(new Set(tiles).size).toBe(shown);
   });
-  await viewer.waitForTimeout(1500);
-  expect(tiles).toEqual(["/planet/14/7775/6278.pbf"]);
-});
+}

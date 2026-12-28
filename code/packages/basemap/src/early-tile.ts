@@ -35,19 +35,25 @@ export function readTile(
   return new Response(parts).arrayBuffer();
 }
 
+/** A place on the map of the world, from 0 to 1 on each axis. */
+export function worldAt(lng: number, lat: number): [x: number, y: number] {
+  const y = Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI;
+  return [(lng + 180) / 360, (1 - y) / 2];
+}
+
 /** The address of the tile that shows a place, as MapLibre works it out. */
 export function tileAt(
   template: string,
   z: number,
-  lng: number,
-  lat: number,
+  [x, y]: [x: number, y: number],
 ): string {
-  const y = Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI;
-  const at = (part: number) => `${Math.floor(part * 2 ** z)}`;
+  // A view across the date line can have its middle outside 0 to 1. The world
+  // repeats there, and so do its tiles.
+  const at = (part: number) => `${Math.floor(part * 2 ** z) & (2 ** z - 1)}`;
   return template
     .replace("{z}", `${z}`)
-    .replace("{x}", at((lng + 180) / 360))
-    .replace("{y}", at((1 - y) / 2));
+    .replace("{x}", at(x))
+    .replace("{y}", at(y));
 }
 
 /**

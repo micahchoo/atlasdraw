@@ -442,8 +442,9 @@ export async function packLink(
   const names = namesFor(scene);
   // The page reads the title and the basemap from the first bytes of a link
   // before its code is here (warmBasemap.ts in atlas-app), so the title comes
-  // first and what can be long comes after `camera`. It also reads the first
-  // elements: `kind` stays the first field of each.
+  // first and what can be long comes after `camera`. It also reads the
+  // elements and the layers (firstView.ts there), as far as those bytes go:
+  // `kind` stays the first field of each element.
   const packed: Packed = {
     ...(manifest.title === TITLE ? {} : { title: manifest.title }),
     ...(manifest.basemap.id === BASEMAP

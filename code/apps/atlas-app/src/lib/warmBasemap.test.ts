@@ -25,6 +25,8 @@ beforeEach(() => {
   document.documentElement.removeAttribute("style");
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
+  // jsdom has no canvas. The room for titles is in firstView.test.ts.
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 
 afterEach(() => {
@@ -125,8 +127,11 @@ describe("warmBasemap", () => {
     },
   );
 
-  it("asks for no tile when a phone may show another one", async () => {
-    expect(await asked("/m", await lisbonHash(15.9))).toHaveLength(1);
+  it("asks for a coarser tile when the map opens further out", async () => {
+    expect(await asked("/m", await lisbonHash(12.9, undefined, []))).toEqual([
+      "https://tiles.openfreemap.org/planet",
+      `${TILES}/12/1943/1569.pbf`,
+    ]);
   });
 
   describe("on a phone, for a map at zoom 17", () => {
@@ -136,11 +141,19 @@ describe("warmBasemap", () => {
     const TILE = `${TILES}/14/7775/6278.pbf`;
 
     beforeEach(() => {
+      vi.stubGlobal("matchMedia", () => ({ matches: innerWidth < 689 }));
       vi.stubGlobal("innerWidth", 390);
       vi.stubGlobal("innerHeight", 844);
     });
 
-    /** An element whose place and size are in screen pixels at zoom 17. */
+    const LISBON = {
+      x: (-9.1468269 / 180) * 2 ** 30,
+      y:
+        (-Math.asinh(Math.tan((38.7061547 * Math.PI) / 180)) / Math.PI) *
+        2 ** 30,
+    };
+
+    /** An element, in screen pixels at zoom 17 from the middle of the map. */
     const element = (
       type: string,
       x: number,
@@ -149,10 +162,11 @@ describe("warmBasemap", () => {
     ) => ({
       id: `${type}${x},${y}`,
       type,
-      x: x * PX,
-      y: y * PX,
+      x: LISBON.x + x * PX,
+      y: LISBON.y + y * PX,
       width: (width as number) * PX,
       height: (height as number) * PX,
+      angle: 0,
       customData: { atlas: { unit: PX } },
       ...rest,
     });
@@ -167,16 +181,39 @@ describe("warmBasemap", () => {
     const hashOf = (scene: unknown[], files?: Map<string, Blob>) =>
       lisbonHash(17, undefined, scene as AtlasdrawDocument["scene"], files);
 
-    // 350 px of a 390 px screen hold the pins. 2,500 px need 2.8 levels.
-    const FAR = [pin(0, 0), pin(-2500, 100)];
+    // 350 px of a 390 px screen hold the pins. 5,200 px need 3.9 levels, and
+    // the middle is then 2,600 px west of the saved one.
+    const FAR = [pin(0, 0), pin(-5200, 100)];
+    const TILE_OF_FAR = `${TILES}/13/3887/3139.pbf`;
 
     it.each([
-      ["pins far apart", FAR],
-      ["pins far apart from north to south", [pin(0, 0), pin(0, 5000)]],
-      ["a line that goes far", [line([0, 0], [-1300, 9], [-2600, 0])]],
-      ["a wide shape", [element("rectangle", -200, 0, { width: 2500 })]],
-    ])("asks for no tile that the screen does not show: %s", async (_, all) => {
-      expect(await asked("/m", await hashOf(all))).toEqual([INDEX]);
+      ["pins far apart", FAR, "13/3887/3139"],
+      ["from north to south", [pin(0, 0), pin(0, 10_000)], "13/3887/3140"],
+      [
+        "a line that goes far",
+        [line([0, 0], [-2600, 9], [-5200, 0])],
+        "13/3887/3139",
+      ],
+      [
+        "a wide shape",
+        [element("rectangle", -200, 0, { width: 5000 })],
+        "13/3888/3139",
+      ],
+    ])(
+      "asks for the tile of the view that shows all: %s",
+      async (_, all, at) => {
+        const urls = await asked("/m", await hashOf(all));
+        expect(urls).toEqual([INDEX, `${TILES}/${at}.pbf`]);
+      },
+    );
+
+    it.each([
+      ["pins far apart", FAR, []],
+      ["pins close together", [pin(0, 0), pin(600, 300)], [TILE]],
+    ])("with a turned shape it is not sure: %s", async (_, pins, tiles) => {
+      const turned = { ...element("rectangle", 0, 0), angle: 0.4 };
+      const hash = await hashOf([...pins, turned]);
+      expect(await asked("/m", hash)).toEqual([INDEX, ...tiles]);
     });
 
     it.each([
@@ -209,7 +246,7 @@ describe("warmBasemap", () => {
       expect(await asked("/embed", hash, true, "?view=saved")).toContain(TILE);
       fetchMock.mockClear();
       localStorage.clear();
-      expect(await asked("/embed", hash)).toEqual([INDEX]);
+      expect(await asked("/embed", hash)).toEqual([INDEX, TILE_OF_FAR]);
     });
 
     it("asks for the tile on a wide screen that shows the same map", async () => {
@@ -220,7 +257,7 @@ describe("warmBasemap", () => {
     it("sees the pins of a map with a photo, whose link is cut", async () => {
       const hash = await hashOf(FAR, photo());
       expect(hash.length).toBeGreaterThan(200_000);
-      expect(await asked("/m", hash)).toEqual([INDEX]);
+      expect(await asked("/m", hash)).toEqual([INDEX, TILE_OF_FAR]);
     });
 
     it("sees the first pins of a map with too many to read", async () => {
@@ -280,6 +317,56 @@ describe("warmBasemap", () => {
       const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
       expect(await asked("/m", hash)).toEqual([INDEX, TILE]);
     });
+  });
+
+  it.each([
+    ["shapes", "elements"],
+    ["a data layer", "layers"],
+  ])(
+    "asks for no tile when the link is too long to see all %s",
+    async (_, list) => {
+      // Numbers that do not compress. The list ends past the start of the link.
+      const place = (i: number) => (Math.imul(i, 2654435761) % 1e6) / 1e7;
+      const items = Array.from({ length: 4000 }, (_, i) =>
+        list === "elements"
+          ? { kind: "pin", x: place(i) * 1e7, y: place(i + 7) * 1e7 }
+          : { geometry: { coordinates: [place(i), place(i + 7)] } },
+      );
+      const text = JSON.stringify({
+        camera: [-9.1468269, 38.7061547, 12.5],
+        [list]:
+          list === "elements"
+            ? items
+            : [{ kind: "data", visible: true, data: { features: items } }],
+      });
+      const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
+      expect(hash.length).toBeGreaterThan(8_000);
+      expect(await asked("/m", hash)).toHaveLength(1);
+    },
+  );
+
+  it("asks for no tile when the map shows most of the world", async () => {
+    // MapLibre zooms in until the world fills the height of the screen.
+    expect(await asked("/m", await lisbonHash(1.9, undefined, []))).toEqual([
+      "https://tiles.openfreemap.org/planet",
+    ]);
+  });
+
+  it("asks for no tile when a data layer holds a group of shapes", async () => {
+    const place = { type: "Point", coordinates: [20, 40] };
+    const group = { type: "GeometryCollection", geometries: [place] };
+    const text = JSON.stringify({
+      camera: [-9.1468269, 38.7061547, 12.5],
+      layers: [
+        {
+          kind: "data",
+          visible: true,
+          data: { features: [{ geometry: group }] },
+        },
+      ],
+    });
+    const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
+    expect(await asked("/m", hash)).toHaveLength(1);
   });
 
   it("asks for no tile when the map shows another basemap", async () => {

@@ -30,22 +30,16 @@ import {
   readPinDetails,
 } from "../state/pinDetails";
 
+import { TEXT_MAX_WIDTH, TEXT_SIZE, TITLE_X } from "./titleReach";
+
 import type { LayerSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { FeatureCollection, Point } from "geojson";
 
 /** The overlay id of the pins and notes. No layer of a document has it. */
 export const PINS_ID = "atlasdraw:pins";
 
-const TEXT_SIZE = 15;
-/** From the middle of the dot to a title beside it, in text sizes. */
-const TITLE_X = 0.4 + PIN_REACH_PX / TEXT_SIZE;
-/** The same for a title above or below it. */
+/** From the middle of the dot to a title above or below it, in text sizes. */
 const TITLE_Y = 1.2;
-/** A longer title or note goes on a new line, in text sizes. */
-const TEXT_MAX_WIDTH = 12;
-
-/** Between a title and the edge of the first view, in screen pixels. */
-const TITLE_MARGIN = 8;
 
 export interface PinPlace {
   /** The element, so a click on its words finds it. */
@@ -181,27 +175,4 @@ export function pinLayers(font: string[]): LayerSpecification[] {
       paint: { "text-opacity": 0 },
     },
   ] as LayerSpecification[];
-}
-
-/**
- * How far right of its place a label reaches at a zoom, in screen pixels: a
- * title is beside its pin when nothing is in the way, a note on its place.
- * The width is the browser's font, near the map's own, so it has a margin.
- */
-export function titleReach(place: PinPlace, zoom: number): number {
-  const { title, note } = place;
-  const ink = document.createElement("canvas").getContext("2d");
-  if (!title || !ink || !isLabelAt(place, zoom)) {
-    return 0;
-  }
-  ink.font = `bold ${TEXT_SIZE}px "Noto Sans", sans-serif`;
-  const width = (text: string) => ink.measureText(text).width;
-  // A title wraps between words, so a long word can be wider than the line.
-  const line =
-    1.1 *
-    Math.max(
-      Math.min(width(title), TEXT_MAX_WIDTH * TEXT_SIZE),
-      ...title.split(/\s+/).map(width),
-    );
-  return (note ? line / 2 : TITLE_X * TEXT_SIZE + line) + TITLE_MARGIN;
 }
