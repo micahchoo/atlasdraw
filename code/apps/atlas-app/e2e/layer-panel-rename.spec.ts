@@ -168,7 +168,7 @@ test.describe("LayerPanel — annotation rename", () => {
   test("Escape leaves the generated name alone", async ({ page }) => {
     // Too narrow for the panel's own column: there an Escape that the field
     // does not stop closes the panel.
-    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.setViewportSize({ width: 960, height: 800 });
     await openEditor(page);
     await putRectangle(page, 400, 300);
     await openLayersTab(page);

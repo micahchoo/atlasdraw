@@ -11,11 +11,18 @@ import {
   drawRectangle,
   openEditor,
   readCamera,
+  setTool,
   type AtlasdrawHook,
 } from "./helpers/atlas";
 
 type LiveMap = AtlasdrawHook["map"] & {
-  queryRenderedFeatures: (o: { layers: string[] }) => unknown[];
+  queryRenderedFeatures: {
+    (o: { layers: string[] }): unknown[];
+    (
+      box: [[number, number], [number, number]],
+      o: { layers: string[] },
+    ): unknown[];
+  };
 };
 
 /** Drop three places, far apart from west to east; returns the layer's id. */
@@ -48,6 +55,24 @@ const placesOnMap = (page: Page, id: string) =>
     id,
   );
 
+/** The places at the left of the open panel: it hides none of these. */
+const placesBesidePanel = (page: Page, id: string) =>
+  page.evaluate((layer) => {
+    const { map } = (window as unknown as { __atlasdraw__: { map: LiveMap } })
+      .__atlasdraw__;
+    const canvas = document
+      .querySelector(".maplibregl-canvas")!
+      .getBoundingClientRect();
+    const panel = document.querySelector(".sidebar")!.getBoundingClientRect();
+    return map.queryRenderedFeatures(
+      [
+        [0, 0],
+        [panel.left - canvas.left, canvas.height],
+      ],
+      { layers: [layer] },
+    ).length;
+  }, id);
+
 const panelButton = (page: Page) => page.getByTestId("sheet-rail-layers");
 
 async function dragMap(page: Page): Promise<void> {
@@ -55,6 +80,22 @@ async function dragMap(page: Page): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(420, 460, { steps: 6 });
   await page.mouse.up();
+}
+
+/** One finger, by the DevTools protocol: `page.touchscreen` can only tap. */
+async function swipeMap(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, touchPoints: { x: number; y: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart",
+      touchPoints,
+    });
+  await touch("touchStart", [{ x: 500, y: 500 }]);
+  for (let step = 1; step <= 8; step++) {
+    await touch("touchMove", [{ x: 500 - step * 10, y: 500 - step * 5 }]);
+  }
+  await touch("touchEnd", []);
+  await cdp.detach();
 }
 
 test.describe("1280x800", () => {
@@ -92,8 +133,54 @@ test.describe("1366x768", () => {
   });
 });
 
-test.describe("1100x800", () => {
-  test.use({ viewport: { width: 1100, height: 800 } });
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1180, height: 820 },
+]) {
+  test.describe(`a tablet, ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test("the panel hides no imported place, and the open layer stays open while a finger moves the map", async ({
+      page,
+    }) => {
+      await openEditor(page);
+      const id = await importPlaces(page);
+      await expect.poll(() => placesBesidePanel(page, id)).toBe(3);
+      const row = page.getByTestId(`layer-disclosure-${id}`);
+      await row.tap();
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+
+      const before = await readCamera(page);
+      await swipeMap(page);
+      await expect
+        .poll(async () => (await readCamera(page)).lng)
+        .not.toBeCloseTo(before.lng, 3);
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+    });
+
+    test("beside the open panel, the size of a new circle does not cover its colors", async ({
+      page,
+    }) => {
+      await openEditor(page);
+      await importPlaces(page);
+      await setTool(page, "ellipse");
+      await page.mouse.move(150, 400);
+      await page.mouse.down();
+      await page.mouse.move(300, 500, { steps: 5 });
+      await page.mouse.up();
+      await expect(page.getByTestId("measure-radius")).toBeVisible();
+      await expect(page.locator(".sidebar")).toBeVisible();
+      const readout = (await page
+        .getByTestId("measure-readout")
+        .boundingBox())!;
+      const colors = (await page.getByTestId("collar-legend").boundingBox())!;
+      expect(readout.x + readout.width).toBeLessThanOrEqual(colors.x);
+    });
+  });
+}
+
+test.describe("1010x800", () => {
+  test.use({ viewport: { width: 1010, height: 800 } });
 
   test("with no room for a column, a press on the map closes the panel, and a view that the user chose stays", async ({
     page,
