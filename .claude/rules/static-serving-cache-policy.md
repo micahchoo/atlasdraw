@@ -7,6 +7,7 @@ paths:
   - code/apps/atlas-app/src/main.tsx
   - code/apps/atlas-app/e2e-build/asset-worker.spec.ts
   - code/packages/basemap/src/shared-tiles.ts
+  - code/packages/basemap/src/pmtiles-protocol.ts
 tags: [performance, caching, deploy]
 priority: normal
 source: hand-written
@@ -78,24 +79,30 @@ keeps names stable: see "No chunk imports the page entry" in `boot-payload.md`.
 - **`force-cache` only for a GET under `assets/`.** Those names hold a hash.
   A page navigation must stay with the browser: `index.html` is how a visitor
   gets a new deploy. `data/` and `basemap/` have no hash in their names.
-- **The worker also answers for street tiles (`.pbf`) and `/sprites/`**, with a
-  plain `fetch` that obeys the usual cache rules. When a worker leaves a file
-  to the browser, WebKit (Safari) does not look in its cache: each later visit
-  downloaded the streets again, about 1 MB. Chromium does not do this, and CI
-  has no WebKit, so test a change here in one, with a stored profile and
+- **The worker also answers for street tiles (`.pbf`), `/sprites/` and, only in
+  WebKit, the parts of a `.pmtiles`**, with a plain `fetch` that obeys the usual
+  cache rules. In Chromium it gains nothing for a part, and a quick zoom out
+  then seemed to download a little more of the archive, also with the stop
+  message below. No `force-cache` there: those names hold no hash. When a
+  deploy changes the archive's ETag, its header and parts come again once. When
+  a worker leaves a file to the browser, WebKit (Safari) does not look in its
+  cache: each later visit downloaded the streets again, about 1 MB, or 61 to
+  132 kB of the bundled map for the "Light" basemap. Chromium does not do this,
+  and CI has no WebKit, so test a change here in one, with a stored profile and
   without `page.route()`.
 - **A file that the worker answers for has lost its stop button.** When the
   page drops a request before the answer starts, no browser tells the worker,
   and the worker downloads the file to the end. `event.request.signal` does not
   fire either. On a slow line, one quick zoom out then downloaded 11 MB in
-  place of 0.2 MB. So `shared-tiles.ts` sends the worker `{ stop, at }`. Do not
-  add a kind of file that MapLibre itself drops (a raster tile, a part of a
-  `.pmtiles`) without such a message. In WebKit those still come again on each
-  visit: about 160 KB for the "Light" basemap.
-  Two gaps are known. In WebKit, a reader who leaves the page before a tile's
-  answer starts sends no stop, and the tiles on the way (0.8 MB in one test)
-  come to the end. The map that `export.ts` draws for a picture does not use
-  `shared-tiles.ts`, so its tiles send none either.
+  place of 0.2 MB. So `shared-tiles.ts` and `pmtiles-protocol.ts` send the
+  worker `{ stop, at }`. `stop` is the whole URL, and for a part of an archive
+  the text of its `Range` header comes after it, because all parts have one URL.
+  Do not add a kind of file that MapLibre itself drops (a raster tile) without
+  such a message. In WebKit a raster tile still comes again on each visit.
+  Two gaps are known. In WebKit, a reader who leaves the page before the answer
+  for a tile or a part starts sends no stop, and those on the way (0.8 MB of
+  tiles in one test) come to the end. The map that `export.ts` draws for a
+  picture does not use `shared-tiles.ts`, so its street tiles send none either.
 - **No Cache Storage.** The browser's own cache is the only store, so there is
   no list of files and nothing to clean up. The worker does not open the app
   without a connection.
