@@ -188,6 +188,8 @@ map drew roads and water and no name, and only the console said why.
   `firstView.test.ts` runs both on the same links and compares the tiles. The
   margins (`fitRoom.ts`) and the width of a title (`titleReach.ts`) are shared.
   Known limit: it leaves no room for the words of a small note at the edge.
+  Below zoom 2 the page asks for no tile: MapLibre then zooms in until the world
+  fills the height of the map, and the copy does not know that.
 - **On a first visit that tile waits until the viewer's code is here**
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing

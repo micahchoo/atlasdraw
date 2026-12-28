@@ -212,7 +212,8 @@ export async function warmBasemap(
       route.kind === "share",
       location.search,
     );
-    if (view) {
+    // Further out MapLibre can zoom in, until the world fills the screen.
+    if (view && view.zoom >= 2) {
       const zoom = Math.min(index.maxzoom, Math.floor(view.zoom));
       // A kept index means a later visit: the browser most often has the code.
       await askEarly(

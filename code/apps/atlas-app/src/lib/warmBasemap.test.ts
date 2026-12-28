@@ -345,6 +345,30 @@ describe("warmBasemap", () => {
     },
   );
 
+  it("asks for no tile when the map shows most of the world", async () => {
+    // MapLibre zooms in until the world fills the height of the screen.
+    expect(await asked("/m", await lisbonHash(1.9, undefined, []))).toEqual([
+      "https://tiles.openfreemap.org/planet",
+    ]);
+  });
+
+  it("asks for no tile when a data layer holds a group of shapes", async () => {
+    const place = { type: "Point", coordinates: [20, 40] };
+    const group = { type: "GeometryCollection", geometries: [place] };
+    const text = JSON.stringify({
+      camera: [-9.1468269, 38.7061547, 12.5],
+      layers: [
+        {
+          kind: "data",
+          visible: true,
+          data: { features: [{ geometry: group }] },
+        },
+      ],
+    });
+    const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
+    expect(await asked("/m", hash)).toHaveLength(1);
+  });
+
   it("asks for no tile when the map shows another basemap", async () => {
     expect(await asked("/m", await lisbonHash(17, "osm"))).toEqual([]);
   });

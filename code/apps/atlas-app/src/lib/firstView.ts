@@ -100,7 +100,10 @@ export function firstView(
     if (visible) {
       add(
         corners ??
-          data?.features.map((f) => f.geometry?.coordinates ?? []) ??
+          // A group of shapes has no coordinates: add() throws.
+          data?.features.map((f) =>
+            f.geometry ? f.geometry.coordinates : [],
+          ) ??
           [],
       );
     }
