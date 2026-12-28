@@ -278,10 +278,10 @@ describe("what a command does", () => {
     expect(useDocumentStore.getState().doc.snapshot().overlays).toHaveLength(1);
   });
 
-  it("Import data opens a picker for every format the importer reads, and imports the pick", async () => {
+  it("Import data opens a picker for every format the importer reads, and imports every pick", async () => {
     const { s } = session();
-    const importFile = vi.fn();
-    s.view.setState({ importFile });
+    const importFiles = vi.fn();
+    s.view.setState({ importFiles });
     const clicked: HTMLInputElement[] = [];
     vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
       this: HTMLInputElement,
@@ -296,10 +296,11 @@ describe("what a command does", () => {
     for (const ext of [".geojson", ".csv", ".zip", ".kml", ".gpx", ".tif"]) {
       expect(input.accept).toContain(ext);
     }
-    const file = new File(["{}"], "roads.geojson");
-    Object.defineProperty(input, "files", { value: [file] });
+    expect(input.multiple).toBe(true);
+    const files = ["roads.geojson", "ride.gpx"].map((n) => new File([], n));
+    Object.defineProperty(input, "files", { value: files });
     input.dispatchEvent(new Event("change"));
-    await vi.waitFor(() => expect(importFile).toHaveBeenCalledWith(file));
+    await vi.waitFor(() => expect(importFiles).toHaveBeenCalledWith(files));
     expect(input.isConnected).toBe(false);
   });
 });

@@ -63,6 +63,8 @@ Atlasdraw is now a static app. The link is the map
   get thinner too.
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
+- "Import data…" takes several files at once, and the map then shows all of
+  them. After a drop of several files it showed only the last one.
 - The Layers panel stays open beside the map in a window from 1019 px wide, so
   also on a tablet on its side. A press on the map closed it there. Now its own
   buttons close it.

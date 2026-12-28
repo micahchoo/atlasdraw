@@ -27,7 +27,7 @@ import {
   computeFeatureCollectionBounds,
   fitMapToBox,
 } from "../lib/fitMapToContent";
-import { pickFile } from "../lib/pickFile";
+import { pickFiles } from "../lib/pickFiles";
 import {
   convertibleSelection,
   convertSelection,
@@ -180,9 +180,9 @@ const IMPORT_ACCEPT =
   ".geojson,.json,.csv,.zip,.kml,.kmz,.gpx,.tif,.tiff,.geotiff";
 
 async function importData(s: EditorSession): Promise<void> {
-  const file = await pickFile(IMPORT_ACCEPT);
-  if (file) {
-    s.view.getState().importFile?.(file);
+  const files = await pickFiles(IMPORT_ACCEPT);
+  if (files.length > 0) {
+    s.view.getState().importFiles?.(files);
   }
 }
 

@@ -134,7 +134,7 @@ export function useSessionImport(
     [session],
   );
 
-  const { importFile } = useDataFileImport(
+  const { importFiles } = useDataFileImport(
     rootRef,
     addDataLayer,
     onImported,
@@ -144,7 +144,7 @@ export function useSessionImport(
     isReadOnly,
   );
   useEffect(() => {
-    session.view.setState({ importFile });
-    return () => session.view.setState({ importFile: null });
-  }, [session, importFile]);
+    session.view.setState({ importFiles });
+    return () => session.view.setState({ importFiles: null });
+  }, [session, importFiles]);
 }
