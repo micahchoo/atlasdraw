@@ -16,6 +16,8 @@ interface SharedTile {
   waiting: number;
   /** Aborted when nobody wants it, or when it failed: start again. */
   stop: AbortController;
+  /** Runs while nobody wants it, before it is stopped. */
+  grace?: ReturnType<typeof setTimeout>;
   arrival?: Promise<void>;
   /** Set when it is here. */
   data?: ArrayBuffer;
@@ -30,6 +32,13 @@ const tiles = new Map<string, SharedTile>();
  * minutes, and must not be stopped while it still moves.
  */
 const SILENT_MS = 15_000;
+
+/**
+ * How long a download goes on when nobody wants it. At each zoom level past
+ * 14, MapLibre drops its request for a file, then asks for the same file again
+ * a few milliseconds later. A stop at once lost the bytes that were here.
+ */
+const GRACE_MS = 200;
 
 async function download(url: string, tile: SharedTile): Promise<void> {
   let status = 0;
@@ -66,6 +75,7 @@ async function download(url: string, tile: SharedTile): Promise<void> {
     throw new maplibregl.AJAXError(status, message, url, new Blob());
   } finally {
     clearTimeout(timer);
+    clearTimeout(tile.grace);
   }
 }
 
@@ -79,9 +89,10 @@ async function share(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
   }
   const { stop } = tile;
   tile.waiting++;
+  clearTimeout(tile.grace);
   signal.addEventListener("abort", () => {
     if (!--tile.waiting && !tile.data) {
-      stop.abort();
+      tile.grace = setTimeout(() => stop.abort(), GRACE_MS);
     }
   });
   await tile.arrival;
