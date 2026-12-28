@@ -225,7 +225,8 @@ describe("an older file of the open map, opened before the autosave of an edit",
     vi.restoreAllMocks();
   });
 
-  it("asks, and Keep both leaves two maps, each with its own content", async () => {
+  /** The editor on the saved map, and an edit that autosave still holds. */
+  async function editedMap() {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const older = await write(mapOf("one"));
     // The picker: `getFile` gives the older file.
@@ -249,21 +250,50 @@ describe("an older file of the open map, opened before the autosave of an edit",
     currentDocument().dispatch({ type: "rename-document", title: "Newer" });
     drawing.setElements([...drawing.all(), geoRect("two")]);
     session.history.record({ undo: () => {}, redo: () => {} });
+    return { session, id, open: () => openMap(session, n, async () => true) };
+  }
 
-    await openMap(session, n, async () => true);
-
+  async function keepBoth(session: EditorSession) {
     await waitFor(() =>
       expect(session.view.getState().dialog).toMatchObject({
         kind: "confirm",
         title: "A newer copy of this map is in this browser",
       }),
     );
-    // Keep both.
     session.view.getState().closeDialog();
+  }
+
+  it("asks, and Keep both leaves two maps, each with its own content", async () => {
+    const { session, id, open } = await editedMap();
+
+    await open();
+
+    await keepBoth(session);
     await waitFor(async () => expect(await disk.list()).toHaveLength(2));
     const copy = (await disk.list()).find((m) => m.id !== id)!;
     expect(shapesOf(await disk.read(id))).toEqual(["one", "two"]);
     expect(shapesOf(await disk.read(copy.id))).toEqual(["one"]);
+  });
+
+  it("asks for the edit too when another tab saved the map meanwhile, and loses nothing", async () => {
+    const { session, id, open } = await editedMap();
+    const theirs = mapOf("one", "other tab");
+    theirs.manifest.updatedAt = new Date().toISOString();
+    await disk.save(theirs);
+
+    const opening = open();
+
+    await keepBoth(session); // the edit
+    await opening;
+    await keepBoth(session); // the older file
+    await waitFor(async () => expect(await disk.list()).toHaveLength(3));
+    expect(shapesOf(await disk.read(id))).toEqual(["one", "other tab"]);
+    const copies = (await disk.list()).filter((m) => m.id !== id);
+    const shapes = await Promise.all(
+      copies.map(async (m) => shapesOf(await disk.read(m.id))),
+    );
+    expect(shapes).toHaveLength(2);
+    expect(shapes).toEqual(expect.arrayContaining([["one"], ["one", "two"]]));
   });
 });
 
