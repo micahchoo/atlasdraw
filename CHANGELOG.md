@@ -192,6 +192,10 @@ Atlasdraw is now a static app. The link is the map
   looked up by the street only, so many pins were in the wrong town. Now those
   columns are sent too, and the question before the lookup says so. An address
   that is not found is left out and counted.
+- The notes of a Google My Maps or Google Earth file (KML, KMZ) showed as code,
+  with tags in it. Now they are words with line breaks. A link shows its address
+  after its words. The addresses of images in a note are not kept. Import the
+  file again to correct a map that you made before.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.

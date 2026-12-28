@@ -20,6 +20,12 @@ writer or a reader keeps that test green.
   `Boolean(text)`, so "false" read as true. `geoxml.ts#readBoolFieldsAsKml`
   empties a false value first. Do not remove it when togeojson is upgraded
   until a test shows the defect is gone.
+- **A KML description in CDATA is HTML.** togeojson gives it as
+  `{"@type": "html", value}`. `geoxml.ts#readHtmlDescription` makes it plain
+  text on import, so `toKML` writes the words back, not the HTML. A link keeps
+  its address: "Website (https://...)". An image address goes. A map saved
+  before this change still holds the object. The text can hold "<b>" as words:
+  show it as text only.
 - **XML text escapes all five markup characters** and drops the characters
   XML 1.0 cannot hold. No CDATA: `]]>` in a value would end it.
 - **A place's `<name>` is `name`, else a text `Name` or `title` column in any

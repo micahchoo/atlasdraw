@@ -184,6 +184,127 @@ describe("parseKML", () => {
     expect(droppedCount).toBe(1);
   });
 
+  // Google My Maps and Google Earth write a note as HTML in a CDATA section.
+  async function propertiesOf(description: string) {
+    const kml = `<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark>
+      <name>p</name><description>${description}</description>
+      <Point><coordinates>1,2</coordinates></Point></Placemark></kml>`;
+    return (await parseKML(new Blob([kml]))).fc.features[0].properties;
+  }
+
+  it.each([
+    [
+      "an image and line breaks",
+      '<img src="https://example.com/a.jpg" height="200" /><br><br>Meet here &amp; wait<br>Gate code: 12',
+      "Meet here & wait\nGate code: 12",
+    ],
+    ["a break before a new source line", "One<br/>\nTwo", "One\nTwo"],
+    [
+      "blocks, also when the first line has none",
+      "One<div>Two</div><div>Three</div>",
+      "One\nTwo\nThree",
+    ],
+    [
+      "table cells",
+      "<table><tr><td>Depth</td><td>4 m</td></tr></table>",
+      "Depth 4 m",
+    ],
+    ["a numbered entity", "Caf&#233; &#xe9;", "Caf\u00e9 \u00e9"],
+    ["an escaped tag, which is text", "Use &lt;b&gt;", "Use <b>"],
+    ["an escaped entity, read once", "Write &amp;lt;", "Write &lt;"],
+    ["an entity it does not know", "a &constructor; b", "a &constructor; b"],
+    ["a less-than sign", "depth < 4 and > 2", "depth < 4 and > 2"],
+    ["plain lines", "One\nTwo", "One\nTwo"],
+    [
+      "a link with other words",
+      'Book <a class="x" href="https://ex.com/book?a=1&amp;b=2">on the <b>site</b></a> now',
+      "Book on the site (https://ex.com/book?a=1&b=2) now",
+    ],
+    [
+      "a mail link with other words",
+      "<a href='mailto:bob@ex.com'>Bob</a>",
+      "Bob (bob@ex.com)",
+    ],
+    [
+      "a link whose words are the address",
+      '<a href="https://ex.com/">https://ex.com/</a> <a href="http://ex.com/">ex.com</a> <a href="mailto:bob@ex.com">bob@ex.com</a>',
+      "https://ex.com/ ex.com bob@ex.com",
+    ],
+    [
+      "a link around an image",
+      '<a href="https://ex.com/a"><img src="a.jpg"></a>',
+      "https://ex.com/a",
+    ],
+    [
+      "a link with no end tag",
+      '<a href="https://ex.com/a">One <a href="https://ex.com/b">Two',
+      "One (https://ex.com/a) Two (https://ex.com/b)",
+    ],
+    ["a link inside the page", '<a href="#top">Top</a>', "Top"],
+    [
+      "an address in angle brackets",
+      "See <https://ex.com/x> or <bob@ex.com>",
+      "See <https://ex.com/x> or <bob@ex.com>",
+    ],
+    [
+      "a whole HTML document",
+      "<!DOCTYPE html><html><head><title>t</title><style>td{color:red}</style></head><body><!-- <b>c</b> --><p>Hi</p><script>x()</script></body></html>",
+      "Hi",
+    ],
+    [
+      "a greater-than sign in an attribute",
+      '<img alt="a > b" src="x">Hello',
+      "Hello",
+    ],
+    [
+      "less common blocks",
+      "one<hr>two<dl><dt>A</dt><dd>B</dd></dl><blockquote>q</blockquote>r",
+      "one\ntwo\nA\nB\nq\nr",
+    ],
+    [
+      "common named entities",
+      "Caf&eacute; &ndash; it&rsquo;s 5&nbsp;&deg; &Yuml;",
+      "Caf\u00e9 \u2013 it\u2019s 5 \u00b0 &Yuml;",
+    ],
+    [
+      "a number that is not a character",
+      "a &#xD800; &#55296; b",
+      "a &#xD800; &#55296; b",
+    ],
+  ])("reads an HTML description as text: %s", async (_what, html, text) => {
+    const properties = await propertiesOf(`<![CDATA[${html}]]>`);
+
+    expect(properties?.description).toBe(text);
+  });
+
+  it("gives no description when the HTML holds only an image", async () => {
+    const properties = await propertiesOf(
+      '<![CDATA[<img src="https://example.com/a.jpg" />]]>',
+    );
+
+    expect(properties).toEqual({ name: "p" });
+  });
+
+  it("keeps the place of an HTML description among the properties", async () => {
+    const kml = `<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark>
+      <name>p</name><description><![CDATA[Two<br>lines]]></description>
+      <ExtendedData><Data name="depth"><value>4</value></Data></ExtendedData>
+      <Point><coordinates>1,2</coordinates></Point></Placemark></kml>`;
+    const { fc } = await parseKML(new Blob([kml]));
+
+    expect(Object.entries(fc.features[0].properties ?? {})).toEqual([
+      ["name", "p"],
+      ["description", "Two\nlines"],
+      ["depth", "4"],
+    ]);
+  });
+
+  it("keeps a description that is not HTML as it is", async () => {
+    const properties = await propertiesOf("a &lt; b &amp;amp; c");
+
+    expect(properties?.description).toBe("a < b &amp; c");
+  });
+
   it("rejects malformed XML", async () => {
     const err = await expectParseError(
       parseKML(new Blob(["<kml><Placemark></kml>"])),

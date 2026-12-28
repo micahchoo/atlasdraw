@@ -7,6 +7,7 @@
 //   - XML parse with the global DOMParser, and errors that tell the user
 //     what to fix;
 //   - KML folders flattened, with the folder path in a `folder` property;
+//   - a KML description in HTML read as plain text;
 //   - KML bool fields read as the KML spec says ("false" and "0" are false);
 //   - a count of features that cannot show on the map (no geometry, or a
 //     KML GroundOverlay, which is an image);
@@ -147,7 +148,7 @@ async function parseKmlText(
   readBoolFieldsAsKml(doc);
   const features: F[] = [];
   flattenFolders(kmlWithFolders(doc).children, [], features);
-  return keepDrawable(features, format);
+  return keepDrawable(features.map(readHtmlDescription), format);
 }
 
 /** KML's text for a false bool: "false" or "0" (KML 2.2, xsd:boolean). */
@@ -205,6 +206,138 @@ function flattenFolders(
       out.push(child);
     }
   }
+}
+
+/**
+ * togeojson gives a description in a CDATA section as `{"@type": "html",
+ * value}`. The app shows, searches and exports a property as text, so make it
+ * text. HTML with no words in it, such as one image, gives no description.
+ */
+function readHtmlDescription(feature: F): F {
+  const { description, ...rest } = feature.properties ?? {};
+  if (description?.["@type"] !== "html") {
+    return feature;
+  }
+  const text = htmlToText(description.value);
+  // The popup shows the first few properties, so the note keeps its place.
+  return {
+    ...feature,
+    properties:
+      text === "" ? rest : { ...feature.properties, description: text },
+  };
+}
+
+/** Named entities that notes use. The Latin-1 names are in code order. */
+const HTML_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["ndash", "\u2013"],
+  ["mdash", "\u2014"],
+  ["lsquo", "\u2018"],
+  ["rsquo", "\u2019"],
+  ["ldquo", "\u201c"],
+  ["rdquo", "\u201d"],
+  ["bull", "\u2022"],
+  ["hellip", "\u2026"],
+  ["euro", "\u20ac"],
+  ["trade", "\u2122"],
+  ...(
+    "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr " +
+    "deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest " +
+    "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml " +
+    "ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig " +
+    "agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml " +
+    "eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
+  )
+    .split(" ")
+    .map((name, i): [string, string] => [name, String.fromCharCode(160 + i)]),
+]);
+
+/**
+ * One piece of HTML markup: a comment, an element whose content is not shown,
+ * a doctype, or a tag with the space after it. As in a browser, a comment or
+ * element that has no end goes on to the end of the text. A quoted attribute
+ * can hold ">". "<https://...>" and "<name@host>" are not tags.
+ */
+const HTML_MARKUP =
+  /<!--[\s\S]*?(?:-->|$)|<(style|script|title)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)|<[!?][^<>]*>|<(\/?)([a-z][\w-]*(?::[a-z][\w-]*)?)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'"<>])*|[^<>]*)>(\s*)/gi;
+
+const HTML_BLOCK =
+  /^(?:address|article|aside|blockquote|body|center|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tr|ul)$/i;
+
+const HTML_HREF = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/i;
+
+/**
+ * The words of an HTML text, with its line breaks and the addresses of its
+ * links. A worker has no HTML parser, so this uses text rules. It is not a
+ * sanitizer: the result can hold "<b>" as words. Show it as text only, never
+ * as HTML.
+ *
+ * Entities are read once, after the tags are gone, so "&lt;b&gt;" stays "<b>".
+ */
+function htmlToText(html: string): string {
+  let link: { href: string; start: number } | null = null;
+  /** The address of the link that ends here, if its words do not hold it. */
+  const endLink = (end: number): string => {
+    if (!link) {
+      return "";
+    }
+    const { href, start } = link;
+    link = null;
+    const words = htmlToText(html.slice(start, end));
+    const bare = htmlToText(href).replace(/^(?:https?:\/\/|mailto:)|\/$/gi, "");
+    if (words.includes(bare)) {
+      return "";
+    }
+    const address = href.replace(/^mailto:/i, "");
+    return words === "" ? ` ${address} ` : ` (${address})`;
+  };
+  const marked = html.replace(
+    HTML_MARKUP,
+    (all, _hidden, slash, name, attributes, space, offset) => {
+      if (!name) {
+        return "";
+      }
+      if (/^br$/i.test(name)) {
+        return "\n";
+      }
+      if (HTML_BLOCK.test(name)) {
+        return "\f"; // XML cannot hold a form feed, so the note has none.
+      }
+      if (slash && /^t[dh]$/i.test(name)) {
+        return " ";
+      }
+      if (!/^a$/i.test(name)) {
+        return space;
+      }
+      const address = endLink(offset);
+      const href = slash ? null : HTML_HREF.exec(attributes);
+      const target = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim();
+      if (/^(?:https?:\/\/|mailto:)/i.test(target)) {
+        link = { href: target, start: offset + all.length };
+      }
+      // A new link also ends the one before it. Keep their words apart.
+      return address + (address && !slash ? " " : space);
+    },
+  );
+  return (marked + endLink(html.length))
+    .replace(/(?:\f[ \t]*)+/g, "\n")
+    .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, dec, hex, name) => {
+      if (name) {
+        return HTML_ENTITIES.get(name) ?? all;
+      }
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      const isCharacter =
+        code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+      return isCharacter ? String.fromCodePoint(code) : all;
+    })
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**
