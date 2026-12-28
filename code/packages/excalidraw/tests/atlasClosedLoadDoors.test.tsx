@@ -190,6 +190,23 @@ describe("a dropped scene file goes to the host", () => {
     expect(h.state.viewBackgroundColor).not.toBe("#000");
   });
 
+  it("a map file (.atlasdraw) is handed over unread, with no error", async () => {
+    const onSceneFileDrop = vi.fn();
+    await render(
+      <Excalidraw
+        initialData={{ elements: drawing() }}
+        onSceneFileDrop={onSceneFileDrop}
+      />,
+    );
+    const file = new File(["PK zip bytes"], "Plan.ATLASDRAW");
+    await API.drop([{ kind: "file", file }]);
+    await waitFor(() => expect(onSceneFileDrop).toHaveBeenCalledTimes(1));
+    // The host reads it. No handle here: jsdom has no File System Access.
+    expect(onSceneFileDrop).toHaveBeenCalledWith(file, null);
+    expect(h.state.errorMessage).toBe(null);
+    expect(h.elements.map((e) => e.id)).toEqual(["OWN"]);
+  });
+
   it("a PNG that carries a scene is handed over, not loaded", async () => {
     const onSceneFileDrop = vi.fn();
     await render(

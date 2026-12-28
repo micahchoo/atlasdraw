@@ -166,6 +166,9 @@ Atlasdraw is now a static app. The link is the map
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.
+- A map file (.atlasdraw) dropped on the map was called invalid. Now it opens, as
+  "Open" does. Save then writes to the dropped file, or asks for a file, and
+  never to the file that the map had before.
 - A map deleted in one tab came back when you drew on it in another. That tab
   asks now: keep it as a new map, or not.
 - A second unnamed map had one name in the head bar and another in My maps. A

@@ -5,7 +5,7 @@
 // closed (MapEditor's UIOptions), so the menu, the palette and the keys all
 // reach these two.
 
-import type { AtlasdrawDocument, Camera } from "@atlasdraw/data";
+import { read, type AtlasdrawDocument, type Camera } from "@atlasdraw/data";
 
 import {
   contentKey,
@@ -19,6 +19,7 @@ import {
 } from "../state/documentIO";
 import { admit } from "../state/documentGate";
 
+import type { FSAFileHandle } from "../state/persistence";
 import type { EditorSession, Notify } from "./EditorSession";
 
 /** A dismissed picker is the user's choice, not a failure. */
@@ -87,29 +88,43 @@ export async function openMap(
 }
 
 /**
- * Open a scene file dropped on the canvas: an `.excalidraw` file, or a PNG
- * or SVG that carries one (the fork hands it over, `onSceneFileDrop`). It
- * opens as Open does: a question first when the open map holds unsaved
- * work, then a new map with a new id, placed where the user is looking. The
- * open map is never written over.
+ * Open a file dropped on the canvas: a map (`.atlasdraw`), an `.excalidraw`
+ * file, or a PNG or SVG that carries one (the fork hands it over,
+ * `onSceneFileDrop`). It opens as Open does, with a question first when the
+ * open map holds unsaved work. A map opens as itself. A scene becomes a new
+ * map with a new id, placed where the user is looking.
+ *
+ * `handle` is the dropped file on disk, if the browser gives it. Save writes
+ * a map back to it, but asks for a new file after a scene.
  */
 export async function openSceneFile(
   s: EditorSession,
   file: File,
+  handle: FSAFileHandle | null,
   notify: Notify = s.notify,
   confirmReplace: () => Promise<boolean> = () =>
     s.view.getState().ask(REPLACE_QUESTION),
 ): Promise<void> {
-  await openInPlace(s, notify, confirmReplace, (camera) =>
-    sceneFileDocument(file, camera),
+  await openInPlace(
+    s,
+    notify,
+    confirmReplace,
+    (camera) => sceneFileDocument(file, camera),
+    isMapFile(file) ? handle : null,
   );
 }
 
-/** A scene file as a new document at `camera`. Throws on malformed input. */
+const isMapFile = (file: File): boolean =>
+  file.name.toLowerCase().endsWith(".atlasdraw");
+
+/** A map file's document, or a scene as a new one at `camera`. Throws on malformed input. */
 async function sceneFileDocument(
   file: File,
   camera: Camera | null,
 ): Promise<AtlasdrawDocument> {
+  if (isMapFile(file)) {
+    return read(file);
+  }
   const name = file.name.toLowerCase();
   if (name.endsWith(".excalidraw") || file.type === "application/json") {
     return documentFromExcalidrawJson(await textOf(file), camera);
@@ -137,13 +152,14 @@ function textOf(file: Blob): Promise<string> {
 
 /**
  * The one way Open replaces the open map: ask about unsaved work, read the
- * new document, open it, report.
+ * new document, open it, report. `handle`: see `openedFromFile`.
  */
 async function openInPlace(
   s: EditorSession,
   notify: Notify | undefined,
   confirmReplace: () => Promise<boolean>,
   produce: (camera: Camera | null) => Promise<AtlasdrawDocument | null>,
+  handle?: FSAFileHandle | null,
 ): Promise<void> {
   const { api, map } = s.view.getState();
   const store = s.persistence.getState().persistenceStore;
@@ -177,7 +193,7 @@ async function openInPlace(
     if (!opened) {
       return;
     }
-    store.openedFromFile(opened.id);
+    store.openedFromFile(opened.id, handle);
     markSavedToFile(opened);
     const n = loaded.manifest.layers.length;
     notify?.success(

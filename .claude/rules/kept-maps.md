@@ -50,6 +50,10 @@ open or list.
   first, and that save sets its base. The file can be an older copy of the
   same map, so `openedFromFile` runs after that save and before the file's own.
   When it ran earlier, the file replaced the edit just saved, with no question.
+- **A dropped map takes its file handle there too**, or null when the browser
+  gives none. The handle this browser had for the map goes: a copy that comes
+  back from someone else has the same id, and Save would write it over the
+  user's own file.
 - **Tabs settle one at a time, and a load waits for it**
   (`DocumentStore.settle`). Settling holds each map's own lock for a moment,
   so a claim that finds its map held waits too, then looks again. Without the

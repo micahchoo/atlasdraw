@@ -392,6 +392,30 @@ describe("saveToDisk / openFromDisk — fallback path", () => {
       ]);
     });
 
+    it("a map from a dropped file forgets its earlier file, also after a reload", async () => {
+      const dbName = freshDb();
+      const tab = createPersistenceStore({ dbName });
+      // A handle that IndexedDB can keep, as a browser's own can.
+      savePicker.mockImplementationOnce(async () =>
+        Object.create(handle("mine.atlasdraw")),
+      );
+      await tab.saveToDisk(makeDoc());
+
+      tab.openedFromFile(makeDoc().manifest.id, null);
+      await tab.save(makeDoc());
+      await tab.close();
+      const reloaded = createPersistenceStore({ dbName });
+      await reloaded.saveToDisk(makeDoc());
+      await reloaded.close();
+
+      expect(savePicker).toHaveBeenCalledTimes(2);
+      expect(picked).toEqual([
+        "write:mine.atlasdraw",
+        "pick:Test.atlasdraw",
+        "write:Test.atlasdraw",
+      ]);
+    });
+
     it("saves again after the browser's storage did not open once", async () => {
       // A request that ends in an error event: version 1 of a version 2.
       const newer = freshDb();
