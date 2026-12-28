@@ -169,6 +169,14 @@ map drew roads and water and no name, and only the console said why.
   sheet (`addSpriteLater`) have low. OpenFreeMap sends by priority: when the
   early tile was the low one, it came last, and the streets came about 2 s later
   at 1.6 Mbit/s. A lab server that ignores priority does not show this.
+- **A wrong early tile is not free.** The tiles that the map needs come after it:
+  at 1.6 Mbit/s the streets were up to 2.6 s late, on a phone that must zoom out
+  to show pins far apart. So `warmBasemap.ts#showsDeepTile` reads the elements in
+  the start of the link and asks for no tile when this screen needs a view below
+  zoom 14.5. It repeats the field names of `packLink` and the margins of
+  `fitMapToContent.ts`, because the inline script must stay small: change them
+  together. Not for `view=saved`, which never fits. Known limits: it does not see
+  data layers, or elements past the start of the link, and it counts hidden ones.
 - **On a first visit that tile waits until the viewer's code is here**
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
