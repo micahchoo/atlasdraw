@@ -30,6 +30,7 @@ Atlasdraw is now a static app. The link is the map
 - In a shared map: a key of the colors and dot sizes, "Show where I am",
   "Show the whole map", and a choice of units on the scale bar.
 - "Copy position" on a pin's card.
+- A PDF starts with the page size and the orientation of the last one you made.
 - "Print…" (Ctrl+P). The page has the pins' notes; the browser's own Print
   gives the map too.
 - An eye for each class of a layer, a list of values in the filter, and labels

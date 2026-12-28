@@ -19,11 +19,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PNG_PIXEL_RATIOS, type PngPixelRatio } from "../lib/export";
-import {
-  PRINT_DPI,
-  defaultPageSize,
-  type PageSize,
-} from "../lib/printSettings";
+import { PRINT_DPI, type PageSize } from "../lib/printSettings";
 import {
   MapIcon,
   PageIcon,
@@ -39,6 +35,7 @@ import type { PinNote } from "../lib/pinNotes";
 import type { LayerLegendEntry, Orientation } from "../lib/print-pdf";
 
 import { useDocument } from "../state/document";
+import { loadPrintPaper, savePrintPaper } from "../state/printPaper";
 
 import styles from "../styles/ExportDialog.module.css";
 
@@ -154,9 +151,12 @@ export function ExportDialog({
   const [view] = useState(captureView);
   const [pixelRatio, setPixelRatio] = useState<PngPixelRatio>(2);
 
-  // PDF pane state.
-  const [pageSize, setPageSize] = useState<PageSize>(() => defaultPageSize());
-  const [orientation, setOrientation] = useState<Orientation>("landscape");
+  // PDF pane state. The paper starts as that of the last PDF.
+  const [lastPaper] = useState(loadPrintPaper);
+  const [pageSize, setPageSize] = useState<PageSize>(lastPaper.pageSize);
+  const [orientation, setOrientation] = useState<Orientation>(
+    lastPaper.orientation,
+  );
   // Seeded from the document name, then editable — a one-off PDF title
   // shouldn't rename the map, so this stays local state and never writes
   // back to the store. The dialog mounts fresh on each open (ExportDialog is
@@ -241,6 +241,8 @@ export function ExportDialog({
       } finally {
         URL.revokeObjectURL(url);
       }
+      // Only now: a paper that was looked at and cancelled is not a choice.
+      savePrintPaper({ pageSize, orientation });
       onCloseRequest();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

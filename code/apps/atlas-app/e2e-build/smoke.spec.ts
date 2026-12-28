@@ -879,6 +879,33 @@ test("the PDF writer downloads when PDF is chosen, before the press, and not for
   await expectClean(page, seen);
 });
 
+test("the next print, also after a reload, has the paper of the last PDF", async ({
+  page,
+}) => {
+  const seen = await watch(page);
+  const size = page.getByTestId("export-pdf-page-size");
+  const turn = page.getByTestId("export-pdf-orientation");
+  await openEditor(page);
+  await openExport(page, "pdf");
+  // The test browser is en-US.
+  await expect(size).toHaveValue("letter");
+  await expect(turn).toHaveValue("landscape");
+  await size.selectOption("a4");
+  await turn.selectOption("portrait");
+  await exportFile(page);
+  await expect(size).toHaveCount(0);
+
+  await openExport(page, "pdf");
+  await expect(size).toHaveValue("a4");
+  await expect(turn).toHaveValue("portrait");
+  await page.reload();
+  await expect(page.locator("#boot-shell")).toHaveCount(0);
+  await openExport(page, "pdf");
+  await expect(size).toHaveValue("a4");
+  await expect(turn).toHaveValue("portrait");
+  await expectClean(page, seen);
+});
+
 test("a PDF is made when the connection was lost as the dialog opened and is back at the press", async ({
   page,
   context,
