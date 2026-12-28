@@ -186,9 +186,20 @@ jobs:
           cache: yarn
           cache-dependency-path: code/yarn.lock
       - run: yarn install --immutable
-      # --with-deps for its Japanese font: a test here proves that a system font
-      # shows Japanese text. With none, the browser draws boxes and it still passes.
-      - run: yarn workspace @atlasdraw/atlas-app exec playwright install --with-deps --only-shell chromium
+      # A test here claims that a system font shows Japanese text. With none, the
+      # browser draws boxes and the test still passes, so fc-list must find one
+      # with the test's two characters. The font is in the repo because apt took
+      # up to 363 s to add one. The ldd check is the same as in the e2e job.
+      - name: Install the headless browser and a Japanese font
+        run: |
+          mkdir -p ~/.local/share/fonts
+          cp apps/atlas-app/e2e-build/noto-sans-jp-two-characters.otf ~/.local/share/fonts/
+          fc-list ':charset=65e5 672c' | grep .
+          yarn workspace @atlasdraw/atlas-app exec playwright install --only-shell chromium
+          libs=$(ldd ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell)
+          if grep 'not found' <<< "$libs"; then
+            yarn workspace @atlasdraw/atlas-app exec playwright install-deps chromium
+          fi
       - run: yarn workspace @atlasdraw/atlas-app exec playwright test --config=playwright.build.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           CI: "true"

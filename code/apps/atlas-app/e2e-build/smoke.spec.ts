@@ -427,7 +427,11 @@ test("text takes the drawing font from the page's own origin", async ({
   await expectClean(page, seen);
 });
 
-/** Write a Japanese note, then take the link from the Share dialog. */
+/**
+ * Write a Japanese note, then take the link from the Share dialog. CI's system
+ * font has these two characters only. If you change them, make the font again
+ * (noto-sans-jp-two-characters.LICENSE.txt) and change the fc-list line in ci.yml.
+ */
 async function shareJapaneseNote(page: Page): Promise<string> {
   await openEditor(page);
   await tool(page, "text");
