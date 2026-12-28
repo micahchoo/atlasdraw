@@ -41,6 +41,13 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+
+    // As large as the five fit in the row of the Shape properties panel.
+    @media (pointer: coarse) {
+      .color-picker__button {
+        --size: 1.875rem;
+      }
+    }
   }
 
   .color-picker__button {

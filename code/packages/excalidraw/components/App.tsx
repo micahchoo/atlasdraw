@@ -99,6 +99,7 @@ import {
   createUserAgentDescriptor,
   getFormFactor,
   deriveStylesPanelMode,
+  deriveToolbarMode,
   isIOS,
   isBrave,
   isSafari,
@@ -583,6 +584,7 @@ export const useEditorInterface = () =>
   useContext<EditorInterface>(EditorInterfaceContext);
 export const useStylesPanelMode = () =>
   deriveStylesPanelMode(useEditorInterface());
+export const useToolbarMode = () => deriveToolbarMode(useEditorInterface());
 export const useExcalidrawContainer = () =>
   useContext(ExcalidrawContainerContext);
 export const useExcalidrawElements = () =>
@@ -637,7 +639,7 @@ class App extends React.Component<AppProps, AppState> {
   unmounted: boolean = false;
   actionManager: ActionManager;
   editorInterface: EditorInterface = editorInterfaceContextInitialValue;
-  private stylesPanelMode: StylesPanelMode = deriveStylesPanelMode(
+  private toolbarMode: StylesPanelMode = deriveToolbarMode(
     editorInterfaceContextInitialValue,
   );
 
@@ -942,7 +944,7 @@ class App extends React.Component<AppProps, AppState> {
     };
 
     this.refreshEditorInterface();
-    this.stylesPanelMode = deriveStylesPanelMode(this.editorInterface);
+    this.toolbarMode = deriveToolbarMode(this.editorInterface);
 
     this.id = nanoid();
     this.actionManager = new ActionManager(
@@ -2295,19 +2297,20 @@ class App extends React.Component<AppProps, AppState> {
     });
 
     this.editorInterface = nextEditorInterface;
-    this.reconcileStylesPanelMode(nextEditorInterface);
+    this.reconcileToolbarMode(nextEditorInterface);
   };
 
-  private reconcileStylesPanelMode = (nextEditorInterface: EditorInterface) => {
-    const nextStylesPanelMode = deriveStylesPanelMode(nextEditorInterface);
-    if (nextStylesPanelMode === this.stylesPanelMode) {
+  private reconcileToolbarMode = (nextEditorInterface: EditorInterface) => {
+    const nextToolbarMode = deriveToolbarMode(nextEditorInterface);
+    if (nextToolbarMode === this.toolbarMode) {
       return;
     }
 
-    const prevStylesPanelMode = this.stylesPanelMode;
-    this.stylesPanelMode = nextStylesPanelMode;
+    const prevToolbarMode = this.toolbarMode;
+    this.toolbarMode = nextToolbarMode;
 
-    if (prevStylesPanelMode !== "full" && nextStylesPanelMode === "full") {
+    // The full strip has no button that goes back from lasso to selection.
+    if (prevToolbarMode !== "full" && nextToolbarMode === "full") {
       this.setState((prevState) => ({
         preferredSelectionTool: {
           type: "selection",
@@ -2323,7 +2326,7 @@ class App extends React.Component<AppProps, AppState> {
     this.editorInterface = updateObject(this.editorInterface, {
       desktopUIMode: nextMode,
     });
-    this.reconcileStylesPanelMode(this.editorInterface);
+    this.reconcileToolbarMode(this.editorInterface);
   };
 
   private clearImageShapeCache(filesMap?: BinaryFiles) {

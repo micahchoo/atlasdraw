@@ -45,7 +45,7 @@ import Footer from "./footer/Footer";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
 import MainMenu from "./main-menu/MainMenu";
 import { ActiveConfirmDialog } from "./ActiveConfirmDialog";
-import { useEditorInterface, useStylesPanelMode } from "./App";
+import { useEditorInterface, useStylesPanelMode, useToolbarMode } from "./App";
 import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { Stats } from "./Stats";
@@ -164,11 +164,11 @@ const LayerUI = ({
   generateLinkForSelection,
 }: LayerUIProps) => {
   const editorInterface = useEditorInterface();
-  const stylesPanelMode = useStylesPanelMode();
-  const isCompactStylesPanel = stylesPanelMode === "compact";
+  const isCompactStylesPanel = useStylesPanelMode() === "compact";
+  const isCompactToolbar = useToolbarMode() === "compact";
   const tunnels = useInitializeTunnels();
 
-  const spacing = isCompactStylesPanel
+  const spacing = isCompactToolbar
     ? {
         menuTopGap: 4,
         toolbarColGap: 4,
@@ -408,7 +408,7 @@ const LayerUI = ({
                         padding={spacing.islandPadding}
                         className={clsx("App-toolbar", {
                           "zen-mode": appState.zenModeEnabled,
-                          "App-toolbar--compact": isCompactStylesPanel,
+                          "App-toolbar--compact": isCompactToolbar,
                         })}
                       >
                         <HintViewer
@@ -432,7 +432,7 @@ const LayerUI = ({
               "layer-ui__wrapper__top-right zen-mode-transition",
               {
                 "transition-right": appState.zenModeEnabled,
-                "layer-ui__wrapper__top-right--compact": isCompactStylesPanel,
+                "layer-ui__wrapper__top-right--compact": isCompactToolbar,
               },
             )}
           >
@@ -520,7 +520,7 @@ const LayerUI = ({
             <div
               className={clsx(
                 "App-collar-strip App-toolbar App-toolbar-container",
-                { "App-toolbar--compact": isCompactStylesPanel },
+                { "App-toolbar--compact": isCompactToolbar },
               )}
             >
               {heading}

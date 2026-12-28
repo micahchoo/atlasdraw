@@ -49,7 +49,7 @@ import "./Actions.scss";
 
 import {
   useEditorInterface,
-  useStylesPanelMode,
+  useToolbarMode,
   useExcalidrawContainer,
 } from "./App";
 import Stack from "./Stack";
@@ -970,7 +970,7 @@ export const ShapesSwitcher = ({
   app: AppClassProperties;
   UIOptions: AppProps["UIOptions"];
 }) => {
-  const isCompactStylesPanel = useStylesPanelMode() === "compact";
+  const isCompactToolbar = useToolbarMode() === "compact";
 
   const SELECTION_TOOLS = [
     {
@@ -1009,11 +1009,11 @@ export const ShapesSwitcher = ({
           const keybindingLabel =
             value === "hand" ? undefined : numericKey || letter;
 
-          // when in compact styles panel mode (tablet)
+          // when the toolbar is compact (tablet)
           // use a ToolPopover for selection/lasso toggle as well
           if (
             (value === "selection" || value === "lasso") &&
-            isCompactStylesPanel
+            isCompactToolbar
           ) {
             return (
               <ToolPopover
