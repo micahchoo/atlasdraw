@@ -32,7 +32,8 @@
 // `numericColumns`.
 //
 // Address column detection is name-only (address|location|street|addr,
-// case-insensitive) and feeds the geocoder below.
+// case-insensitive) and feeds the geocoder below. The city, state, postcode
+// and country columns go with it: a street name alone exists in many towns.
 //
 // Rows whose lat/lng fail to parse are dropped with no per-row warning; the
 // caller gets the count through `onStats`. Empty file → EMPTY_FILE.
@@ -52,7 +53,7 @@ import { parseWKT } from "./wkt.js";
 
 import type { Feature, FeatureCollection } from "geojson";
 
-import type { PhotonGeocoder } from "./geocode.js";
+import type { GeocodeResult, PhotonGeocoder } from "./geocode.js";
 
 /**
  * Optional parameters for `parseCSV`. A caller that passes nothing gets no
@@ -111,6 +112,16 @@ const LNG_NAME_RE = /^(lng|lon|long|longitude|x)$/i;
 const LAT_WORD_RE = /(^|[^a-z])(lat|latitude)(?![a-z])/i;
 const LNG_WORD_RE = /(^|[^a-z])(lng|lon|long|longitude)(?![a-z])/i;
 const ADDRESS_NAME_RE = /^(address|location|street|addr)$/i;
+/**
+ * The columns that say where an address is, in the order they are sent. Not
+ * "region": in a business file that is often a sales region.
+ */
+const PLACE_NAME_RES = [
+  /^(city|town)$/i,
+  /^(state|province)$/i,
+  /^(post[ _]?code|postal[ _]code|zip|zip[ _]code)$/i,
+];
+const COUNTRY_NAME_RE = /^country$/i;
 const WKT_NAME_RE = /^(wkt|geometry|the_geom)$/i;
 
 type CSVErrorCode =
@@ -212,8 +223,13 @@ export async function parseCSV(
   // are missing coords but carry an address — pass 2 geocodes those.
   interface PendingRow {
     properties: Record<string, unknown>;
-    address: string;
+    /** What to ask, in order, until one finds a place. */
+    queries: string[];
   }
+  const columnNamed = (name: RegExp) =>
+    headers.find((h) => name.test(h.trim()));
+  const placeCols = PLACE_NAME_RES.map(columnNamed);
+  const countryCol = columnNamed(COUNTRY_NAME_RE);
   const features: Feature[] = [];
   const pending: PendingRow[] = [];
   const numberColumns = numericColumns(headers, rows);
@@ -253,7 +269,12 @@ export async function parseCSV(
     if (opts?.geocoder && addressCol !== undefined) {
       const addr = row[addressCol];
       if (typeof addr === "string" && addr.trim() !== "") {
-        pending.push({ properties, address: addr });
+        const cell = (col: string | undefined) =>
+          col === undefined ? "" : String(row[col] ?? "");
+        pending.push({
+          properties,
+          queries: addressQueries(addr, placeCols.map(cell), cell(countryCol)),
+        });
       }
     }
   }
@@ -277,8 +298,14 @@ export async function parseCSV(
           return null;
         }
         try {
-          const r = await opts.geocoder!.geocode(p.address);
-          answered = true;
+          let r: GeocodeResult | null = null;
+          for (const query of p.queries) {
+            r = await opts.geocoder!.geocode(query);
+            answered = true;
+            if (r) {
+              break;
+            }
+          }
           opts.onGeocodeProgress?.(++geocoded, pending.length);
           if (!r) {
             return null;
@@ -333,6 +360,44 @@ export async function parseCSV(
   });
 
   return { type: "FeatureCollection", features };
+}
+
+/**
+ * What to ask for one address: with the places and the country beside it,
+ * then without the country, because Photon can find nothing for a short form
+ * such as "UK". There is no second try when it would be only a street: the
+ * street exists in other towns too, and a wrong pin looks right. A part the
+ * address already has is not repeated; an address with nothing to add is sent
+ * as it is.
+ */
+function addressQueries(
+  address: string,
+  places: string[],
+  country: string,
+): string[] {
+  const own = address
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const known = new Set(own.map((part) => part.toLowerCase()));
+  const added = (parts: string[]) =>
+    parts
+      .map((part) => part.trim())
+      .filter((part) => part && !known.has(part.toLowerCase()));
+
+  const beside = added(places);
+  const [land] = added([country]);
+  const withPlaces = beside.length > 0 ? [...own, ...beside].join(", ") : null;
+  if (land === undefined) {
+    return [withPlaces ?? address];
+  }
+  const full = [...own, ...beside, land].join(", ");
+  // An address with a comma is taken to name its town, which "Flat 2, 12 High
+  // Street" does not. One without, and with no place beside it, is taken to be
+  // only the street.
+  return own.length > 1 || withPlaces !== null
+    ? [full, withPlaces ?? address]
+    : [full];
 }
 
 /** The service is at fault, not the address: a 400 is about one address. */

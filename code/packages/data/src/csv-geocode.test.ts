@@ -199,6 +199,112 @@ describe("parseCSV — geocoder ON", () => {
   });
 });
 
+describe("parseCSV — what it asks the address service", () => {
+  /** The queries sent for `csv`, and what became of its rows. */
+  async function lookUp(
+    csv: string,
+    reply: (query: string) => Response = () => photonOk([10, 20]),
+  ) {
+    const queries: string[] = [];
+    const g = new PhotonGeocoder(
+      { endpoint: "https://photon.example" },
+      (async (url: string) => {
+        const query = new URL(url).searchParams.get("q")!;
+        queries.push(query);
+        return reply(query);
+      }) as unknown as typeof fetch,
+    );
+    let dropped = 0;
+    const fc = await parseCSV(csvBlob(csv), {
+      geocoder: g,
+      onStats: (stats) => (dropped = stats.dropped),
+    });
+    return { queries, features: fc.features.length, dropped };
+  }
+
+  it("sends the city, state, postcode and country beside the address", async () => {
+    const { queries } = await lookUp(
+      "Country,address,Zip Code, City ,state\nUSA,10 W 14th Ave,80204,Denver,CO",
+    );
+    expect(queries).toEqual(["10 W 14th Ave, Denver, CO, 80204, USA"]);
+  });
+
+  it.each([
+    ["town", "province", "postal code"],
+    ["CITY", "State", "postcode"],
+    ["Town", "Province", "postal_code"],
+    ["city", "state", "ZIP"],
+    ["City", "State", "Post Code"],
+  ])("knows the headers %s, %s and %s", async (city, state, postcode) => {
+    const { queries } = await lookUp(
+      `address,${city},${state},${postcode}\n1 Main St,Springfield,IL,62701`,
+    );
+    expect(queries).toEqual(["1 Main St, Springfield, IL, 62701"]);
+  });
+
+  it("does not repeat a part that the address already has", async () => {
+    const { queries } = await lookUp(
+      'address,city,country\n"12 York Road, leeds",Leeds,UK\n12 York Road,York,UK',
+    );
+    expect(queries).toEqual([
+      "12 York Road, leeds, UK",
+      "12 York Road, York, UK",
+    ]);
+  });
+
+  it("leaves out an empty cell, and a region, which can be a sales region", async () => {
+    const { queries } = await lookUp(
+      "address,city,postcode,region\n1 Main St, ,LS1 4AP,North",
+    );
+    expect(queries).toEqual(["1 Main St, LS1 4AP"]);
+  });
+
+  it("sends an address with nothing beside it as it is in the file", async () => {
+    const { queries } = await lookUp(
+      'name,address\nA,"1 Main St,Leeds"\nB," 2 Main St "',
+    );
+    expect(queries).toEqual(["1 Main St,Leeds", " 2 Main St "]);
+  });
+
+  it("asks once more without the country when nothing is found", async () => {
+    const { queries, features, dropped } = await lookUp(
+      "address,city,country\n12 High Street,Leeds,UK",
+      (query) =>
+        query.endsWith("UK") ? photonEmpty() : photonOk([-1.5, 53.8]),
+    );
+    expect(queries).toEqual([
+      "12 High Street, Leeds, UK",
+      "12 High Street, Leeds",
+    ]);
+    expect({ features, dropped }).toEqual({ features: 1, dropped: 0 });
+  });
+
+  it("asks again without the country when the address itself has the town", async () => {
+    const { queries } = await lookUp(
+      'address,country\n"12 High Street, Leeds",UK',
+      () => photonEmpty(),
+    );
+    expect(queries).toEqual([
+      "12 High Street, Leeds, UK",
+      "12 High Street, Leeds",
+    ]);
+  });
+
+  it("never asks for the street alone, and counts the row as dropped", async () => {
+    const { queries, features, dropped } = await lookUp(
+      "address,city,country\n1 Main St,Leeds,UK\n2 Main St,,UK\n3 Main St,Leeds,",
+      () => photonEmpty(),
+    );
+    expect(queries.sort()).toEqual([
+      "1 Main St, Leeds",
+      "1 Main St, Leeds, UK",
+      "2 Main St, UK",
+      "3 Main St, Leeds",
+    ]);
+    expect({ features, dropped }).toEqual({ features: 0, dropped: 3 });
+  });
+});
+
 describe("parseCSV — geocoding progress", () => {
   it("reports each address done, against the total", async () => {
     const fetchMock = vi
