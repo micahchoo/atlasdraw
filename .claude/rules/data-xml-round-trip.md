@@ -22,6 +22,9 @@ writer or a reader keeps that test green.
   until a test shows the defect is gone.
 - **XML text escapes all five markup characters** and drops the characters
   XML 1.0 cannot hold. No CDATA: `]]>` in a value would end it.
+- **A place's `<name>` is `name`, else a text `Name` or `title` column in any
+  case** (`export.ts#placeName`), in KML and GPX. KML keeps that column in the
+  ExtendedData too, so a `Name` column reads back as `Name` and `name`.
 - **GPX holds what GPX holds**: `name`, `cmt`, `desc`, `type`, `sym`,
   `time`, elevation, track-point times. Other properties are not written,
   and areas are not offered (`dataLayerExport.ts#exportChoices`). A layer

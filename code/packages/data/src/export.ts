@@ -295,6 +295,26 @@ function xmlAttr(value: string): string {
   return xmlText(value).replace(/\n/g, "&#10;").replace(/\t/g, "&#9;");
 }
 
+/**
+ * The name of the place, for the file's own `<name>`: a `name`, else a
+ * column called name in any case, else one called title in any case. A cell
+ * that is blank or not text is passed over. With no other name, a blank
+ * `name` is written as it is, so that it reads back.
+ */
+function placeName(props: GeoJsonProperties): string | undefined {
+  const text = Object.entries(props ?? {}).filter(
+    (entry): entry is [string, string] =>
+      typeof entry[1] === "string" && entry[1].trim() !== "",
+  );
+  const found =
+    text.find(([key]) => key === "name") ??
+    text.find(([key]) => key.toLowerCase() === "name") ??
+    text.find(([key]) => key.toLowerCase() === "title");
+  return (
+    found?.[1] ?? (typeof props?.name === "string" ? props.name : undefined)
+  );
+}
+
 /** `<tag>text</tag>`, or nothing when there is no text. */
 function element(tag: string, text: string | undefined): string {
   return text === undefined ? "" : `<${tag}>${xmlText(text)}</${tag}>`;
@@ -368,9 +388,9 @@ function kmlGeometry(g: Geometry): string {
 }
 
 /**
- * True when the property goes into the Placemark's own `<name>`: a text
- * `name`. Every other property, a `name` that is not text included, goes
- * into the ExtendedData.
+ * True when the property is held by the Placemark's own `<name>` only: a text
+ * `name`. Every other property goes into the ExtendedData: a `name` that is
+ * not text, and also the `Name` or `title` that `placeName` took.
  */
 function isPlacemarkName(key: string, value: unknown): value is string {
   return key === "name" && typeof value === "string";
@@ -435,13 +455,16 @@ function kmlExtendedData(
 /**
  * The text of a KML 2.2 file for `fc`: one Placemark per feature, in order.
  *
- * A text `name` property is the Placemark's name. Every other property is
- * ExtendedData under one Schema, which says which keys hold numbers and
- * which hold booleans, so `parseKML` gives them back with their types. A
- * key that holds mixed types is text; an object or array is JSON text. A
- * null value is left out. A feature's `id` is the Placemark's id. Multi-part
- * geometry is a MultiGeometry, which the importer joins back into one
- * Multi* geometry per kind.
+ * A text `name` property is the Placemark's name, else a text `Name` or
+ * `title` column in any case. That column also stays in the ExtendedData, so
+ * `parseKML` gives back `Name` and a `name` with the same text.
+ *
+ * Every other property is ExtendedData under one Schema, which says which
+ * keys hold numbers and which hold booleans, so `parseKML` gives them back
+ * with their types. A key that holds mixed types is text; an object or array
+ * is JSON text. A null value is left out. A feature's `id` is the
+ * Placemark's id. Multi-part geometry is a MultiGeometry, which the importer
+ * joins back into one Multi* geometry per kind.
  *
  * Styles are not written: the layer's colours stay in the map.
  */
@@ -470,11 +493,10 @@ export function toKML(
     const props = f.properties ?? {};
     const id = f.id === undefined ? "" : ` id="${xmlAttr(String(f.id))}"`;
     lines.push(
-      `<Placemark${id}>${
-        isPlacemarkName("name", props.name) ? element("name", props.name) : ""
-      }${kmlExtendedData(props, fields)}${
-        f.geometry ? kmlGeometry(f.geometry) : ""
-      }</Placemark>`,
+      `<Placemark${id}>${element("name", placeName(props))}${kmlExtendedData(
+        props,
+        fields,
+      )}${f.geometry ? kmlGeometry(f.geometry) : ""}</Placemark>`,
     );
   }
   lines.push("</Document>", "</kml>");
@@ -532,9 +554,11 @@ function gpxLinePoints(
 
 /** The description fields, in the order GPX 1.1 puts them. */
 function gpxDescription(props: GeoJsonProperties): string {
-  return ["name", "cmt", "desc"]
-    .map((key) => element(key, gpxString(props, key)))
-    .join("");
+  return [
+    element("name", placeName(props)),
+    element("cmt", gpxString(props, "cmt")),
+    element("desc", gpxString(props, "desc")),
+  ].join("");
 }
 
 /**
@@ -547,7 +571,8 @@ function gpxDescription(props: GeoJsonProperties): string {
  *
  * GPX has a place for a few properties only: `name`, `cmt`, `desc` and
  * `type` on each item, `sym` and `time` on a waypoint, and a time per track
- * point from `coordinateProperties.times`. Other properties are not
+ * point from `coordinateProperties.times`. A text `Name` or `title` column,
+ * in any case, is the `name` when there is none. Other properties are not
  * written. A third coordinate is the elevation (`ele`). A layer read from
  * GPX gives the same features back.
  */

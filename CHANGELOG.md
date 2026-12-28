@@ -208,6 +208,8 @@ Atlasdraw is now a static app. The link is the map
   answers 200, so a chat app does not take it for a dead link.
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
+- In a KML or GPX export, places had no name when the column was called Name,
+  NAME or Title. Now that column names them in Google Earth and on a GPS.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
 - A GeoJSON export of the drawing had no words, and a closed line was not an
   area. Now a pin has its name, description and link, and a note or a labelled
