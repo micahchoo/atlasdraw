@@ -7,7 +7,8 @@
 interface EarlyTile {
   url: string;
   stop: AbortController;
-  bytes: Promise<ArrayBuffer | void>;
+  /** Not set until the download starts. */
+  bytes?: Promise<ArrayBuffer | void>;
   /** The map's, from the moment it takes the tile over. */
   onBytes?: () => void;
 }
@@ -49,26 +50,37 @@ export function tileAt(
     .replace("{y}", at((1 - y) / 2));
 }
 
-/** Start the download of the tile that the map will ask for first. */
-export function askEarly(url: string): void {
+/**
+ * Start the download of the tile that the map will ask for first: now, or
+ * after `line`, when the line is free for it. A map that asks before that
+ * downloads the tile itself, and this download never starts.
+ */
+export async function askEarly(
+  url: string,
+  line?: Promise<void>,
+): Promise<void> {
   const stop = new AbortController();
-  const tile: EarlyTile = {
-    url,
-    stop,
-    bytes: fetch(url, { priority: "low", signal: stop.signal })
-      .then((answer) =>
-        answer.ok ? readTile(answer, () => tile.onBytes?.()) : undefined,
-      )
-      // The map asks again itself, and handles every failure.
-      .catch(() => {}),
-  };
+  const tile: EarlyTile = { url, stop };
   page.__atlasdrawEarlyTile = tile;
+  if (line) {
+    await line;
+    if (page.__atlasdrawEarlyTile !== tile) {
+      return;
+    }
+  }
+  tile.bytes = fetch(url, { priority: "low", signal: stop.signal })
+    .then((answer) =>
+      answer.ok ? readTile(answer, () => tile.onBytes?.()) : undefined,
+    )
+    // The map asks again itself, and handles every failure.
+    .catch(() => {});
 }
 
 /**
  * Hand over the bytes of a tile that was asked for early, once. Undefined when
- * it was not, or when it did not come. `signal` stops the download. `onBytes`
- * is called for each part that comes from now on.
+ * it was not, when its download has not started, or when it did not come.
+ * `signal` stops the download. `onBytes` is called for each part that comes
+ * from now on.
  */
 export async function takeEarly(
   url: string,

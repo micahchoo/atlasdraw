@@ -3,9 +3,13 @@
 // Ask for the default basemap's tile index as soon as a shared map's page
 // starts. useBasemapStyle asks for it only after the map code has arrived
 // and run; by then this browser keeps the answer (keptTileIndex.ts) and the
-// connection to the tile host is open, so the first tile waits for neither. A
-// map at street zoom asks for the tile under its middle too, the last big file
-// before the reader sees streets.
+// connection to the tile host is open, so the first tile waits for neither.
+//
+// A map at street zoom asks for the tile under its middle too, the last big
+// file before the reader sees streets. On a first visit that waits until the
+// viewer's code is here. The tile comes from another host, so the browser
+// cannot put it behind the code: on a slow line the two shared the line, and
+// the title and the drawing came up to 1.5 s later.
 //
 // The build compiles this file to an inline script in index.html
 // (earlyBasemapScript.ts): on a line with a long round trip the entry script
@@ -49,6 +53,36 @@ const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":(\[.*?\])/;
  */
 const STREET_ZOOM = 16;
 
+/**
+ * From this wait for the page's first byte on, in ms, the line has a long round
+ * trip. The tile then spends its time on the way, not on the line's width, and
+ * streets come later if it starts after the code.
+ */
+const LONG_WAIT = 300;
+
+/**
+ * When the viewer's code is here. Undefined when the tile must not wait for it.
+ */
+function codeIsHere(lastCode?: string): Promise<void> | undefined {
+  if (!lastCode) {
+    return undefined;
+  }
+  const [page] = performance.getEntriesByType(
+    "navigation",
+  ) as PerformanceNavigationTiming[];
+  if (!page || page.responseStart - page.requestStart > LONG_WAIT) {
+    return undefined;
+  }
+  return new Promise((resolve) => {
+    new PerformanceObserver((files, observer) => {
+      if (files.getEntries().some(({ name }) => name.endsWith(lastCode))) {
+        observer.disconnect();
+        resolve();
+      }
+    }).observe({ type: "resource", buffered: true });
+  });
+}
+
 /** The first part of a `v3:` link's text. Throws when it is damaged. */
 async function headOf(map: string): Promise<string> {
   // Not unpackLink or base64UrlToUint8Array: the page stays free of the
@@ -63,9 +97,16 @@ async function headOf(map: string): Promise<string> {
   return new TextDecoder().decode((await json.getReader().read()).value);
 }
 
-/** Never rejects: useBasemapStyle asks again and handles every failure. */
+/**
+ * Never rejects: useBasemapStyle asks again and handles every failure.
+ * `lastCode` is the file name of the viewer's last big script. The dev server
+ * has no such file, and the tile then waits for nothing.
+ */
 export async function warmBasemap(
-  { embedEnabled }: Pick<AppConfig, "embedEnabled">,
+  {
+    embedEnabled,
+    lastCode,
+  }: Pick<AppConfig, "embedEnabled"> & { lastCode?: string },
   location: { pathname: string; hash: string } = window.location,
 ): Promise<void> {
   try {
@@ -81,10 +122,14 @@ export async function warmBasemap(
     if (!camera) {
       return;
     }
-    const { index } = await tileIndex(TILE_INDEX);
+    const { index, kept } = await tileIndex(TILE_INDEX);
     const [lng, lat, zoom] = JSON.parse(camera);
     if (zoom >= STREET_ZOOM) {
-      askEarly(tileAt(index.tiles[0], index.maxzoom, lng, lat));
+      // A kept index means a later visit: the browser most often has the code.
+      await askEarly(
+        tileAt(index.tiles[0], index.maxzoom, lng, lat),
+        kept ? undefined : codeIsHere(lastCode),
+      );
     }
   } catch {
     // See above.
