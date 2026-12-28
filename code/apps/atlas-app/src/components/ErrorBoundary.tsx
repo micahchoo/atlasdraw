@@ -10,6 +10,9 @@
  * As the editor unmounts, usePersistenceWiring saves the open map's
  * unsaved changes (state/lastSave.ts). The message says what that save did,
  * and Reload waits for it, so the promise on screen is true.
+ *
+ * A page whose code did not load had nothing open, so there is no save to
+ * speak of: the message names the connection (notLoaded).
  */
 
 import React, { Component } from "react";
@@ -32,6 +35,16 @@ interface ErrorBoundaryState {
   error: Error | null;
   /** What the save made as the editor went away did. */
   saved: "pending" | "saved" | "failed";
+}
+
+class NotLoadedError extends Error {}
+
+/**
+ * For the import() of a page: its failure is not a crash. The import marks it,
+ * because each browser words the error of a failed import differently.
+ */
+export function notLoaded(cause: Error): never {
+  throw new NotLoadedError(cause.message, { cause });
 }
 
 /** Reload does not wait longer than this for the last save. */
@@ -87,7 +100,9 @@ export class ErrorBoundary extends Component<
           <div className={styles.card}>
             <h1 className={styles.heading}>Something went wrong</h1>
             <p className={styles.message} data-testid="error-boundary-save">
-              {this.state.saved === "pending"
+              {error instanceof NotLoadedError
+                ? "A part of Atlasdraw did not load. Check your connection, then reload."
+                : this.state.saved === "pending"
                 ? "Atlasdraw stopped because of an unexpected error. Saving your changes in this browser…"
                 : this.state.saved === "saved"
                 ? "Atlasdraw stopped because of an unexpected error. Your changes are saved in this browser; Reload opens the map again."
