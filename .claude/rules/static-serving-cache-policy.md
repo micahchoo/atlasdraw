@@ -92,6 +92,10 @@ keeps names stable: see "No chunk imports the page entry" in `boot-payload.md`.
   add a kind of file that MapLibre itself drops (a raster tile, a part of a
   `.pmtiles`) without such a message. In WebKit those still come again on each
   visit: about 160 KB for the "Light" basemap.
+  Two gaps are known. In WebKit, a reader who leaves the page before a tile's
+  answer starts sends no stop, and the tiles on the way (0.8 MB in one test)
+  come to the end. The map that `export.ts` draws for a picture does not use
+  `shared-tiles.ts`, so its tiles send none either.
 - **No Cache Storage.** The browser's own cache is the only store, so there is
   no list of files and nothing to clean up. The worker does not open the app
   without a connection.
