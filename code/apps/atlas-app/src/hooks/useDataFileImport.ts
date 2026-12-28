@@ -208,7 +208,7 @@ export function useDataFileImport(
           title: "Look up the addresses?",
           body: `${
             file.name
-          } has addresses but no coordinates. To put them on the map, Atlasdraw must send every address in it to ${
+          } has addresses but no coordinates. To put them on the map, Atlasdraw must send every address in it, with the city, state, postcode and country if the file has them, to ${
             new URL(lookup).host
           }, a public search service.`,
           confirmLabel: "Send the addresses",

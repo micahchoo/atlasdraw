@@ -497,14 +497,16 @@ describe("useDataFileImport — a CSV with addresses and no coordinates", () => 
       dataTransfer: { files: [makeFile("clients.csv")] },
     });
 
-  it("asks before it sends an address to another host, and names the host", async () => {
+  it("asks before it sends an address to another host, and names the host and what is sent", async () => {
     getAppConfigMock.mockReturnValue(SERVICE);
     askMock.mockResolvedValue(false);
     const { root, registerDataLayer } = renderHarness();
     dropCsv(root);
 
     await waitFor(() => expect(askMock).toHaveBeenCalledTimes(1));
-    expect(askMock.mock.calls[0][0].body).toContain("photon.example.test");
+    const { body } = askMock.mock.calls[0][0];
+    expect(body).toContain("photon.example.test");
+    expect(body).toContain("the city, state, postcode and country");
     await settle();
     expect(photonGeocoderCtor).not.toHaveBeenCalled();
     expect(registerDataLayer).not.toHaveBeenCalled();
