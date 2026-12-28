@@ -145,6 +145,53 @@ describe("runImport: data the map can draw", () => {
     expect(!outcome.ok && outcome.message).toMatch(/empty\.geojson.*no place/);
   });
 
+  // The shape of Google Takeout's "Saved Places.json"; the places are invented.
+  const savedPlace = (name: string, coordinates: [number, number]) => ({
+    type: "Feature",
+    geometry: { type: "Point", coordinates },
+    properties: {
+      date: "2024-01-01T00:00:00Z",
+      google_maps_url: "http://maps.google.com/?cid=1",
+      location: { name },
+    },
+  });
+
+  it("counts a Google Takeout place with no position as left out, not as a place at 0,0", async () => {
+    const outcome = await runImport(
+      geojson("Saved Places.json", {
+        type: "FeatureCollection",
+        features: [
+          savedPlace("Vélmora Bakery", [13.4, 52.5]),
+          savedPlace("Lost Kiosk", [0, 0]),
+        ],
+      }),
+      "geojson",
+    );
+    expect(outcome).toMatchObject({
+      ok: true,
+      layers: [
+        {
+          droppedCount: 1,
+          fc: { features: [{ geometry: { coordinates: [13.4, 52.5] } }] },
+        },
+      ],
+    });
+  });
+
+  it("refuses a Google Takeout file in which no place has a position", async () => {
+    const outcome = await runImport(
+      geojson("Saved Places.json", {
+        type: "FeatureCollection",
+        features: [savedPlace("Lost Kiosk", [0, 0])],
+      }),
+      "geojson",
+    );
+    expect(outcome.ok).toBe(false);
+    expect(!outcome.ok && outcome.message).toBe(
+      "Saved Places.json: no place in this file has coordinates the map can draw.",
+    );
+  });
+
   it("refuses a CSV with x and y in metres, and names the fix", async () => {
     const outcome = await runImport(
       new File(["name,x,y\nA,500000,4649776\n"], "utm.csv", {

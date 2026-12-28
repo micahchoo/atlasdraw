@@ -15,6 +15,8 @@
 //      position off the globe (|lat| > 90, |lng| > 360) is dropped and
 //      counted. If every feature with positions is off the globe, the file is
 //      in a projected CRS it does not declare: refused, with the fix.
+//      A Google Takeout place at exactly 0,0 has no position (isPlaceless):
+//      dropped and counted too.
 //   3. The rest is divided by geometry kind (splitByGeometryKind).
 
 import { splitByGeometryKind, type GeometryKindPart } from "./geojson.js";
@@ -151,6 +153,21 @@ function mapGeometry(
   return coordinates === null ? null : ({ ...g, coordinates } as Geometry);
 }
 
+/**
+ * A saved place or a review from Google Takeout whose position is not known.
+ * Takeout then writes 0,0. That point can be real in another file, so the
+ * place must also have Takeout's `google_maps_url`.
+ * https://developers.google.com/data-portability/schema-reference/local_actions
+ */
+function isPlaceless({ geometry: g, properties }: Feature): boolean {
+  return (
+    g.type === "Point" &&
+    g.coordinates?.[0] === 0 &&
+    g.coordinates[1] === 0 &&
+    typeof properties?.google_maps_url === "string"
+  );
+}
+
 function onGlobe([lng, lat]: Position): boolean {
   return Math.abs(lat!) <= 90 && Math.abs(lng!) <= 360;
 }
@@ -206,7 +223,8 @@ export function prepareForMap(fc: FeatureCollection): PreparedLayers {
   let offGlobe = 0;
   let sample: Position | null = null;
   for (const f of source) {
-    const check = f.geometry ? checkGeometry(f.geometry) : "invalid";
+    const check =
+      f.geometry && !isPlaceless(f) ? checkGeometry(f.geometry) : "invalid";
     if (check === "ok") {
       kept.push(f);
       continue;

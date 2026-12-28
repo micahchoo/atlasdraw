@@ -161,6 +161,9 @@ Atlasdraw is now a static app. The link is the map
 - An import that left out rows with no usable position said only how many places
   it added. Now it warns, and says how many rows are not on the map. Blank rows
   of a CSV do not count.
+- In a file of saved places from Google Takeout, a place with no known position
+  became a pin in the sea at 0,0, and the import said that it worked. Now that
+  place is left out and counted.
 - When the importer itself did not load, for example in a tab that was open
   during an update, the message blamed the file. Now it says that the importer
   did not load, and to reload the page.

@@ -146,4 +146,36 @@ describe("prepareForMap", () => {
     expect(out.dropped).toBe(1);
     expect(out.parts[0]!.fc.features).toHaveLength(1);
   });
+
+  describe("a place saved in Google Maps, from Google Takeout", () => {
+    const saved = (x: number, y: number): Feature => ({
+      ...point(x, y),
+      properties: { google_maps_url: "http://maps.google.com/?cid=1" },
+    });
+
+    it("is dropped at exactly 0,0: Takeout writes that for an unknown position", () => {
+      const out = prepareForMap(fc([saved(13.4, 52.5), saved(0, 0)]));
+      expect(out.dropped).toBe(1);
+      expect(out.parts).toEqual([
+        { kind: "circle", fc: fc([saved(13.4, 52.5)]) },
+      ]);
+    });
+
+    it("is not taken for metres when no place in the file has a position", () => {
+      const out = prepareForMap(fc([saved(0, 0)]));
+      expect(out).toMatchObject({ parts: [], dropped: 1 });
+    });
+
+    it("is kept on the equator and on the prime meridian", () => {
+      const input = fc([saved(0, 10), saved(10, 0)]);
+      expect(prepareForMap(input).parts[0]!.fc).toBe(input);
+    });
+  });
+
+  it("keeps a point at 0,0 from any other source: it can be real", () => {
+    const input = fc([point(0, 0)]);
+    const out = prepareForMap(input);
+    expect(out.dropped).toBe(0);
+    expect(out.parts[0]!.fc).toBe(input);
+  });
 });
