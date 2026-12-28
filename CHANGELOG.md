@@ -168,6 +168,8 @@ Atlasdraw is now a static app. The link is the map
   for it, and Delete right after you hid it removed it. Now both frame only what
   shows, and a shape you hide is no longer selected. The Share window says how
   many hidden items are in the link, because they still travel with it.
+- Delete or Cut on a group also removed a shape in it that you had hidden, and
+  Paste did not bring it back. Now the hidden shape stays in the map.
 - After "Back up my maps", an old tab could save over newer work from another tab
   and not ask. Now it asks. One damaged map also stopped the backup, and the next
   backup left that map out without a word. Now a backup or a restore goes on with

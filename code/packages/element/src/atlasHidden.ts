@@ -10,7 +10,8 @@
 // (draw), App.getElementsAtPosition (click), selection.ts
 // shouldIgnoreElementFromSelection (box select), actionSelectAll (select
 // all), scene/export.ts prepareElementsForRender (every PNG, PDF, SVG and
-// copy-as-image export) and actionCopy (the clipboard).
+// copy-as-image export), actionCopy (the clipboard) and actionDeleteSelected
+// (delete and cut: a hidden group member stays).
 
 import type { ElementsMap, ExcalidrawElement } from "./types";
 

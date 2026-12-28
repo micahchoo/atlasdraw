@@ -2,12 +2,13 @@ import { reseed } from "@atlasdraw/common";
 
 import { exportToCanvas, exportToSvg } from "@atlasdraw/utils";
 
-import { actionCopy } from "../actions/actionClipboard";
+import { actionCopy, actionCut } from "../actions/actionClipboard";
+import { actionDeleteSelected } from "../actions/actionDeleteSelected";
 import { actionSelectAll } from "../actions/actionSelectAll";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { Pointer } from "./helpers/ui";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { act, render, unmountComponent } from "./test-utils";
 
 unmountComponent();
@@ -183,5 +184,88 @@ describe("a hidden element is left out of every whole-scene path", () => {
     );
     const copied = JSON.parse(event.clipboardData!.getData("text/plain"));
     expect(copied.elements.map((e: { id: string }) => e.id)).toEqual(["shown"]);
+  });
+});
+
+describe("delete and cut of a group with a hidden member", () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    reseed(7);
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setElements([]);
+  });
+
+  const box = (id: string, x: number) =>
+    API.createElement({
+      type: "rectangle",
+      id,
+      x,
+      width: 100,
+      height: 100,
+      backgroundColor: "red",
+      fillStyle: "solid",
+      groupIds: ["g"],
+    });
+
+  const liveIds = () => h.elements.filter((e) => !e.isDeleted).map((e) => e.id);
+
+  /** Two shown boxes and a hidden one with a label; a click selects them. */
+  const clickGroup = () => {
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      text: "Ward 3",
+      containerId: "hidden",
+      groupIds: ["g"],
+    });
+    const hidden = {
+      ...hide(box("hidden", 400)),
+      boundElements: [{ type: "text" as const, id: "label" }],
+    };
+    API.setElements([box("a", 0), box("b", 200), hidden, label]);
+    mouse.clickAt(50, 50);
+    expect(API.getSelectedElements().map((e) => e.id)).toEqual(
+      expect.arrayContaining(["a", "b", "hidden"]),
+    );
+  };
+
+  it("delete keeps the hidden member and its label, and undo restores the rest", () => {
+    clickGroup();
+    Keyboard.keyPress("Delete");
+
+    expect(liveIds()).toEqual(["hidden", "label"]);
+    expect(API.getElement(h.elements[2]).customData).toEqual(HIDDEN);
+    expect(API.getSelectedElements()).toHaveLength(0);
+
+    Keyboard.undo();
+    expect(liveIds()).toEqual(["a", "b", "hidden", "label"]);
+  });
+
+  it("cut keeps the hidden member, which the clipboard does not have", async () => {
+    clickGroup();
+    const event = new ClipboardEvent("cut", {
+      clipboardData: new DataTransfer(),
+    });
+    await act(() =>
+      h.app.actionManager.executeAction(actionCut, "keyboard", event),
+    );
+
+    const copied = JSON.parse(event.clipboardData!.getData("text/plain"));
+    expect(copied.elements.map((e: { id: string }) => e.id)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(liveIds()).toEqual(["hidden", "label"]);
+  });
+
+  it("delete removes a hidden element that is selected alone", () => {
+    const hidden = hide(box("hidden", 0));
+    API.setElements([box("a", 200), hidden]);
+    API.setSelectedElements([hidden]);
+    act(() => {
+      h.app.actionManager.executeAction(actionDeleteSelected);
+    });
+
+    expect(liveIds()).toEqual(["a"]);
   });
 });
