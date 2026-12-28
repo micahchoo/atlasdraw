@@ -18,6 +18,7 @@ paths:
   - code/packages/element/src/atlasPin.ts
   - code/packages/element/src/atlasNote.ts
   - code/packages/excalidraw/clipboard.ts
+  - code/packages/tools/src/convert.ts
 tags: [pins, security, files]
 priority: high
 source: hand-written
@@ -33,7 +34,9 @@ not write.
   field of the wrong type, an over-long field, and a link that is not http
   or https. The gate (`recordChecks.ts#checkElement`) repairs a pin with
   the same function. Show the fields as text nodes; a link gets
-  `target="_blank" rel="noopener noreferrer"`.
+  `target="_blank" rel="noopener noreferrer"`. One exception:
+  `packages/tools/src/convert.ts` cannot import the app, so it copies the
+  title, description and link of a pin that the gate has checked.
 - **A photo is a file of the drawing, named by id.** Two paths keep a
   drawing's files: the file gate (`documentGate.ts`) and the save
   (`documentIO.ts`). Each asks

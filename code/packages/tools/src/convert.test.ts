@@ -157,6 +157,36 @@ describe("elementGeometry", () => {
     expect(g?.type).toBe("LineString");
   });
 
+  it("a line that ends where it starts → Polygon, not closed twice", () => {
+    const corners: Array<[number, number]> = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ];
+    for (const angle of [0, Math.PI / 3]) {
+      const g = elementGeometry({ ...path("line", corners), angle }, frame);
+      expect(g?.type).toBe("Polygon");
+      const ring = (g as Polygon).coordinates[0];
+      expect(ring).toHaveLength(4);
+      expect(ring[0]).toEqual(ring[3]);
+    }
+  });
+
+  it("an arrow back to its start, and a line there and back → LineString", () => {
+    const there: Array<[number, number]> = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ];
+    expect(elementGeometry(path("arrow", there), frame)?.type).toBe(
+      "LineString",
+    );
+    const back = path("line", [there[0], there[1], there[0]]);
+    expect(elementGeometry(back, frame)?.type).toBe("LineString");
+  });
+
   it("text and a pin → a Point at the centre", () => {
     const text = elementGeometry(box("text", -2, 2, 2, -2), frame);
     expect(text?.type).toBe("Point");
@@ -183,6 +213,18 @@ describe("annotationToFeatureCollection", () => {
     );
     expect(fc.features).toHaveLength(1);
     expect(fc.features[0].geometry.type).toBe("Polygon");
+  });
+
+  it("keeps the words of a pin, and not its photo", () => {
+    const pin = { title: "Gate B", description: "Meet here", photo: "f1" };
+    const fc = annotationToFeatureCollection(
+      box("ellipse", -1, 1, 1, -1, { customData: { tool: "pin", pin } }),
+      frame,
+    );
+    expect(fc.features[0].properties).toEqual({
+      name: "Gate B",
+      description: "Meet here",
+    });
   });
 
   it("refuses text", () => {
@@ -213,5 +255,52 @@ describe("drawingToFeatureCollection", () => {
       "Polygon",
       "Point",
     ]);
+  });
+
+  it("keeps the words of a pin, a note and a label", () => {
+    const link = "https://example.org/gate";
+    const fc = drawingToFeatureCollection(
+      [
+        box("ellipse", -1, 1, 1, -1, {
+          customData: {
+            tool: "pin",
+            pin: { title: "Gate B", description: "Meet here", link },
+          },
+        }),
+        // `text` has the line breaks of the box; `originalText` is as typed.
+        box("text", 3, 1, 4, 0, {
+          text: "Road\nfloods",
+          originalText: "Road floods",
+        }),
+        // A label can come before its shape.
+        box("text", -1, 1, 1, -1, { containerId: "rectangle", text: "Site 1" }),
+        box("rectangle", -1, 1, 1, -1),
+      ],
+      frame,
+    );
+    expect(fc.features.map((f) => f.properties)).toEqual([
+      { name: "Gate B", description: "Meet here", link },
+      { name: "Road floods" },
+      { name: "Site 1" },
+    ]);
+  });
+
+  it("adds no property when there are no words", () => {
+    const fc = drawingToFeatureCollection(
+      [
+        box("ellipse", -1, 1, 1, -1, { customData: { tool: "pin" } }),
+        box("ellipse", -1, 1, 1, -1, {
+          customData: { tool: "pin", pin: { title: " ", description: 7 } },
+        }),
+        box("rectangle", -1, 1, 1, -1),
+        box("text", -1, 1, 1, -1, {
+          containerId: "rectangle",
+          text: "Old name",
+          isDeleted: true,
+        }),
+      ],
+      frame,
+    );
+    expect(fc.features.map((f) => f.properties)).toEqual([{}, {}, {}]);
   });
 });

@@ -140,6 +140,38 @@ describe("a conversion", () => {
     );
   });
 
+  it("makes a closed line an area, and keeps the words of a pin", async () => {
+    const tools = await vi.importActual<typeof import("@atlasdraw/tools")>(
+      "@atlasdraw/tools",
+    );
+    vi.mocked(annotationToFeatureCollection).mockImplementation(
+      tools.annotationToFeatureCollection,
+    );
+    const convert = (el: Shape & Record<string, unknown>) => {
+      const { s, overlays } = sessionWith(drawing([el], [el.id]).api);
+      convertSelection(s);
+      const { featureCollections } = s.store.getState().doc.snapshot();
+      const [layer] = overlays();
+      return { layer, feature: featureCollections[layer.id].features[0] };
+    };
+
+    const points = [
+      [0, 0],
+      [100, 0],
+      [100, 50],
+      [0, 0],
+    ];
+    expect(convert({ ...shape("l", "line"), points }).layer).toMatchObject({
+      geometryKind: "fill",
+    });
+
+    const pin = { title: "Gate B", description: "Meet here" };
+    const customData = { tool: "pin", pin };
+    expect(
+      convert({ ...shape("p", "ellipse"), customData }).feature.properties,
+    ).toEqual({ name: "Gate B", description: "Meet here" });
+  });
+
   it("is one step: undo removes the layer and brings the shape back; redo does both again", () => {
     const { api, elements } = drawing([shape("a")], ["a"]);
     const { s, overlays } = sessionWith(api);

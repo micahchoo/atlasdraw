@@ -11,9 +11,13 @@
 //   rectangle, image, frame, embed → Polygon (the four corners)
 //   ellipse                        → Polygon (64 points on the ellipse)
 //   diamond                        → Polygon (the four edge midpoints)
-//   freedraw, closed               → Polygon
-//   freedraw, open | line | arrow  → LineString
+//   freedraw or line, closed       → Polygon
+//   freedraw or line, open | arrow → LineString
 //   text, pin                      → Point (the centre)
+//
+// The words go along as properties: a pin's `name` (its title), `description`
+// and `link`, and the text of a note or of a shape's label as `name`. A pin's
+// photo does not.
 //
 // Convert-to-data-layer refuses text: a label is not a feature.
 
@@ -35,6 +39,10 @@ export type ConvertibleElement = SceneShape & {
   readonly isDeleted?: boolean;
   readonly containerId?: string | null;
   readonly customData?: Record<string, unknown> | null;
+  /** Text only: the words with the line breaks of the box. */
+  readonly text?: string;
+  /** Text only: the words as typed. */
+  readonly originalText?: string;
 };
 
 /**
@@ -122,7 +130,8 @@ export function elementGeometry(
       }
       return { type: "Polygon", coordinates: [ring(frame, turned(el, pts))] };
     }
-    case "freedraw": {
+    case "freedraw":
+    case "line": {
       const pts = shapeOutline(el);
       const first = el.points?.[0];
       const last = el.points?.[el.points.length - 1];
@@ -136,12 +145,36 @@ export function elementGeometry(
       }
       return { type: "LineString", coordinates: line(frame, pts) };
     }
-    case "line":
     case "arrow":
       return { type: "LineString", coordinates: line(frame, shapeOutline(el)) };
     default:
       return null;
   }
+}
+
+const hasWords = (v: unknown): v is string =>
+  typeof v === "string" && v.trim() !== "";
+
+/** The words of a text element, as typed. */
+function textOf(el: ConvertibleElement): string | undefined {
+  return [el.originalText, el.text].find(hasWords);
+}
+
+/**
+ * The words of an element as feature properties. The document gate and the
+ * pin dialog have checked a pin's fields (the app's `readPinDetails`).
+ */
+function wordsOf(
+  el: ConvertibleElement,
+  label?: string,
+): Record<string, string> {
+  const pin = (el.customData?.pin ?? {}) as Record<string, unknown>;
+  const words = isPin(el)
+    ? { name: pin.title, description: pin.description, link: pin.link }
+    : { name: textOf(el) ?? label };
+  return Object.fromEntries(
+    Object.entries(words).filter((e): e is [string, string] => hasWords(e[1])),
+  );
 }
 
 /**
@@ -162,18 +195,24 @@ export function annotationToFeatureCollection(
   }
   return {
     type: "FeatureCollection",
-    features: [{ type: "Feature", properties: {}, geometry }],
+    features: [{ type: "Feature", properties: wordsOf(el), geometry }],
   };
 }
 
 /**
  * The whole drawing as GeoJSON: one feature per live element with geometry.
- * Text bound to a shape is part of the shape and is left out.
+ * Text bound to a shape is the shape's `name`, not a feature of its own.
  */
 export function drawingToFeatureCollection(
   elements: readonly ConvertibleElement[],
   frame: WorldFrame,
 ): FeatureCollection {
+  const labels = new Map<string, string | undefined>();
+  for (const el of elements) {
+    if (el.containerId && !el.isDeleted) {
+      labels.set(el.containerId, textOf(el));
+    }
+  }
   const features: Feature[] = [];
   for (const el of elements) {
     if (el.isDeleted || el.containerId) {
@@ -181,7 +220,8 @@ export function drawingToFeatureCollection(
     }
     const geometry = elementGeometry(el, frame);
     if (geometry) {
-      features.push({ type: "Feature", properties: {}, geometry });
+      const properties = wordsOf(el, labels.get(el.id));
+      features.push({ type: "Feature", properties, geometry });
     }
   }
   return { type: "FeatureCollection", features };
