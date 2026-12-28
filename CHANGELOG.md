@@ -77,6 +77,9 @@ Atlasdraw is now a static app. The link is the map
 - A place search lists each city once, and says which result is the region.
 - After a pick, the place search keeps the words and the list. Press the box to
   pick another result.
+- A shared map with pins far apart shows its streets sooner on a phone with a slow
+  connection. The page no longer downloads a street tile that the phone does not
+  show.
 - A street search or an address lookup waits at most 10 seconds for each answer.
   Then the search says that the service did not answer, and you can try again.
 - A pin is a dot of one size at every zoom, also on older maps. A drag on it

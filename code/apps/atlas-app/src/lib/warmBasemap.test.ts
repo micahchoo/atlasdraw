@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { deflateRawSync } from "node:zlib";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveStyle } from "@atlasdraw/basemap";
 
@@ -7,6 +9,8 @@ import {
   savedManifest,
 } from "../state/__tests__/fixtures/documentWorld";
 import { V2_WALK } from "../state/__tests__/fixtures/oldLinks";
+
+import type { AtlasdrawDocument } from "@atlasdraw/data";
 
 import { makeShareLink } from "./shareLink";
 import { warmBasemap } from "./warmBasemap";
@@ -35,10 +39,12 @@ async function linkHash(
   title = "A map",
   files = new Map<string, Blob>(),
   camera = savedManifest().camera,
+  scene = savedDocument().scene,
 ): Promise<string> {
   const link = await makeShareLink(
     savedDocument({
       files,
+      scene,
       manifest: {
         ...savedManifest(),
         title,
@@ -51,13 +57,24 @@ async function linkHash(
 }
 
 /** The same, at the Belem Tower in Lisbon. */
-const lisbonHash = (zoom: number, basemap = "openfreemap-bright") =>
-  linkHash(basemap, "A map", undefined, {
-    center: [-9.1468269, 38.7061547],
-    zoom,
-    bearing: 0,
-    pitch: 0,
-  });
+const lisbonHash = (
+  zoom: number,
+  basemap = "openfreemap-bright",
+  scene?: AtlasdrawDocument["scene"],
+  files?: Map<string, Blob>,
+) =>
+  linkHash(
+    basemap,
+    "A map",
+    files,
+    {
+      center: [-9.1468269, 38.7061547],
+      zoom,
+      bearing: 0,
+      pitch: 0,
+    },
+    scene,
+  );
 
 /** A photo of a phone's size, for a pin. It does not compress. */
 function photo(): Map<string, Blob> {
@@ -73,8 +90,9 @@ async function asked(
   pathname: string,
   hash: string,
   embedEnabled = true,
+  search = "",
 ): Promise<string[]> {
-  await warmBasemap({ embedEnabled }, { pathname, hash });
+  await warmBasemap({ embedEnabled }, { pathname, search, hash });
   return fetchMock.mock.calls.map(([url]) => url);
 }
 
@@ -109,6 +127,159 @@ describe("warmBasemap", () => {
 
   it("asks for no tile when a phone may show another one", async () => {
     expect(await asked("/m", await lisbonHash(15.9))).toHaveLength(1);
+  });
+
+  describe("on a phone, for a map at zoom 17", () => {
+    /** Scene units in one screen pixel at zoom 17. */
+    const PX = 2 ** (22 - 17);
+    const INDEX = "https://tiles.openfreemap.org/planet";
+    const TILE = `${TILES}/14/7775/6278.pbf`;
+
+    beforeEach(() => {
+      vi.stubGlobal("innerWidth", 390);
+      vi.stubGlobal("innerHeight", 844);
+    });
+
+    /** An element whose place and size are in screen pixels at zoom 17. */
+    const element = (
+      type: string,
+      x: number,
+      y: number,
+      { width = 16, height = 16, ...rest }: Record<string, unknown> = {},
+    ) => ({
+      id: `${type}${x},${y}`,
+      type,
+      x: x * PX,
+      y: y * PX,
+      width: (width as number) * PX,
+      height: (height as number) * PX,
+      customData: { atlas: { unit: PX } },
+      ...rest,
+    });
+    const pin = (x: number, y: number) =>
+      element("ellipse", x, y, {
+        customData: { atlas: { unit: PX }, tool: "pin" },
+      });
+    const line = (...points: [number, number][]) =>
+      element("line", 0, 0, {
+        points: points.map(([x, y]) => [x * PX, y * PX]),
+      });
+    const hashOf = (scene: unknown[], files?: Map<string, Blob>) =>
+      lisbonHash(17, undefined, scene as AtlasdrawDocument["scene"], files);
+
+    // 350 px of a 390 px screen hold the pins. 2,500 px need 2.8 levels.
+    const FAR = [pin(0, 0), pin(-2500, 100)];
+
+    it.each([
+      ["pins far apart", FAR],
+      ["pins far apart from north to south", [pin(0, 0), pin(0, 5000)]],
+      ["a line that goes far", [line([0, 0], [-1300, 9], [-2600, 0])]],
+      ["a wide shape", [element("rectangle", -200, 0, { width: 2500 })]],
+    ])("asks for no tile that the screen does not show: %s", async (_, all) => {
+      expect(await asked("/m", await hashOf(all))).toEqual([INDEX]);
+    });
+
+    it.each([
+      ["pins close together", [pin(0, 0), pin(600, 300)]],
+      ["a line that comes back", [line([0, 0], [600, 9], [0, 0], [600, 9])]],
+      [
+        "a cropped image",
+        [
+          pin(0, 0),
+          element("image", 20, 0, {
+            width: 200,
+            height: 100,
+            crop: {
+              x: 90_000_000,
+              y: 0,
+              width: 10,
+              height: 10,
+              naturalWidth: 100,
+              naturalHeight: 100,
+            },
+          }),
+        ],
+      ],
+    ])("asks for the tile that the screen shows: %s", async (_, all) => {
+      expect(await asked("/m", await hashOf(all))).toEqual([INDEX, TILE]);
+    });
+
+    it("asks for the tile when the page keeps the author's view", async () => {
+      const hash = await hashOf(FAR);
+      expect(await asked("/embed", hash, true, "?view=saved")).toContain(TILE);
+      fetchMock.mockClear();
+      localStorage.clear();
+      expect(await asked("/embed", hash)).toEqual([INDEX]);
+    });
+
+    it("asks for the tile on a wide screen that shows the same map", async () => {
+      vi.stubGlobal("innerWidth", 1440);
+      expect(await asked("/m", await hashOf(FAR))).toEqual([INDEX, TILE]);
+    });
+
+    it("sees the pins of a map with a photo, whose link is cut", async () => {
+      const hash = await hashOf(FAR, photo());
+      expect(hash.length).toBeGreaterThan(200_000);
+      expect(await asked("/m", hash)).toEqual([INDEX]);
+    });
+
+    it("sees the first pins of a map with too many to read", async () => {
+      // Titles that do not compress, so the link is long.
+      const many = (step: number) =>
+        Array.from({ length: 1000 }, (_, i) => ({
+          ...pin(i * step, 0),
+          customData: {
+            atlas: { unit: PX },
+            tool: "pin",
+            pin: {
+              title: Math.imul(i + 1, 2654435761)
+                .toString(36)
+                .repeat(3),
+            },
+          },
+        }));
+      const far = await hashOf(many(100));
+      expect(far.length).toBeGreaterThan(8_000);
+      expect(await asked("/m", far)).toEqual([INDEX]);
+      fetchMock.mockClear();
+      localStorage.clear();
+      expect(await asked("/m", await hashOf(many(0.1)))).toEqual([INDEX, TILE]);
+    });
+
+    it("asks for the tile when the map has a world of its own", async () => {
+      const text = JSON.stringify({
+        camera: [-9.1468269, 38.7061547, 17],
+        world: { z0: 25, origin: { x: 0, y: 0 } },
+        elements: [
+          { kind: "pin", x: 0, y: 0 },
+          { kind: "pin", x: 2500 * PX, y: 0 },
+        ],
+      });
+      const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
+      expect(await asked("/m", hash)).toEqual([INDEX, TILE]);
+    });
+
+    it.each([
+      ["null", null],
+      ["no list", 7],
+      ["empty", []],
+      ["elements without a place", [null, { kind: "pin" }]],
+      ["steps that are no list", [{ kind: "line", x: 0, y: 0, points: 5 }]],
+      [
+        "places that are text",
+        [
+          { x: "a", y: "b" },
+          { x: "c", y: "d" },
+        ],
+      ],
+    ])("asks for the tile when the elements are strange: %s", async (_, el) => {
+      const text = JSON.stringify({
+        camera: [-9.1468269, 38.7061547, 17],
+        elements: el,
+      });
+      const hash = `#v3:${deflateRawSync(text).toString("base64url")}`;
+      expect(await asked("/m", hash)).toEqual([INDEX, TILE]);
+    });
   });
 
   it("asks for no tile when the map shows another basemap", async () => {

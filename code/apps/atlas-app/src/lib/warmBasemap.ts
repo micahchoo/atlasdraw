@@ -53,11 +53,13 @@ const TITLE = /^{"title":("([^"\\]|\\.)*")/;
 
 /**
  * A phone zooms out to show a drawing made on a laptop. From this zoom on it
- * still needs a tile of the deepest zoom, 14; further out the guess is often
- * a tile that the map does not show. The guess is also wrong when the viewer
- * moves from the saved camera to fit the drawing. That costs one unused tile.
+ * most often still needs a tile of the deepest zoom, 14; further out the guess
+ * is often a tile that the map does not show. showsDeepTile looks closer.
  */
 const STREET_ZOOM = 16;
+
+/** Up to the last whole element or list of a `v3:` link's text that is cut. */
+const WHOLE = /^(.*)(,{"kind":|],"(layers|tiles|files)":).*/s;
 
 /**
  * From this wait for the page's first byte on, in ms, the line has a long round
@@ -120,6 +122,56 @@ function showTitle(head: string): void {
 }
 
 /**
+ * False when this screen must zoom out past the deepest tiles to show the
+ * elements (showAllOf in fitMapToContent.ts). The tile under the camera then
+ * goes unused, and the tiles that the map needs come after it: the streets
+ * were up to 2.6 s late at 1.6 Mbit/s. True when the text does not say:
+ * a data layer and what is past the start of the link are not seen.
+ */
+function showsDeepTile(head: string, zoom: number): boolean {
+  try {
+    let map;
+    try {
+      map = JSON.parse(head);
+    } catch {
+      map = JSON.parse(head.replace(WHOLE, "$1]}"));
+    }
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const { x, y, width, height, points } of map.elements) {
+      // Each point of a line is a step from the one before (packLink).
+      const steps: number[] = points ?? [0, 0, width || 0, height || 0];
+      const at = [x, y];
+      steps.forEach((step, i) => (i % 2 ? ys : xs).push((at[i % 2] += step)));
+    }
+    // How many levels too big the elements are for the screen less `margin`,
+    // the least room that the viewer keeps free around them.
+    const levels = (all: number[], screen: number, margin: number) =>
+      Math.log2(
+        (Math.max(...all) - Math.min(...all)) /
+          2 ** (22 - zoom) /
+          (screen - margin),
+      );
+    // Half a level is room for the titles of pins. NaN is not less. A map with
+    // a world of its own may have another scale.
+    return (
+      map.world ||
+      !(
+        zoom -
+          Math.max(
+            0,
+            levels(xs, innerWidth, 40),
+            levels(ys, innerHeight, 124),
+          ) <
+        14.5
+      )
+    );
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Never rejects: useBasemapStyle asks again and handles every failure.
  * `lastCode` is the file name of the viewer's last big script. The dev server
  * has no such file, and the tile then waits for nothing.
@@ -129,7 +181,11 @@ export async function warmBasemap(
     embedEnabled,
     lastCode,
   }: Pick<AppConfig, "embedEnabled"> & { lastCode?: string },
-  location: { pathname: string; hash: string } = window.location,
+  location: {
+    pathname: string;
+    search?: string;
+    hash: string;
+  } = window.location,
 ): Promise<void> {
   try {
     const route = parseRoute(location);
@@ -150,7 +206,12 @@ export async function warmBasemap(
     }
     const { index, kept } = await tileIndex(TILE_INDEX);
     const [lng, lat, zoom] = JSON.parse(camera);
-    if (zoom >= STREET_ZOOM) {
+    if (
+      zoom >= STREET_ZOOM &&
+      // The author's view does not zoom out (parseEmbedOptions in embed.ts).
+      (/[?&]view=saved(&|$)/.test(location.search ?? "") ||
+        showsDeepTile(head, zoom))
+    ) {
       // A kept index means a later visit: the browser most often has the code.
       await askEarly(
         tileAt(index.tiles[0], index.maxzoom, lng, lat),
