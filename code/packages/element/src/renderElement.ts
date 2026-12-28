@@ -50,7 +50,7 @@ import { styleUnit } from "./atlasStyleUnit";
 import { getTextOutline } from "./atlasTextOutline";
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
-import { LinearElementEditor } from "./linearElementEditor";
+import { linearBoundTextPosition } from "./linearElementGeometry";
 import {
   getBoundTextElement,
   getContainerCoords,
@@ -69,7 +69,7 @@ import {
   isMagicFrameElement,
   isImageElement,
 } from "./typeChecks";
-import { getContainingFrame } from "./frame";
+import { getContainingFrame } from "./frameClip";
 import { getCornerRadius } from "./utils";
 
 import { ShapeCache } from "./shape";
@@ -980,12 +980,11 @@ export const renderElement = (
         if (isTextElement(element)) {
           const container = getContainerElement(element, elementsMap);
           if (isArrowElement(container)) {
-            const boundTextCoords =
-              LinearElementEditor.getBoundTextElementPosition(
-                container,
-                element as ExcalidrawTextElementWithContainer,
-                elementsMap,
-              );
+            const boundTextCoords = linearBoundTextPosition(
+              container,
+              element as ExcalidrawTextElementWithContainer,
+              elementsMap,
+            );
             shiftX = (x2 - x1) / 2 - (boundTextCoords.x - x1);
             shiftY = (y2 - y1) / 2 - (boundTextCoords.y - y1);
           }

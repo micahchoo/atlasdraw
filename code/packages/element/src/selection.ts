@@ -6,11 +6,7 @@ import {
   type GlobalPoint,
 } from "@atlasdraw/math";
 
-import type {
-  AppState,
-  BoxSelectionMode,
-  InteractiveCanvasAppState,
-} from "@atlasdraw/excalidraw/types";
+import type { AppState, BoxSelectionMode } from "@atlasdraw/excalidraw/types";
 
 import {
   boundsContainBounds,
@@ -30,11 +26,8 @@ import {
   isLinearElement,
   isTextElement,
 } from "./typeChecks";
-import {
-  elementOverlapsWithFrame,
-  getContainingFrame,
-  getFrameChildren,
-} from "./frame";
+import { elementOverlapsWithFrame, getContainingFrame } from "./frameClip";
+import { getSelectedElements } from "./selectedElements";
 
 import { LinearElementEditor } from "./linearElementEditor";
 import { selectGroupsForSelectedElements } from "./groups";
@@ -393,50 +386,6 @@ export const isSomeElementSelected = (function () {
 
   return ret;
 })();
-
-export const getSelectedElements = (
-  elements: ElementsMapOrArray,
-  appState: Pick<InteractiveCanvasAppState, "selectedElementIds">,
-  opts?: {
-    includeBoundTextElement?: boolean;
-    includeElementsInFrames?: boolean;
-  },
-) => {
-  const addedElements = new Set<ExcalidrawElement["id"]>();
-  const selectedElements: ExcalidrawElement[] = [];
-  for (const element of elements.values()) {
-    if (appState.selectedElementIds[element.id]) {
-      selectedElements.push(element);
-      addedElements.add(element.id);
-      continue;
-    }
-    if (
-      opts?.includeBoundTextElement &&
-      isBoundToContainer(element) &&
-      appState.selectedElementIds[element?.containerId]
-    ) {
-      selectedElements.push(element);
-      addedElements.add(element.id);
-      continue;
-    }
-  }
-
-  if (opts?.includeElementsInFrames) {
-    const elementsToInclude: ExcalidrawElement[] = [];
-    selectedElements.forEach((element) => {
-      if (isFrameLikeElement(element)) {
-        getFrameChildren(elements, element.id).forEach(
-          (e) => !addedElements.has(e.id) && elementsToInclude.push(e),
-        );
-      }
-      elementsToInclude.push(element);
-    });
-
-    return elementsToInclude;
-  }
-
-  return selectedElements;
-};
 
 export const getTargetElements = (
   elements: ElementsMapOrArray,

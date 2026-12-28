@@ -5,7 +5,7 @@ import { API } from "@atlasdraw/excalidraw/tests/helpers/api";
 import { Pointer } from "@atlasdraw/excalidraw/tests/helpers/ui";
 import { render } from "@atlasdraw/excalidraw/tests/test-utils";
 
-import { elementOverlapsWithFrame } from "../src/frame";
+import { elementOverlapsWithFrame } from "../src/frameClip";
 
 import type {
   ExcalidrawElement,

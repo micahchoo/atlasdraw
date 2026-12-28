@@ -22,7 +22,10 @@ import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
 import { newArrowElement, newElement } from "./newElement";
 import { aabbForElement } from "./bounds";
-import { elementsAreInFrameBounds, elementOverlapsWithFrame } from "./frame";
+import {
+  elementsAreInFrameBounds,
+  elementOverlapsWithFrame,
+} from "./frameClip";
 import {
   isBindableElement,
   isElbowArrow,

@@ -108,3 +108,6 @@ export * from "./arrows/helpers";
 export * from "./arrowheads";
 export * from "./captureUpdateAction";
 export * from "./linearElementGeometry";
+export * from "./frameClip";
+export * from "./groupMembers";
+export * from "./selectedElements";

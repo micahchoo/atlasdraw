@@ -9,14 +9,14 @@ import { getBoundTextElement } from "./textElement";
 
 import { isBoundToContainer } from "./typeChecks";
 
-import { makeNextSelectedElementIds, getSelectedElements } from "./selection";
+import { makeNextSelectedElementIds } from "./selection";
+import { getSelectedElements } from "./selectedElements";
 
 import type {
   GroupId,
   ExcalidrawElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
-  ElementsMapOrArray,
   ElementsMap,
 } from "./types";
 
@@ -277,22 +277,6 @@ export const editGroupForSelectedElement = (
       [element.id]: true,
     },
   };
-};
-
-export const isElementInGroup = (element: ExcalidrawElement, groupId: string) =>
-  element.groupIds.includes(groupId);
-
-export const getElementsInGroup = (
-  elements: ElementsMapOrArray,
-  groupId: string,
-) => {
-  const elementsInGroup: ExcalidrawElement[] = [];
-  for (const element of elements.values()) {
-    if (isElementInGroup(element, groupId)) {
-      elementsInGroup.push(element);
-    }
-  }
-  return elementsInGroup;
 };
 
 export const getSelectedGroupIdForElement = (

@@ -14,15 +14,13 @@ import type { Mutable } from "@atlasdraw/common/utility-types";
 import type { AppState } from "@atlasdraw/excalidraw/types";
 
 import {
-  getElementsInGroup,
   getNewGroupIdsForDuplication,
   getSelectedGroupForElement,
 } from "./groups";
+import { getElementsInGroup } from "./groupMembers";
 
-import {
-  bindElementsToFramesAfterDuplication,
-  getFrameChildren,
-} from "./frame";
+import { bindElementsToFramesAfterDuplication } from "./frame";
+import { getFrameChildren } from "./frameClip";
 
 import { normalizeElementOrder } from "./sortElements";
 
