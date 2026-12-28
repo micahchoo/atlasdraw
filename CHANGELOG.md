@@ -63,7 +63,7 @@ Atlasdraw is now a static app. The link is the map
   get thinner too.
 - A new map starts on the OpenFreeMap "Bright" basemap.
 - An import that needs an address lookup asks first and names the server.
-- The Layers panel stays open beside the map in a window from 989 px wide, so
+- The Layers panel stays open beside the map in a window from 1019 px wide, so
   also on a tablet on its side. A press on the map closed it there. Now its own
   buttons close it.
 - Autosave waits 1 second. It waited 5.

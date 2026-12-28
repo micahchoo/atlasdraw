@@ -179,8 +179,8 @@ for (const viewport of [
   });
 }
 
-test.describe("960x800", () => {
-  test.use({ viewport: { width: 960, height: 800 } });
+test.describe("1010x800", () => {
+  test.use({ viewport: { width: 1010, height: 800 } });
 
   test("with no room for a column, a press on the map closes the panel, and a view that the user chose stays", async ({
     page,
