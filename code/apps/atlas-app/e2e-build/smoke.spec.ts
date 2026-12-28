@@ -226,7 +226,7 @@ test("the page preloads the two large scripts that both routes load, and fetches
     .map(({ path }) => path)
     .filter((path) => viewer.scripts.some((e) => e.path === path));
   // MapLibre's code by its name (stableChunks in vite.config.ts), without the
-  // part that its worker also loads, which the page does not name.
+  // part that its worker also loads, which a script of the page names.
   const maplibre = shared.find((path) =>
     /\/maplibre-(?!gl-shared-)[^/]+$/.test(path),
   );
@@ -236,6 +236,80 @@ test("the page preloads the two large scripts that both routes load, and fetches
       expect(preloads).toContain(`href="${large}"`);
       expect(scripts.filter((e) => e.path === large)).toHaveLength(1);
     }
+  }
+});
+
+test("the page asks for the code of its own route before the entry script runs, and fetches each file once", async ({
+  context,
+}) => {
+  const visit = async (route: string) => {
+    const page = await context.newPage();
+    const seen = await watch(page);
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (/\/assets\/[^/]+\.(js|css)$/.test(r.url())) {
+        asked.push(r.url().split("/").pop()!);
+      }
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let entry = "";
+    await page.route(/\/assets\/index-[^/]*\.js$/, async (r) => {
+      // The drawing engine's chunk has the same name; the entry comes first.
+      entry ||= r.request().url();
+      if (r.request().url() === entry) {
+        await held;
+      }
+      await r.continue();
+    });
+    await page.goto(route, { waitUntil: "commit" });
+    const root = route === "./" ? "MapEditor" : "EmbedView";
+    await expect
+      .poll(() => asked.map((file) => file.replace(/-[\w-]{8}\./, ".")))
+      .toEqual(
+        expect.arrayContaining([
+          `${root}.js`,
+          `${root}.css`,
+          "maplibre-gl-shared.js",
+          "fonts.js",
+          "fonts.css",
+        ]),
+      );
+    const early = [...asked];
+    release();
+    await expect(page.locator("#boot-shell")).toHaveCount(0);
+    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+    await expectClean(page, seen);
+    // The map's worker asks for MapLibre's shared chunk too, and page.route
+    // turns off the cache that answers it.
+    const fetched = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .map((e) => e.name.split("/").pop()!),
+    );
+    for (const file of early.filter((f) => !/^maplibre-gl-shared/.test(f))) {
+      expect(fetched.filter((f) => f === file)).toEqual([file]);
+    }
+    await page.close();
+    return early;
+  };
+  const editor = await visit("./");
+  const map = `v3:${deflateRawSync(
+    JSON.stringify({ camera: [-9.1468, 38.7062, 12], elements: [] }),
+  ).toString("base64url")}`;
+  const viewer = await visit(`./m#${map}`);
+  const embed = await visit(`./embed#${map}`);
+
+  expect(editor.filter((file) => file.startsWith("EmbedView"))).toEqual([]);
+  // The engine and the fork's editor: a reader never needs them.
+  expect(editor.filter((file) => /^index-.*\.js$/.test(file))).toHaveLength(2);
+  for (const reader of [viewer, embed]) {
+    expect(
+      reader.filter((file) => /^(MapEditor|atlasdraw)-/.test(file)),
+    ).toEqual([]);
+    expect(reader.filter((file) => /^index-.*\.js$/.test(file))).toHaveLength(
+      1,
+    );
   }
 });
 
@@ -502,6 +576,8 @@ async function holdTiles(page: Page) {
 const ENTRY = /\/assets\/index-[^/]*\.js$/;
 /** MapLibre's code, without the part that its worker also loads. */
 const MAPLIBRE = /\/assets\/maplibre-(?!gl-)[^/]*\.js$/;
+/** The viewer's last big script, which the early tile waits for. */
+const LAST_CODE = /\/assets\/maplibre-gl-shared-[^/]*\.js$/;
 
 /** Hold a script back until `send` is called. */
 async function holdScript(page: Page, script: RegExp) {
@@ -567,7 +643,7 @@ test("a shared street map asks for its tile when the viewer's code is here, and 
       },
     ),
   );
-  const sendEntry = await holdScript(viewer, ENTRY);
+  const sendLastCode = await holdScript(viewer, LAST_CODE);
   const sendMapLibre = await holdScript(viewer, MAPLIBRE);
   const index = viewer.waitForRequest(/\/planet$/);
   await viewer.goto(url, { waitUntil: "commit" });
@@ -576,7 +652,7 @@ test("a shared street map asks for its tile when the viewer's code is here, and 
   expect(tiles).toEqual([]);
 
   // No map can run without MapLibre: this is the page's own request.
-  sendEntry();
+  sendLastCode();
   await expect.poll(() => tiles).toEqual(["/planet/14/7775/6278.pbf"]);
 
   sendMapLibre();

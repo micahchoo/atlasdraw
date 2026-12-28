@@ -7,17 +7,15 @@
 //
 // Runs in Node, at build time.
 
-import { build } from "esbuild";
-
 import { loadAppConfig } from "../config/app-config";
 
-export interface EarlyBasemapInputs {
+import { inlineScript } from "./inlineScript";
+
+import type { InlineScriptOptions } from "./inlineScript";
+
+export interface EarlyBasemapInputs extends InlineScriptOptions {
   /** The VITE_* variables of the build. */
   env: Readonly<Record<string, string | undefined>>;
-  /** The path the build serves under. */
-  base: string;
-  /** The browsers of the build, as Vite resolves `build.target`. */
-  target?: string | string[];
   /** See warmBasemap. */
   lastCode?: string;
 }
@@ -33,20 +31,9 @@ export async function earlyBasemapScript({
   if (!allowRemoteBasemaps) {
     return null;
   }
-  const { outputFiles } = await build({
-    stdin: {
-      contents:
-        `import { warmBasemap } from "./warmBasemap";` +
-        `void warmBasemap(${JSON.stringify({ embedEnabled, lastCode })});`,
-      resolveDir: __dirname,
-    },
-    // For appBase() in routes.ts.
-    define: { "import.meta.env.BASE_URL": JSON.stringify(base) },
-    bundle: true,
-    format: "iife",
-    minify: true,
-    target,
-    write: false,
-  });
-  return outputFiles[0].text.trim();
+  return inlineScript(
+    `import { warmBasemap } from "./warmBasemap";` +
+      `void warmBasemap(${JSON.stringify({ embedEnabled, lastCode })});`,
+    { base, target },
+  );
 }

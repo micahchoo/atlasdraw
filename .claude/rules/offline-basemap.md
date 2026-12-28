@@ -173,7 +173,7 @@ map drew roads and water and no name, and only the console said why.
   (`warmBasemap.ts#codeIsHere`). It comes from another host, so the browser
   cannot put it behind the code: at 1.6 Mbit/s it held the title and the drawing
   back by 1.5 s. The signal is the file `maplibre-gl-shared-*.js`, the last big
-  script to arrive; the build puts its name in the page and stops if there is no
+  script that the page asks for; the build puts its name in the page and stops if there is no
   such chunk. If another chunk becomes the last one, change the name in
   `earlyBasemapPlugin`. Two cases do not wait: a kept tile index (a later visit)
   and a first byte that took more than 300 ms, where a tile after the code

@@ -6,6 +6,8 @@ paths:
   - code/apps/atlas-app/src/lib/maplibreWorker.ts
   - code/apps/atlas-app/src/lib/maplibreStyleSpec.ts
   - code/apps/atlas-app/src/lib/layerStyle.ts
+  - code/apps/atlas-app/src/lib/preloadRouteCode.ts
+  - code/apps/atlas-app/src/lib/preloadRouteCodeScript.ts
   - code/apps/atlas-app/src/lib/mapView.ts
   - code/apps/atlas-app/src/components/EmbedView.tsx
   - code/apps/atlas-app/src/components/AboutDialog.tsx
@@ -185,11 +187,23 @@ up. Each fails silently.
   code that only the viewer runs to `map`: the editor then downloads it, 2 KB
   gzip, and is over its budget.
 
-The size gate does not see when a file starts. Both routes import
-three large chunks that the browser would find only after the entry has loaded
-and run, so `preloadSharedPlugin` in `vite.config.ts` names them in the
-page. The build fails if the routes stop sharing a chunk. The production e2e test
-reads the served HTML, because Vite adds its own preload links at run time.
+The size gate does not see when a file starts. The browser would find a route's
+code only after the entry has loaded and run, so `preloadRoutesPlugin` in
+`vite.config.ts` names it in the page. The three large chunks that both routes
+import are tags. An inline script (`lib/preloadRouteCode.ts`) names the rest
+for the route in the URL, because a server can send the same page for every
+path. The gain is on a first visit when the host's edge does not hold the
+files, which is usual on GitHub Pages: each file then waits about 0.1 s more,
+and in Chromium on a phone the drawing and the streets come about 0.1 to 0.2 s
+sooner. WebKit gains less, and little for the streets. With a warm edge there is
+no gain, so a lab server that answers at once does not show it.
+
+- Keep that script last in the head. It waits for the style sheets, and in
+  Chromium the preload tags after it started 0.2 s later.
+- Do not add MapLibre's worker or the default map style to the lists. With them,
+  the streets came 0.3 to 1.6 s later in WebKit on a slow line.
+- The build fails if the routes stop sharing a chunk. The production e2e test
+  holds the entry script back and looks at what the page asks for.
 
 Verify with `vite build --manifest` and
 `node --experimental-strip-types scripts/check-boot-size.ts` in
