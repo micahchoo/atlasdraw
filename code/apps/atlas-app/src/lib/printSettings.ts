@@ -4,7 +4,8 @@
 // one. Its own module: print-pdf.ts carries pdf-lib, which must stay out of
 // the dialog's chunk, so a PNG does not wait for the PDF writer.
 
-export type PageSize = "letter" | "a4" | "tabloid";
+export const PAGE_SIZES = ["letter", "a4", "tabloid"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
 
 /**
  * Resolution of the map image on paper. 300 dpi is the usual print target;

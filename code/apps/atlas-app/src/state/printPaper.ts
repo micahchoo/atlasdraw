@@ -4,7 +4,11 @@
 // preference, kept in this browser, so the next print starts with it. It is
 // not part of a map. A throwing Storage only loses the memory.
 
-import { defaultPageSize, type PageSize } from "../lib/printSettings";
+import {
+  PAGE_SIZES,
+  defaultPageSize,
+  type PageSize,
+} from "../lib/printSettings";
 
 // Type only: its code (pdf-lib) must stay out of the Export dialog's chunk.
 import type { Orientation } from "../lib/print-pdf";
@@ -16,7 +20,6 @@ export interface PrintPaper {
   orientation: Orientation;
 }
 
-const PAGE_SIZES: PageSize[] = ["letter", "a4", "tabloid"];
 const ORIENTATIONS: Orientation[] = ["landscape", "portrait"];
 
 /** The kept paper; a part that is missing or bad gets its default. */
