@@ -21,7 +21,13 @@ import {
   updateOriginalContainerCache,
 } from "./containerCache";
 import { styleUnit } from "./atlasStyleUnit";
-import { LinearElementEditor } from "./linearElementEditor";
+import {
+  linearBoundTextPosition,
+  getEditorMidPoints,
+  getPointGlobalCoordinates,
+  getPointsGlobalCoordinates,
+  getSegmentMidPoint,
+} from "./linearElementGeometry";
 
 import { measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
@@ -229,11 +235,7 @@ export const computeBoundTextPosition = (
   elementsMap: ElementsMap,
 ) => {
   if (isArrowElement(container)) {
-    return LinearElementEditor.getBoundTextElementPosition(
-      container,
-      boundTextElement,
-      elementsMap,
-    );
+    return linearBoundTextPosition(container, boundTextElement, elementsMap);
   }
   const containerCoords = getContainerCoords(container);
   const maxContainerHeight = getBoundTextMaxHeight(container, boundTextElement);
@@ -328,13 +330,10 @@ export const getContainerCenter = (
       y: container.y + container.height / 2,
     };
   }
-  const points = LinearElementEditor.getPointsGlobalCoordinates(
-    container,
-    elementsMap,
-  );
+  const points = getPointsGlobalCoordinates(container, elementsMap);
   if (points.length % 2 === 1) {
     const index = Math.floor(container.points.length / 2);
-    const midPoint = LinearElementEditor.getPointGlobalCoordinates(
+    const midPoint = getPointGlobalCoordinates(
       container,
       container.points[index],
       elementsMap,
@@ -342,17 +341,11 @@ export const getContainerCenter = (
     return { x: midPoint[0], y: midPoint[1] };
   }
   const index = container.points.length / 2 - 1;
-  let midSegmentMidpoint = LinearElementEditor.getEditorMidPoints(
-    container,
-    elementsMap,
-    appState,
-  )[index];
+  let midSegmentMidpoint = getEditorMidPoints(container, elementsMap, appState)[
+    index
+  ];
   if (!midSegmentMidpoint) {
-    midSegmentMidpoint = LinearElementEditor.getSegmentMidPoint(
-      container,
-      index + 1,
-      elementsMap,
-    );
+    midSegmentMidpoint = getSegmentMidPoint(container, index + 1, elementsMap);
   }
   return { x: midSegmentMidpoint[0], y: midSegmentMidpoint[1] };
 };
@@ -397,11 +390,7 @@ export const getBoundTextElementPosition = (
   elementsMap: ElementsMap,
 ) => {
   if (isArrowElement(container)) {
-    return LinearElementEditor.getBoundTextElementPosition(
-      container,
-      boundTextElement,
-      elementsMap,
-    );
+    return linearBoundTextPosition(container, boundTextElement, elementsMap);
   }
 };
 
