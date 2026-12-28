@@ -2,8 +2,9 @@
  * ToastProvider + useToast — transient notification system.
  *
  * Toasts stack bottom-right, above the status bar, and auto-dismiss after
- * 4 seconds, except a sticky one. Types: success, error, info, warning. Each toast carries a
- * colored dot + message + dismiss button.
+ * 4 seconds that the person can see, except a sticky one. Types: success,
+ * error, info, warning. Each toast carries a colored dot + message + dismiss
+ * button.
  *
  * For a screen reader: two live regions are always in the page, so a toast
  * is read when it arrives (a region added together with its text is often
@@ -12,7 +13,8 @@
  * an open Modal does not make them inert.
  *
  * A toast stays while the pointer or the focus is on the stack (WCAG
- * 2.2.1), and its time goes on from where it stopped.
+ * 2.2.1), and while the tab is hidden: the end of a long import is often
+ * there. Its time goes on from where it stopped.
  *
  * Usage:
  *   const toast = useToast();
@@ -87,8 +89,20 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let nextId = 1;
 
-/** How long a toast stays, unless the pointer or the focus holds it. */
+/** How long a toast stays, not counting the time that it is paused. */
 const TOAST_MS = 4000;
+
+/** What stops the time of every toast. */
+interface Pauses {
+  /** The pointer is on the stack. */
+  hover: boolean;
+  /** The focus is in the stack. */
+  focus: boolean;
+  /** The tab is hidden, so nobody can read a toast. */
+  hidden: boolean;
+}
+
+const isPaused = (p: Pauses): boolean => p.hover || p.focus || p.hidden;
 
 /** A toast's auto-dismiss: the time it has left, and its timer if running. */
 interface Countdown {
@@ -121,8 +135,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   /** Each running toast's timer, and the time it has left. */
   const timersRef = useRef<Map<number, Countdown>>(new Map());
-  /** True while the pointer or the focus is on the stack. */
-  const pausedRef = useRef({ hover: false, focus: false });
+  const pausedRef = useRef<Pauses>({
+    hover: false,
+    focus: false,
+    hidden: false,
+  });
   const exitTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   // Work that ends after an unmount (an import, for example) can still close
   // its toast. It must not start a timer that outlives the provider.
@@ -173,8 +190,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           done: () => dismiss(id),
         };
         timersRef.current.set(id, countdown);
-        const { hover, focus } = pausedRef.current;
-        if (!hover && !focus) {
+        if (!isPaused(pausedRef.current)) {
           start(countdown);
         }
       }
@@ -203,25 +219,37 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Cap at 5 toasts — dismiss the oldest that is not sticky.
+  // Cap at 5 toasts. A sticky one never goes. The oldest that is no error
+  // goes first, but not the newest toast: nobody has seen that one yet.
   useEffect(() => {
-    if (toasts.length > 5) {
-      const oldest = toasts.find((t) => !t.sticky);
-      if (oldest && !oldest.exiting) {
-        dismiss(oldest.id);
+    const staying = toasts.filter((t) => !t.exiting);
+    if (staying.length > 5) {
+      const extra =
+        staying.slice(0, -1).find((t) => !t.sticky && t.kind !== "error") ??
+        staying.find((t) => !t.sticky);
+      if (extra) {
+        dismiss(extra.id);
       }
     }
   }, [toasts, dismiss]);
 
-  const setPaused = useCallback((part: "hover" | "focus", on: boolean) => {
+  const setPaused = useCallback((part: keyof Pauses, on: boolean) => {
     const paused = pausedRef.current;
-    const was = paused.hover || paused.focus;
+    const was = isPaused(paused);
     paused[part] = on;
-    const now = paused.hover || paused.focus;
+    const now = isPaused(paused);
     if (was !== now) {
       timersRef.current.forEach(now ? stop : start);
     }
   }, []);
+
+  useEffect(() => {
+    const onVisibility = () =>
+      setPaused("hidden", document.visibilityState === "hidden");
+    onVisibility(); // a tab can be hidden from the start
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [setPaused]);
 
   const shown = (kind: "alert" | "status") =>
     toasts
