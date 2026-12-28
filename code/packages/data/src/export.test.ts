@@ -524,3 +524,66 @@ describe("toGPX", () => {
     expect(back.fc.features).toEqual([point(1, 2, { name: "A" })]);
   });
 });
+
+describe("toKML and toGPX — the name of a place", () => {
+  /** The place's own name in each file, as another program sees it. */
+  const namesIn = (properties: object) => {
+    const layer = fc(point(1, 2, properties));
+    const nameTag = (text: string) => /<name>(.*?)<\/name>/.exec(text)?.[1];
+    return { kml: nameTag(toKML(layer)), gpx: nameTag(toGPX(layer)) };
+  };
+  const both = (name: string | undefined) => ({ kml: name, gpx: name });
+
+  it.each(["Name", "NAME", "Title", "title"])(
+    "a text column called %s names the place",
+    (column) => {
+      expect(namesIn({ id: 7, [column]: "Café Aster" })).toEqual(
+        both("Café Aster"),
+      );
+    },
+  );
+
+  it("prefers name to Name, and Name to title, in any column order", () => {
+    expect(namesIn({ title: "c", Name: "b", name: "a" })).toEqual(both("a"));
+    expect(namesIn({ title: "c", Name: "b" })).toEqual(both("b"));
+  });
+
+  it("goes past a cell that is blank or not text", () => {
+    expect(namesIn({ name: "", Name: 12, NAME: " ", Title: "Mill" })).toEqual(
+      both("Mill"),
+    );
+    expect(namesIn({ Name: 12, title: null, nickname: "Mo" })).toEqual(
+      both(undefined),
+    );
+  });
+
+  it("names a track and a route in GPX", () => {
+    const line: Geometry = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [1, 1],
+      ],
+    };
+    const text = toGPX(
+      fc(
+        feature(line, { Name: "Ridge" }),
+        feature(line, { Name: "Ferry", _gpxType: "rte" }),
+      ),
+    );
+    expect(text).toContain("<trk><name>Ridge</name>");
+    expect(text).toContain("<rte><name>Ferry</name>");
+  });
+
+  it("keeps the original column in KML, and a number called name", async () => {
+    const back = await parseKML(
+      xmlBlob(
+        toKML(fc(point(1, 2, { Name: "Mill" }), point(3, 4, { name: 5 }))),
+      ),
+    );
+    expect(back.fc.features.map((f) => f.properties)).toEqual([
+      { name: "Mill", Name: "Mill" },
+      { name: 5 },
+    ]);
+  });
+});

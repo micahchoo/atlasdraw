@@ -200,6 +200,8 @@ Atlasdraw is now a static app. The link is the map
   answers 200, so a chat app does not take it for a dead link.
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
+- In a KML or GPX export, places had no name when the column was called Name,
+  NAME or Title. Now that column names them in Google Earth and on a GPS.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
 - A hachure, cross-hatch or zigzag fill on a zoomed-out map froze the page, for
   the author and for the person who opened the link. At some zooms the fill was
