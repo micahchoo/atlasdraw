@@ -198,10 +198,17 @@ test("a feature's menu: Show table and Zoom to place", async ({ page }) => {
   await expect(page.getByTestId("attribute-table-count")).toBeVisible();
   await page.getByTestId("attribute-table-close").click();
 
-  const before = (await hook(page)).zoom;
+  // The import framed the parcel already, so go away from it first.
+  const framed = (await hook(page)).zoom;
+  await page.evaluate((zoom) => {
+    const { map } = (window as unknown as { __atlasdraw__: Hook })
+      .__atlasdraw__;
+    const { lng, lat } = map.getCenter();
+    map.jumpTo({ center: [lng, lat], zoom });
+  }, framed - 1);
   await page.mouse.click(parcel.x, parcel.y, { button: "right" });
   await menu(page).getByText("Zoom to place").click();
-  await expect.poll(async () => (await hook(page)).zoom).not.toBe(before);
+  await expect.poll(async () => (await hook(page)).zoom).toBeCloseTo(framed, 3);
 
   // Off the feature, the canvas menu has no feature items.
   await page.mouse.click(60, 700, { button: "right" });
@@ -213,6 +220,9 @@ test("a feature's menu: Show table and Zoom to place", async ({ page }) => {
 test("a layer row: a right-click and Shift+F10 open its ⋯ menu", async ({
   page,
 }) => {
+  // Too narrow for the panel's own column: there an Escape that the menu
+  // does not stop closes the panel.
+  await page.setViewportSize({ width: 1100, height: 800 });
   await openEditor(page);
   // An import opens the Layers panel.
   await addParcel(page);

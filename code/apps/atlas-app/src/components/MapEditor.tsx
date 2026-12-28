@@ -125,6 +125,11 @@ const EXCALIDRAW_UI_OPTIONS = {
     clearCanvas: false,
     toggleTheme: false,
   },
+  // The panel gets its own column when the drawing is wider than this. The
+  // fork's default, 1229, is for a drawing as wide as the window. Here the
+  // ruler and the rail take 88 px, and with the default a press on the map
+  // closed the panel in a window 1280 px wide.
+  dockedSidebarBreakpoint: 1138,
 } as const;
 
 type SheetPanelLayout = { open: boolean; shrunk: boolean; collar: boolean };
@@ -243,7 +248,7 @@ export function MapEditor({ open }: MapEditorProps) {
   useMapWheelRouter(rootRef.current, map);
   // The only writer of the overlay part of the map style.
   useMapOverlays(map, api);
-  useSessionImport(session, rootRef, api, panel.open);
+  useSessionImport(session, rootRef, api, panel.open, panel.shrunk);
   useCommandMenus(session, api);
   useCommandKeys(session);
 

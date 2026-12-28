@@ -1,0 +1,122 @@
+/**
+ * The Layers panel beside the map. The first import opens it. Where the
+ * window has room, it takes a column of its own and stays while the user
+ * works on the map; the imported places stay on the part of the map that is
+ * left. Only a browser lays the panel and the map out.
+ */
+
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  drawRectangle,
+  openEditor,
+  readCamera,
+  type AtlasdrawHook,
+} from "./helpers/atlas";
+
+type LiveMap = AtlasdrawHook["map"] & {
+  queryRenderedFeatures: (o: { layers: string[] }) => unknown[];
+};
+
+/** Drop three places, far apart from west to east; returns the layer's id. */
+async function importPlaces(page: Page): Promise<string> {
+  const { lng, lat } = await readCamera(page);
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], "places.csv"));
+    document.querySelector('[data-testid="map-editor-root"]')!.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+      }),
+    );
+  }, ["name,lat,lng", ...[-1, 0, 1].map((d) => `Place ${d},${lat},${lng + d}`)].join("\n"));
+  const row = page.locator('[data-testid^="layer-disclosure-dl:"]');
+  return (await row.getAttribute("data-testid", { timeout: 15_000 }))!.replace(
+    "layer-disclosure-",
+    "",
+  );
+}
+
+const placesOnMap = (page: Page, id: string) =>
+  page.evaluate(
+    (layer) =>
+      (
+        window as unknown as { __atlasdraw__: { map: LiveMap } }
+      ).__atlasdraw__.map.queryRenderedFeatures({ layers: [layer] }).length,
+    id,
+  );
+
+const panelButton = (page: Page) => page.getByTestId("sheet-rail-layers");
+
+async function dragMap(page: Page): Promise<void> {
+  await page.mouse.move(500, 500);
+  await page.mouse.down();
+  await page.mouse.move(420, 460, { steps: 6 });
+  await page.mouse.up();
+}
+
+test.describe("1280x800", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("the open layer stays open while the user works on the map", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const id = await importPlaces(page);
+    const row = page.getByTestId(`layer-disclosure-${id}`);
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+
+    await page.mouse.click(400, 600);
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await dragMap(page);
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await drawRectangle(page, { x0: 300, y0: 300, x1: 400, y1: 380 });
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+test.describe("1366x768", () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  test("the panel that the first import opens hides none of its places", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const id = await importPlaces(page);
+    await expect.poll(() => placesOnMap(page, id)).toBe(3);
+  });
+});
+
+test.describe("1100x800", () => {
+  test.use({ viewport: { width: 1100, height: 800 } });
+
+  test("with no room for a column, a press on the map closes the panel, and a view that the user chose stays", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await importPlaces(page);
+    await expect(panelButton(page)).toHaveAttribute("aria-expanded", "true");
+
+    await dragMap(page);
+    await expect(panelButton(page)).toHaveAttribute("aria-expanded", "false");
+    await page.mouse.move(500, 400);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(1000);
+    const chosen = await readCamera(page);
+
+    // Now the panel gets a column, long after the import.
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await panelButton(page).click();
+    await expect(panelButton(page)).toHaveAttribute("aria-expanded", "true");
+    await page.waitForTimeout(1000);
+    const now = await readCamera(page);
+    expect(now.zoom).toBeCloseTo(chosen.zoom, 3);
+    expect(now.lng).toBeCloseTo(chosen.lng, 3);
+    expect(now.lat).toBeCloseTo(chosen.lat, 3);
+  });
+});
