@@ -138,10 +138,10 @@ export interface ViewState {
   /** The canvas colour chosen in the drawing's menu, shown behind the map. */
   mapBackground: string;
   /**
-   * Import one data file into the open map. The editor's import pipeline
+   * Import data files into the open map. The editor's import pipeline
    * (useDataFileImport) sets it; null until the editor mounts.
    */
-  importFile: ((file: File) => void) | null;
+  importFiles: ((files: File[]) => void) | null;
   setMap(map: maplibregl.Map | null): void;
   setApi(api: ExcalidrawImperativeAPI | null): void;
   /** Set the width (clamped) and keep it in this browser. */
@@ -195,7 +195,7 @@ export function createViewStore(
     dialog: null,
     returnFocus: null,
     mapBackground: "transparent",
-    importFile: null,
+    importFiles: null,
     setMap: (map) => set({ map }),
     setApi: (api) => set({ api }),
     setSheetPanelWidth: (width) => {

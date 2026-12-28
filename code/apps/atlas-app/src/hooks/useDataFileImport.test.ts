@@ -216,7 +216,8 @@ function makeFile(name: string, text = "", type = ""): File {
   } as unknown as File;
 }
 
-let lastImportFile: ((file: File) => void) | null = null;
+let lastImportFiles: ((files: File[]) => void) | null = null;
+const lastImportFile = (file: File) => lastImportFiles!([file]);
 
 function Harness({
   registerDataLayer,
@@ -238,14 +239,14 @@ function Harness({
   }) => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const { importFile } = useDataFileImport(
+  const { importFiles } = useDataFileImport(
     rootRef,
     registerDataLayer,
     onImported,
     registerRasterLayer as never,
     askMock,
   );
-  lastImportFile = importFile;
+  lastImportFiles = importFiles;
   return React.createElement("div", { ref: rootRef, "data-testid": "root" });
 }
 
@@ -280,7 +281,7 @@ function renderHarness(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  lastImportFile = null;
+  lastImportFiles = null;
   getAppConfigMock.mockReturnValue({ geocoder: undefined });
   askMock.mockReset();
   parseMock.mockResolvedValue(POLY_FC);
@@ -532,11 +533,11 @@ describe("useDataFileImport — a CSV with addresses and no coordinates", () => 
   });
 });
 
-describe("useDataFileImport — importFile (deliberate file-picker action)", () => {
-  it("imports a .geojson file picked via importFile the same way a drop would", async () => {
+describe("useDataFileImport — importFiles (deliberate file-picker action)", () => {
+  it("imports a .geojson file picked via importFiles the same way a drop would", async () => {
     const { registerDataLayer } = renderHarness();
 
-    lastImportFile!(makeFile("picked.geojson"));
+    lastImportFile(makeFile("picked.geojson"));
 
     await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
     expect(registerDataLayer.mock.calls[0][0].label).toBe("picked.geojson");
@@ -545,7 +546,7 @@ describe("useDataFileImport — importFile (deliberate file-picker action)", () 
   it("toasts an explicit 'unsupported file type' error for an unrecognized extension — unlike drag-drop's silent no-op", async () => {
     const { registerDataLayer, findByTestId } = renderHarness();
 
-    lastImportFile!(makeFile("notes.txt"));
+    lastImportFile(makeFile("notes.txt"));
 
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toMatch(/unsupported file type/i);
@@ -564,7 +565,7 @@ describe("useDataFileImport — importFile (deliberate file-picker action)", () 
     async (fileName, label) => {
       const { registerDataLayer, findByTestId } = renderHarness();
 
-      lastImportFile!(makeFile(fileName));
+      lastImportFile(makeFile(fileName));
 
       const toast = await findByTestId("toast-error");
       expect(toast.textContent).toContain(label);
@@ -636,7 +637,7 @@ describe("useDataFileImport — KML, KMZ and GPX", () => {
     });
     const { registerDataLayer } = renderHarness();
 
-    lastImportFile!(makeFile("Parks.KMZ"));
+    lastImportFile(makeFile("Parks.KMZ"));
 
     await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(2));
     expect(parseKMZMock).toHaveBeenCalledTimes(1);
@@ -656,7 +657,7 @@ describe("useDataFileImport — KML, KMZ and GPX", () => {
       parser.mockResolvedValue({ fc: LINE_FC, droppedCount: 0 });
       const { registerDataLayer } = renderHarness();
 
-      lastImportFile!(makeFile("download", "", type));
+      lastImportFile(makeFile("download", "", type));
 
       await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
       expect(parser).toHaveBeenCalledTimes(1);
@@ -718,7 +719,7 @@ describe("useDataFileImport — GeoTIFF", () => {
     const { registerRasterLayer, registerDataLayer, onImported } =
       renderHarness();
 
-    lastImportFile!(makeFile("survey-sheet.tif"));
+    lastImportFile(makeFile("survey-sheet.tif"));
 
     await waitFor(() => expect(registerRasterLayer).toHaveBeenCalledTimes(1));
     const [args] = registerRasterLayer.mock.calls[0];
@@ -742,7 +743,7 @@ describe("useDataFileImport — GeoTIFF", () => {
     async (ext) => {
       const { registerRasterLayer } = renderHarness();
 
-      lastImportFile!(makeFile(`sheet${ext}`));
+      lastImportFile(makeFile(`sheet${ext}`));
 
       await waitFor(() => expect(registerRasterLayer).toHaveBeenCalledTimes(1));
     },
@@ -754,7 +755,7 @@ describe("useDataFileImport — GeoTIFF", () => {
     );
     const { registerRasterLayer, findByTestId } = renderHarness();
 
-    lastImportFile!(makeFile("utm-survey.tif"));
+    lastImportFile(makeFile("utm-survey.tif"));
 
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toContain("EPSG:32643");
@@ -771,7 +772,7 @@ describe("useDataFileImport — GeoTIFF", () => {
     );
     const { findByTestId } = renderHarness();
 
-    lastImportFile!(makeFile("plain.tif"));
+    lastImportFile(makeFile("plain.tif"));
 
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toContain("states no position");
@@ -781,7 +782,7 @@ describe("useDataFileImport — GeoTIFF", () => {
     encodeRasterPngMock.mockResolvedValue(null);
     const { registerRasterLayer, findByTestId } = renderHarness();
 
-    lastImportFile!(makeFile("sheet.tif"));
+    lastImportFile(makeFile("sheet.tif"));
 
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toMatch(/cannot encode/i);
@@ -797,7 +798,7 @@ describe("useDataFileImport — limits, many files, cancel", () => {
       size: 300 * 1024 * 1024,
     });
 
-    lastImportFile!(big);
+    lastImportFile(big);
 
     const toast = await findByTestId("toast-error");
     expect(toast.textContent).toMatch(/huge\.geojson is 300 MB/);
@@ -808,7 +809,7 @@ describe("useDataFileImport — limits, many files, cancel", () => {
 
   it("reads a .json file as GeoJSON", async () => {
     const { registerDataLayer } = renderHarness();
-    lastImportFile!(makeFile("parcels.json"));
+    lastImportFile(makeFile("parcels.json"));
     await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(1));
     expect(registerDataLayer.mock.calls[0][0].label).toBe("parcels.json");
   });
@@ -835,11 +836,30 @@ describe("useDataFileImport — limits, many files, cancel", () => {
     );
   });
 
+  it("imports every picked file and names the one it cannot read", async () => {
+    const { registerDataLayer, findByTestId } = renderHarness();
+
+    lastImportFiles!([
+      makeFile("a.geojson"),
+      makeFile("notes.txt"),
+      makeFile("b.geojson"),
+    ]);
+
+    await waitFor(() => expect(registerDataLayer).toHaveBeenCalledTimes(2));
+    expect(registerDataLayer.mock.calls.map((c) => c[0].label)).toEqual([
+      "a.geojson",
+      "b.geojson",
+    ]);
+    expect((await findByTestId("toast-error")).textContent).toMatch(
+      /notes\.txt: unsupported file type/,
+    );
+  });
+
   it("Cancel on the progress toast stops the import", async () => {
     parseMock.mockReturnValue(new Promise(() => {}));
     const { registerDataLayer, findByTestId, onImported } = renderHarness();
 
-    lastImportFile!(makeFile("slow.geojson"));
+    lastImportFile(makeFile("slow.geojson"));
     fireEvent.click(await findByTestId("toast-action"));
 
     await waitFor(() =>
@@ -853,6 +873,28 @@ describe("useDataFileImport — limits, many files, cancel", () => {
 });
 
 describe("useDataFileImport — the camera after an import", () => {
+  it("shows all files of one import together, after the last one", async () => {
+    // Boxes 0..1 and 1..2, then a file that adds nothing.
+    parseMock
+      .mockResolvedValueOnce(POLY_FC)
+      .mockResolvedValueOnce(POINT_FC)
+      .mockRejectedValueOnce(new FakeGeoJSONParseError("not GeoJSON"));
+    const { root, registerDataLayer, onImported, findByTestId } =
+      renderHarness();
+    fireEvent.drop(root, {
+      dataTransfer: {
+        files: ["a", "b", "bad"].map((n) => makeFile(`${n}.geojson`)),
+      },
+    });
+
+    await findByTestId("toast-error");
+    await settle();
+    expect(registerDataLayer).toHaveBeenCalledTimes(2);
+    expect(onImported.mock.calls).toEqual([
+      [{ west: 0, south: 0, east: 2, north: 2 }],
+    ]);
+  });
+
   it("hands the bounds of what it imported to onImported, so the map can fit them", async () => {
     const { root, onImported } = renderHarness();
     fireEvent.drop(root, {

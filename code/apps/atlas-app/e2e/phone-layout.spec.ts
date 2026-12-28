@@ -281,6 +281,48 @@ for (const size of [UPRIGHT, SIDEWAYS]) {
   }
 }
 
+test("390x844: files picked together are all in view", async ({ browser }) => {
+  const page = await phone(browser, { width: 390, height: 844 });
+  await page.getByTestId("main-menu-trigger").tap();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByText("Import data…").tap();
+  const places: Array<[string, number, number]> = [
+    ["innsbruck", 11.4, 47.2],
+    ["berlin", 13.4, 52.5],
+    ["rome", 12.5, 41.9],
+  ];
+  await (
+    await chooser
+  ).setFiles(
+    places.map(([name, lng, lat]) => ({
+      name: `${name}.csv`,
+      mimeType: "text/csv",
+      buffer: Buffer.from(`name,lat,lng\n${name},${lat},${lng}`),
+    })),
+  );
+  await expect(page.getByText(/1 place imported/)).toHaveCount(3);
+  const plate = await plateOf(page);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ places, width, height }) => {
+          const { map } = (
+            window as unknown as { __atlasdraw__: AtlasdrawHook }
+          ).__atlasdraw__;
+          const seen = places.filter(([, lng, lat]) => {
+            const { x, y } = map.project([lng, lat]);
+            return x > 0 && x < width && y > 0 && y < height;
+          });
+          // Zoomed in on the three, not still on the whole world.
+          return map.getZoom() > 3 ? seen.length : 0;
+        },
+        { places, width: plate.width, height: plate.height },
+      ),
+    )
+    .toBe(3);
+  await page.context().close();
+});
+
 test('390x844: "Open in Atlasdraw" shows what the shared view showed', async ({
   page,
   browser,

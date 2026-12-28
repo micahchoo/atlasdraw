@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "Import…" menu action integration test.
 //
-// useDataFileImport.test.ts already drives importFile() in isolation via a
+// useDataFileImport.test.ts already drives importFiles() in isolation via a
 // minimal harness; this file exercises the real end-to-end path MapEditor
 // wires it into: click "Import…" in MainMenu → a hidden
 // <input type="file"> is created and .click()'d → simulate the user

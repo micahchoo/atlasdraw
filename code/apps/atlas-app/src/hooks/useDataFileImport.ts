@@ -8,9 +8,8 @@
 //      Excalidraw's handler sees them. Other files pass through, for
 //      Excalidraw's own image drops. Every data file of a drop
 //      is imported, one after another.
-//   2. The "Import…" menu: MapEditor calls `importFile(file)`. A picked file
-//      in a format the app cannot read gets a message; a dragged one passes
-//      through quietly.
+//   2. The "Import data…" command calls `importFiles(files)`. Each picked
+//      file in a format the app cannot read gets its own message.
 //
 // The parse runs in a Web Worker (lib/importClient), with a size limit, a
 // progress toast and a Cancel button. The result is a document command; the
@@ -110,8 +109,8 @@ function union(a: LngLatBox | null, b: LngLatBox | null): LngLatBox | null {
 }
 
 export interface UseDataFileImportResult {
-  /** Import a file the user picked. An unknown format gets a message. */
-  importFile: (file: File) => void;
+  /** Import the files the user picked. An unknown format gets a message. */
+  importFiles: (files: File[]) => void;
 }
 
 export function useDataFileImport(
@@ -124,9 +123,10 @@ export function useDataFileImport(
     provenance?: LayerProvenance;
   }) => void,
   /**
-   * Called after an import added its layers, never after a failure, with the
-   * lng/lat box of what it added (null when nothing has a position). The
-   * editor fits the camera on it and, except on a phone, opens the sheet panel.
+   * Called once after the last file of an import, never when no file added a
+   * layer, with the lng/lat box of all it added (null when nothing has a
+   * position). The editor fits the camera on it and, except on a phone, opens
+   * the sheet panel.
    */
   onImported?: (box: LngLatBox | null) => void,
   addRasterLayer?: (opts: {
@@ -199,6 +199,7 @@ export function useDataFileImport(
       file: File,
       format: ImportFormat,
       left: AbortSignal,
+      added: (box: LngLatBox | null) => void,
     ): Promise<boolean> => {
       let outcome = await attempt(file, format, left);
       const lookup = getAppConfig().geocoder?.endpoint;
@@ -242,7 +243,7 @@ export function useDataFileImport(
           provenance: { sourceFile: file.name, droppedCount: 0 },
         });
         toast.success(`${file.name}: imported as a ${outcome.crs} image`);
-        onImported?.(boxOfCorners(outcome.corners));
+        added(boxOfCorners(outcome.corners));
         return true;
       }
 
@@ -282,10 +283,10 @@ export function useDataFileImport(
       } else {
         toast.success(imported);
       }
-      onImported?.(box);
+      added(box);
       return true;
     },
-    [addDataLayer, addRasterLayer, ask, attempt, isReadOnly, onImported, toast],
+    [addDataLayer, addRasterLayer, ask, attempt, isReadOnly, toast],
   );
 
   /** Import files one after another, so two large parses never overlap. */
@@ -294,18 +295,29 @@ export function useDataFileImport(
       const left = new AbortController();
       const unwatch = onMapLeft?.(() => left.abort());
       const stopped: string[] = [];
+      let anyAdded = false;
+      let box: LngLatBox | null = null;
+      const added = (one: LngLatBox | null) => {
+        anyAdded = true;
+        box = union(box, one);
+      };
       try {
         for (const { file, format } of files) {
           if (
             left.signal.aborted ||
             isReadOnly?.() ||
-            !(await runOne(file, format, left.signal))
+            !(await runOne(file, format, left.signal, added))
           ) {
             stopped.push(file.name);
           }
         }
       } finally {
         unwatch?.();
+      }
+      // One fit for all the files: a fit per file would leave the camera on
+      // the last one.
+      if (anyAdded && !left.signal.aborted) {
+        onImported?.(box);
       }
       if (stopped.length > 0) {
         toast.warning(
@@ -321,22 +333,25 @@ export function useDataFileImport(
         );
       }
     },
-    [isReadOnly, onMapLeft, runOne, toast],
+    [isReadOnly, onImported, onMapLeft, runOne, toast],
   );
 
-  const importFile = useCallback(
-    (file: File) => {
-      const format = detectFormat(file);
-      if (!format) {
+  const importFiles = useCallback(
+    (files: File[]) => {
+      const data = files.flatMap((file) => {
+        const format = detectFormat(file);
+        if (format) {
+          return [{ file, format }];
+        }
         const unbuilt = unbuiltFormatLabel(file.name);
         toast.error(
           unbuilt
             ? `${file.name}: ${unbuilt} import isn't supported yet — atlasdraw reads ${SUPPORTED_FORMATS}`
             : `${file.name}: unsupported file type — expected ${SUPPORTED_FORMATS}`,
         );
-        return;
-      }
-      void runAll([{ file, format }]);
+        return [];
+      });
+      void runAll(data);
     },
     [runAll, toast],
   );
@@ -381,5 +396,5 @@ export function useDataFileImport(
     };
   }, [runAll, rootRef, toast]);
 
-  return { importFile };
+  return { importFiles };
 }
