@@ -90,8 +90,9 @@ Atlasdraw is now a static app. The link is the map
   the United States, and paper is A4 except where Letter is usual.
 - Undo never spends a press on only a change of selection.
 - The shape panel folds, and it goes away while you place a pin or measure.
-- On a tablet, and in a window of that size, the shape panel shows every color,
-  width and line style at once: one press, not two. It is taller than before.
+- On a tablet, and in a window of that size, the shape panel shows the five main
+  colors and every width and line style at once: one press, not two. It is
+  taller than before.
 - An unnamed shape is "Rectangle 2", without coordinates, and is in no legend.
 - Words on the map have a light outline.
 - The "Bright", "Light" and "Dark" basemaps draw their place names in a font of
