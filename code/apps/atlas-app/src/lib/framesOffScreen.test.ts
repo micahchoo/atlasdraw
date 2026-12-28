@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawOffScreen } from "./framesOffScreen";
 
 const EMBED = { pathname: "/embed", hash: "" };
+const SHARED = { pathname: "/m", hash: "" };
 
 /** The browser's frames: they come only when `show` is called. */
 let show: () => void;
@@ -86,7 +87,59 @@ describe("drawOffScreen", () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
-  it("waits while the tab is in the background", () => {
+  it("draws a shared map that opens in a background tab, once", () => {
+    vi.stubGlobal("parent", window);
+    visibility = "hidden";
+    drawOffScreen({ embedEnabled: false }, SHARED);
+    const draw = vi.fn();
+    requestAnimationFrame(draw);
+
+    vi.advanceTimersByTime(1000);
+    expect(draw).toHaveBeenCalledTimes(1);
+    show();
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a shared map to the browser from the first frame, or after 30 s", () => {
+    vi.stubGlobal("parent", window);
+    visibility = "hidden";
+    const draw = vi.fn();
+    const early = vi.fn();
+
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    requestAnimationFrame(early);
+    show();
+    expect(early).toHaveBeenCalledTimes(1);
+    requestAnimationFrame(draw);
+    vi.advanceTimersByTime(1000);
+    expect(draw).not.toHaveBeenCalled();
+
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    requestAnimationFrame(early);
+    vi.advanceTimersByTime(1000);
+    expect(early).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(29_000);
+    requestAnimationFrame(draw);
+    vi.advanceTimersByTime(5000);
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it("leaves every other page of its own tab to the browser", () => {
+    vi.stubGlobal("parent", window);
+    const draw = vi.fn();
+    drawOffScreen({ embedEnabled: true }, SHARED);
+    visibility = "hidden";
+    drawOffScreen({ embedEnabled: true }, { pathname: "/", hash: "" });
+    drawOffScreen({ embedEnabled: true }, EMBED);
+
+    requestAnimationFrame(draw);
+    vi.advanceTimersByTime(1000);
+    expect(draw).not.toHaveBeenCalled();
+    show();
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not draw an embed while its tab is in the background", () => {
     visibility = "hidden";
     drawOffScreen({ embedEnabled: true }, EMBED);
     const draw = vi.fn();
@@ -99,12 +152,11 @@ describe("drawOffScreen", () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
-  it("is only for an embed inside another page", () => {
+  it("draws inside another page only an embed that the build allows", () => {
     const draw = vi.fn();
-    drawOffScreen({ embedEnabled: true }, { pathname: "/m", hash: "" });
     drawOffScreen({ embedEnabled: false }, EMBED);
-    vi.stubGlobal("parent", window);
-    drawOffScreen({ embedEnabled: true }, EMBED);
+    visibility = "hidden";
+    drawOffScreen({ embedEnabled: true }, SHARED);
 
     requestAnimationFrame(draw);
     vi.advanceTimersByTime(1000);

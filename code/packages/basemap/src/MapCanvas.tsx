@@ -214,7 +214,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
     if (styleUrl === DEFAULT_STYLE) {
       map.repaint = true;
-      // From the first frame: a tab in the background draws none.
+      // From the first frame: an editor in a background tab draws none.
       map.once("render", () => {
         holdTimer = setTimeout(() => {
           map.repaint = false;
