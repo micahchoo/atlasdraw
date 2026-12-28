@@ -2,9 +2,12 @@
 //
 // Camera fits: frame the map on drawn elements (their lng/lat bounds through
 // the world frame), on a lng/lat box (a raster's corners) or on a data
-// layer's FeatureCollection. One set of padding, zoom and duration
+// layer's FeatureCollection. One set of padding, zoom (fitRoom.ts) and duration
 // constants, so every "zoom to" lands its content at the same size; a second
 // copy of those constants is how the fits drift apart.
+//
+// firstView.ts works out what showAllOf and fitWithTitles will do, before this
+// code is here: change them together.
 //
 // The bounds math for a FeatureCollection lives here rather than in
 // @atlasdraw/geo because that package carries no GeoJSON type dependency.
@@ -13,18 +16,14 @@ import { computeSceneBounds } from "@atlasdraw/geo";
 
 import type { LngLatBox, WorldFrame } from "@atlasdraw/geo";
 
-import { isPhoneScreen } from "./phoneScreen";
-import { titleReach, type PinPlace } from "./pinPlaces";
+import { FIT_MAX_ZOOM, fitPadding } from "./fitRoom";
+import { isLabelAt, type PinPlace } from "./pinPlaces";
 import { isShortFlight } from "./shortFlight";
+import { titleReach } from "./titleReach";
 
 import type { Feature, FeatureCollection, Point, Position } from "geojson";
 import type * as maplibregl from "maplibre-gl";
 
-/** Padding (px) around the framed content, and the closest zoom fitBounds may pick. */
-const FIT_PADDING = 64;
-/** A phone is narrow: at the big margin the content is a third of its map. */
-const PHONE_FIT_PADDING = 20;
-const FIT_MAX_ZOOM = 16;
 const FIT_DURATION_MS = 600;
 
 /**
@@ -39,27 +38,6 @@ export function fitMapToContent(
 ): boolean {
   const box = computeSceneBounds(elements, frame);
   return box ? fitMapToBox(map, box) : false;
-}
-
-interface Padding {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-
-function fitPadding(roomRight = 0): number | Padding {
-  const side = isPhoneScreen() ? PHONE_FIT_PADDING : FIT_PADDING;
-  return side === FIT_PADDING && roomRight === 0
-    ? FIT_PADDING
-    : {
-        top: side,
-        right: side + roomRight,
-        // The editor's toolbar is over the bottom of a phone's map. The
-        // shared view keeps the same room, so both open on one view.
-        bottom: FIT_PADDING,
-        left: side,
-      };
 }
 
 /** The narrowest MapLibre surface a camera fit needs, so tests can stub it. */
@@ -192,7 +170,9 @@ function titleOverflow(
     ...pins.map(
       ({ geometry, properties }) =>
         map.project(geometry.coordinates as [number, number]).x +
-        titleReach(properties, map.getZoom()) -
+        (isLabelAt(properties, map.getZoom())
+          ? titleReach(properties.title, !!properties.note)
+          : 0) -
         width,
     ),
   );

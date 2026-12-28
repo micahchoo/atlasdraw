@@ -5,8 +5,9 @@
 // and run; by then this browser keeps the answer (keptTileIndex.ts) and the
 // connection to the tile host is open, so the first tile waits for neither.
 //
-// A map at street zoom asks for the tile under its middle too, the last big
-// file before the reader sees streets. On a first visit that waits until the
+// It asks for the tile in the middle of the first view too (firstView.ts), the
+// last big file before the reader sees streets, when the start of the link
+// says which view that is. On a first visit that waits until the
 // viewer's code is here. The tile comes from another host, so the browser
 // cannot put it behind the code: on a slow line the two shared the line, and
 // the title and the drawing came up to 1.5 s later.
@@ -23,12 +24,14 @@
 // (docs/architecture/adr/0006-telemetry.md), and only the link says that.
 
 // By its own path: the package index brings MapLibre.
-import { askEarly, tileAt } from "@atlasdraw/basemap/src/early-tile";
+import { askEarly, tileAt, worldAt } from "@atlasdraw/basemap/src/early-tile";
 
 import { parseRoute } from "../routes";
 
+import { firstView } from "./firstView";
 import { tileIndex } from "./keptTileIndex";
 
+import type { View } from "./firstView";
 import type { AppConfig } from "../config/app-config";
 
 /** The `url` of the vector source in the default basemap's style. */
@@ -52,11 +55,14 @@ const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":(\[.*?\])/;
 const TITLE = /^{"title":("([^"\\]|\\.)*")/;
 
 /**
- * A phone zooms out to show a drawing made on a laptop. From this zoom on it
- * most often still needs a tile of the deepest zoom, 14; further out the guess
- * is often a tile that the map does not show. showsDeepTile looks closer.
+ * From this saved zoom on, a map whose first view is not sure still gets the
+ * tile of its saved view. A phone zooms out to show a drawing made on a laptop,
+ * but from here it most often still needs a tile of the deepest zoom, 14.
  */
 const STREET_ZOOM = 16;
+
+/** The height of the head bar on /m (EmbedView.module.css), in px. */
+const HEAD_BAR = 40;
 
 /** Up to the last whole element or list of a `v3:` link's text that is cut. */
 const WHOLE = /^(.*)(,{"kind":|],"(layers|tiles|files)":).*/s;
@@ -122,52 +128,47 @@ function showTitle(head: string): void {
 }
 
 /**
- * False when this screen must zoom out past the deepest tiles to show the
- * elements (showAllOf in fitMapToContent.ts). The tile under the camera then
- * goes unused, and the tiles that the map needs come after it: the streets
- * were up to 2.6 s late at 1.6 Mbit/s. True when the text does not say:
- * a data layer and what is past the start of the link are not seen.
+ * The view to ask a tile for, from the start of a link. Undefined when that
+ * does not say enough: the tiles that the map needs come after a wrong one, and
+ * the streets were up to 2.6 s late at 1.6 Mbit/s.
  */
-function showsDeepTile(head: string, zoom: number): boolean {
+function viewToAsk(
+  head: string,
+  [lng, lat, zoom]: number[],
+  isShare: boolean,
+  search?: string,
+): View | undefined {
+  const saved = { middle: worldAt(lng, lat), zoom };
+  // The author's view does not zoom out (parseEmbedOptions in embed.ts).
+  const view = new URLSearchParams(search).get("view");
+  if (view === "saved") {
+    return saved;
+  }
+  const near = zoom >= STREET_ZOOM ? saved : undefined;
   try {
     let map;
+    // firstView does not turn a turned shape.
+    let isSure = !head.includes('"angle":');
     try {
       map = JSON.parse(head);
     } catch {
-      map = JSON.parse(head.replace(WHOLE, "$1]}"));
+      const [, start, , list] = WHOLE.exec(head)!;
+      map = JSON.parse(`${start}]}`);
+      // Tile layers and photos have no place, so a cut in them is no loss.
+      isSure &&= list === "tiles" || list === "files";
     }
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (const { x, y, width, height, points } of map.elements) {
-      // Each point of a line is a step from the one before (packLink).
-      const steps: number[] = points ?? [0, 0, width || 0, height || 0];
-      const at = [x, y];
-      steps.forEach((step, i) => (i % 2 ? ys : xs).push((at[i % 2] += step)));
+    const first = firstView(map, saved, !isShare || view === "fit", [
+      innerWidth,
+      innerHeight - (isShare ? HEAD_BAR : 0),
+    ]);
+    if (isSure && first.zoom >= 0) {
+      return first;
     }
-    // How many levels too big the elements are for the screen less `margin`,
-    // the least room that the viewer keeps free around them.
-    const levels = (all: number[], screen: number, margin: number) =>
-      Math.log2(
-        (Math.max(...all) - Math.min(...all)) /
-          2 ** (22 - zoom) /
-          (screen - margin),
-      );
-    // Half a level is room for the titles of pins. NaN is not less. A map with
-    // a world of its own may have another scale.
-    return (
-      map.world ||
-      !(
-        zoom -
-          Math.max(
-            0,
-            levels(xs, innerWidth, 40),
-            levels(ys, innerHeight, 124),
-          ) <
-        14.5
-      )
-    );
+    // Below the deepest tiles, 14, the tile of the saved view goes unused. The
+    // zoom is NaN in a frame too small for a fit: the saved view stays.
+    return first.zoom < 14 ? undefined : near;
   } catch {
-    return true;
+    return near;
   }
 }
 
@@ -205,16 +206,18 @@ export async function warmBasemap(
       return;
     }
     const { index, kept } = await tileIndex(TILE_INDEX);
-    const [lng, lat, zoom] = JSON.parse(camera);
-    if (
-      zoom >= STREET_ZOOM &&
-      // The author's view does not zoom out (parseEmbedOptions in embed.ts).
-      (/[?&]view=saved(&|$)/.test(location.search ?? "") ||
-        showsDeepTile(head, zoom))
-    ) {
+    const view = viewToAsk(
+      head,
+      JSON.parse(camera),
+      route.kind === "share",
+      location.search,
+    );
+    // Further out MapLibre can zoom in, until the world fills the screen.
+    if (view && view.zoom >= 2) {
+      const zoom = Math.min(index.maxzoom, Math.floor(view.zoom));
       // A kept index means a later visit: the browser most often has the code.
       await askEarly(
-        tileAt(index.tiles[0], index.maxzoom, lng, lat),
+        tileAt(index.tiles[0], zoom, view.middle),
         kept ? undefined : codeIsHere(lastCode),
       );
     }

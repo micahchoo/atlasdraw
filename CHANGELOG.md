@@ -92,6 +92,9 @@ Atlasdraw is now a static app. The link is the map
   part up to 6 times.
 - A new map opens on the whole world.
 - A shared map fills the width of a phone.
+- A shared map of more than a few streets shows its streets sooner on a first
+  visit with a slow connection. The page asks for the first street tile before
+  the map starts, at almost every zoom, not only close to the ground.
 - A shared map downloads 46 KB less before it starts.
 - On a first visit, the editor and a shared map start sooner when the server is
   slow to send each file: the page asks at once for the code it needs to start.
