@@ -475,6 +475,21 @@ for (const [route, root] of [
   });
 }
 
+test("when the code of a page arrives but throws, the crash screen shows where", async ({
+  page,
+}) => {
+  await page.route("**/EmbedView-*.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: 'function startsBadly() { throw new Error("boom"); } startsBadly();',
+    }),
+  );
+  await page.goto(`./m#${V2_WALK}`);
+  const details = page.getByTestId("error-boundary").locator("pre");
+  await expect(details).toContainText("boom");
+  await expect(details).toContainText("startsBadly");
+});
+
 test("an embed link shows the drawing without the editor, under the base path", async ({
   page,
 }) => {

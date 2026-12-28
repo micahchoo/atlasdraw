@@ -44,7 +44,10 @@ class NotLoadedError extends Error {}
  * because each browser words the error of a failed import differently.
  */
 export function notLoaded(cause: Error): never {
-  throw new NotLoadedError(cause.message, { cause });
+  const error = new NotLoadedError(cause.message, { cause });
+  // The screen prints the stack. The place that threw is of use, not this one.
+  error.stack = cause.stack;
+  throw error;
 }
 
 /** Reload does not wait longer than this for the last save. */
