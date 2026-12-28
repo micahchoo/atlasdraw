@@ -9,8 +9,12 @@
 // has opened or closed the panel already: after that, their choice wins.
 // Not on a phone: there the panel lies over the map, and so over the places
 // that just came in.
+//
+// Where the opened panel takes a column of the map, the camera shows the
+// import a second time, on the narrower map. Not after the user has done
+// something: then the view is theirs.
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { DEFAULT_SIDEBAR } from "@atlasdraw/common";
 
@@ -42,6 +46,8 @@ export function useSessionImport(
   api: ExcalidrawImperativeAPI | null,
   /** True while the sheet panel is open. */
   panelOpen: boolean,
+  /** True while the open panel takes a column of the map. */
+  panelDocked: boolean,
 ): void {
   const addDataLayer = useCallback(
     (layer: AddData) =>
@@ -65,9 +71,10 @@ export function useSessionImport(
       userTouched.current = true;
     }
   }, [panelOpen]);
+  /** Returns true when it opened the panel. */
   const openPanel = useCallback(() => {
     if (autoOpened.current || userTouched.current || isPhoneScreen()) {
-      return;
+      return false;
     }
     autoOpened.current = true;
     api?.toggleSidebar({
@@ -75,12 +82,41 @@ export function useSessionImport(
       tab: "layers",
       force: true,
     });
+    return true;
   }, [api]);
+
+  // The import that opened the panel, until the map has made room for it.
+  const showAgain = useRef<LngLatBox | null>(null);
+  useEffect(() => {
+    const forget = () => {
+      showAgain.current = null;
+    };
+    const inputs = ["pointerdown", "wheel", "keydown"] as const;
+    inputs.forEach((type) => window.addEventListener(type, forget, true));
+    return () =>
+      inputs.forEach((type) => window.removeEventListener(type, forget, true));
+  }, []);
+  // A layout effect: it listens before MapLibre sees that the map is narrower.
+  useLayoutEffect(() => {
+    const { map } = session.view.getState();
+    if (!panelDocked || !showAgain.current || !map) {
+      return;
+    }
+    const onResize = () => {
+      const box = showAgain.current;
+      showAgain.current = null;
+      if (box) {
+        fitMapToBox(map, box);
+      }
+    };
+    map.once("resize", onResize);
+    return () => void map.off("resize", onResize);
+  }, [panelDocked, session]);
 
   // After an import, the camera shows what came in.
   const onImported = useCallback(
     (box: LngLatBox | null) => {
-      openPanel();
+      showAgain.current = openPanel() ? box : null;
       if (box) {
         fitMapToBox(session.view.getState().map, box);
       }

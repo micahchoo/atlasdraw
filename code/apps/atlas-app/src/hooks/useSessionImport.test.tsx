@@ -50,7 +50,7 @@ let session: EditorSession;
 
 function Editor() {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  useSessionImport(session, rootRef, null, false);
+  useSessionImport(session, rootRef, null, false, false);
   return <div ref={rootRef} data-testid="root" />;
 }
 
