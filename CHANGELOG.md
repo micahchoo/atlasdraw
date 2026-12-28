@@ -185,11 +185,6 @@ Atlasdraw is now a static app. The link is the map
   looked up by the street only, so many pins were in the wrong town. Now those
   columns are sent too, and the question before the lookup says so. An address
   that is not found is left out and counted.
-- A shapefile with no .cpg file lost each letter with an accent, for example in
-  "Vélmora". Now the import uses the code page that the file names, or Windows
-  Western if it names none. It knows the Windows pages for Western and Central
-  European, Cyrillic, Greek and Turkish, and DOS Cyrillic (866). A file that
-  names another page, for example DOS 437 or 850, still loses them.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.
@@ -203,6 +198,11 @@ Atlasdraw is now a static app. The link is the map
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.
+- A shapefile with no .cpg file lost each letter with an accent, for example in
+  "Vélmora". Now the import uses the code page that the file names, or Windows
+  Western if it names none. It knows the Windows pages for Western and Central
+  European, Cyrillic, Greek and Turkish, and DOS Cyrillic (866). A file that
+  names another page, for example DOS 437 or 850, still loses them.
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
