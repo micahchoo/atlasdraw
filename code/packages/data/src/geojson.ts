@@ -9,12 +9,14 @@
 // Validation depth chosen: RFC 7946 minimum that an actionable error message
 // can name a specific offending field. We verify:
 //   1. JSON is well-formed (else GeoJSONParseError mentioning "JSON")
-//   2. Top level is an object with type === "FeatureCollection"
-//      (else error mentions "FeatureCollection")
+//   2. Top level is a FeatureCollection, a Feature or a geometry. A Feature
+//      or a geometry becomes a collection of one, and its `crs` moves to the
+//      collection, where prepareForMap reads it.
 //   3. `features` is an array
 //   4. Each feature has `type === "Feature"`, a `geometry` field (null is
-//      RFC-legal but we still require the key to exist), and a `properties`
-//      field. The error names the offending field AND the feature index.
+//      RFC-legal but we still require the key to exist). The error names the
+//      offending field AND the feature index. A feature with no `properties`
+//      gets null: nothing is lost, so the file is not refused.
 //
 // Not validated here: positions, their range and a declared CRS are
 // coordinates.ts#prepareForMap's job; ring closure, bbox and foreign
@@ -50,11 +52,12 @@ export class GeoJSONParseError extends Error {
 }
 
 /**
- * Parse a Blob as a GeoJSON FeatureCollection.
+ * Parse a Blob of GeoJSON. A single Feature or a bare geometry comes back as a
+ * FeatureCollection of one.
  *
  * Resolves with the FeatureCollection on success. Rejects with a
  * `GeoJSONParseError` on any failure — malformed JSON, wrong top-level type,
- * or a feature missing required fields.
+ * or a feature with no `geometry` key.
  */
 export async function parse(blob: Blob): Promise<FeatureCollection> {
   const text = await blob.text();
@@ -85,14 +88,13 @@ export async function parse(blob: Blob): Promise<FeatureCollection> {
     );
   }
 
-  const obj = raw as Record<string, unknown>;
+  const obj = asCollection(raw as Record<string, unknown>);
   const topType = obj.type;
   if (topType !== "FeatureCollection") {
     throw new GeoJSONParseError(
-      `Expected top-level type "FeatureCollection", got ${JSON.stringify(
+      `Expected a GeoJSON FeatureCollection, Feature or geometry; got type ${JSON.stringify(
         topType,
-      )}. ` +
-        `Bare Feature/Geometry inputs are not accepted; wrap them in a FeatureCollection.`,
+      )}`,
       { field: "type" },
     );
   }
@@ -330,6 +332,27 @@ function atlasKindOf(t: string): AtlasGeometryKind | null {
 // ---------------------------------------------------------------------------
 // internal
 
+/** A Feature or a geometry as a collection of one; any other object as it is. */
+function asCollection(obj: Record<string, unknown>): Record<string, unknown> {
+  const { crs, ...rest } = obj;
+  let feature: Record<string, unknown>;
+  if (obj.type === "Feature") {
+    feature = rest;
+  } else if (
+    obj.type === "GeometryCollection" ||
+    atlasKindOf(String(obj.type)) !== null
+  ) {
+    feature = { type: "Feature", properties: null, geometry: rest };
+  } else {
+    return obj;
+  }
+  return {
+    type: "FeatureCollection",
+    ...(crs ? { crs } : {}),
+    features: [feature],
+  };
+}
+
 function validateFeature(feat: unknown, idx: number): asserts feat is Feature {
   if (feat === null || typeof feat !== "object" || Array.isArray(feat)) {
     throw new GeoJSONParseError(
@@ -348,17 +371,12 @@ function validateFeature(feat: unknown, idx: number): asserts feat is Feature {
     );
   }
 
-  // RFC 7946 §3.2 — Feature MUST have `geometry` (may be null) and `properties`.
+  // RFC 7946 §3.2 — Feature MUST have `geometry` (may be null).
   if (!("geometry" in f)) {
     throw new GeoJSONParseError(
       `features[${idx}] missing required field "geometry"`,
       { field: "geometry" },
     );
   }
-  if (!("properties" in f)) {
-    throw new GeoJSONParseError(
-      `features[${idx}] missing required field "properties"`,
-      { field: "properties" },
-    );
-  }
+  f.properties ??= null;
 }

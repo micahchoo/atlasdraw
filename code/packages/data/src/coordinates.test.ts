@@ -55,6 +55,22 @@ describe("prepareForMap", () => {
     }
   });
 
+  it.each(["4258", "4269", "4283"])(
+    "reads EPSG:%s as it is: its numbers are longitude and latitude",
+    (code) => {
+      const input = fc([point(13.4, 52.5)], `urn:ogc:def:crs:EPSG::${code}`);
+      const out = prepareForMap(input);
+      expect(out.parts).toEqual([{ kind: "circle", fc: input }]);
+      expect(out.reprojectedFrom).toBeNull();
+    },
+  );
+
+  it("refuses NAD27: its degrees can be tens of metres off", () => {
+    expect(() =>
+      prepareForMap(fc([point(-100, 40)], "urn:ogc:def:crs:EPSG::4267")),
+    ).toThrow(/EPSG:4267/);
+  });
+
   it("reprojects a file that declares Web Mercator metres, and says so", () => {
     const [x, y] = mercator(13.4, 52.5);
     const out = prepareForMap(fc([point(x, y)], "urn:ogc:def:crs:EPSG::3857"));
