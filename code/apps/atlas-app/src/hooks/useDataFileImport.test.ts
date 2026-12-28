@@ -533,8 +533,8 @@ describe("useDataFileImport — a CSV with addresses and no coordinates", () => 
   });
 });
 
-describe("useDataFileImport — importFile (deliberate file-picker action)", () => {
-  it("imports a .geojson file picked via importFile the same way a drop would", async () => {
+describe("useDataFileImport — importFiles (deliberate file-picker action)", () => {
+  it("imports a .geojson file picked via importFiles the same way a drop would", async () => {
     const { registerDataLayer } = renderHarness();
 
     lastImportFile(makeFile("picked.geojson"));
