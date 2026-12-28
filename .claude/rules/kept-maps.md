@@ -70,6 +70,12 @@ open or list.
   gives none. The handle this browser had for the map goes: a copy that comes
   back from someone else has the same id, and Save would write it over the
   user's own file.
+- **After "Keep both", the file goes with the copy that came from it**, and Save
+  of the newer map asks. Only a map marked by `openedFromFile` and not saved
+  since moves its handle (`save` with `insteadOf`). When two tabs saved one map,
+  no file was opened, and the handle is the map's own: it stays.
+- **"Keep both" copies the map on screen, not the refused `file`.** That was
+  read before its save ran, and an edit made since is not in it.
 - **Tabs settle one at a time, and a load waits for it**
   (`DocumentStore.settle`). Settling holds each map's own lock for a moment,
   so a claim that finds its map held waits too, then looks again. Without the

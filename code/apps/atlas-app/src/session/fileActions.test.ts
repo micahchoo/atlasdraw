@@ -82,6 +82,20 @@ async function fileOnDisk(): Promise<AtlasdrawDocument> {
   return (await admittedOf(await write(savedDocument()))).doc;
 }
 
+/** A file on the user's disk: Save writes to it, or Open or a drop brings it. */
+function onDisk(name: string, ...parts: Blob[]) {
+  const writes: Blob[] = [];
+  const handle = {
+    name,
+    createWritable: async () => ({
+      write: async (blob: Blob) => void writes.push(blob),
+      close: async () => {},
+    }),
+    getFile: async () => new File(parts, name),
+  };
+  return { writes, handle };
+}
+
 const notify = () => ({ success: vi.fn(), error: vi.fn() });
 
 beforeEach(() => {
@@ -229,11 +243,12 @@ describe("an older file of the open map, opened before the autosave of an edit",
   async function editedMap() {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const older = await write(mapOf("one"));
-    // The picker: `getFile` gives the older file.
-    vi.stubGlobal("showSaveFilePicker", vi.fn());
-    vi.stubGlobal("showOpenFilePicker", async () => [
-      { getFile: async () => Object.assign(older, { name: "a.atlasdraw" }) },
-    ]);
+    // The pickers: Open gives the older file, Save a new one.
+    const opened = onDisk("opened.atlasdraw", older);
+    const chosen = onDisk("chosen.atlasdraw");
+    const picker = vi.fn(async () => chosen.handle);
+    vi.stubGlobal("showSaveFilePicker", picker);
+    vi.stubGlobal("showOpenFilePicker", async () => [opened.handle]);
     disk = createPersistenceStore({ tabStorage: null });
     await disk.save(mapOf("one"));
 
@@ -247,10 +262,22 @@ describe("an older file of the open map, opened before the autosave of an edit",
       expect(session.persistence.getState().settled).toBe(true),
     );
     const { id } = currentDocument();
+    const draw = (shape: string) => {
+      drawing.setElements([...drawing.all(), geoRect(shape)]);
+      session.history.record({ undo: () => {}, redo: () => {} });
+    };
     currentDocument().dispatch({ type: "rename-document", title: "Newer" });
-    drawing.setElements([...drawing.all(), geoRect("two")]);
-    session.history.record({ undo: () => {}, redo: () => {} });
-    return { session, id, open: () => openMap(session, n, async () => true) };
+    draw("two");
+    return {
+      session,
+      id,
+      draw,
+      shown: () => drawing.all().map((e) => e.id),
+      opened,
+      chosen,
+      picker,
+      open: () => openMap(session, n, async () => true),
+    };
   }
 
   async function keepBoth(session: EditorSession) {
@@ -273,6 +300,85 @@ describe("an older file of the open map, opened before the autosave of an edit",
     const copy = (await disk.list()).find((m) => m.id !== id)!;
     expect(shapesOf(await disk.read(id))).toEqual(["one", "two"]);
     expect(shapesOf(await disk.read(copy.id))).toEqual(["one"]);
+  });
+
+  it("Keep both: the file stays with the copy, and Save of the newer map asks for its own", async () => {
+    const { session, id, open, opened, chosen, picker } = await editedMap();
+    await open();
+    await keepBoth(session);
+    await waitFor(async () => expect(await disk.list()).toHaveLength(2));
+    const store = session.persistence.getState().persistenceStore!;
+
+    await store.saveToDisk((await store.read(id))!);
+
+    expect(opened.writes).toHaveLength(0);
+    expect(chosen.writes).toHaveLength(1);
+
+    expect(currentDocument().id).not.toBe(id);
+    await saveMap(session, notify());
+
+    expect(opened.writes).toHaveLength(1);
+    expect(picker).toHaveBeenCalledTimes(1);
+  });
+
+  it("Keep both after two tabs saved one map: the map keeps its own file", async () => {
+    const { session, id, draw, chosen, picker } = await editedMap();
+    await saveMap(session, notify()); // to the file `chosen`
+    const theirs = mapOf("one", "other tab");
+    theirs.manifest.updatedAt = new Date().toISOString();
+    await disk.save(theirs);
+    draw("three");
+    const store = session.persistence.getState().persistenceStore!;
+    void session.persistence.getState().forceSave();
+    await keepBoth(session);
+    await waitFor(async () => expect(await disk.list()).toHaveLength(2));
+
+    await store.saveToDisk((await store.read(id))!);
+
+    expect(chosen.writes).toHaveLength(2);
+    expect(picker).toHaveBeenCalledTimes(1);
+  });
+
+  it("Replace makes the file the map's own: a later Keep both leaves it there", async () => {
+    const { session, id, open, draw, opened, picker } = await editedMap();
+    await open();
+    await waitFor(() =>
+      expect(session.view.getState().dialog?.kind).toBe("confirm"),
+    );
+    const dialog = session.view.getState().dialog;
+    if (dialog?.kind === "confirm") {
+      dialog.answer(true);
+    }
+    await waitFor(async () =>
+      expect(shapesOf(await disk.read(id))).toEqual(["one"]),
+    );
+    const theirs = mapOf("one", "other tab");
+    theirs.manifest.updatedAt = new Date().toISOString();
+    // Null: this tab opens the map as it is now, after the Replace.
+    await disk.save(theirs, { over: null });
+    draw("three");
+    void session.persistence.getState().forceSave();
+    await keepBoth(session);
+    await waitFor(async () => expect(await disk.list()).toHaveLength(2));
+    const store = session.persistence.getState().persistenceStore!;
+
+    await store.saveToDisk((await store.read(id))!);
+
+    expect(opened.writes).toHaveLength(1);
+    expect(picker).not.toHaveBeenCalled();
+  });
+
+  it("Keep both keeps a shape drawn while the refused save ran", async () => {
+    const { session, id, open, draw, shown } = await editedMap();
+    await open();
+    draw("late");
+
+    await keepBoth(session);
+
+    await waitFor(async () => expect(await disk.list()).toHaveLength(2));
+    const copy = (await disk.list()).find((m) => m.id !== id)!;
+    expect(shown()).toEqual(["one", "late"]);
+    expect(shapesOf(await disk.read(copy.id))).toEqual(["one", "late"]);
   });
 
   it("asks for the edit too when another tab saved the map meanwhile, and loses nothing", async () => {
@@ -423,20 +529,6 @@ describe("openSceneFile: a scene file dropped on the canvas", () => {
 });
 
 describe("openSceneFile: a map file (.atlasdraw) dropped on the canvas", () => {
-  /** A file on the user's disk: Save writes to it, or a drop brings it. */
-  function onDisk(name: string) {
-    const writes: Blob[] = [];
-    const handle = {
-      name,
-      createWritable: async () => ({
-        write: async (blob: Blob) => void writes.push(blob),
-        close: async () => {},
-      }),
-      getFile: async () => new File([], name),
-    };
-    return { writes, handle };
-  }
-
   const mapFile = async (name = "field.atlasdraw") =>
     new File([await write(savedDocument())], name);
 

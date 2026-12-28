@@ -109,10 +109,12 @@ export async function answerConflict(
     await openNewMap({ ...s, api, map });
     return;
   }
-  // A save that was under way when the map was lost has an older `file`.
-  const mine = readOnly
-    ? toFile(currentDocument(), undefined, liveCamera(map))
-    : file;
+  // `file` was read before its save ran: an edit made since is only on screen.
+  const open = currentDocument();
+  const mine =
+    open.id === file.manifest.id
+      ? toFile(open, undefined, liveCamera(map))
+      : file;
   const copy = await admit(copyOfSharedMap(mine), "file");
   if (!copy.ok) {
     s.notify.error(`The map could not be kept as a copy: ${copy.reason}`);
