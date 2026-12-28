@@ -173,6 +173,10 @@ Atlasdraw is now a static app. The link is the map
 - "Take over" and "Open read-only" showed the map as it was before the question,
   not what the other tab had saved since. Now they show the newest saved copy,
   and the tab that loses the map saves its last edit first.
+- In the command palette (Ctrl+K), a mouse that lay still over the list chose the
+  row, so Enter could run another command than the first one. Now a row is chosen
+  only when the mouse moves. Enter and the arrow keys also work while the places
+  still load: Enter then goes to the first place.
 - A hidden shape still counted: a shared map and Ctrl+0 zoomed out to make room
   for it, and Delete right after you hid it removed it. Now both frame only what
   shows, and a shape you hide is no longer selected. The Share window says how

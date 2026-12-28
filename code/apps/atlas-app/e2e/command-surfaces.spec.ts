@@ -33,6 +33,37 @@ test("Ctrl+K opens the palette even with a shape selected (the drawing's link ke
   await expect(page.locator(".excalidraw-hyperlinkContainer")).toHaveCount(0);
 });
 
+test("the palette's first row stays active under a mouse that does not move", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const rows = page.getByRole("option");
+  const active = page.getByRole("option", { selected: true });
+  await page.keyboard.press(`${MOD}+k`);
+  const place = (await rows.nth(3).boundingBox())!;
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(0);
+
+  // Park the mouse where the fourth row comes.
+  const x = place.x + place.width / 2;
+  const y = place.y + place.height / 2;
+  await page.mouse.move(x, y);
+  await page.keyboard.press(`${MOD}+k`);
+  // The browser looks again at what is under the mouse after a layout.
+  await page.waitForTimeout(300);
+  await expect(active).toHaveAttribute("data-action-index", "0");
+
+  // The list scrolls under the mouse, and each press still moves one row.
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(50);
+  }
+  await expect(active).toHaveAttribute("data-action-index", "14");
+
+  await page.mouse.move(x + 5, y, { steps: 2 });
+  await expect(active).not.toHaveAttribute("data-action-index", "14");
+});
+
 test("a command's key works from the drawing, and the shortcuts panel lists it", async ({
   page,
 }) => {
