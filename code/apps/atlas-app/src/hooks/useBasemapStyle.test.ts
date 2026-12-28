@@ -327,6 +327,10 @@ describe("useBasemapStyle — after the network was away", () => {
   });
   const passTime = (seconds: number) =>
     vi.advanceTimersByTimeAsync(seconds * 1000);
+  const showPage = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
 
   const drawBright = async () => {
     const map = makeMockMap();
@@ -432,6 +436,48 @@ describe("useBasemapStyle — after the network was away", () => {
     window.dispatchEvent(new Event("online"));
     await passTime(0);
     expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
+  });
+
+  it("asks for the index at once when the reader comes back to the page", async () => {
+    online = false;
+    const { map } = await drawBright();
+    showPage("hidden");
+    await passTime(100);
+    expect(map.setStyle).toHaveBeenCalledTimes(1);
+
+    online = true;
+    showPage("visible");
+    await passTime(0);
+    expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
+  });
+
+  it("asks for a failed tile at once when the reader comes back, not when they leave", async () => {
+    const { map } = await drawBright();
+    online = false;
+    map.fire("error", tileEvent("roads", 1));
+    await passTime(100);
+    fetchMock.mockClear();
+
+    online = true;
+    showPage("hidden");
+    await passTime(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    showPage("visible");
+    await passTime(0);
+    expect(fetchMock.mock.calls).toEqual([
+      [expect.any(String), expect.objectContaining({ method: "HEAD" })],
+    ]);
+    expect(map.refreshTiles.mock.calls).toEqual([
+      ["roads", [{ z: 14, x: 1, y: 7 }]],
+    ]);
+
+    // Nothing is missing now, so the next return asks for nothing.
+    fetchMock.mockClear();
+    showPage("hidden");
+    showPage("visible");
+    await passTime(600);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("leaves the map alone until the host answers, then loads the failed tiles", async () => {
@@ -664,6 +710,7 @@ describe("useBasemapStyle — after the network was away", () => {
 
     online = true;
     window.dispatchEvent(new Event("online"));
+    showPage("visible");
     await passTime(600);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(map.setStyle).not.toHaveBeenCalled();

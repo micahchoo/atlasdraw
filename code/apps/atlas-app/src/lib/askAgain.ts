@@ -10,8 +10,8 @@ const LONGEST_MS = 60_000;
 
 /**
  * After `later()`, runs `ask` in 2 s, then 4, 8, up to 60 s apart, and at once
- * when the browser is online again. When `ask` resolves true, runs `act`.
- * `ask` must not reject.
+ * when the browser is online again or the reader comes back to the page. When
+ * `ask` resolves true, runs `act`. `ask` must not reject.
  */
 export function askAgain(ask: () => Promise<boolean>, act: () => void) {
   let tries = 0;
@@ -34,13 +34,20 @@ export function askAgain(ask: () => Promise<boolean>, act: () => void) {
       later();
     }
   };
-  const onOnline = () => {
+  const now = () => {
     tries = 0;
     if (timer !== undefined) {
       void run();
     }
   };
-  window.addEventListener("online", onOnline);
+  // A weak network often sends no "online": the browser never saw it go.
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") {
+      now();
+    }
+  };
+  window.addEventListener("online", now);
+  document.addEventListener("visibilitychange", onVisibility);
 
   return {
     later,
@@ -51,7 +58,8 @@ export function askAgain(ask: () => Promise<boolean>, act: () => void) {
     stop() {
       stopped = true;
       clearTimeout(timer);
-      window.removeEventListener("online", onOnline);
+      window.removeEventListener("online", now);
+      document.removeEventListener("visibilitychange", onVisibility);
     },
   };
 }
