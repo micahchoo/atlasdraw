@@ -128,8 +128,10 @@ const EXCALIDRAW_UI_OPTIONS = {
   // The panel gets its own column when the drawing is wider than this. The
   // ruler and the rail take 88 px, so that is a window from 989 px wide. A
   // tablet on its side (1024 px) must have the column: without it, each press
-  // on the map closes the panel. The largest iPhone on its side (956 px) is
-  // too small for it.
+  // on the map closes the panel. An iPhone on its side (956 px at most) stays
+  // under the limit. A phone 989 px wide or more on its side has the column
+  // too: there the panel covers the end of the bottom tool strip until its
+  // close button is pressed.
   dockedSidebarBreakpoint: 900,
 } as const;
 

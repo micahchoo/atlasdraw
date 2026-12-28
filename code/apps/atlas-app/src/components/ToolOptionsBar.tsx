@@ -32,6 +32,8 @@ interface ToolOptionsBarProps {
   exitLabel?: string;
   /** Values and controls after the label. */
   children?: React.ReactNode;
+  /** Keeps the bar off the Shape properties panel, which is open with it. */
+  clearOfPanel?: boolean;
   /** Test id; the atlas tool bar keeps the default. */
   testId?: string;
 }
@@ -44,9 +46,10 @@ export function ToolOptionsBar({
   onExit,
   exitLabel = "Cancel",
   children,
+  clearOfPanel = false,
   testId = "tool-options-bar",
 }: ToolOptionsBarProps) {
-  return (
+  const bar = (
     <div
       className={styles.bar}
       role="toolbar"
@@ -70,4 +73,5 @@ export function ToolOptionsBar({
       )}
     </div>
   );
+  return clearOfPanel ? <div className={styles.clearOfPanel}>{bar}</div> : bar;
 }
