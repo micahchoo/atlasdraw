@@ -19,13 +19,16 @@ import { renderElement } from "../src/renderElement";
 import type { NonDeletedSceneElementsMap } from "../src/types";
 
 /** Renders one shape at a zoom; returns how many canvases that made. */
-function shapeRenderer() {
+function shapeRenderer(
+  overrides: Partial<Parameters<typeof newElement>[0]> = {},
+) {
   const element = newElement({
     type: "rectangle",
     x: 0,
     y: 0,
     width: 100,
     height: 100,
+    ...overrides,
   });
   const elements = arrayToMap([element]) as RenderableElementsMap &
     NonDeletedSceneElementsMap;
@@ -79,5 +82,19 @@ describe("a shape's bitmap while the map zooms", () => {
     draw(1, false);
     draw(1.5, true);
     expect(draw(1.5, false)).toBeGreaterThan(0);
+  });
+
+  it("is kept at its size limit, where a closer zoom gives the same one", () => {
+    const draw = shapeRenderer({
+      width: 1000,
+      height: 1000,
+      backgroundColor: "#a5d8ff",
+      fillStyle: "hachure",
+    });
+    expect(draw(5, false)).toBeGreaterThan(0);
+    expect(draw(8, false)).toBe(0);
+    expect(draw(30, true)).toBe(0);
+    // Below the limit again, it is made for the exact zoom.
+    expect(draw(2, false)).toBeGreaterThan(0);
   });
 });
