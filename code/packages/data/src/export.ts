@@ -298,7 +298,8 @@ function xmlAttr(value: string): string {
 /**
  * The name of the place, for the file's own `<name>`: a `name`, else a
  * column called name in any case, else one called title in any case. A cell
- * that is blank or not text is not a name.
+ * that is blank or not text is passed over. With no other name, a blank
+ * `name` is written as it is, so that it reads back.
  */
 function placeName(props: GeoJsonProperties): string | undefined {
   const text = Object.entries(props ?? {}).filter(
@@ -309,7 +310,9 @@ function placeName(props: GeoJsonProperties): string | undefined {
     text.find(([key]) => key === "name") ??
     text.find(([key]) => key.toLowerCase() === "name") ??
     text.find(([key]) => key.toLowerCase() === "title");
-  return found?.[1];
+  return (
+    found?.[1] ?? (typeof props?.name === "string" ? props.name : undefined)
+  );
 }
 
 /** `<tag>text</tag>`, or nothing when there is no text. */

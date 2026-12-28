@@ -557,6 +557,14 @@ describe("toKML and toGPX — the name of a place", () => {
     );
   });
 
+  it("keeps a name of spaces when no other column has a name", async () => {
+    const layer = fc(point(1, 2, { name: " " }));
+    const kml = await parseKML(xmlBlob(toKML(layer)));
+    const gpx = await parseGPX(xmlBlob(toGPX(layer)));
+    expect(kml.fc.features).toEqual(layer.features);
+    expect(gpx.fc.features).toEqual(layer.features);
+  });
+
   it("names a track and a route in GPX", () => {
     const line: Geometry = {
       type: "LineString",
