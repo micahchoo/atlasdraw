@@ -71,6 +71,31 @@ describe.each([
     expect(at(p("m"), `#${link}`, base)).toEqual({ kind: "share", map: null });
   });
 
+  it.each([
+    ["%3A for the colon", "v3%3AAb-_9"],
+    ["%3a for the colon", "v3%3aAb-_9"],
+    ["a full stop at the end", "v3:Ab-_9."],
+    ["a bracket at the end", "v3:Ab-_9)"],
+    ["a tracking tag at the end", "v3:Ab-_9&fbclid=IwAR0x"],
+    ["the next word at the end", "v3:Ab-_9%20look"],
+    ["an ellipsis at the end", "v3:Ab-_9%E2%80%A6"],
+  ])("reads a link that a chat gave %s", (_change, link) => {
+    const map = "v3:Ab-_9";
+    expect(at(p("m"), `#${link}`, base)).toEqual({ kind: "share", map });
+    expect(at(p("embed"), `#${link}`, base)).toEqual({ kind: "embed", map });
+    expect(at(base, `#open:${link}`, base)).toEqual({
+      kind: "editor",
+      open: map,
+    });
+  });
+
+  it("keeps every character of a v1 link", () => {
+    expect(at(p("m"), "#v1:N4Ig+/Zz09==", base)).toEqual({
+      kind: "share",
+      map: "v1:N4Ig+/Zz09==",
+    });
+  });
+
   it("reads /embed links", () => {
     expect(at(p("embed"), "#v2:AAAA", base)).toEqual({
       kind: "embed",
