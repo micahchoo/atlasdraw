@@ -344,6 +344,84 @@ describe("MyMapsDialog", () => {
     );
   });
 
+  it("Back up my maps pressed twice makes one file, and the button says it is at work", async () => {
+    await seedTwoMaps();
+    const download = vi
+      .spyOn(downloadModule, "downloadBlob")
+      .mockImplementation(() => {});
+    download.mockClear();
+    const { notify } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+    const backup = screen.getByTestId<HTMLButtonElement>("my-maps-backup");
+    const restore = screen.getByTestId<HTMLButtonElement>("my-maps-restore");
+    backup.focus();
+
+    fireEvent.click(backup);
+    const during = {
+      text: backup.textContent,
+      ariaDisabled: backup.getAttribute("aria-disabled"),
+      // A disabled button would lose the focus.
+      focused: document.activeElement === backup && !backup.disabled,
+      restoreOff: restore.disabled,
+    };
+    fireEvent.click(backup);
+
+    await waitFor(() => expect(notify.success).toHaveBeenCalled());
+    // A second backup would end after the first; give it the time to.
+    await makeBackup(store);
+    await makeBackup(store);
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(during).toEqual({
+      text: "Backing up…",
+      ariaDisabled: "true",
+      focused: true,
+      restoreOff: true,
+    });
+
+    expect(backup.textContent).toBe("Back up my maps");
+    expect(restore.disabled).toBe(false);
+    fireEvent.click(backup);
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+  });
+
+  it("a backup that failed can be tried again", async () => {
+    await seedTwoMaps();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { notify } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+    const backup = screen.getByTestId("my-maps-backup");
+    persistence.getState().setPersistenceStore({
+      ...store,
+      list: () => Promise.reject(new Error("no database")),
+    });
+
+    fireEvent.click(backup);
+    expect(backup.textContent).toBe("Backing up…");
+
+    await waitFor(() => expect(notify.error).toHaveBeenCalled());
+    await waitFor(() => expect(backup.textContent).toBe("Back up my maps"));
+  });
+
+  it("Restore a backup says it is at work, and no backup starts meanwhile", async () => {
+    await seedTwoMaps();
+    const file = await makeBackup(store);
+    const { notify } = renderDialog();
+    await screen.findAllByTestId("my-maps-row");
+    const backup = screen.getByTestId<HTMLButtonElement>("my-maps-backup");
+    const restore = screen.getByTestId<HTMLButtonElement>("my-maps-restore");
+
+    fireEvent.change(screen.getByTestId("my-maps-restore-input"), {
+      target: { files: [new File([file.blob], "backup.json")] },
+    });
+    expect(restore.textContent).toBe("Restoring…");
+    expect(restore.getAttribute("aria-disabled")).toBe("true");
+    expect(backup.disabled).toBe(true);
+
+    await waitFor(() => expect(notify.success).toHaveBeenCalled());
+    await waitFor(() => expect(restore.textContent).toBe("Restore a backup"));
+    expect(backup.disabled).toBe(false);
+  });
+
   it("Restore a backup adds the maps it holds to the list", async () => {
     await seedTwoMaps();
     const backup = await makeBackup(store);
