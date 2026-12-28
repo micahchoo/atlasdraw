@@ -206,6 +206,10 @@ Atlasdraw is now a static app. The link is the map
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
 - PNG and PDF exports lost each arrow longer than about 1.4 km.
+- A GeoJSON export of the drawing had no words, and a closed line was not an
+  area. Now a pin has its name, description and link, and a note or a labelled
+  shape has its text as the name. "Convert to data layer" keeps the words of a
+  pin too, but not its photo.
 - A hachure, cross-hatch or zigzag fill on a zoomed-out map froze the page, for
   the author and for the person who opened the link. At some zooms the fill was
   also empty: an older map with such a shape shows its pattern now.
