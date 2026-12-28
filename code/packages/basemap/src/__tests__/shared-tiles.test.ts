@@ -40,6 +40,8 @@ async function tile(url: string, abort = new AbortController()) {
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const settled = () => new Promise((resolve) => setTimeout(resolve));
+/** Longer than a download goes on when nobody wants it. */
+const graceOver = () => new Promise((resolve) => setTimeout(resolve, 250));
 
 beforeEach(() => {
   asked = [];
@@ -99,7 +101,7 @@ describe("a street tile that several screen tiles need", () => {
     const dropped = Promise.allSettled(aborts.map((a) => tile(url, a)));
     await settled();
     aborts.forEach((a) => a.abort());
-    expect(asked[0].signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(asked[0].signal.aborted).toBe(true));
 
     // At once, before the browser has reported the stop.
     const again = tile(url);
@@ -110,6 +112,23 @@ describe("a street tile that several screen tiles need", () => {
     asked[1].answer(bytes(1));
     expect(new Uint8Array(await again)).toEqual(bytes(1));
     expect(new Uint8Array(await joined)).toEqual(bytes(1));
+  });
+
+  // MapLibre does this at each zoom level past 14.
+  it("goes on when it is dropped and asked for again at once", async () => {
+    const url = newTile();
+    const abort = new AbortController();
+    const dropped = Promise.allSettled([tile(url, abort)]);
+    await settled();
+    abort.abort();
+    const wanted = tile(url);
+    await graceOver();
+    expect(asked).toHaveLength(1);
+    expect(asked[0].signal.aborted).toBe(false);
+
+    asked[0].answer(bytes(1));
+    expect(new Uint8Array(await wanted)).toEqual(bytes(1));
+    await dropped;
   });
 
   it.each([404, 503])(
@@ -276,12 +295,13 @@ describe("the street tile of a place that the user may go to", () => {
     const leave = askForPlace(left.map, LISBON);
     await settled();
     leave();
-    expect(asked[0].signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(asked[0].signal.aborted).toBe(true));
 
     const stop = askForPlace(joined.map, LISBON);
     void tile(joined.url);
     await settled();
     stop();
+    await graceOver();
     expect(asked[1].signal.aborted).toBe(false);
   });
 
@@ -407,6 +427,24 @@ describe("a street tile whose host goes silent", () => {
     expect(new Uint8Array(await wanted)).toEqual(bytes(1));
   });
 
+  it("has the whole grace again each time the map drops it", async () => {
+    const url = newTile();
+    const drop = async () => {
+      const abort = new AbortController();
+      void tile(url, abort).catch(() => {});
+      await wait(0);
+      abort.abort();
+    };
+    await drop();
+    await wait(0.15);
+    await drop();
+    await wait(0.15);
+    expect(asked[0].signal.aborted).toBe(false);
+    await wait(0.05);
+    expect(asked[0].signal.aborted).toBe(true);
+    expect(asked).toHaveLength(1);
+  });
+
   it("leaves no timer when the tile came, failed or was dropped", async () => {
     const abort = new AbortController();
     const all = Promise.allSettled([
@@ -419,6 +457,7 @@ describe("a street tile whose host goes silent", () => {
     asked[0].answer(bytes(1));
     asked[1].answer(null, { status: 404 });
     abort.abort();
+    await wait(0.2);
     await all;
     expect(vi.getTimerCount()).toBe(0);
   });

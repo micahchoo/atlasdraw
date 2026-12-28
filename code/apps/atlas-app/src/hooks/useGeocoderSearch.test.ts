@@ -240,7 +240,7 @@ describe("useGeocoderSearch — the street tile of the first result", () => {
       "https://tiles.example.org/14/7776/6278.pbf",
     ]);
     act(() => result.current.reset());
-    expect(asked[0].signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(asked[0].signal.aborted).toBe(true));
   });
 
   it("is not asked for when the browser saves data", async () => {

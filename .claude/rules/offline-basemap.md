@@ -143,6 +143,11 @@ map drew roads and water and no name, and only the console said why.
   `Accept` header that a user's raster layer needs; a failure must carry
   `.status`, or a 404 is an error in place of an empty tile; and each request
   gets a copy of the bytes, because MapLibre empties the buffer.
+- **A street tile that nobody wants goes on for 200 ms** (`GRACE_MS` in
+  `shared-tiles.ts`). At each zoom level past 14, MapLibre drops its request
+  for a file and asks for the same file again some ms later. A stop at once
+  downloaded the tile again from its first byte, up to four times while a
+  reader zoomed on a slow line.
 - **A street tile that sends no bytes for 15 s fails** (`SILENT_MS` in
   `shared-tiles.ts`). A request that is never answered is no error, so
   `askAgainForTiles` never started and the map stayed blank. It is a limit on
