@@ -113,7 +113,11 @@ function addSpriteLater(map: maplibregl.Map, sprite: string): () => void {
     try {
       await Promise.all(
         [".json", ".png"].map(async (extension) => {
-          const answer = await fetch(file + extension, { signal });
+          // Low: behind the early street tile, on the same host.
+          const answer = await fetch(file + extension, {
+            priority: "low",
+            signal,
+          });
           if (!answer.ok) {
             throw new Error(`HTTP ${answer.status}`);
           }

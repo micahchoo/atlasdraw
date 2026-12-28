@@ -56,7 +56,11 @@ async function download(url: string, tile: SharedTile): Promise<void> {
     if (!data) {
       // The limit starts again for a new request.
       onBytes();
-      const answer = await fetch(url, { signal: tile.stop.signal });
+      // Low: behind the early tile, which shows the streets first.
+      const answer = await fetch(url, {
+        priority: "low",
+        signal: tile.stop.signal,
+      });
       if (!answer.ok) {
         status = answer.status;
         throw new Error(answer.statusText);
