@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook, cleanup } from "@testing-library/react";
 
+import { NO_MAP, NO_STREETS } from "../components/MapNotes";
 import { createDocument, openDocument } from "../state/document";
 
 import { useBasemapStyle } from "./useBasemapStyle";
@@ -33,6 +34,7 @@ vi.mock("@atlasdraw/basemap", () => ({
   registerPmtilesProtocol: registerPmtilesProtocolMock,
   resolveStyle: resolveStyleMock,
   BasemapRemoteGatedError: GatedErrorCtor,
+  getBasemap: (id: string) => (id === "no-such-map" ? undefined : { id }),
 }));
 
 const FAKE_STYLE = { version: 8, sources: {}, layers: [] };
@@ -206,6 +208,39 @@ describe("useBasemapStyle", () => {
       "protomaps-dark",
       expect.anything(),
     );
+  });
+});
+
+describe("useBasemapStyle — a style file that does not come", () => {
+  beforeEach(() => {
+    resolveStyleMock.mockImplementation(async (id: string) => {
+      if (id !== "protomaps-dark") {
+        throw new TypeError("Failed to fetch dynamically imported module");
+      }
+      return FAKE_STYLE;
+    });
+  });
+
+  it("says that the map did not load, until another basemap is chosen", async () => {
+    const map = makeMockMap();
+    const { result, rerender } = renderHook(
+      ({ id }) => useBasemapStyle(map, id, true),
+      { initialProps: { id: "openfreemap-bright" } },
+    );
+    await vi.waitFor(() => expect(result.current).toBe(NO_MAP));
+    rerender({ id: "protomaps-dark" });
+    await vi.waitFor(() => expect(map.setStyle).toHaveBeenCalled());
+    expect(result.current).toBeNull();
+  });
+
+  it("does not blame the connection for a basemap that this build does not know", async () => {
+    const map = makeMockMap();
+    const { result } = renderHook(() =>
+      useBasemapStyle(map, "no-such-map", true),
+    );
+    await vi.waitFor(() => expect(map.repaint).toBe(false));
+    expect(console.error).toHaveBeenCalled();
+    expect(result.current).toBeNull();
   });
 });
 
@@ -395,35 +430,35 @@ describe("useBasemapStyle — after the network was away", () => {
   it("says that the streets are missing until the chosen basemap is drawn", async () => {
     online = false;
     const { map, result } = await drawBright();
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
     // The map never goes idle here, as with a data layer whose host hangs.
     await act(() => passTime(3));
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(NO_STREETS);
 
     online = true;
     await act(() => passTime(10));
     expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
   });
 
   it("says nothing on a slow line, where the second try answers", async () => {
     online = false;
     const { map, result } = await drawBright();
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
     online = true;
     await act(() => passTime(3));
     expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
   });
 
   it("another basemap takes the message away", async () => {
     online = false;
     const { result, rerender } = await drawBright();
     await act(() => passTime(3));
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(NO_STREETS);
     rerender({ id: "protomaps-dark" });
     await act(() => passTime(0));
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
   });
 
   it("asks for the index at once when the browser is online again", async () => {
@@ -606,12 +641,56 @@ describe("useBasemapStyle — after the network was away", () => {
       map.fire("error", failed("roads"));
       await act(() => passTime(3));
       expect(map.setStyle.mock.calls).toEqual([[DRAWN], [FAKE_STYLE]]);
-      expect(result.current).toBe(true);
+      expect(result.current).toBe(NO_STREETS);
 
       online = true;
       await act(() => passTime(10));
       expect(map.setStyle).toHaveBeenLastCalledWith(DRAWN);
-      expect(result.current).toBe(false);
+      expect(result.current).toBeNull();
+    });
+
+    it("says that the map did not load, until a tile comes, when the bundled basemap is away too", async () => {
+      online = false;
+      resolveStyleMock.mockImplementation(async (id: string) => {
+        if (id !== "openfreemap-bright") {
+          throw new TypeError("Failed to fetch dynamically imported module");
+        }
+        return BRIGHT;
+      });
+      const { map, result } = await drawBright();
+      await act(async () => {
+        map.fire("error", failed("roads"));
+        await passTime(3);
+      });
+      expect(result.current).toBe(NO_MAP);
+
+      act(() => map.fire("sourcedata", tileEnd("roads", {})));
+      expect(result.current).toBeNull();
+    });
+
+    it("says nothing when streets come while the bundled basemap fails to load", async () => {
+      online = false;
+      let failBundled = (_: Error) => {};
+      resolveStyleMock.mockImplementation((id: string) =>
+        id === "openfreemap-bright"
+          ? Promise.resolve(BRIGHT)
+          : new Promise((_, reject) => {
+              failBundled = reject;
+            }),
+      );
+      const { map, result } = await drawBright();
+      map.fire("error", failed("roads"));
+      await passTime(0);
+      act(() => map.fire("sourcedata", tileEnd("roads", {})));
+      await act(async () => {
+        failBundled(new TypeError("Failed to fetch"));
+        await passTime(0);
+      });
+      expect(console.error).toHaveBeenCalledWith(
+        expect.stringContaining("Failed to apply"),
+        expect.any(Error),
+      );
+      expect(result.current).toBeNull();
     });
 
     it("keeps the streets on the screen when the network goes away later", async () => {
@@ -621,7 +700,7 @@ describe("useBasemapStyle — after the network was away", () => {
       map.fire("error", failed("roads"));
       await act(() => passTime(60));
       expect(map.setStyle.mock.calls).toEqual([[DRAWN]]);
-      expect(result.current).toBe(false);
+      expect(result.current).toBeNull();
     });
 
     it("keeps the streets on the screen when one tile fails after a new release", async () => {

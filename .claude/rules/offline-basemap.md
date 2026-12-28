@@ -82,8 +82,10 @@ map drew roads and water and no name, and only the console said why.
   (`MapNotes.tsx`), in the editor, the viewer and the embed. It shows after a
   second try fails, so every e2e test without the network has it on the
   screen. It must let each press through to the map. The credit still names
-  the chosen basemap. **Open:** only a tile index that does not come counts.
-  When the host or the browser's HTTP cache (for an hour) gives the index and
+  the chosen basemap. When the file of the style itself does not come, the note
+  is `NO_MAP` and asks for a reload: the browser keeps a failed `import()` until
+  then, so the hook does not try again. **Open:** no other failure counts. When
+  the host or the browser's HTTP cache (for an hour) gives the index and
   no tile comes, or the style names no index (OSM), the map stays blank and
   says nothing.
 - **MapLibre gets the tile index, not its URL**

@@ -1116,6 +1116,28 @@ test("an import says that the importer did not load, and does not blame the file
   );
 });
 
+test("the editor, the viewer and the embed say that the map did not load when its style file did not come", async ({
+  page,
+}) => {
+  const context = page.context();
+  await context.route("**/openfreemap-bright*.js", (route) => route.abort());
+  const words =
+    "The map did not load. Check your connection, then reload the page.";
+  await watch(page);
+  await openEditor(page);
+  await expect(page.getByText(words)).toBeVisible();
+  await drawRectangle(page);
+  const url = await shareLink(page);
+
+  for (const address of [url, url.replace("/m#", "/embed#")]) {
+    const reader = await context.newPage();
+    await watch(reader);
+    await reader.goto(address);
+    await expect(reader.getByText(words)).toBeVisible();
+    await expect.poll(() => paintedBox(reader)).not.toBeNull();
+  }
+});
+
 /** A picture made in the page: noise of a camera's size, or a PNG with a hole. */
 async function madePhoto(
   page: Page,

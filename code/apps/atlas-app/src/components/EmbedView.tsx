@@ -65,7 +65,7 @@ import styles from "../styles/EmbedView.module.css";
 
 import { EmbedLegend } from "./EmbedLegend";
 import { FeaturePopup } from "./FeaturePopup";
-import { MapNotes, NO_STREETS } from "./MapNotes";
+import { MapNotes } from "./MapNotes";
 import { PrintPage } from "./PrintPage";
 import { ScaleBar } from "./ScaleBar";
 import { ViewerTools } from "./ViewerTools";
@@ -167,7 +167,7 @@ const EmbedCanvas: React.FC<{
   const basemapId = doc.manifest?.basemap?.id ?? "blank";
   const [mapDrawn, setMapDrawn] = useState(false);
   const onDrawn = useCallback(() => setMapDrawn(true), []);
-  const streetsMissing = useBasemapStyle(
+  const mapNote = useBasemapStyle(
     map,
     basemapId,
     getAppConfig().allowRemoteBasemaps,
@@ -288,9 +288,7 @@ const EmbedCanvas: React.FC<{
       <div ref={setLayer} className={mapStyles.excalidrawLayer}>
         <ReadOnlyScene onAPI={setApi} />
       </div>
-      <MapNotes
-        notes={[streetsMissing ? NO_STREETS : null, droppedMessage(admitted)]}
-      />
+      <MapNotes notes={[mapNote, droppedMessage(admitted)]} />
       <FeaturePopup popup={featurePopup.popup} onClose={featurePopup.close} />
       <PrintPage map={map} api={api} layer={layer} />
       {(options.legend || !options.framed) && (
