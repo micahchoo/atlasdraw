@@ -5,6 +5,8 @@
  * the right and a foot row.
  */
 
+import { deflateRawSync } from "node:zlib";
+
 import { test, expect, type Page } from "@playwright/test";
 
 import { openEditor } from "./helpers/atlas";
@@ -84,3 +86,35 @@ test("the viewer's boot shell has no editor collar: a head bar on /m, nothing on
   await expect(page.locator("#boot-shell .head")).toBeHidden();
   await expect(page.locator("#boot-shell .tools")).toBeHidden();
 });
+
+for (const width of [390, 1200]) {
+  test(`at ${width} px the viewer's boot shell shows the map's title where the viewer then draws it`, async ({
+    page,
+  }) => {
+    const title = 'Gate "B" \\ <b>not</b> A';
+    const map = deflateRawSync(
+      JSON.stringify({ title, camera: [-9.1468, 38.7061, 12] }),
+    ).toString("base64url");
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/m#v3:${map}`);
+    const head = page.getByTestId("viewer-head");
+    await expect(head.locator("h1")).toHaveText(title);
+    const drawn = await boxOf(page, '[data-testid="viewer-head"] h1');
+
+    const shell = await page.context().newPage();
+    await shell.setViewportSize({ width, height: 800 });
+    await shell.route(/\.(tsx?|jsx?)(\?.*)?$/, (route) => route.abort());
+    await shell.goto(`/m#v3:${map}`);
+    // As wide as the same text: the shell shows all of it, and as text.
+    await expect
+      .poll(async () => (await boxOf(shell, "#boot-shell .title")).width)
+      .toBeCloseTo(drawn.width, 0);
+    const boot = await boxOf(shell, "#boot-shell .title");
+    for (const edge of ["x", "y", "height"] as const) {
+      expect(boot[edge], edge).toBeCloseTo(drawn[edge], 0);
+    }
+    await expect(shell.locator("#boot-shell .wordmark")).toBeVisible({
+      visible: width > 480,
+    });
+  });
+}

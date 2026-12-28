@@ -11,6 +11,9 @@
 // cannot put it behind the code: on a slow line the two shared the line, and
 // the title and the drawing came up to 1.5 s later.
 //
+// The map's title is in the same first bytes of the link, so the boot shell
+// shows it from here, seconds before the viewer's code can.
+//
 // The build compiles this file to an inline script in index.html
 // (earlyBasemapScript.ts): on a line with a long round trip the entry script
 // comes seconds after the page. So keep every import small.
@@ -44,6 +47,9 @@ const HEAD_CHARS = 8_000;
  * packLink writes the default one (@atlasdraw/data link.ts).
  */
 const DEFAULT_BASEMAP = /^{("title":"([^"\\]|\\.)*",)?"camera":(\[.*?\])/;
+
+/** The title at the start of a `v3:` link's text, as JSON. */
+const TITLE = /^{"title":("([^"\\]|\\.)*")/;
 
 /**
  * A phone zooms out to show a drawing made on a laptop. From this zoom on it
@@ -98,6 +104,22 @@ async function headOf(map: string): Promise<string> {
 }
 
 /**
+ * Give the boot shell's head bar (index.html) the map's title. It is a CSS
+ * string, not text in the page, because this script runs before the page has
+ * a body. A stranger wrote the title: the escapes keep it one string.
+ */
+function showTitle(head: string): void {
+  const json = TITLE.exec(head)?.[1];
+  if (json) {
+    const text = (JSON.parse(json) as string).replace(
+      /["\\\p{Cc}]/gu,
+      (c) => `\\${c.charCodeAt(0).toString(16)} `,
+    );
+    document.documentElement.style.setProperty("--map-title", `"${text}"`);
+  }
+}
+
+/**
  * Never rejects: useBasemapStyle asks again and handles every failure.
  * `lastCode` is the file name of the viewer's last big script. The dev server
  * has no such file, and the tile then waits for nothing.
@@ -118,7 +140,11 @@ export async function warmBasemap(
     ) {
       return;
     }
-    const camera = DEFAULT_BASEMAP.exec(await headOf(route.map))?.[3];
+    const head = await headOf(route.map);
+    if (route.kind === "share") {
+      showTitle(head);
+    }
+    const camera = DEFAULT_BASEMAP.exec(head)?.[3];
     if (!camera) {
       return;
     }

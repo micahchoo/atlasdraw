@@ -5,7 +5,8 @@
 // entry chunk spends downloading, parsing and mounting (ranks 6 and 38 of
 // docs/performance/boot-payload-audit.md). The shell is a
 // static silhouette of the page's frame — the editor's collar, or the
-// viewer's head bar — with no content it could get wrong.
+// viewer's head bar. Its one piece of content is the shared map's title, which
+// the link itself holds (lib/warmBasemap.ts).
 //
 // It lives OUTSIDE #root on purpose. createRoot() replaces the children of
 // #root on mount, which would wipe a shell placed inside it at the exact

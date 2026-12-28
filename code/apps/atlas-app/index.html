@@ -52,8 +52,10 @@
          that waits for that bundle is not a shell. Source of truth for the
          colours is src/styles/tokens.css (--ad-surface, --ad-surface-inset,
          --ad-hairline, --ad-rule, --ad-ink, --ad-accent,
-         --ad-ink-inverse), and for the grid
-         src/styles/CollarShell.module.css. Change them together;
+         --ad-ink-secondary, --ad-ink-inverse), for the grid
+         src/styles/CollarShell.module.css, and for the viewer's head
+         .head, .wordmark and .title in src/styles/EmbedView.module.css.
+         Change them together;
          e2e/boot-shell.spec.ts compares the two frames. */
       #boot-shell {
         position: absolute;
@@ -109,6 +111,37 @@
         grid-template-columns: 1fr;
         grid-template-areas: "map";
       }
+      /* The map's title comes from the link (src/lib/warmBasemap.ts). */
+      [data-boot="viewer"] #boot-shell .head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        padding: 0 12px;
+        color: #2d2218;
+        font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      #boot-shell .wordmark {
+        color: #544a3d;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        line-height: normal;
+      }
+      #boot-shell .title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #boot-shell .title::before {
+        content: var(--map-title, "");
+      }
+      @media (max-width: 480px) {
+        #boot-shell .wordmark {
+          display: none;
+        }
+      }
+      html:not([data-boot]) #boot-shell .wordmark,
       [data-boot] #boot-shell .tools,
       [data-boot] #boot-shell .tabs,
       [data-boot] #boot-shell .foot,
@@ -187,7 +220,10 @@
       );
     </script>
     <div id="boot-shell" aria-hidden="true">
-      <div class="head"></div>
+      <div class="head">
+        <span class="wordmark">ATLASDRAW</span>
+        <span class="title"></span>
+      </div>
       <div class="tools"></div>
       <div class="map"></div>
       <div class="tabs"></div>

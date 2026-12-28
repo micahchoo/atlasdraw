@@ -6,6 +6,7 @@ import {
   savedDocument,
   savedManifest,
 } from "../state/__tests__/fixtures/documentWorld";
+import { V2_WALK } from "../state/__tests__/fixtures/oldLinks";
 
 import { makeShareLink } from "./shareLink";
 import { warmBasemap } from "./warmBasemap";
@@ -17,6 +18,7 @@ const fetchMock = vi.fn(answerIndex);
 
 beforeEach(() => {
   localStorage.clear();
+  document.documentElement.removeAttribute("style");
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -165,6 +167,44 @@ describe("warmBasemap", () => {
     expect(
       await asked("/m", await linkHash("openfreemap-bright")),
     ).toHaveLength(1);
+  });
+
+  describe("the title for the boot shell", () => {
+    /** The CSS string that index.html shows in the shell's head bar. */
+    async function shellTitle(pathname: string, hash: string) {
+      await asked(pathname, hash);
+      return document.documentElement.style.getPropertyValue("--map-title");
+    }
+
+    it.each(["openfreemap-bright", "osm"])(
+      "is the map's title on /m, over the %s basemap",
+      async (basemap) => {
+        const hash = await linkHash(basemap, "Walk to the station");
+        expect(await shellTitle("/m", hash)).toBe('"Walk to the station"');
+      },
+    );
+
+    it("is one CSS string, whatever the title holds", async () => {
+      const title = 'a "b" \\ c\nd</style><b>यात्रा';
+      const hash = await linkHash("openfreemap-bright", title);
+      expect(await shellTitle("/m", hash)).toBe(
+        '"a \\22 b\\22  \\5c  c\\a d</style><b>यात्रा"',
+      );
+    });
+
+    it("is not set on /embed, which has no head bar", async () => {
+      const hash = await linkHash("openfreemap-bright");
+      expect(await shellTitle("/embed", hash)).toBe("");
+    });
+
+    it("is not set for a map without a name", async () => {
+      const hash = await linkHash("openfreemap-bright", "Untitled map");
+      expect(await shellTitle("/m", hash)).toBe("");
+    });
+
+    it("is not set for an older form of link", async () => {
+      expect(await shellTitle("/m", `#${V2_WALK}`)).toBe("");
+    });
   });
 
   describe("in a build, whose last script is lib-1a.js", () => {
