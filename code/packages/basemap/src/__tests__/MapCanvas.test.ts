@@ -81,7 +81,7 @@ it("keeps an empty map from going idle, but not for ever", () => {
   vi.useFakeTimers();
   const { unmount } = render(createElement(MapCanvas));
   const [map] = made.maps;
-  // A tab in the background draws no frame.
+  // An editor in a background tab draws no frame.
   vi.advanceTimersByTime(60_000);
   expect(map.repaint).toBe(true);
   map.drawFrame();
