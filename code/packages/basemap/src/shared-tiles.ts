@@ -83,11 +83,28 @@ async function download(url: string, tile: SharedTile): Promise<void> {
   }
 }
 
+/**
+ * Tell the page's service worker that a tile was stopped. The browser does not
+ * tell it before the answer starts, and the worker would download the tile to
+ * the end. The other half is code/apps/atlas-app/public/sw.js.
+ */
+function tellWorker(url: string): void {
+  try {
+    navigator.serviceWorker?.controller?.postMessage({
+      stop: url,
+      at: Date.now(),
+    });
+  } catch {
+    // A sandboxed embed throws when the worker is named. It has none.
+  }
+}
+
 /** Join the download of a tile, or start it. `signal` leaves it again. */
 async function share(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
   let tile = tiles.get(url);
   if (!tile || tile.stop.signal.aborted) {
     tile = { waiting: 0, stop: new AbortController() };
+    tile.stop.signal.addEventListener("abort", () => tellWorker(url));
     tile.arrival = download(url, tile);
     tiles.set(url, tile);
   }

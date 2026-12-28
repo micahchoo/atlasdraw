@@ -6,6 +6,7 @@ paths:
   - code/apps/atlas-app/public/sw.js
   - code/apps/atlas-app/src/main.tsx
   - code/apps/atlas-app/e2e-build/asset-worker.spec.ts
+  - code/packages/basemap/src/shared-tiles.ts
 tags: [performance, caching, deploy]
 priority: normal
 source: hand-written
@@ -74,9 +75,23 @@ questions: a hashed file that the browser has stored is used without one.
 After a deploy that holds only for a file that kept its name, so the build
 keeps names stable: see "No chunk imports the page entry" in `boot-payload.md`.
 
-- **Only GET requests under `assets/`.** Those names hold a hash. A page
-  navigation must stay with the browser: `index.html` is how a visitor gets a
-  new deploy. `data/` and `basemap/` have no hash in their names.
+- **`force-cache` only for a GET under `assets/`.** Those names hold a hash.
+  A page navigation must stay with the browser: `index.html` is how a visitor
+  gets a new deploy. `data/` and `basemap/` have no hash in their names.
+- **The worker also answers for street tiles (`.pbf`) and `/sprites/`**, with a
+  plain `fetch` that obeys the usual cache rules. When a worker leaves a file
+  to the browser, WebKit (Safari) does not look in its cache: each later visit
+  downloaded the streets again, about 1 MB. Chromium does not do this, and CI
+  has no WebKit, so test a change here in one, with a stored profile and
+  without `page.route()`.
+- **A file that the worker answers for has lost its stop button.** When the
+  page drops a request before the answer starts, no browser tells the worker,
+  and the worker downloads the file to the end. `event.request.signal` does not
+  fire either. On a slow line, one quick zoom out then downloaded 11 MB in
+  place of 0.2 MB. So `shared-tiles.ts` sends the worker `{ stop, at }`. Do not
+  add a kind of file that MapLibre itself drops (a raster tile, a part of a
+  `.pmtiles`) without such a message. In WebKit those still come again on each
+  visit: about 160 KB for the "Light" basemap.
 - **No Cache Storage.** The browser's own cache is the only store, so there is
   no list of files and nothing to clean up. The worker does not open the app
   without a connection.
@@ -99,5 +114,5 @@ keeps names stable: see "No chunk imports the page entry" in `boot-payload.md`.
   The browser looks for a new `sw.js` at each visit, so the worker is gone
   after one visit.
 
-`e2e-build/asset-worker.spec.ts` checks a second visit, a new deploy, a
-stored 404 and the removal, in Chromium.
+`e2e-build/asset-worker.spec.ts` checks a second visit, a street tile
+and its stop, a new deploy, a stored 404 and the removal, in Chromium.
