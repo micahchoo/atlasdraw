@@ -13,6 +13,13 @@
 // So a timer stands in for the browser until its first frame comes. After that,
 // or after 30 s, the map does no work off screen.
 //
+// In a background tab Chromium runs the timers of the page once a second, and
+// MapLibre needs several frames before it asks for its first tile. The timers of
+// a worker keep their pace, so a worker beats there. The page's own timer still
+// runs: it draws the map if the browser refuses the worker. A MessageChannel is
+// not slowed either, but it has no pause, and an empty map asks for a frame in
+// every frame.
+//
 // The price: a shared map that nobody looks at downloads 0.5 to 1.5 MB of
 // tiles. A person who opens its link in the background usually means to read it.
 // The editor, and an embed in a page in the background, wait for the reader.
@@ -22,7 +29,30 @@ import { parseRoute } from "../routes";
 import type { AppConfig } from "../config/app-config";
 
 const FRAME_WAIT_MS = 250;
+const WORKER_WAIT_MS = 100;
 const LIMIT_MS = 30_000;
+
+/** Sends each number back after WORKER_WAIT_MS. */
+const BEAT = `self.onmessage = (event) => setTimeout(() => self.postMessage(event.data), ${WORKER_WAIT_MS})`;
+
+/** Undefined if the browser refuses it. */
+function startBeat(onBeat: (id: number) => void) {
+  const url = URL.createObjectURL(new Blob([BEAT]));
+  try {
+    const worker = new Worker(url);
+    worker.onmessage = ({ data }) => onBeat(data);
+    return {
+      ask: (id: number) => worker.postMessage(id),
+      end: () => {
+        worker.terminate();
+        URL.revokeObjectURL(url);
+      },
+    };
+  } catch {
+    URL.revokeObjectURL(url);
+    return undefined;
+  }
+}
 
 /**
  * Call it before the first map is made. It acts only in a framed /embed, and in
@@ -42,16 +72,21 @@ export function drawOffScreen(
     return;
   }
   const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window;
-  const timers = new Map<number, ReturnType<typeof setInterval>>();
+  const waiting = new Map<
+    number,
+    { timer: ReturnType<typeof setInterval>; run: () => void }
+  >();
+  const beat = framed ? undefined : startBeat((id) => waiting.get(id)?.run());
 
   const stop = (id: number) => {
-    clearInterval(timers.get(id));
-    timers.delete(id);
+    clearInterval(waiting.get(id)?.timer);
+    waiting.delete(id);
   };
   const end = () => {
     clearTimeout(limit);
+    beat?.end();
     // What still waits keeps the browser's frame that it asked for.
-    [...timers.keys()].forEach(stop);
+    [...waiting.keys()].forEach(stop);
     window.requestAnimationFrame = ask;
     window.cancelAnimationFrame = cancel;
   };
@@ -62,15 +97,16 @@ export function drawOffScreen(
       end();
       callback(time);
     });
-    const timer = setInterval(() => {
+    const run = () => {
       // A page in the background starts none of the maps that it embeds.
       if (!framed || document.visibilityState === "visible") {
         stop(id);
         cancel(id);
         callback(performance.now());
       }
-    }, FRAME_WAIT_MS);
-    timers.set(id, timer);
+    };
+    waiting.set(id, { timer: setInterval(run, FRAME_WAIT_MS), run });
+    beat?.ask(id);
     return id;
   };
   window.cancelAnimationFrame = (id) => {
