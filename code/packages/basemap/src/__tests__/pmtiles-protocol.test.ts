@@ -84,6 +84,7 @@ function archive(fill: number, { tiles = 4, tileBytes = 8 } = {}) {
 describe("the pmtiles protocol", () => {
   let served: { bytes: Uint8Array; etag?: string };
   let ranges: string[];
+  let signals: AbortSignal[];
   /** An answer waits for the value that this has at the time of the request. */
   let sent: Promise<void>;
 
@@ -106,12 +107,14 @@ describe("the pmtiles protocol", () => {
     __resetPmtilesProtocolForTests();
     registerPmtilesProtocol();
     ranges = [];
+    signals = [];
     sent = Promise.resolve();
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       // The answer is the archive of the time of the request.
       const { bytes, etag } = served;
       const range = new Headers(init.headers).get("range")!;
       ranges.push(range);
+      signals.push(init.signal!);
       await sent;
       init.signal?.throwIfAborted();
       const [from, to] = range.replace("bytes=", "").split("-").map(Number);
@@ -144,6 +147,71 @@ describe("the pmtiles protocol", () => {
       // What a transfer to the worker does: this buffer is empty now.
       structuredClone(buffer, { transfer: [buffer] });
     }
+  });
+
+  it("downloads a tile once for requests at the same moment", async () => {
+    served = { bytes: archive(1), etag: '"one"' };
+    await tile(1, 1);
+    const asked = ranges.length;
+    const abort = new AbortController();
+    const dropped = tile(0, 0, abort);
+    const wanted = [tile(0, 0), tile(0, 0)];
+    abort.abort();
+
+    await expect(dropped).rejects.toThrow();
+    for (const bytes of await Promise.all(wanted)) {
+      expect(bytes).toEqual(filled(1));
+      structuredClone(bytes.buffer, { transfer: [bytes.buffer] });
+    }
+    expect(ranges).toHaveLength(asked + 1);
+  });
+
+  it("stops a download that nobody wants, and starts it again when asked", async () => {
+    served = { bytes: archive(1), etag: '"one"' };
+    await tile(1, 1);
+    const asked = ranges.length;
+    let send = () => {};
+    sent = new Promise((resolve) => (send = resolve));
+    const aborts = [new AbortController(), new AbortController()];
+    const dropped = aborts.map((abort) => tile(0, 0, abort));
+    const rejected = dropped.map((d) => expect(d).rejects.toThrow());
+    await vi.waitFor(() => expect(ranges).toHaveLength(asked + 1));
+
+    aborts[0].abort();
+    expect(signals.at(-1)!.aborted).toBe(false);
+    aborts[1].abort();
+    expect(signals.at(-1)!.aborted).toBe(true);
+
+    const again = tile(0, 0);
+    await vi.waitFor(() => expect(ranges).toHaveLength(asked + 2));
+    send();
+    expect(await again).toEqual(filled(1));
+    await Promise.all(rejected);
+  });
+
+  it("starts no download for a request that was aborted before its turn", async () => {
+    served = { bytes: archive(1), etag: '"one"' };
+    await tile(1, 1);
+    const asked = ranges.length;
+    const abort = new AbortController();
+    const dropped = tile(0, 0, abort);
+    abort.abort();
+
+    await expect(dropped).rejects.toThrow();
+    expect(ranges).toHaveLength(asked);
+  });
+
+  it("asks again after a download that several requests waited for has failed", async () => {
+    served = { bytes: archive(1), etag: '"one"' };
+    await tile(1, 1);
+    const asked = ranges.length;
+    sent = Promise.reject(new TypeError("Failed to fetch"));
+    const lost = await Promise.allSettled([tile(0, 0), tile(0, 0)]);
+    expect(lost.map((l) => l.status)).toEqual(["rejected", "rejected"]);
+    expect(ranges).toHaveLength(asked + 1);
+
+    sent = Promise.resolve();
+    expect(await tile(0, 0)).toEqual(filled(1));
   });
 
   it("keeps nothing of a request that was aborted", async () => {

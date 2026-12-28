@@ -12,8 +12,25 @@ let registered = false;
 
 const MAX_KEPT_BYTES = 4 * 2 ** 20;
 
+interface Part {
+  /** The requests that still want it. */
+  waiting: number;
+  /** Aborted when nobody wants it, or when it failed: start again. */
+  stop: AbortController;
+  arrival?: Promise<RangeResponse>;
+  /** Of the archive that was asked for, then of the answer. */
+  etag?: string;
+  /** Set when it is here. */
+  data?: ArrayBuffer;
+}
+
 /**
- * An archive on a server, whose last downloaded parts stay in memory.
+ * An archive on a server. Requests for the same part share one download, and
+ * the last downloaded parts stay in memory.
+ *
+ * Closer in than the deepest zoom of the archive, MapLibre cuts one tile into
+ * several screen tiles and asks for it once for each, at the same moment. The
+ * browser downloaded it each time: 4 times on a phone, 6 on a laptop.
  *
  * An export draws the view again in a second map, which asks for every tile
  * in view again. The pmtiles library keeps no tile, and the browser's cache
@@ -22,7 +39,7 @@ const MAX_KEPT_BYTES = 4 * 2 ** 20;
  * drawn map again, and failed when the connection was gone.
  */
 class KeptPartsSource extends FetchSource {
-  private parts = new Map<string, RangeResponse>();
+  private parts = new Map<string, Part>();
 
   override async getBytes(
     offset: number,
@@ -30,26 +47,50 @@ class KeptPartsSource extends FetchSource {
     signal?: AbortSignal,
     etag?: string,
   ): Promise<RangeResponse> {
+    // An abort that came before this is not told to the listener below.
+    signal?.throwIfAborted();
     const key = `${offset}/${length}`;
-    // Held here, so that an answer from before a new archive goes into the
-    // map that was dropped, not into the new one.
-    const parts = this.parts;
-    let part = parts.get(key);
-    if (!part || (etag && part.etag !== etag)) {
-      try {
-        part = await super.getBytes(offset, length, signal, etag);
-      } catch (err) {
-        // A new archive. The library now reads the header again, through here.
-        if (err instanceof EtagMismatch) {
-          this.parts = new Map();
-        }
-        throw err;
-      }
-      parts.set(key, part);
-      dropOldest(parts);
+    let part = this.parts.get(key);
+    if (!part || part.stop.signal.aborted || (etag && part.etag !== etag)) {
+      part = { waiting: 0, stop: new AbortController(), etag };
+      part.arrival = this.download(part, offset, length);
+      this.parts.set(key, part);
     }
+    const wanted = part;
+    wanted.waiting++;
+    signal?.addEventListener("abort", () => {
+      if (!--wanted.waiting && !wanted.data) {
+        wanted.stop.abort();
+      }
+    });
+    const answer = await wanted.arrival!;
     // A copy: MapLibre may move the buffer to its worker, which empties it.
-    return { ...part, data: part.data.slice(0) };
+    return { ...answer, data: answer.data.slice(0) };
+  }
+
+  private async download(
+    part: Part,
+    offset: number,
+    length: number,
+  ): Promise<RangeResponse> {
+    // Held here, so that an answer from before a new archive counts for the
+    // map that was dropped, not for the new one.
+    const { parts } = this;
+    try {
+      const { signal } = part.stop;
+      const answer = await super.getBytes(offset, length, signal, part.etag);
+      part.etag = answer.etag;
+      part.data = answer.data;
+      dropOldest(parts);
+      return answer;
+    } catch (err) {
+      part.stop.abort();
+      // A new archive. The library now reads the header again, through here.
+      if (err instanceof EtagMismatch) {
+        this.parts = new Map();
+      }
+      throw err;
+    }
   }
 }
 
