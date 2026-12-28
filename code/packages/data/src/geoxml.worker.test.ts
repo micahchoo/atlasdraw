@@ -28,6 +28,16 @@ describe("KML and GPX without a global DOMParser (as in a worker)", () => {
     expect(fc.features.length).toBeGreaterThan(0);
   });
 
+  it("reads an HTML description as text", async () => {
+    const kml = `<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark>
+      <description><![CDATA[Meet here &amp; wait<br>Gate code: 12]]></description>
+      <Point><coordinates>1,2</coordinates></Point></Placemark></kml>`;
+    const { fc } = await parseKML(new Blob([kml]));
+    expect(fc.features[0].properties?.description).toBe(
+      "Meet here & wait\nGate code: 12",
+    );
+  });
+
   it("reads a GPX file", async () => {
     const { fc } = await parseGPX(blobOf("hike.gpx"));
     expect(fc.features.length).toBeGreaterThan(0);

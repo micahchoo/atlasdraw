@@ -7,6 +7,7 @@
 //   - XML parse with the global DOMParser, and errors that tell the user
 //     what to fix;
 //   - KML folders flattened, with the folder path in a `folder` property;
+//   - a KML description in HTML read as plain text;
 //   - KML bool fields read as the KML spec says ("false" and "0" are false);
 //   - a count of features that cannot show on the map (no geometry, or a
 //     KML GroundOverlay, which is an image);
@@ -147,7 +148,7 @@ async function parseKmlText(
   readBoolFieldsAsKml(doc);
   const features: F[] = [];
   flattenFolders(kmlWithFolders(doc).children, [], features);
-  return keepDrawable(features, format);
+  return keepDrawable(features.map(readHtmlDescription), format);
 }
 
 /** KML's text for a false bool: "false" or "0" (KML 2.2, xsd:boolean). */
@@ -205,6 +206,60 @@ function flattenFolders(
       out.push(child);
     }
   }
+}
+
+/**
+ * togeojson gives a description in a CDATA section as `{"@type": "html",
+ * value}`. The app shows, searches and exports a property as text, so make it
+ * text. HTML with no words in it, such as one image, gives no description.
+ */
+function readHtmlDescription(feature: F): F {
+  const { description, ...rest } = feature.properties ?? {};
+  if (description?.["@type"] !== "html") {
+    return feature;
+  }
+  const text = htmlToText(description.value);
+  // The popup shows the first few properties, so the note keeps its place.
+  return {
+    ...feature,
+    properties:
+      text === "" ? rest : { ...feature.properties, description: text },
+  };
+}
+
+const HTML_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["nbsp", " "],
+]);
+
+/**
+ * The words of an HTML text, with its line breaks. A worker has no HTML
+ * parser, so this uses text rules. It is not a sanitizer: the result can hold
+ * "<b>" as words. Show it as text only, never as HTML.
+ *
+ * Entities are read once, after the tags are gone, so "&lt;b&gt;" stays "<b>".
+ */
+function htmlToText(html: string): string {
+  return html
+    .replace(/<br\b[^<>]*>\s*/gi, "\n")
+    .replace(/(?:<\/?(?:p|div|ul|ol|li|table|tr|h[1-6])\b[^<>]*>\s*)+/gi, "\n")
+    .replace(/<\/t[dh]>/gi, " ")
+    .replace(/<\/?[a-z][^<>]*>/gi, "")
+    .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, dec, hex, name) => {
+      if (name) {
+        return HTML_ENTITIES.get(name) ?? all;
+      }
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    })
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**
