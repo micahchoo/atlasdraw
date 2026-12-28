@@ -177,6 +177,7 @@ export interface PersistenceStore {
    * no write, when the slot holds a newer copy (DocumentStore.save): the
    * caller asks the user, then saves with `over` the stored revision to
    * replace it, or saves a copy under a new id, with `insteadOf` the old one.
+   * The copy takes the file that `openedFromFile` marked under the old id.
    * Deleted, and no write, when the slot this tab read is gone. `over: null`
    * is for a copy from a file: it is saved as a map this tab did not read.
    */
@@ -330,6 +331,8 @@ export function createPersistenceStore(
   const bases = new Map<string, { revision: number; parts?: SlotParts }>();
   /** The updatedAt of each map this store wrote with `keep`, until saved. */
   const kept = new Map<string, string>();
+  /** The maps that came from a file and are not saved in a slot since. */
+  const fromFile = new Set<string>();
   const copies = leaveCopies(dbName);
 
   // Incremental-write cache: text entries whose serialized JSON is unchanged
@@ -357,12 +360,21 @@ export function createPersistenceStore(
     saveOptions: { over?: number | null; insteadOf?: string } = {},
   ): Promise<SaveResult> => {
     return enqueueWrite(async () => {
-      const blob = await write(doc, { cache: writeCache });
       const { id, updatedAt } = doc.manifest;
+      const { insteadOf } = saveOptions;
+      // The file goes with the map that came from it; the newer map in the
+      // slot never had it. First, because a retry of this save has no
+      // `insteadOf`.
+      if (insteadOf !== undefined && fromFile.delete(insteadOf)) {
+        const handle = await getStoredFileHandle(insteadOf);
+        await setStoredFileHandle(id, handle ?? null);
+        await setStoredFileHandle(insteadOf, null);
+      }
+      const blob = await write(doc, { cache: writeCache });
       // Only what this page kept, and only if this save is as new: a later
       // edit, or another tab's, is not in these bytes.
       const covered = () =>
-        [id, saveOptions.insteadOf ?? id].filter((k) => {
+        [id, insteadOf ?? id].filter((k) => {
           const at = kept.get(k);
           return at !== undefined && at <= updatedAt;
         });
@@ -386,6 +398,7 @@ export function createPersistenceStore(
         return result;
       }
       bases.set(id, { revision: result.revision, parts: slotParts(doc) });
+      fromFile.delete(id);
       covered().forEach((k) => {
         kept.delete(k);
         copies.remove(k);
@@ -992,10 +1005,14 @@ export function createPersistenceStore(
     if (handle !== undefined) {
       void setStoredFileHandle(id, handle);
     }
+    const forgetSlot = () => {
+      bases.delete(id);
+      fromFile.add(id);
+    };
     // Now, for a `keep`; and again after a save that is under way, which
     // sets the base when it lands.
-    bases.delete(id);
-    void enqueueWrite(async () => bases.delete(id));
+    forgetSlot();
+    void enqueueWrite(async () => forgetSlot());
   };
 
   const close = async (): Promise<void> => {

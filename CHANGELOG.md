@@ -196,6 +196,9 @@ Atlasdraw is now a static app. The link is the map
 - A map file (.atlasdraw) dropped on the map was called invalid. Now it opens, as
   "Open" does. Save then writes to the dropped file, or asks for a file, and
   never to the file that the map had before.
+- After "Keep both", Save of the newer map wrote over the older file that you had
+  opened. Now that file stays with the copy, and the newer map asks where to
+  save. A shape drawn just before the question came is no longer lost.
 - A map deleted in one tab came back when you drew on it in another. That tab
   asks now: keep it as a new map, or not.
 - A second unnamed map had one name in the head bar and another in My maps. A
