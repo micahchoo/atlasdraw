@@ -1,7 +1,8 @@
 /**
  * QuickActions — the command palette (⌘K or Ctrl+K). Type to filter the
  * commands, and to find a place in the bundled index (useGeocoderSearch);
- * the arrow keys move the active one; Enter runs it; Escape closes.
+ * the arrow keys move the active one, and so does a mouse that moves; Enter
+ * runs it; Escape closes.
  *
  * Screen readers read it as a combobox that controls a listbox: the input
  * keeps focus, and `aria-activedescendant` names the active option, which
@@ -13,7 +14,14 @@
  * Mono prompt character, blueprint accent on the `>` cursor.
  */
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useGeocoderSearch, type PlaceHit } from "../hooks/useGeocoderSearch";
 
@@ -134,11 +142,62 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
     return result;
   }, [grouped]);
 
+  const active = flattened[selectedIndex];
+
+  const run = useCallback(
+    (action: QuickAction) => {
+      // Close first: the action may open a dialog of its own.
+      onClose();
+      action.onSelect();
+    },
+    [onClose],
+  );
+
+  // Enter was pressed before the places were here: run the first one then.
+  const [isEnterWaiting, setIsEnterWaiting] = useState(false);
+  useEffect(() => {
+    if (isEnterWaiting && placeStatus !== "loading") {
+      setIsEnterWaiting(false);
+      if (active) {
+        run(active);
+      }
+    }
+  }, [isEnterWaiting, placeStatus, active, run]);
+
+  // A row that opens or scrolls under a still mouse is not a choice, but the
+  // browser sends mouse events for it, in WebKit a mousemove too. So the place
+  // of the mouse is compared, on the whole page: a list that grows under a
+  // mouse outside it must not take that for a move.
+  useEffect(() => {
+    let last: string | null = null;
+    const onMouse = (e: MouseEvent) => {
+      const at = `${e.clientX},${e.clientY}`;
+      const moved = last !== null && at !== last;
+      last = at;
+      const row =
+        moved &&
+        (e.target as Element).closest<HTMLElement>("[data-action-index]");
+      if (row) {
+        setSelectedIndex(Number(row.dataset.actionIndex));
+      }
+    };
+    // In Firefox a row that opens under the mouse sends only a mouseover.
+    window.addEventListener("mouseover", onMouse, true);
+    window.addEventListener("mousemove", onMouse, true);
+    return () => {
+      window.removeEventListener("mouseover", onMouse, true);
+      window.removeEventListener("mousemove", onMouse, true);
+    };
+  }, []);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, flattened.length - 1));
+        // Not below 0: the list is empty while the places load.
+        setSelectedIndex((prev) =>
+          Math.max(0, Math.min(prev + 1, flattened.length - 1)),
+        );
         break;
       case "ArrowUp":
         e.preventDefault();
@@ -146,10 +205,10 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
         break;
       case "Enter":
         e.preventDefault();
-        if (flattened[selectedIndex]) {
-          // Close first: the action may open a dialog of its own.
-          onClose();
-          flattened[selectedIndex].onSelect();
+        if (active) {
+          run(active);
+        } else {
+          setIsEnterWaiting(placeStatus === "loading");
         }
         break;
     }
@@ -163,8 +222,6 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
     // Optional call — jsdom doesn't implement scrollIntoView.
     el?.scrollIntoView?.({ block: "nearest" });
   }, [selectedIndex]);
-
-  const active = flattened[selectedIndex];
 
   return (
     <Modal
@@ -198,6 +255,7 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
             // Here, not when `actions` changes: the app makes that list again
             // behind the palette, and a press of an arrow key was then lost.
             setSelectedIndex(0);
+            setIsEnterWaiting(false);
           }}
           onKeyDown={handleKeyDown}
           autoFocus
@@ -249,11 +307,7 @@ export function QuickActions({ actions, onPlace, onClose }: QuickActionsProps) {
                       .join(" ")}
                     data-action-index={idx}
                     data-testid={`quick-action-${a.id}`}
-                    onClick={() => {
-                      onClose();
-                      a.onSelect();
-                    }}
-                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() => run(a)}
                   >
                     <span className={styles.itemLabel}>{a.label}</span>
                     {a.hint && (
