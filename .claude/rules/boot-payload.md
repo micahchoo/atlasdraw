@@ -95,11 +95,12 @@ up. Each fails silently.
   chunk, so one function from it put ~100 KB gzip in the editor's boot.
   Format and size questions go to `lib/importFormat.ts`. Types are free.
 - **togeojson, xmldom, shpjs and geotiff load with `import()` inside their
-  adapter in `packages/data`**, and so does jszip in `geoxml.ts`. One static
-  import puts the library back in the import worker, which every import
-  downloads. The worker has its own budget in the same script. Keep the
-  `import()` outside the adapter's `try`, or a failed download is reported
-  as a bad file.
+  adapter in `packages/data`**, and so does jszip in `geoxml.ts` and
+  `shapefile.ts`. One static import puts the library back in the import
+  worker, which every import downloads. The worker has its own budget in the
+  same script. Keep the `import()` outside the adapter's `try`, or a failed
+  download is reported as a bad file. Only jszip in `shapefile.ts` is inside
+  one: it repairs names after a good parse, so a failure keeps that result.
 - **`packages/data` is `sideEffects: false`.** Without it a consumer of one
   adapter keeps them all (the viewer kept the parsers). A new module there
   must stay free of top-level effects.

@@ -212,6 +212,11 @@ Atlasdraw is now a static app. The link is the map
 - An arrow with words on it disappeared when you zoomed in on it.
 - A shared link on GitHub Pages answered 404, although the map opened. It
   answers 200, so a chat app does not take it for a dead link.
+- A shapefile with no .cpg file lost each letter with an accent, for example in
+  "Vélmora". Now the import uses the code page that the file names, or Windows
+  Western if it names none. It knows the Windows pages for Western and Central
+  European, Cyrillic, Greek and Turkish, and DOS Cyrillic (866). A file that
+  names another page, for example DOS 437 or 850, still loses them.
 - The Share window used the browser's serif font.
 - A pinch brought an old selection back, so the bin could delete it.
 - In a KML or GPX export, places had no name when the column was called Name,
