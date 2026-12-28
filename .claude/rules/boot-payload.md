@@ -33,6 +33,11 @@ paths:
   - code/packages/data/src/geotiff.ts
   - code/packages/excalidraw/fonts/**
   - code/packages/excalidraw/data/encode.ts
+  - code/packages/element/src/**
+  - code/packages/element/package.json
+  - code/packages/common/package.json
+  - code/packages/math/package.json
+  - code/packages/utils/package.json
 tags: [bundle, boot-size, maplibre, import]
 priority: high
 source: hand-written
@@ -41,7 +46,7 @@ source: hand-written
 # What the editor and the viewer download before the map paints
 
 CI's production build job (`e2e-build` in `ci.yml`) fails a route over its gzip
-budget (`scripts/check-boot-size.ts`). Eighteen things hold the numbers down or the map
+budget (`scripts/check-boot-size.ts`). Twenty things hold the numbers down or the map
 up. Each fails silently.
 
 - **The viewer never imports a value from the `@atlasdraw/excalidraw` index.**
@@ -52,6 +57,21 @@ up. Each fails silently.
   code. The drawing now has two hosts. Ink on the canvas comes from the one
   `StaticCanvas`; a mark that the editor draws as an element over it, as a
   frame's name is (`components/frameName.ts`), must be added to both.
+- **What the viewer draws with never imports the editing code of
+  `packages/element`**: `store`, `delta`, `elbowArrow`, `binding`, `collision`,
+  `frame`, `groups`, `selection`, `elementLink`, or the `LinearElementEditor`
+  class. The modules that draw are `bounds`, `shape`, `renderElement`,
+  `textElement`, `utils`, `cropElement`, `mutateElement` and what they import.
+  One import puts about 20 KB gzip back in the viewer. Take the function from
+  `linearElementGeometry`, `frameClip`, `groupMembers`, `selectedElements`,
+  `hitBounds`, `shouldTestInside`, `isElementLink` or `captureUpdateAction`, or
+  move it there. Types are free. `mutateElement` gets the elbow router from
+  `App.tsx` (`setElbowArrowRouter`); without it, new points for an elbow arrow
+  throw.
+- **`packages/element`, `common`, `math` and `utils` are `sideEffects: false`.**
+  Without it the viewer keeps most of that editing code. Keep them free of
+  top-level effects: the build drops a bare `import "./x"` there without a
+  message.
 - **Code that the viewer reaches never imports `read` or `write`
   statically.** They bring jszip, 30 KB gzip, and only a file and a v2 link
   are a zip. `documentGate.ts` loads `packages/data/src/atlasdraw.ts` with

@@ -252,6 +252,8 @@ import {
   isAtlasHidden,
   isPin,
   pinReach,
+  setElbowArrowRouter,
+  updateElbowArrowPoints,
 } from "@atlasdraw/element";
 
 import type { GlobalPoint, LocalPoint, Radians } from "@atlasdraw/math";
@@ -623,6 +625,9 @@ const gesture: Gesture = {
   initialScale: null,
   selectedElementIds: {},
 };
+
+// `mutateElement` cannot import the router itself: the viewer would download it.
+setElbowArrowRouter(updateElbowArrowPoints);
 
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
