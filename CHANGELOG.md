@@ -187,7 +187,9 @@ Atlasdraw is now a static app. The link is the map
   that is not found is left out and counted.
 - A shapefile with no .cpg file lost each letter with an accent, for example in
   "Vélmora". Now the import uses the code page that the file names, or Windows
-  Western if it names none. A file in an old DOS code page still loses them.
+  Western if it names none. It knows the Windows pages for Western and Central
+  European, Cyrillic, Greek and Turkish, and DOS Cyrillic (866). A file that
+  names another page, for example DOS 437 or 850, still loses them.
 - A pin's photo was lost when you pressed Save right after you picked it.
 - A pin copied into another map lost its photo, with no message. The photo goes
   with the pin now.

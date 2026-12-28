@@ -83,12 +83,14 @@ describe("shapefile.parseShapefile — code page of the names", () => {
 
   /**
    * The point.zip layer with other names, one string character per byte.
-   * `mark` is byte 29 of the .dbf, the code page.
+   * `mark` is byte 29 of the .dbf, the code page. `file` is the name of the
+   * files, six characters.
    */
   interface Layer {
     names: [string, string];
     mark?: number;
     cpg?: string;
+    file?: string;
   }
 
   async function importNames(layers: Layer[]) {
@@ -122,8 +124,14 @@ describe("shapefile.parseShapefile — code page of the names", () => {
         zip.file(`layer${i}.cpg`, cpg);
       }
     }
+    // jszip writes a name that is not ASCII in UTF-8, so put it in afterwards.
+    let archive = await zip.generateAsync({ type: "binarystring" });
+    for (const [i, { file = `layer${i}` }] of layers.entries()) {
+      expect(file).toHaveLength(6);
+      archive = archive.replaceAll(`layer${i}`, file);
+    }
     const fc = await parseShapefile(
-      new Blob([await zip.generateAsync({ type: "arraybuffer" })]),
+      new Blob([Uint8Array.from(Buffer.from(archive, "latin1"))]),
     );
     expect(fc.features.map((f) => f.geometry.type)).toEqual(
       layers.flatMap(() => ["Point", "Point"]),
@@ -141,13 +149,37 @@ describe("shapefile.parseShapefile — code page of the names", () => {
     ).toEqual(["Vélmora", "Port Ñandú"]);
   });
 
-  it("reads Cyrillic names when the .dbf says windows-1251", async () => {
-    // The first two bytes, "Пё", are also one letter in UTF-8.
-    expect(
-      await importNames([
-        { names: ["\xcf\xb8\xf2\xf0\xee\xe2", "\xc2\xe5\xeb\xec"], mark: 0xc9 },
-      ]),
-    ).toEqual(["Пётров", "Велм"]);
+  it.each([
+    // The first two bytes of "Пётров" are also one letter in UTF-8.
+    ["windows-1251", 0xc9, "\xcf\xb8\xf2\xf0\xee\xe2", "Пётров"],
+    ["windows-1250", 0xc8, "\xa3\xf3d\x9f", "Łódź"],
+    ["windows-1253", 0xcb, "\xd0\xfc\xeb\xe7", "Πόλη"],
+    ["windows-1254", 0xca, "\xdei\xfeli", "Şişli"],
+    ["DOS 866", 0x26, "\x8f\xa5\xe0\xac\xec", "Пермь"],
+    ["DOS 866", 0x65, "\x8f\xa5\xe0\xac\xec", "Пермь"],
+  ])("reads names when the .dbf says %s (%i)", async (_, mark, bytes, name) => {
+    expect(await importNames([{ names: [bytes, "Ostra"], mark }])).toEqual([
+      name,
+      "Ostra",
+    ]);
+  });
+
+  it("keeps every layer when the file names are in an old code page", async () => {
+    // jszip decodes names in another way when there is no Buffer, as in a
+    // browser. Then "aufor\xea" lost the dot of its ".shp".
+    const nodebuffer = JSZip.support.nodebuffer;
+    JSZip.support.nodebuffer = false;
+    try {
+      expect(
+        await importNames([
+          { names: ["V\xe9lmora", "Ostra"] },
+          { names: ["For\xeat", "Bois"], file: "aufor\xea" },
+          { names: ["Cit\xe9", "Bourg"], file: "lacit\x82" },
+        ]),
+      ).toEqual(["Vélmora", "Ostra", "Forêt", "Bois", "Cité", "Bourg"]);
+    } finally {
+      JSZip.support.nodebuffer = nodebuffer;
+    }
   });
 
   it("reads each layer of a zip with its own code page", async () => {

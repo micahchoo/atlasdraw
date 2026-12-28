@@ -14,7 +14,6 @@
 // in the zip) or an array of FeatureCollections (multiple .shp siblings).
 
 import type { Feature, FeatureCollection } from "geojson";
-import type JSZip from "jszip";
 
 /** Machine-readable failure modes for `parseShapefile`. */
 export type ShapefileParseErrorCode =
@@ -49,7 +48,7 @@ export class ShapefileParseError extends Error {
 export async function parseShapefile(blob: Blob): Promise<FeatureCollection> {
   // On demand, so an import of another format does not download shpjs. Outside
   // the try: a failed download is not a bad zip.
-  const { default: shp } = await import("shpjs");
+  const { default: shp, parseDbf } = await import("shpjs");
   const buffer = await blob.arrayBuffer();
 
   let result: FeatureCollection | FeatureCollection[];
@@ -59,16 +58,13 @@ export async function parseShapefile(blob: Blob): Promise<FeatureCollection> {
     throw classifyShpError(err);
   }
 
-  const layers: ShpLayer[] = [result].flat();
-  const misread = new Set(layers.filter(isMisread).map((l) => l.fileName));
-  if (misread.size > 0) {
-    const { default: JSZip } = await import("jszip");
+  const misread = [result].flat().filter(isMisread);
+  if (misread.length > 0) {
     try {
-      const zip = await JSZip.loadAsync(buffer);
-      result = await shp(await nameCodePages(zip, misread));
+      await rereadNames(buffer, misread, parseDbf);
     } catch {
-      // jszip can refuse an archive that shpjs read. The places are right, so
-      // keep them, with the letters that are lost.
+      // jszip can fail to download, or refuse an archive that shpjs read. The
+      // places are right, so keep them, with the letters that are lost.
     }
   }
 
@@ -157,32 +153,42 @@ const CODE_PAGES: Record<number, string> = {
 };
 
 /**
- * Give each of these layers that has no .cpg file one with the code page that
- * its .dbf names, because shpjs reads only the .cpg.
+ * Read the .dbf of these layers again, with the code page that it names,
+ * because shpjs reads only the .cpg. A layer that has a .cpg stays as it is.
+ * Only the properties change, so a layer or a place cannot get lost here.
  */
-async function nameCodePages(
-  zip: JSZip,
-  layers: Set<string | undefined>,
-): Promise<ArrayBuffer> {
-  const paths = Object.keys(zip.files);
-  for (const path of paths) {
-    const stem = path.slice(0, -4);
-    if (
-      !/\.dbf$/i.test(path) ||
-      !layers.has(stem) ||
-      paths.some((p) => p.toLowerCase() === `${stem}.cpg`.toLowerCase())
-    ) {
+async function rereadNames(
+  buffer: ArrayBuffer,
+  layers: ShpLayer[],
+  parseDbf: typeof import("shpjs").parseDbf,
+): Promise<void> {
+  const { default: JSZip } = await import("jszip");
+  const { files } = await JSZip.loadAsync(buffer, {
+    // As shpjs does it, to find the same paths. In a browser, jszip's own
+    // decoder drops the letters after a byte that is not UTF-8.
+    decodeFileName: (bytes) => new TextDecoder().decode(bytes as Uint8Array),
+  });
+  const paths = Object.keys(files);
+  for (const layer of layers) {
+    const find = (ext: string) =>
+      paths.find(
+        (p) => p.toLowerCase() === `${layer.fileName}.${ext}`.toLowerCase(),
+      );
+    const path = find("dbf");
+    if (!path || find("cpg")) {
       continue;
     }
-    const dbf = await zip.files[path].async("binarystring");
-    const page = CODE_PAGES[dbf.charCodeAt(29)];
+    const dbf = await files[path].async("uint8array");
+    const page = CODE_PAGES[dbf[29]];
     // U+FFFD in UTF-8: the letters were lost before this file was written.
-    if (page && !dbf.includes("\xef\xbf\xbd")) {
-      zip.file(`${stem}.cpg`, page);
+    if (!page || new TextDecoder("latin1").decode(dbf).includes("ï¿½")) {
+      continue;
     }
+    const rows = parseDbf(dbf, page);
+    layer.features.forEach((feature, i) => {
+      feature.properties = rows[i] ?? {};
+    });
   }
-  // DEFLATE copies the packed entries as they are.
-  return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
 function isFeatureCollection(v: unknown): v is FeatureCollection {
