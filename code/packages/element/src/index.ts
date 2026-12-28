@@ -111,3 +111,6 @@ export * from "./linearElementGeometry";
 export * from "./frameClip";
 export * from "./groupMembers";
 export * from "./selectedElements";
+export * from "./shouldTestInside";
+export * from "./isElementLink";
+export * from "./hitBounds";

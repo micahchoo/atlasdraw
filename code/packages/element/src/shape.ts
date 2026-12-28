@@ -64,7 +64,7 @@ import {
   getDiamondPoints,
   getElementAbsoluteCoords,
 } from "./bounds";
-import { shouldTestInside } from "./collision";
+import { shouldTestInside } from "./shouldTestInside";
 
 import type {
   ExcalidrawElement,

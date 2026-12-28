@@ -26,21 +26,16 @@ import { isPathALoop } from "./utils";
 import {
   doBoundsIntersect,
   elementCenterPoint,
-  getCenterForBounds,
   getCubicBezierCurveBound,
   getDiamondPoints,
   getElementBounds,
   pointInsideBounds,
 } from "./bounds";
 import {
-  hasBoundTextElement,
   isBindableElement,
   isFrameLikeElement,
   isFreeDrawElement,
-  isIframeLikeElement,
-  isImageElement,
   isLinearElement,
-  isTextElement,
 } from "./typeChecks";
 import {
   deconstructDiamondElement,
@@ -50,7 +45,10 @@ import {
 
 import { getBoundTextElement } from "./textElement";
 
-import { LinearElementEditor } from "./linearElementEditor";
+import { linearBoundTextPosition } from "./linearElementGeometry";
+
+import { shouldTestInside } from "./shouldTestInside";
+import { hitElementBoundingBox, isPointInRotatedBounds } from "./hitBounds";
 
 import { distanceToElement } from "./distance";
 
@@ -71,28 +69,6 @@ import type {
   NonDeletedSceneElementsMap,
   Ordered,
 } from "./types";
-
-export const shouldTestInside = (element: ExcalidrawElement) => {
-  if (element.type === "arrow") {
-    return false;
-  }
-
-  const isDraggableFromInside =
-    !isTransparent(element.backgroundColor) ||
-    hasBoundTextElement(element) ||
-    isIframeLikeElement(element) ||
-    isTextElement(element);
-
-  if (element.type === "line") {
-    return isDraggableFromInside && isPathALoop(element.points);
-  }
-
-  if (element.type === "freedraw") {
-    return isDraggableFromInside && isPathALoop(element.points);
-  }
-
-  return isDraggableFromInside || isImageElement(element);
-};
 
 export type HitTestArgs = {
   point: GlobalPoint;
@@ -184,34 +160,6 @@ export const hitElementItself = ({
   return result;
 };
 
-const isPointInRotatedBounds = (
-  point: GlobalPoint,
-  bounds: Bounds,
-  angle: Radians,
-  tolerance = 0,
-) => {
-  const adjustedPoint =
-    angle === 0
-      ? point
-      : pointRotateRads(point, getCenterForBounds(bounds), -angle as Radians);
-
-  return isPointWithinBounds(
-    pointFrom(bounds[0] - tolerance, bounds[1] - tolerance),
-    adjustedPoint,
-    pointFrom(bounds[2] + tolerance, bounds[3] + tolerance),
-  );
-};
-
-export const hitElementBoundingBox = (
-  point: GlobalPoint,
-  element: ExcalidrawElement,
-  elementsMap: ElementsMap,
-  tolerance = 0,
-) => {
-  const bounds = getElementBounds(element, elementsMap, true);
-  return isPointInRotatedBounds(point, bounds, element.angle, tolerance);
-};
-
 export const hitElementBoundingBoxOnly = (
   hitArgs: HitTestArgs,
   elementsMap: ElementsMap,
@@ -236,7 +184,7 @@ export const hitElementBoundText = (
         ...boundTextElementCandidate,
         // arrow's bound text accurate position is not stored in the element's property
         // but rather calculated and returned from the following static method
-        ...LinearElementEditor.getBoundTextElementPosition(
+        ...linearBoundTextPosition(
           element,
           boundTextElementCandidate,
           elementsMap,
