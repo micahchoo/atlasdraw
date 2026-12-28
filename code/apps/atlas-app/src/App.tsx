@@ -8,7 +8,7 @@ import { dismissBootShell } from "./bootShell";
 import { getAppConfig } from "./config/app-config";
 import { parseRoute } from "./routes";
 import { AriaAnnouncer } from "./components/AriaAnnouncer";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary, notLoaded } from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ToastProvider";
 
 // The two route roots load on demand, so a visitor downloads only the one
@@ -19,10 +19,16 @@ import { ToastProvider } from "./components/ToastProvider";
 // component and React.lazy resolves `default` only. Keep the named exports —
 // the test suite mocks these modules by name.
 const MapEditor = lazy(() =>
-  import("./components/MapEditor").then((m) => ({ default: m.MapEditor })),
+  import("./components/MapEditor").then(
+    (m) => ({ default: m.MapEditor }),
+    notLoaded,
+  ),
 );
 const EmbedView = lazy(() =>
-  import("./components/EmbedView").then((m) => ({ default: m.EmbedView })),
+  import("./components/EmbedView").then(
+    (m) => ({ default: m.EmbedView }),
+    notLoaded,
+  ),
 );
 
 function pickView() {

@@ -451,6 +451,45 @@ test("a link from before v3 opens, and is not called damaged when its zip reader
   );
 });
 
+for (const [route, root] of [
+  ["./", "MapEditor"],
+  [`./m#${V2_WALK}`, "EmbedView"],
+]) {
+  test(`when the code of ${root} does not load, the page names the connection, not saved changes, and Reload opens the map`, async ({
+    page,
+  }) => {
+    await watch(page);
+    const code = `**/${root}-*.js`;
+    await page.route(code, (r) => r.abort());
+    await page.goto(route);
+    const screen = page.getByTestId("error-boundary");
+    await expect(screen).toContainText(
+      "A part of Atlasdraw did not load. Check your connection, then reload.",
+    );
+    await expect(screen).not.toContainText("Your changes");
+
+    await page.unroute(code);
+    await screen.getByRole("button", { name: "Reload Atlasdraw" }).click();
+    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+    await expect(screen).toHaveCount(0);
+  });
+}
+
+test("when the code of a page arrives but throws, the crash screen shows where", async ({
+  page,
+}) => {
+  await page.route("**/EmbedView-*.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: 'function startsBadly() { throw new Error("boom"); } startsBadly();',
+    }),
+  );
+  await page.goto(`./m#${V2_WALK}`);
+  const details = page.getByTestId("error-boundary").locator("pre");
+  await expect(details).toContainText("boom");
+  await expect(details).toContainText("startsBadly");
+});
+
 test("an embed link shows the drawing without the editor, under the base path", async ({
   page,
 }) => {
