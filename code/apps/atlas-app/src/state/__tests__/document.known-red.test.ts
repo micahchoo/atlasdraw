@@ -193,6 +193,7 @@ function mountEditor(
       excalidrawAPI: api,
       announceMapEditor: () => {},
       setMapBg: () => {},
+      keepStyle: () => {},
       view,
     });
     useEffect(

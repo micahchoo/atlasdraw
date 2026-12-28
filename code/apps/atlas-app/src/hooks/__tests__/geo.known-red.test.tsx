@@ -157,6 +157,7 @@ function Harness({
     excalidrawAPI: api,
     announceMapEditor: () => {},
     setMapBg: () => {},
+    keepStyle: () => {},
     view,
   });
   return (
